@@ -1,7 +1,7 @@
 import CameraInterruptedOverlay from '@/bcsc-theme/components/CameraInterruptedOverlay'
 import { CameraIssue } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
-import { getCameraMetadata } from '@/bcsc-theme/components/utils/camera'
+import { getCameraMetadata, isMicrophoneInUseError } from '@/bcsc-theme/components/utils/camera'
 import {
   OUTPUT_ORIENTATION_SOURCE,
   PREVIEW_IMPLEMENTATION_MODE,
@@ -540,6 +540,23 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
       logger.warn('[TakeVideoScreen] recoverable runtime error, waiting for the camera session to restart', {
         message: (error as Error).message,
       })
+      return
+    }
+
+    if (isMicrophoneInUseError(error)) {
+      logger.warn('[TakeVideoScreen] microphone in use error, likely due to another app using the microphone')
+      emitErrorModal(
+        t('BCSC.SendVideo.TakeVideo.MicrophoneInUseError'),
+        t('BCSC.SendVideo.TakeVideo.MicrophoneInUseErrorMessage'),
+        getCameraError(error),
+        {
+          /**
+           * Notify the user of the microphone conflict, but don't allow them to report.
+           * ie: User must correct the issue (close the other app) and retry
+           */
+          enableReport: false,
+        }
+      )
       return
     }
 

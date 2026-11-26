@@ -1107,6 +1107,8 @@ const translation = {
         "MicrophonePermissionRequiredDescription": "Please enable microphone permission to record a video. (FR)",
         "CameraError": "Camera Error (FR)",
         "CameraErrorMessage": "There was an issue with the camera. Please try again. (FR)",
+        "MicrophoneInUseError": "Microphone in use (FR)",
+        "MicrophoneInUseErrorMessage": "Another app or a call is using your microphone. End it, then try again. (FR)",
         "CameraAndMicrophonePermissionsRequired": "Camera and microphone permissions required (FR)",
         "RecordingWillStartIn": "Recording will start in (FR)",
         "ShowNextPrompt": "Show Next Prompt (FR)",
