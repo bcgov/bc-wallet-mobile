@@ -2,6 +2,7 @@ import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import * as visionCamera from '@/bcsc-theme/hooks/useVisionCamera'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { removeFileSafely, toMp4VideoPath } from '@/bcsc-theme/utils/file-info'
+import * as ErrorAlertContext from '@/contexts/ErrorAlertContext'
 import { AppError } from '@/errors'
 import { TestIds } from '@/test-ids/registry'
 import { testIdWithKey } from '@bifold/core'
@@ -490,6 +491,65 @@ describe('TakeVideoScreen', () => {
         getByTestId('mock-camera').props.onInterruptionEnded()
       })
       expect(queryByTestId(overlayTestId)).toBeNull()
+    })
+  })
+
+  describe('Camera errors', () => {
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it('tells the user the microphone is in use with an alert, not an error modal, when a call holds it', () => {
+      const emitAlert = jest.fn()
+      const emitErrorModal = jest.fn()
+      jest.spyOn(ErrorAlertContext, 'useErrorAlert').mockReturnValue({ emitAlert, emitErrorModal } as never)
+      const navigation = useNavigation()
+      const { getByTestId } = render(
+        <BasicAppContext initialStateOverride={storeWithPrompts}>
+          <TakeVideoScreen navigation={navigation as never} />
+        </BasicAppContext>
+      )
+
+      act(() => {
+        getByTestId('mock-camera').props.onError(
+          new Error(
+            `Error Domain=AVFoundationErrorDomain Code=-11800 "The operation could not be completed" UserInfo={NSUnderlyingError=0x0 {Error Domain=NSOSStatusErrorDomain Code=561017449 "(null)" UserInfo={AVErrorFourCharCode='!pri'}}}`
+          )
+        )
+      })
+
+      expect(emitAlert).toHaveBeenCalledTimes(1)
+      expect(emitAlert).toHaveBeenCalledWith(
+        'BCSC.SendVideo.TakeVideo.MicrophoneInUseError',
+        'BCSC.SendVideo.TakeVideo.MicrophoneInUseErrorMessage'
+      )
+      expect(emitErrorModal).not.toHaveBeenCalled()
+    })
+
+    it('keeps the generic camera error for other camera failures', () => {
+      const emitErrorModal = jest.fn()
+      jest.spyOn(ErrorAlertContext, 'useErrorAlert').mockReturnValue({ emitErrorModal } as never)
+      const navigation = useNavigation()
+      const { getByTestId } = render(
+        <BasicAppContext initialStateOverride={storeWithPrompts}>
+          <TakeVideoScreen navigation={navigation as never} />
+        </BasicAppContext>
+      )
+
+      act(() => {
+        getByTestId('mock-camera').props.onError(
+          new Error(
+            'Error Domain=AVFoundationErrorDomain Code=-11800 "The operation could not be completed" UserInfo={}'
+          )
+        )
+      })
+
+      expect(emitErrorModal).toHaveBeenCalledTimes(1)
+      expect(emitErrorModal).toHaveBeenCalledWith(
+        'BCSC.SendVideo.TakeVideo.CameraError',
+        'BCSC.SendVideo.TakeVideo.CameraErrorMessage',
+        expect.any(AppError)
+      )
     })
   })
 

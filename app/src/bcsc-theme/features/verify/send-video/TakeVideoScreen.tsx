@@ -117,7 +117,7 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
   const promptOpacity = useRef(new Animated.Value(1)).current
   const prompts = useMemo(() => store.bcsc.prompts?.map(({ prompt }) => prompt) || [], [store.bcsc.prompts])
   const safeAreaInsets = useSafeAreaInsets()
-  const { emitErrorModal } = useErrorAlert()
+  const { emitErrorModal, emitAlert } = useErrorAlert()
   const isLastPrompt = useMemo(() => {
     if (prompt === '') {
       return true // Recording finished, treat as last prompt
@@ -545,17 +545,9 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
 
     if (isMicrophoneInUseError(error)) {
       logger.warn('[TakeVideoScreen] microphone in use error, likely due to another app using the microphone')
-      emitErrorModal(
+      emitAlert(
         t('BCSC.SendVideo.TakeVideo.MicrophoneInUseError'),
-        t('BCSC.SendVideo.TakeVideo.MicrophoneInUseErrorMessage'),
-        getCameraError(error),
-        {
-          /**
-           * Notify the user of the microphone conflict, but don't allow them to report.
-           * ie: User must correct the issue (close the other app) and retry
-           */
-          enableReport: false,
-        }
+        t('BCSC.SendVideo.TakeVideo.MicrophoneInUseErrorMessage')
       )
       return
     }
