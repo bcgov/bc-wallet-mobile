@@ -11,7 +11,14 @@ import { initLanguages } from '@bifold/core'
 import { AxiosError } from 'axios'
 import { jwtDecode } from 'jwt-decode'
 import { DeviceEventEmitter, Platform } from 'react-native'
-import { getAccount, getRefreshTokenRequestBody, getTokenWithDiagnostics, TokenType } from 'react-native-bcsc-core'
+import {
+  beginBackgroundTask,
+  endBackgroundTask,
+  getAccount,
+  getRefreshTokenRequestBody,
+  getTokenWithDiagnostics,
+  TokenType,
+} from 'react-native-bcsc-core'
 
 jest.mock('jwt-decode', () => ({
   jwtDecode: jest.fn(),
@@ -1002,6 +1009,115 @@ describe('BCSC Client', () => {
 
       expect(client.client.delete).toHaveBeenCalledWith('/endpoint', undefined)
       expect(result).toBe(mockResponse)
+    })
+  })
+
+  describe('iOS background time', () => {
+    const ok = (config: any) =>
+      Promise.resolve({ status: 200, data: { ok: true }, statusText: 'OK', headers: {} as any, config })
+
+    const setup = () => {
+      const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+      client.client.defaults.adapter = ok
+      return client
+    }
+
+    let nextTaskId: number
+    beforeEach(() => {
+      nextTaskId = 1
+      jest
+        .mocked(beginBackgroundTask)
+        .mockReset()
+        .mockImplementation(async () => nextTaskId++)
+      jest.mocked(endBackgroundTask).mockReset().mockResolvedValue(undefined)
+    })
+
+    it.each([
+      ['post', 'IAS POST', (c: BCSCApiClient) => c.post('/x', {}, { skipBearerAuth: true })],
+      ['put', 'IAS PUT', (c: BCSCApiClient) => c.put('/x', {}, { skipBearerAuth: true })],
+      ['delete', 'IAS DELETE', (c: BCSCApiClient) => c.delete('/x', { skipBearerAuth: true })],
+    ])('holds one task around a successful %s', async (_method, name, call) => {
+      await call(setup())
+
+      expect(beginBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(beginBackgroundTask).toHaveBeenCalledWith(name)
+      expect(endBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(endBackgroundTask).toHaveBeenCalledWith(1)
+    })
+
+    it.each([
+      ['post', (c: BCSCApiClient) => c.post('/x', {}, { skipBearerAuth: true })],
+      ['put', (c: BCSCApiClient) => c.put('/x', {}, { skipBearerAuth: true })],
+      ['delete', (c: BCSCApiClient) => c.delete('/x', { skipBearerAuth: true })],
+    ])('releases the task when a %s fails', async (_method, call) => {
+      const client = setup()
+      client.client.defaults.adapter = rejectWithStatus(500, 'Server Error')
+
+      await expect(call(client)).rejects.toBeInstanceOf(AppError)
+
+      expect(beginBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(endBackgroundTask).toHaveBeenCalledWith(1)
+    })
+
+    it('holds no task for a plain get', async () => {
+      await setup().get('/x', { skipBearerAuth: true })
+
+      expect(beginBackgroundTask).not.toHaveBeenCalled()
+      expect(endBackgroundTask).not.toHaveBeenCalled()
+    })
+
+    it('holds a task for a get that opts in with holdBackgroundTime', async () => {
+      await setup().get('/x', { skipBearerAuth: true, holdBackgroundTime: true })
+
+      expect(beginBackgroundTask).toHaveBeenCalledWith('IAS GET')
+      expect(endBackgroundTask).toHaveBeenCalledWith(1)
+    })
+
+    it('gives overlapping requests their own tasks and ends each one on its own', async () => {
+      const client = setup()
+      const gates: Array<(config: any) => void> = []
+      client.client.defaults.adapter = (config: any) =>
+        new Promise((resolve) => {
+          gates.push(() => resolve({ status: 200, data: {}, statusText: 'OK', headers: {} as any, config }))
+        })
+
+      const first = client.post('/a', {}, { skipBearerAuth: true })
+      const second = client.put('/b', {}, { skipBearerAuth: true })
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(beginBackgroundTask).toHaveBeenCalledTimes(2)
+
+      gates[1](undefined)
+      await second
+      expect(endBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(endBackgroundTask).toHaveBeenCalledWith(2)
+
+      gates[0](undefined)
+      await first
+      expect(endBackgroundTask).toHaveBeenCalledTimes(2)
+      expect(endBackgroundTask).toHaveBeenLastCalledWith(1)
+    })
+
+    it('holds a single task across a 401 refresh and retry', async () => {
+      const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+      client.tokens = { access_token: 'access-1', refresh_token: 'refresh-1' } as any
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+      jest
+        .spyOn(BCSCApiClient.prototype as any, 'forceRefreshTokens')
+        .mockResolvedValue({ access_token: 'access-2', refresh_token: 'refresh-2' })
+
+      let calls = 0
+      client.client.defaults.adapter = (config: any) => {
+        calls += 1
+        return calls === 1 ? rejectWithStatus(401, 'Unauthorized')(config) : ok(config)
+      }
+
+      await client.post('/protected', {})
+
+      expect(calls).toBe(2)
+      expect(beginBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(endBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(endBackgroundTask).toHaveBeenCalledWith(1)
     })
   })
 

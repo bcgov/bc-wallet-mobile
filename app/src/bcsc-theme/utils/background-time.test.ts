@@ -1,0 +1,112 @@
+import { withBackgroundTime } from '@/bcsc-theme/utils/background-time'
+import { Platform } from 'react-native'
+import { beginBackgroundTask, endBackgroundTask } from 'react-native-bcsc-core'
+
+jest.mock('react-native-bcsc-core')
+
+const deferred = <T>() => {
+  let resolve!: (value: T) => void
+  let reject!: (reason?: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
+describe('withBackgroundTime', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    jest.mocked(beginBackgroundTask).mockResolvedValue(7)
+    jest.mocked(endBackgroundTask).mockResolvedValue(undefined)
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('begins a task, runs the work, then ends the same task', async () => {
+    const work = jest.fn().mockResolvedValue('done')
+
+    const result = await withBackgroundTime('IAS POST', work)
+
+    expect(result).toBe('done')
+    expect(beginBackgroundTask).toHaveBeenCalledWith('IAS POST')
+    expect(endBackgroundTask).toHaveBeenCalledTimes(1)
+    expect(endBackgroundTask).toHaveBeenCalledWith(7)
+  })
+
+  it('starts the work without waiting for the grant', async () => {
+    const grant = deferred<number | null>()
+    jest.mocked(beginBackgroundTask).mockReturnValue(grant.promise)
+    const work = jest.fn().mockResolvedValue('done')
+
+    const pending = withBackgroundTime('IAS POST', work)
+
+    expect(work).toHaveBeenCalledTimes(1)
+    grant.resolve(3)
+    await pending
+    expect(endBackgroundTask).toHaveBeenCalledWith(3)
+  })
+
+  it('ends the task when the work rejects and rethrows the same error', async () => {
+    const error = new Error('boom')
+
+    await expect(withBackgroundTime('IAS PUT', () => Promise.reject(error))).rejects.toBe(error)
+
+    expect(endBackgroundTask).toHaveBeenCalledWith(7)
+  })
+
+  it('releases a grant that arrives after the work has settled', async () => {
+    const grant = deferred<number | null>()
+    jest.mocked(beginBackgroundTask).mockReturnValue(grant.promise)
+
+    const pending = withBackgroundTime('IAS POST', () => Promise.resolve('done'))
+    await Promise.resolve()
+    expect(endBackgroundTask).not.toHaveBeenCalled()
+
+    grant.resolve(9)
+
+    await expect(pending).resolves.toBe('done')
+    expect(endBackgroundTask).toHaveBeenCalledTimes(1)
+    expect(endBackgroundTask).toHaveBeenCalledWith(9)
+  })
+
+  it('ends nothing when no task was granted', async () => {
+    jest.mocked(beginBackgroundTask).mockResolvedValue(null)
+
+    await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
+
+    expect(endBackgroundTask).not.toHaveBeenCalled()
+  })
+
+  it('leaves the result of the work unchanged when begin rejects', async () => {
+    jest.mocked(beginBackgroundTask).mockRejectedValue(new Error('bridge down'))
+
+    await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
+
+    expect(endBackgroundTask).not.toHaveBeenCalled()
+  })
+
+  it('leaves the result of the work unchanged when end rejects', async () => {
+    jest.mocked(endBackgroundTask).mockRejectedValue(new Error('bridge down'))
+
+    await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
+  })
+
+  it('keeps the original error when end rejects after the work failed', async () => {
+    jest.mocked(endBackgroundTask).mockRejectedValue(new Error('bridge down'))
+    const error = new Error('boom')
+
+    await expect(withBackgroundTime('IAS POST', () => Promise.reject(error))).rejects.toBe(error)
+  })
+
+  it('makes no native call on Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android')
+
+    await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
+
+    expect(beginBackgroundTask).not.toHaveBeenCalled()
+    expect(endBackgroundTask).not.toHaveBeenCalled()
+  })
+})
