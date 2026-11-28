@@ -538,9 +538,8 @@ class BCSCApiClient {
     return config?.holdBackgroundTime ? withBackgroundTime('IAS GET', request) : request()
   }
 
-  // Create and submit calls hold iOS background time for their whole life, including the token refresh and
-  // the 401 retry that run inside them. Wrapping here rather than in an interceptor keeps the retry from
-  // taking a second task.
+  // Wrapped here, not in an interceptor, so the task spans the token refresh and the 401 retry, which
+  // re-enters `this.client.request` and would otherwise take a second task.
   async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
     return withBackgroundTime('IAS POST', () => this.client.post<T>(url, data, config))
   }

@@ -9,11 +9,8 @@ protocol BackgroundTaskApplication {
 
 extension UIApplication: BackgroundTaskApplication {}
 
-/// Holds iOS background time for work started from JS, so a request in flight survives the app being sent
-/// to the background. JS gets an opaque id per task and hands it back to release it.
-///
-/// Main queue only: begin, register and end all run there, so an expiry and a JS release can't race.
-/// A task's id is ended exactly once, whichever of the release or the expiry comes first.
+/// Holds iOS background time for JS work under opaque ids. Main queue only, so each task is ended exactly
+/// once, whichever of the JS release or the expiry comes first.
 final class BackgroundTaskKeeper {
   static let shared = BackgroundTaskKeeper(application: UIApplication.shared)
 
