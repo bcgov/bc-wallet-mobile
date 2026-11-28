@@ -99,12 +99,26 @@ describe('withBackgroundTime', () => {
     expect(endBackgroundTask).not.toHaveBeenCalled()
   })
 
-  it('leaves the result of the work unchanged when begin rejects', async () => {
-    jest.mocked(beginBackgroundTask).mockRejectedValue(new Error('bridge down'))
+  it('ends nothing when the grant resolves undefined', async () => {
+    jest.mocked(beginBackgroundTask).mockResolvedValue(undefined as unknown as number | null)
 
     await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
     await flush()
 
+    expect(endBackgroundTask).not.toHaveBeenCalled()
+  })
+
+  it('leaves the result of the work unchanged when begin rejects', async () => {
+    jest.mocked(beginBackgroundTask).mockRejectedValue(new Error('bridge down'))
+    const work = deferred<string>()
+
+    const pending = withBackgroundTime('IAS POST', () => work.promise)
+    // Lets an unguarded begin rejection surface as unhandled before the work settles.
+    await flush()
+    work.resolve('done')
+
+    await expect(pending).resolves.toBe('done')
+    await flush()
     expect(endBackgroundTask).not.toHaveBeenCalled()
   })
 

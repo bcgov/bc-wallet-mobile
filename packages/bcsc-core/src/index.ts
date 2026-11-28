@@ -720,7 +720,8 @@ export const activateAudioSessionForRecording = async (): Promise<void> => {
  * Android: resolves `null`. `name` is a fixed label, never a URL. Resolves a task id, or `null` if none was granted.
  */
 export const beginBackgroundTask = async (name: string): Promise<number | null> => {
-  return BcscCore.beginBackgroundTask(name);
+  // iOS delivers a native nil as undefined, so normalise to the documented null
+  return (await BcscCore.beginBackgroundTask(name)) ?? null;
 };
 
 /**

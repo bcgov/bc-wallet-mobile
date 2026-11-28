@@ -17,6 +17,6 @@ export const withBackgroundTime = async <T>(name: string, work: () => Promise<T>
     return await work()
   } finally {
     // A grant that lands after `work` settled is still released.
-    void taskId.then((id) => (id === null ? undefined : endBackgroundTask(id))).catch(() => undefined)
+    void taskId.then((id) => (id == null ? undefined : endBackgroundTask(id))).catch(() => undefined)
   }
 }

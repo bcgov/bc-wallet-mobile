@@ -16,8 +16,6 @@ final class BackgroundTaskKeeper {
 
   private let application: BackgroundTaskApplication
   private var tasks: [Int: UIBackgroundTaskIdentifier] = [:]
-  private var beginning: Set<Int> = []
-  private var expiredWhileBeginning: Set<Int> = []
   private var nextId = 1
 
   init(application: BackgroundTaskApplication) {
@@ -28,20 +26,26 @@ final class BackgroundTaskKeeper {
   func begin(name: String) -> Int? {
     let id = nextId
     nextId += 1
-    beginning.insert(id)
-    defer { beginning.remove(id) }
 
+    // A handler that fires before registration can't find the task yet, so it flags the begin call to end it.
     // On expiry we only end the task. The app is suspended and the request fails as it would have anyway.
+    var registered = false
+    var expiredEarly = false
     let identifier = application.beginBackgroundTask(withName: name) { [weak self] in
-      self?.expire(id)
+      if registered {
+        self?.end(id)
+      } else {
+        expiredEarly = true
+      }
     }
     guard identifier != .invalid else { return nil }
 
-    if expiredWhileBeginning.remove(id) != nil {
+    if expiredEarly {
       application.endBackgroundTask(identifier)
       return nil
     }
     tasks[id] = identifier
+    registered = true
     return id
   }
 
@@ -49,13 +53,5 @@ final class BackgroundTaskKeeper {
   func end(_ taskId: Int) {
     guard let identifier = tasks.removeValue(forKey: taskId) else { return }
     application.endBackgroundTask(identifier)
-  }
-
-  private func expire(_ id: Int) {
-    if beginning.contains(id) {
-      expiredWhileBeginning.insert(id)
-    } else {
-      end(id)
-    }
   }
 }
