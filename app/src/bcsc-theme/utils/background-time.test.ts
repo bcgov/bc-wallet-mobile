@@ -114,7 +114,7 @@ describe('withBackgroundTime', () => {
     expect(logger.warn).not.toHaveBeenCalled()
   })
 
-  it('logs once, without the request, and leaves the result unchanged when begin rejects', async () => {
+  it('logs once and leaves the result unchanged when begin rejects', async () => {
     jest.mocked(beginBackgroundTask).mockRejectedValue(Object.assign(new Error('bridge down'), { code: 'E_BEGIN' }))
     const work = deferred<string>()
 
