@@ -1022,6 +1022,8 @@ describe('BCSC Client', () => {
       return client
     }
 
+    const flush = () => new Promise((resolve) => setImmediate(resolve))
+
     let nextTaskId: number
     beforeEach(() => {
       nextTaskId = 1
@@ -1038,6 +1040,7 @@ describe('BCSC Client', () => {
       ['delete', 'IAS DELETE', (c: BCSCApiClient) => c.delete('/x', { skipBearerAuth: true })],
     ])('holds one task around a successful %s', async (_method, name, call) => {
       await call(setup())
+      await flush()
 
       expect(beginBackgroundTask).toHaveBeenCalledTimes(1)
       expect(beginBackgroundTask).toHaveBeenCalledWith(name)
@@ -1054,6 +1057,7 @@ describe('BCSC Client', () => {
       client.client.defaults.adapter = rejectWithStatus(500, 'Server Error')
 
       await expect(call(client)).rejects.toBeInstanceOf(AppError)
+      await flush()
 
       expect(beginBackgroundTask).toHaveBeenCalledTimes(1)
       expect(endBackgroundTask).toHaveBeenCalledWith(1)
@@ -1061,6 +1065,7 @@ describe('BCSC Client', () => {
 
     it('holds no task for a plain get', async () => {
       await setup().get('/x', { skipBearerAuth: true })
+      await flush()
 
       expect(beginBackgroundTask).not.toHaveBeenCalled()
       expect(endBackgroundTask).not.toHaveBeenCalled()
@@ -1068,6 +1073,7 @@ describe('BCSC Client', () => {
 
     it('holds a task for a get that opts in with holdBackgroundTime', async () => {
       await setup().get('/x', { skipBearerAuth: true, holdBackgroundTime: true })
+      await flush()
 
       expect(beginBackgroundTask).toHaveBeenCalledWith('IAS GET')
       expect(endBackgroundTask).toHaveBeenCalledWith(1)
@@ -1083,41 +1089,51 @@ describe('BCSC Client', () => {
 
       const first = client.post('/a', {}, { skipBearerAuth: true })
       const second = client.put('/b', {}, { skipBearerAuth: true })
-      await new Promise((resolve) => setImmediate(resolve))
+      await flush()
       expect(beginBackgroundTask).toHaveBeenCalledTimes(2)
 
       gates[1](undefined)
       await second
+      await flush()
       expect(endBackgroundTask).toHaveBeenCalledTimes(1)
       expect(endBackgroundTask).toHaveBeenCalledWith(2)
 
       gates[0](undefined)
       await first
+      await flush()
       expect(endBackgroundTask).toHaveBeenCalledTimes(2)
       expect(endBackgroundTask).toHaveBeenLastCalledWith(1)
     })
 
-    it('holds a single task across a 401 refresh and retry', async () => {
+    it('gives the 401 token refresh its own task and starts none for the retry', async () => {
       const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
       client.tokens = { access_token: 'access-1', refresh_token: 'refresh-1' } as any
       ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
       ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
-      jest
-        .spyOn(BCSCApiClient.prototype as any, 'forceRefreshTokens')
-        .mockResolvedValue({ access_token: 'access-2', refresh_token: 'refresh-2' })
+      ;(getRefreshTokenRequestBody as jest.Mock).mockResolvedValueOnce('grant_type=refresh_token')
 
-      let calls = 0
+      let protectedCalls = 0
       client.client.defaults.adapter = (config: any) => {
-        calls += 1
-        return calls === 1 ? rejectWithStatus(401, 'Unauthorized')(config) : ok(config)
+        if (config.url === client.endpoints.token) {
+          return Promise.resolve({
+            status: 200,
+            data: { access_token: 'access-2', refresh_token: 'refresh-2' },
+            statusText: 'OK',
+            headers: {} as any,
+            config,
+          })
+        }
+        protectedCalls += 1
+        return protectedCalls === 1 ? rejectWithStatus(401, 'Unauthorized')(config) : ok(config)
       }
 
       await client.post('/protected', {})
+      await flush()
 
-      expect(calls).toBe(2)
-      expect(beginBackgroundTask).toHaveBeenCalledTimes(1)
-      expect(endBackgroundTask).toHaveBeenCalledTimes(1)
-      expect(endBackgroundTask).toHaveBeenCalledWith(1)
+      expect(protectedCalls).toBe(2)
+      expect(client.tokens?.access_token).toBe('access-2')
+      expect(beginBackgroundTask).toHaveBeenCalledTimes(2)
+      expect(jest.mocked(endBackgroundTask).mock.calls).toEqual([[2], [1]])
     })
   })
 

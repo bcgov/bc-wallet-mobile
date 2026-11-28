@@ -10,16 +10,13 @@ export const withBackgroundTime = async <T>(name: string, work: () => Promise<T>
     return work()
   }
 
-  // Not awaited, so a slow bridge never delays the request. A grant that lands after `work` settled is
-  // still released below.
+  // Neither begin nor end is awaited, so the bridge never delays the request or its result.
   const taskId = beginBackgroundTask(name).catch(() => null)
 
   try {
     return await work()
   } finally {
-    const id = await taskId
-    if (id !== null) {
-      await endBackgroundTask(id).catch(() => undefined)
-    }
+    // A grant that lands after `work` settled is still released.
+    void taskId.then((id) => (id === null ? undefined : endBackgroundTask(id))).catch(() => undefined)
   }
 }

@@ -14,6 +14,8 @@ const deferred = <T>() => {
   return { promise, resolve, reject }
 }
 
+const flush = () => new Promise((resolve) => setImmediate(resolve))
+
 describe('withBackgroundTime', () => {
   beforeEach(() => {
     jest.clearAllMocks()
@@ -29,6 +31,7 @@ describe('withBackgroundTime', () => {
     const work = jest.fn().mockResolvedValue('done')
 
     const result = await withBackgroundTime('IAS POST', work)
+    await flush()
 
     expect(result).toBe('done')
     expect(beginBackgroundTask).toHaveBeenCalledWith('IAS POST')
@@ -46,6 +49,7 @@ describe('withBackgroundTime', () => {
     expect(work).toHaveBeenCalledTimes(1)
     grant.resolve(3)
     await pending
+    await flush()
     expect(endBackgroundTask).toHaveBeenCalledWith(3)
   })
 
@@ -53,6 +57,7 @@ describe('withBackgroundTime', () => {
     const error = new Error('boom')
 
     await expect(withBackgroundTime('IAS PUT', () => Promise.reject(error))).rejects.toBe(error)
+    await flush()
 
     expect(endBackgroundTask).toHaveBeenCalledWith(7)
   })
@@ -61,21 +66,35 @@ describe('withBackgroundTime', () => {
     const grant = deferred<number | null>()
     jest.mocked(beginBackgroundTask).mockReturnValue(grant.promise)
 
-    const pending = withBackgroundTime('IAS POST', () => Promise.resolve('done'))
-    await Promise.resolve()
+    await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
+    await flush()
     expect(endBackgroundTask).not.toHaveBeenCalled()
 
     grant.resolve(9)
+    await flush()
 
-    await expect(pending).resolves.toBe('done')
     expect(endBackgroundTask).toHaveBeenCalledTimes(1)
     expect(endBackgroundTask).toHaveBeenCalledWith(9)
+  })
+
+  it('settles the work even when the grant never settles', async () => {
+    jest.mocked(beginBackgroundTask).mockReturnValue(new Promise(() => undefined))
+
+    await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
+    await expect(withBackgroundTime('IAS POST', () => Promise.reject(new Error('boom')))).rejects.toThrow('boom')
+  })
+
+  it('settles the work without waiting for the release', async () => {
+    jest.mocked(endBackgroundTask).mockReturnValue(new Promise(() => undefined))
+
+    await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
   })
 
   it('ends nothing when no task was granted', async () => {
     jest.mocked(beginBackgroundTask).mockResolvedValue(null)
 
     await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
+    await flush()
 
     expect(endBackgroundTask).not.toHaveBeenCalled()
   })
@@ -84,6 +103,7 @@ describe('withBackgroundTime', () => {
     jest.mocked(beginBackgroundTask).mockRejectedValue(new Error('bridge down'))
 
     await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
+    await flush()
 
     expect(endBackgroundTask).not.toHaveBeenCalled()
   })
@@ -92,6 +112,7 @@ describe('withBackgroundTime', () => {
     jest.mocked(endBackgroundTask).mockRejectedValue(new Error('bridge down'))
 
     await expect(withBackgroundTime('IAS POST', () => Promise.resolve('done'))).resolves.toBe('done')
+    await flush()
   })
 
   it('keeps the original error when end rejects after the work failed', async () => {
@@ -99,6 +120,7 @@ describe('withBackgroundTime', () => {
     const error = new Error('boom')
 
     await expect(withBackgroundTime('IAS POST', () => Promise.reject(error))).rejects.toBe(error)
+    await flush()
   })
 
   it('makes no native call on Android', async () => {
