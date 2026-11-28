@@ -535,21 +535,21 @@ class BCSCApiClient {
 
   async get<T>(url: string, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
     const request = () => this.client.get<T>(url, config)
-    return config?.holdBackgroundTime ? withBackgroundTime('IAS GET', request) : request()
+    return config?.holdBackgroundTime ? withBackgroundTime(this.logger, 'IAS GET', request) : request()
   }
 
   // Wrapped here, not in an interceptor, so the task spans the token refresh and the 401 retry, which
   // re-enters `this.client.request` and would otherwise take a second task.
   async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-    return withBackgroundTime('IAS POST', () => this.client.post<T>(url, data, config))
+    return withBackgroundTime(this.logger, 'IAS POST', () => this.client.post<T>(url, data, config))
   }
 
   async put<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-    return withBackgroundTime('IAS PUT', () => this.client.put<T>(url, data, config))
+    return withBackgroundTime(this.logger, 'IAS PUT', () => this.client.put<T>(url, data, config))
   }
 
   async delete<T>(url: string, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-    return withBackgroundTime('IAS DELETE', () => this.client.delete<T>(url, config))
+    return withBackgroundTime(this.logger, 'IAS DELETE', () => this.client.delete<T>(url, config))
   }
 
   /**
