@@ -40,12 +40,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     self.window = window
     appDelegate.window = window
 
-    // Only the first URL is the cold-start link: iOS delivers one URL per open for this single-scene
-    // app, and any others would be dropped anyway because JS has not subscribed to link events yet.
-    //
-    // `connectionOptions.notificationResponse` is deliberately not forwarded. The notification-centre
-    // delegate set in `AppDelegate` already receives the cold-launch tap and RNFB records it from there,
-    // so forwarding it here would deliver it twice.
+    // Cold launch takes the first URL only; iOS sends one per open to this single-scene app.
+    // `notificationResponse` is not forwarded: AppDelegate's notification delegate already delivers cold taps.
     appDelegate.startReactNative(in: window, initialURL: connectionOptions.urlContexts.first?.url)
   }
 
@@ -54,7 +50,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   }
 
   func sceneDidBecomeActive(_: UIScene) {
-    // Deprecated since iOS 17, but its replacement (`UNUserNotificationCenter.setBadgeCount`) needs iOS 16+
+    // Deprecated since iOS 17, but `setBadgeCount` needs iOS 16 and the app supports iOS 15.5
     UIApplication.shared.applicationIconBadgeNumber = 0
   }
 
