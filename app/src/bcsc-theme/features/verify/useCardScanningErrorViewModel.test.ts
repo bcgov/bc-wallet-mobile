@@ -30,20 +30,92 @@ describe('useCardScanningErrorViewModel', () => {
     })
   })
 
-  it('goes back to the scanner to scan again', () => {
-    const result = renderViewModel()
+  // Runs the reset the handler dispatched against `routeNames`, returning the resulting stack.
+  const stackAfter = (routeNames: string[]) => {
+    const state = {
+      key: 'stack',
+      index: routeNames.length - 1,
+      routes: routeNames.map((name, i) => ({ key: `${name}-${i}`, name })),
+    }
+    const action = navigation.dispatch.mock.calls[0][0](state)
+    return { names: action.payload.routes.map((route: { name: string }) => route.name), action }
+  }
 
-    act(() => result.current.handleScanAgain())
+  describe('scan again', () => {
+    it('returns to the scanner it was opened from', () => {
+      const result = renderViewModel()
 
-    expect(navigation.goBack).toHaveBeenCalledTimes(1)
+      act(() => result.current.handleScanAgain())
+
+      const { names, action } = stackAfter([
+        BCSCScreens.IdentitySelection,
+        BCSCScreens.ScanSerial,
+        BCSCScreens.CardScanningError,
+      ])
+      expect(names).toEqual([BCSCScreens.IdentitySelection, BCSCScreens.ScanSerial])
+      expect(action.payload.index).toBe(1)
+      // The scanner keeps its key, so it resets on focus instead of remounting.
+      expect(action.payload.routes[1].key).toBe(`${BCSCScreens.ScanSerial}-1`)
+    })
+
+    it('drops Enter Birthdate and manual entry when opened from Enter Birthdate', () => {
+      const result = renderViewModel()
+
+      act(() => result.current.handleScanAgain())
+
+      const { names } = stackAfter([
+        BCSCScreens.IdentitySelection,
+        BCSCScreens.ScanSerial,
+        BCSCScreens.ManualSerial,
+        BCSCScreens.EnterBirthdate,
+        BCSCScreens.CardScanningError,
+      ])
+      expect(names).toEqual([BCSCScreens.IdentitySelection, BCSCScreens.ScanSerial])
+    })
+
+    it('opens a scanner in its own place when the stack has none', () => {
+      const result = renderViewModel()
+
+      act(() => result.current.handleScanAgain())
+
+      const { names } = stackAfter([BCSCScreens.EnterBirthdate, BCSCScreens.CardScanningError])
+      expect(names).toEqual([BCSCScreens.EnterBirthdate, BCSCScreens.ScanSerial])
+    })
   })
 
-  it('replaces itself with manual serial entry', () => {
-    const result = renderViewModel()
+  describe('enter manually', () => {
+    it('opens manual entry above the scanner it was opened from', () => {
+      const result = renderViewModel()
 
-    act(() => result.current.handleEnterManually())
+      act(() => result.current.handleEnterManually())
 
-    expect(navigation.replace).toHaveBeenCalledWith(BCSCScreens.ManualSerial)
+      const { names, action } = stackAfter([BCSCScreens.ScanSerial, BCSCScreens.CardScanningError])
+      expect(names).toEqual([BCSCScreens.ScanSerial, BCSCScreens.ManualSerial])
+      expect(action.payload.index).toBe(1)
+    })
+
+    it('opens manual entry above the scanner when opened from Enter Birthdate', () => {
+      const result = renderViewModel()
+
+      act(() => result.current.handleEnterManually())
+
+      const { names } = stackAfter([
+        BCSCScreens.ScanSerial,
+        BCSCScreens.ManualSerial,
+        BCSCScreens.EnterBirthdate,
+        BCSCScreens.CardScanningError,
+      ])
+      expect(names).toEqual([BCSCScreens.ScanSerial, BCSCScreens.ManualSerial])
+    })
+
+    it('opens a scanner under manual entry when the stack has none', () => {
+      const result = renderViewModel()
+
+      act(() => result.current.handleEnterManually())
+
+      const { names } = stackAfter([BCSCScreens.EnterBirthdate, BCSCScreens.CardScanningError])
+      expect(names).toEqual([BCSCScreens.EnterBirthdate, BCSCScreens.ScanSerial, BCSCScreens.ManualSerial])
+    })
   })
 
   it('enters the non-BCSC flow at the two-ID notice', async () => {

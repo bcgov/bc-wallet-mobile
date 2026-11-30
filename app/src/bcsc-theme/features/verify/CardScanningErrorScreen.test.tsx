@@ -72,15 +72,18 @@ describe('CardScanningErrorScreen', () => {
 
     fireEvent.press(screen.getByTestId(testIdWithKey(TestIds.verify.cardScanningError.scanAgain)))
 
-    expect(mockNavigation.goBack).toHaveBeenCalledTimes(1)
+    // The stack rewrite itself is covered by useCardScanningErrorViewModel.test.ts.
+    expect(mockNavigation.dispatch).toHaveBeenCalledTimes(1)
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(expect.any(Function))
   })
 
-  it('replaces itself with manual serial entry on enter manually', () => {
+  it('opens manual serial entry above the scanner on enter manually', () => {
     const screen = renderScreen()
 
     fireEvent.press(screen.getByTestId(testIdWithKey(TestIds.verify.cardScanningError.enterManually)))
 
-    expect(mockNavigation.replace).toHaveBeenCalledWith(BCSCScreens.ManualSerial)
+    expect(mockNavigation.dispatch).toHaveBeenCalledTimes(1)
+    expect(mockNavigation.dispatch).toHaveBeenCalledWith(expect.any(Function))
   })
 
   describe('use another ID', () => {

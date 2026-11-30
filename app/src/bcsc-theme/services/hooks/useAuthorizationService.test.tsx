@@ -97,6 +97,45 @@ describe('useAuthorizationService', () => {
       expect(error.handled).toBe(true)
     })
 
+    describe('with cardNotFoundToScanningError', () => {
+      const options = { cardNotFoundToScanningError: true }
+
+      it('routes card_not_found to CardScanningError instead of MismatchedSerial and marks it handled', async () => {
+        const error = buildError('card_not_found', AppEventCode.CARD_NOT_FOUND)
+        mockAuthorizeDevice.mockRejectedValue(error)
+
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await expect(result.current.authorizeDevice('12345', new Date('1990-01-01'), options)).rejects.toThrow(error)
+        expect(mockNavigate).toHaveBeenCalledTimes(1)
+        expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.CardScanningError)
+        expect(error.handled).toBe(true)
+      })
+
+      it('still routes other card errors as usual', async () => {
+        const error = buildError('card_expired', AppEventCode.CARD_EXPIRED)
+        mockAuthorizeDevice.mockRejectedValue(error)
+
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await expect(result.current.authorizeDevice('12345', new Date('1990-01-01'), options)).rejects.toThrow(error)
+        expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
+          errorType: DeviceAuthorizationError.CardExpired,
+        })
+      })
+
+      it('leaves a card_not_found that a client error policy already handled alone', async () => {
+        const error = buildError('card_not_found', AppEventCode.CARD_NOT_FOUND)
+        error.handled = true
+        mockAuthorizeDevice.mockRejectedValue(error)
+
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await expect(result.current.authorizeDevice('12345', new Date('1990-01-01'), options)).rejects.toThrow(error)
+        expect(mockNavigate).not.toHaveBeenCalled()
+      })
+    })
+
     it('routes invalid_parameter to VerificationCardError as InvalidParameter', async () => {
       const error = buildError('invalid_parameter', AppEventCode.INVALID_PARAMETER)
       mockAuthorizeDevice.mockRejectedValue(error)

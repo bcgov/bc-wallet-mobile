@@ -148,4 +148,29 @@ describe('popToThenPush', () => {
       BCSCScreens.EvidenceTypeList,
     ])
   })
+
+  describe('with replaceCurrentIfMissing', () => {
+    const toManualEntry = (navigation: { dispatch: jest.Mock }) =>
+      popToThenPush<BCSCVerifyStackParams>(navigation, BCSCScreens.ScanSerial, [{ name: BCSCScreens.ManualSerial }], {
+        replaceCurrentIfMissing: true,
+      })
+
+    it('replaces the current route with the anchor when the stack does not hold it', () => {
+      const payload = dispatchAgainst([BCSCScreens.EnterBirthdate, BCSCScreens.CardScanningError], toManualEntry)
+
+      expect(names(payload)).toEqual([BCSCScreens.EnterBirthdate, BCSCScreens.ScanSerial, BCSCScreens.ManualSerial])
+      expect(payload.routes[0].key).toBe(`${BCSCScreens.EnterBirthdate}-key`)
+      expect(payload.index).toBe(2)
+    })
+
+    it('pops to the anchor as usual, keeping its key, when the stack holds it', () => {
+      const payload = dispatchAgainst(
+        [BCSCScreens.ScanSerial, BCSCScreens.EnterBirthdate, BCSCScreens.CardScanningError],
+        toManualEntry
+      )
+
+      expect(names(payload)).toEqual([BCSCScreens.ScanSerial, BCSCScreens.ManualSerial])
+      expect(payload.routes[0].key).toBe(`${BCSCScreens.ScanSerial}-key`)
+    })
+  })
 })

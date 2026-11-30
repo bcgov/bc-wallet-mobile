@@ -396,12 +396,51 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(navigationMock().navigate).not.toHaveBeenCalled()
     })
 
-    it('does not count an attempt in which nothing failed to decode', async () => {
+    it.each([
+      ['only the serial', () => serial],
+      ['only the licence', () => licence],
+    ])(
+      'counts an attempt that reads %s with nothing failing, so a card whose other barcode is never seen still asks',
+      async (_, half) => {
+        await renderScreen()
+
+        expect(await failTimes(ATTEMPTS - 1, [half()])).not.toContain(true)
+        expect(navigationMock().navigate).not.toHaveBeenCalled()
+
+        expect(await scan([half()])).toBe(true)
+        expect(navigationMock().navigate).toHaveBeenCalledTimes(1)
+        expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.CardScanningError)
+        expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
+      }
+    )
+
+    it('counts an empty attempt', async () => {
       await renderScreen()
 
-      expect(await failTimes(ATTEMPTS + 1, [serial])).not.toContain(true)
-      expect(await failTimes(ATTEMPTS + 1, [])).not.toContain(true)
-      expect(navigationMock().navigate).not.toHaveBeenCalled()
+      expect(await failTimes(ATTEMPTS - 1, [])).not.toContain(true)
+      expect(await scan([])).toBe(true)
+      expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.CardScanningError)
+    })
+
+    it('logs a half-read card with no decode failures as attempts with no failure reasons', async () => {
+      const infoSpy = jest.spyOn(bifoldLoggerInstance, 'info').mockImplementation(() => undefined)
+      try {
+        await renderScreen()
+
+        await failTimes(ATTEMPTS, [serial])
+
+        expect(infoSpy).toHaveBeenCalledWith(
+          '[DecodeBarcodes] Repeated failed scans, asking whether the citizen has a BC Services Card',
+          {
+            failedAttempts: ATTEMPTS,
+            failureReasons: { damaged: 0, unsupported: 0 },
+            hasSerial: true,
+            hasCard: false,
+          }
+        )
+      } finally {
+        infoSpy.mockRestore()
+      }
     })
 
     it('ignores an unreadable code between the licence and the serial', async () => {
@@ -414,11 +453,14 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
     })
 
-    it('skips an unknown code with no hook call and does not count it as a failure', async () => {
+    it('skips an unknown code with no hook call, but still counts the incomplete attempt', async () => {
       await renderScreen()
 
-      expect(await failTimes(ATTEMPTS + 1, [unknown])).not.toContain(true)
+      expect(await failTimes(ATTEMPTS - 1, [unknown])).not.toContain(true)
       expect(navigationMock().navigate).not.toHaveBeenCalled()
+
+      expect(await scan([unknown])).toBe(true)
+      expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.CardScanningError)
       expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
 
