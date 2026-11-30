@@ -1090,6 +1090,8 @@ const translation = {
         "MicrophonePermissionRequiredDescription": "Please enable microphone permission to record a video. (PT-BR)",
         "CameraError": "Camera Error (PT-BR)",
         "CameraErrorMessage": "There was an issue with the camera. Please try again. (PT-BR)",
+        "MicrophoneInUseError": "Microphone in use (PT-BR)",
+        "MicrophoneInUseErrorMessage": "Another app or a call is using your microphone. End it, then try again. (PT-BR)",
         "CameraAndMicrophonePermissionsRequired": "Camera and microphone permissions required (PT-BR)",
         "NoFrontCameraAvailable": "No front camera available (PT-BR)",
         "RecordingWillStartIn": "Recording will start in (PT-BR)",
