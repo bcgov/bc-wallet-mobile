@@ -294,7 +294,7 @@ export const TestIds = {
       enterManually: 'EnterManually',
       openSettings: 'OpenSettings',
       scanTorch: 'ScanTorch',
-      // Rendered only in the camera-failed body, alongside `enterManually`.
+      // Try Again: shown when the camera failed, or after a scanned card failed with an alert.
       retryCamera: 'RetryCamera',
     },
     /** Manual serial form (`InputWithValidation id='serial'` → derived ids). `serialSubtext` is the

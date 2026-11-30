@@ -601,6 +601,38 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(errorSpy).not.toHaveBeenCalled()
       expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
     })
+
+    describe('when the handled error left the user on the scanner (an alert)', () => {
+      const alerted = () => {
+        const error = new AppError(
+          'Server error',
+          { category: ErrorCategory.GENERAL, appEvent: AppEventCode.GENERAL, statusCode: 500 },
+          { cause: new Error('server_error'), track: false }
+        )
+        error.handled = true
+        return error
+      }
+
+      it('does not offer Try Again before a scanned card fails', async () => {
+        const { queryByTestId } = await renderScreen()
+
+        expect(queryByTestId(testIdWithKey(TestIds.verify.scanSerial.retryCamera))).toBeNull()
+      })
+
+      it('offers Try Again, which unlocks the scanner so the card can be sent again', async () => {
+        mockHandleScanCardBarcodes.mockRejectedValueOnce(alerted())
+        const { getByTestId, queryByTestId } = await renderScreen()
+
+        await scan([serial, licence])
+        const retry = getByTestId(testIdWithKey(TestIds.verify.scanSerial.retryCamera))
+
+        fireEvent.press(retry)
+        expect(queryByTestId(testIdWithKey(TestIds.verify.scanSerial.retryCamera))).toBeNull()
+
+        expect(await scan([serial, licence])).toBe(true)
+        expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(2)
+      })
+    })
   })
 
   it('does not route to the card scanning error when the card authorizes', async () => {

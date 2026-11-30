@@ -217,6 +217,9 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   // steady-hold help text.
   const [showHelp, setShowHelp] = useState(false)
   const [cameraFailed, setCameraFailed] = useState(false)
+  // A scanned card failed and the failure was already shown (an alert, say) without leaving this
+  // screen. The camera stays locked on the card, so Try Again is the way to scan again.
+  const [scanFailed, setScanFailed] = useState(false)
   const [cameraKey, setCameraKey] = useState(0)
   // Reported by CodeScanningCamera once it has picked a device. Non-Pro iPads have no
   // torch, and turning one on there makes VisionCamera throw `device/flash-unavailable`.
@@ -250,6 +253,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
 
   const retryCamera = useCallback(() => {
     setCameraFailed(false)
+    setScanFailed(false)
     setScanState('scanning')
     setCameraKey((prev) => prev + 1)
     // Reset the caches so we can scan again.
@@ -324,9 +328,11 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
         return true
       } catch (error) {
         // Stay locked: the camera is still on the same card, so unlocking would decode it and fail
-        // again every frame. A card-status error has already routed the user; anything else gets the
-        // error screen, which offers a way on. Coming back resets the scanner on focus.
+        // again every frame. A handled error has already been shown: a card-status error routes the
+        // user away (coming back resets the scanner on focus), while an alert leaves them here, so
+        // offer Try Again. Anything else gets the error screen, which offers a way on.
         if (isHandledAppError(error)) {
+          setScanFailed(true)
           return true
         }
         logger.error('[DecodeBarcodes] Failed to handle the scanned card', error as Error)
@@ -510,7 +516,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
               onPress={goToManualEntry}
               buttonType={ButtonType.Primary}
             />
-            {cameraFailed ? (
+            {cameraFailed || scanFailed ? (
               <Button
                 title={t('BCSC.Scan.TryAgain')}
                 accessibilityLabel={t('BCSC.Scan.TryAgain')}
