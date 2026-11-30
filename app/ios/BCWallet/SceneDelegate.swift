@@ -45,8 +45,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     appDelegate.startReactNative(in: window, initialURL: connectionOptions.urlContexts.first?.url)
   }
 
-  func scene(_: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-    URLContexts.forEach(forward)
+  func scene(_: UIScene, openURLContexts urlContexts: Set<UIOpenURLContext>) {
+    urlContexts.forEach(forward)
   }
 
   func sceneDidBecomeActive(_: UIScene) {
