@@ -122,13 +122,13 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
     [dispatch, logger, navigation, registrationService]
   )
 
-  // "No, continue setup" — verify a new account on this device via the identity steps.
+  // "Verify my identity" — verify a new account on this device via the identity steps.
   const handleAddAccount = useCallback(
     () => chooseSetupType(AccountSetupType.AddAccount, () => navigation.navigate(BCSCScreens.IdentitySelection)),
     [chooseSetupType, navigation]
   )
 
-  // "Yes, connect this device" — transfer an already-verified account by scanning the QR
+  // "Add from my other device" — transfer an already-verified account by scanning the QR
   // shown on the other device, skipping the identity verification steps.
   const handleTransferAccount = useCallback(
     () =>
