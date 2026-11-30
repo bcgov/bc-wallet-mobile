@@ -364,6 +364,31 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
     [emitAlert, t]
   )
 
+  const pairingCodeScannedDuringTransferAlert = useCallback(
+    (onTryAgain: AlertOnPressAction, onVerifyInstead: AlertOnPressAction) => {
+      emitAlert(
+        t('Alerts.PairingCodeScannedDuringTransfer.Title'),
+        t('Alerts.PairingCodeScannedDuringTransfer.Description'),
+        {
+          event: AppEventCode.PAIRING_CODE_SCANNED_DURING_TRANSFER,
+          actions: [
+            {
+              text: t('Alerts.PairingCodeScannedDuringTransfer.Action1'),
+              style: 'default',
+              onPress: onTryAgain,
+            },
+            {
+              text: t('Alerts.PairingCodeScannedDuringTransfer.Action2'),
+              style: 'cancel',
+              onPress: onVerifyInstead,
+            },
+          ],
+        }
+      )
+    },
+    [emitAlert, t]
+  )
+
   return useMemo(
     () =>
       // prettier-ignore
@@ -377,6 +402,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       cancelVerificationRequestAlert,
       loginRequestExpiredAlert,
       forgetPairingsAlert: _createBasicAlert(AppEventCode.FORGET_ALL_PAIRINGS, 'ForgetPairings'), // Informative success alert
+      pairingCodeScannedDuringTransferAlert,
 
       // ERROR MODALS
       unknownErrorModal,
@@ -467,6 +493,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       liveCallHavingTroubleAlert,
       cancelVerificationRequestAlert,
       loginRequestExpiredAlert,
+      pairingCodeScannedDuringTransferAlert,
       _createBasicAlert,
       unknownErrorModal,
       factoryResetErrorModal,
