@@ -10,6 +10,7 @@
 		0D918A04FB9191A76C945BBC /* libPods-BCWallet.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B4B0A0C2D9BEF581AD105207 /* libPods-BCWallet.a */; };
 		1A157F462BACCDEA00E30CDB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1A157F452BACCDEA00E30CDB /* PrivacyInfo.xcprivacy */; };
 		1A22E64D2F204BE200AD47E6 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A22E64C2F204BE200AD47E6 /* AppDelegate.swift */; };
+		1A5C0DE12F4E000100AD47E6 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5C0DE02F4E000100AD47E6 /* SceneDelegate.swift */; };
 		2F9994AE2A8D83CB004E773E /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 2F9994AD2A8D83CB004E773E /* GoogleService-Info.plist */; };
 		566FB1F2273B158E003E9BEE /* Media.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 566FB1F1273B158E003E9BEE /* Media.xcassets */; };
 		56A83D5E27D95E24002FE8FE /* BCSans-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 56A83D5A27D95E24002FE8FE /* BCSans-Bold.ttf */; };
@@ -26,6 +27,7 @@
 		1A157F452BACCDEA00E30CDB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		1A22E64C2F204BE200AD47E6 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = BCWallet/AppDelegate.swift; sourceTree = "<group>"; };
 		1A22E64E2F204BEF00AD47E6 /* BCWallet-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "BCWallet-Bridging-Header.h"; sourceTree = "<group>"; };
+		1A5C0DE02F4E000100AD47E6 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = BCWallet/SceneDelegate.swift; sourceTree = "<group>"; };
 		1A72D9212B217145008DE489 /* BCWallet.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = BCWallet.entitlements; path = BCWallet/BCWallet.entitlements; sourceTree = "<group>"; };
 		2F9994AD2A8D83CB004E773E /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		433E773D26557E1B00F569EE /* Indy.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Indy.framework; path = Pods/Frameworks/Indy.framework; sourceTree = "<group>"; };
@@ -59,6 +61,7 @@
 			isa = PBXGroup;
 			children = (
 				1A22E64C2F204BE200AD47E6 /* AppDelegate.swift */,
+				1A5C0DE02F4E000100AD47E6 /* SceneDelegate.swift */,
 				1A72D9212B217145008DE489 /* BCWallet.entitlements */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
@@ -334,6 +337,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1A22E64D2F204BE200AD47E6 /* AppDelegate.swift in Sources */,
+				1A5C0DE12F4E000100AD47E6 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
