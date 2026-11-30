@@ -411,10 +411,13 @@ describe('useCardScanner', () => {
       const result = await hook.result.current.handleScanCardBarcodes('S00023254', licenseData)
 
       expect(result).toEqual({ kind: 'authorized', deviceAuth })
-      expect(authorize).toHaveBeenCalledWith([
-        expect.objectContaining({ type: 'PDF_417', birthdate: '1970-01-01' }),
-        { type: 'CODE_128', value: 'S00023254' },
-      ])
+      expect(authorize).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({ type: 'PDF_417', birthdate: '1970-01-01' }),
+          { type: 'CODE_128', value: 'S00023254' },
+        ],
+        { serial: 'S00023254', birthdate: licenseData.birthDate }
+      )
       expect(updateUserInfo).toHaveBeenCalledWith({ serial: 'S00023254', birthdate: licenseData.birthDate })
       expect(updateUserInfo).toHaveBeenCalledWith({ email: 'test@example.com', isEmailVerified: true })
       expect(updateDeviceCodes).toHaveBeenCalledWith({
@@ -427,13 +430,15 @@ describe('useCardScanner', () => {
       expect(reset).toHaveBeenCalledWith({ index: 0, routes: [{ name: BCSCScreens.VerificationMethodSelection }] })
     })
 
-    it('returns unknownCardType without authorizing or navigating', async () => {
+    it('returns unknownCardType without saving the card, authorizing or navigating', async () => {
       const authorize = jest.fn().mockResolvedValue({ kind: 'unknownCardType' })
-      const { hook, updateDeviceCodes, updateCardProcess, reset, navigate } = setup(authorize)
+      const { hook, updateUserInfo, updateDeviceCodes, updateCardProcess, reset, navigate } = setup(authorize)
 
       const result = await hook.result.current.handleScanCardBarcodes('S00023254', licenseData)
 
       expect(result).toEqual({ kind: 'unknownCardType' })
+      // A saved serial without a device code would resume the user on Enter Birthdate with this card
+      expect(updateUserInfo).not.toHaveBeenCalled()
       expect(updateDeviceCodes).not.toHaveBeenCalled()
       expect(updateCardProcess).not.toHaveBeenCalled()
       expect(reset).not.toHaveBeenCalled()
@@ -446,6 +451,13 @@ describe('useCardScanner', () => {
 
       await expect(hook.result.current.handleScanCardBarcodes('S00023254', licenseData)).rejects.toBe(error)
       expect(reset).not.toHaveBeenCalled()
+    })
+
+    it('does not save a card the backend rejects', async () => {
+      const { hook, updateUserInfo } = setup(jest.fn().mockRejectedValue(new Error('card_expired')))
+
+      await expect(hook.result.current.handleScanCardBarcodes('S00023254', licenseData)).rejects.toThrow()
+      expect(updateUserInfo).not.toHaveBeenCalled()
     })
 
     it.each([

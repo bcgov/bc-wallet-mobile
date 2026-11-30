@@ -222,7 +222,7 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.ManualSerial]: undefined
   [BCSCScreens.ScanSerial]: undefined
   [BCSCScreens.EnterBirthdate]: undefined
-  [BCSCScreens.VerificationCardError]: { errorType: DeviceAuthorizationError }
+  [BCSCScreens.VerificationCardError]: { errorType: DeviceAuthorizationError; serial?: string; birthdate?: string }
   [BCSCScreens.CardScanningError]: undefined
   [BCSCScreens.UnknownCardType]: undefined
   [BCSCScreens.DeviceAuthorizationError]: { errorType: DeviceAuthorizationError }

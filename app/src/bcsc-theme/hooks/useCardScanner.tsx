@@ -142,16 +142,16 @@ export const useCardScanner = () => {
         throw new Error('handleScanCardBarcodes: License birthdate is missing or invalid')
       }
 
-      // Saved first: the card error screens show what was scanned. Leaving for the non-BCSC flow clears it.
-      await updateUserInfo({ serial: bcscSerial, birthdate: license.birthDate })
-
+      const scannedCard = { serial: bcscSerial, birthdate: license.birthDate }
       const result = await attemptWithRecovery(
-        () => authorizationService.authorizeDeviceFromScannedCard(buildBarcodePayload(bcscSerial, license)),
+        () =>
+          authorizationService.authorizeDeviceFromScannedCard(buildBarcodePayload(bcscSerial, license), scannedCard),
         route.name
       )
 
       if (result.kind === 'authorized') {
-        await applyDeviceAuthorization(result.deviceAuth, { serial: bcscSerial, birthdate: license.birthDate })
+        await updateUserInfo(scannedCard)
+        await applyDeviceAuthorization(result.deviceAuth, scannedCard)
       }
 
       logger.info('[CardScanner] Scanned card checked against /device/barcodes', { result: result.kind })

@@ -93,6 +93,8 @@ describe('useAuthorizationService', () => {
       await expect(result.current.authorizeDevice('12345', new Date('1990-01-01'))).rejects.toThrow(error)
       expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
         errorType: DeviceAuthorizationError.MismatchedSerial,
+        serial: '12345',
+        birthdate: new Date('1990-01-01').toISOString(),
       })
       expect(error.handled).toBe(true)
     })
@@ -121,6 +123,8 @@ describe('useAuthorizationService', () => {
         await expect(result.current.authorizeDevice('12345', new Date('1990-01-01'), options)).rejects.toThrow(error)
         expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
           errorType: DeviceAuthorizationError.CardExpired,
+          serial: '12345',
+          birthdate: new Date('1990-01-01').toISOString(),
         })
       })
 
@@ -282,6 +286,7 @@ describe('useAuthorizationService', () => {
 
   describe('authorizeDeviceFromScannedCard', () => {
     const barcodes = [{ type: 'CODE_128' as const, value: 'S00023254' }]
+    const card = { serial: 'S00023254', birthdate: new Date('1990-01-01') }
 
     it('resolves authorized with the device authorization when the card is a BC Services Card', async () => {
       const deviceAuth = { device_code: 'barcodes' }
@@ -289,7 +294,7 @@ describe('useAuthorizationService', () => {
 
       const { result } = renderHook(() => useAuthorizationService())
 
-      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).resolves.toEqual({
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).resolves.toEqual({
         kind: 'authorized',
         deviceAuth,
       })
@@ -303,7 +308,7 @@ describe('useAuthorizationService', () => {
 
       const { result } = renderHook(() => useAuthorizationService())
 
-      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).resolves.toEqual({
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).resolves.toEqual({
         kind: 'unknownCardType',
       })
       expect(mockNavigate).not.toHaveBeenCalled()
@@ -316,11 +321,27 @@ describe('useAuthorizationService', () => {
 
       const { result } = renderHook(() => useAuthorizationService())
 
-      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).rejects.toThrow(error)
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).rejects.toThrow(error)
       expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
         errorType: DeviceAuthorizationError.CardExpired,
+        serial: 'S00023254',
+        birthdate: card.birthdate.toISOString(),
       })
       expect(error.handled).toBe(true)
+    })
+
+    it('passes the scanned card to the card error screen, since it is not saved until authorized', async () => {
+      const error = buildError('invalid_parameter', AppEventCode.INVALID_PARAMETER)
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).rejects.toThrow(error)
+      expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
+        errorType: DeviceAuthorizationError.InvalidParameter,
+        serial: 'S00023254',
+        birthdate: card.birthdate.toISOString(),
+      })
     })
 
     it('rethrows a card_not_found that a client error policy already handled', async () => {
@@ -330,7 +351,7 @@ describe('useAuthorizationService', () => {
 
       const { result } = renderHook(() => useAuthorizationService())
 
-      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).rejects.toThrow(error)
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).rejects.toThrow(error)
       expect(mockNavigate).not.toHaveBeenCalled()
     })
 
@@ -340,7 +361,7 @@ describe('useAuthorizationService', () => {
 
       const { result } = renderHook(() => useAuthorizationService())
 
-      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).rejects.toBe(error)
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).rejects.toBe(error)
       expect(mockNavigate).not.toHaveBeenCalled()
     })
   })
