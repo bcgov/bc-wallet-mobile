@@ -1165,9 +1165,9 @@ const translation = {
       "UseAnotherID": "Use another ID (PT-BR)",
     },
     "UnknownCardType": {
-      "Heading": "This isn't a BC Services Card (PT-BR)",
-      "Description": "Using a BC Services Card is the fastest way to verify your account. You can continue with other ID instead. (PT-BR)",
-      "Continue": "Continue with other ID (PT-BR)",
+      "Heading": "ID scanned is not a BC Services Card (PT-BR)",
+      "Description": "Did you mean to use a BC Services Card? Using a BC Services Card is a faster way to verify your account. (PT-BR)",
+      "Continue": "Continue with this ID (PT-BR)",
       "ScanBCSC": "Scan your BC Services Card (PT-BR)",
     },
     "VerificationCardError": {
