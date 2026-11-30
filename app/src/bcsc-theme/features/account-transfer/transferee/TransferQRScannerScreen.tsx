@@ -1,6 +1,8 @@
 import QRScanner from '@/bcsc-theme/features/qr-core/QRScanner'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
+import { AccountSetupType, BCDispatchAction, BCState } from '@/store'
+import { useStore } from '@bifold/core'
 import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { default as React, useCallback, useMemo } from 'react'
@@ -19,6 +21,7 @@ type TransferQRScannerScreenProps = {
  * @returns A React element that renders the QR scanner for account transfer.
  */
 const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) => {
+  const [, dispatch] = useStore<BCState>()
   const { pairingCodeScannedDuringTransferAlert } = useAlerts()
 
   const verificationSuccess = useCallback(() => {
@@ -26,9 +29,23 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   }, [navigation])
 
   const onPairingCodeScanned = useCallback(() => {
-    pairingCodeScannedDuringTransferAlert()
-    navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: BCSCScreens.AccountSetup }] }))
-  }, [navigation, pairingCodeScannedDuringTransferAlert])
+    pairingCodeScannedDuringTransferAlert(
+      () => {
+        // action: "Try again" - back to the instructions to scan the right QR code (leaving unmounts the locked scanner)
+        navigation.navigate(BCSCScreens.TransferAccountInstructions)
+      },
+      () => {
+        // action: "Verify instead" - switch to verifying on this device, as AccountSetup's "Verify my identity" does
+        dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [AccountSetupType.AddAccount] })
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 1,
+            routes: [{ name: BCSCScreens.AccountSetup }, { name: BCSCScreens.IdentitySelection }],
+          })
+        )
+      }
+    )
+  }, [dispatch, navigation, pairingCodeScannedDuringTransferAlert])
 
   const pairingCodeStrategy = usePairingCodeQRCodeStrategy(onPairingCodeScanned)
   const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(verificationSuccess)

@@ -119,12 +119,6 @@ describe('useAlerts', () => {
       AppEventCode.LOGIN_SAME_DEVICE_INVALID_PAIRING_CODE,
     ],
     [
-      'pairingCodeScannedDuringTransferAlert',
-      'Alerts.PairingCodeScannedDuringTransfer.Title',
-      'Alerts.PairingCodeScannedDuringTransfer.Description',
-      AppEventCode.PAIRING_CODE_SCANNED_DURING_TRANSFER,
-    ],
-    [
       'missingJwkAlert',
       'Alerts.SomethingWentWrong.Title',
       'Alerts.SomethingWentWrong.Description',
@@ -409,6 +403,35 @@ describe('useAlerts', () => {
         'Alerts.LoginRequestExpired.Title',
         'Alerts.LoginRequestExpired.Description',
         { event: AppEventCode.NOT_FOUND, actions: [{ text: 'Global.OK', onPress: onAction }] }
+      )
+      expect(mockEmitErrorModal).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('pairingCodeScannedDuringTransferAlert', () => {
+    it('should show an alert offering to try again or verify instead, rather than an error modal', () => {
+      const mockEmitAlert = jest.fn()
+      const mockEmitErrorModal = jest.fn()
+      const onTryAgain = jest.fn()
+      const onVerifyInstead = jest.fn()
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: mockEmitAlert, emitErrorModal: mockEmitErrorModal } as any)
+
+      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
+
+      result.current.pairingCodeScannedDuringTransferAlert(onTryAgain, onVerifyInstead)
+
+      expect(mockEmitAlert).toHaveBeenCalledWith(
+        'Alerts.PairingCodeScannedDuringTransfer.Title',
+        'Alerts.PairingCodeScannedDuringTransfer.Description',
+        {
+          event: AppEventCode.PAIRING_CODE_SCANNED_DURING_TRANSFER,
+          actions: [
+            { text: 'Alerts.PairingCodeScannedDuringTransfer.Action1', style: 'default', onPress: onTryAgain },
+            { text: 'Alerts.PairingCodeScannedDuringTransfer.Action2', style: 'cancel', onPress: onVerifyInstead },
+          ],
+        }
       )
       expect(mockEmitErrorModal).not.toHaveBeenCalled()
     })
