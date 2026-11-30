@@ -155,6 +155,11 @@ export const TestIds = {
     },
     /** Title-derived row ids; `CardButton` does not strip whitespace from the title. */
     cardButtonPrefix: 'CardButton-',
+    /** `ScannableQRCode` — the card around a displayed QR code (Add device, My QR code). Absent while
+     *  the code fails to generate; the error text shows instead. */
+    scannableQRCode: {
+      card: 'ScannableQRCode',
+    },
   },
 
   /**
@@ -194,6 +199,8 @@ export const TestIds = {
     notifications: {
       enable: 'EnableNotifications',
       skip: 'SkipNotifications',
+      // Not the generic 'Continue': Intro and Privacy Policy stay mounted lower in the stack with that id.
+      continue: 'ContinueWithNotifications',
       // The same route renders a `PermissionDisabled` variant INSTEAD of the enable/skip pair once the
       // user has been prompted and the live OS status is denied/blocked. Re-entering re-runs the check.
       openSettings: 'OpenSettings',
@@ -1021,7 +1028,6 @@ export const TestIds = {
     toggleWalletNaming: 'ToggleWalletNamingSwitch',
     togglePreventAutoLock: 'TogglePreventAutoLockSwitch',
     toggleEnableAppToAppPersonFlow: 'ToggleEnableAppToAppPersonFlow',
-    toggleEnableAttestation: 'ToggleEnableAttestation',
     toggleRemoteLogging: 'ToggleRemoteLoggingSwitch',
     toggleEnableProxy: 'ToggleEnableProxy',
     toggleTheme: 'ToggleTheme',
