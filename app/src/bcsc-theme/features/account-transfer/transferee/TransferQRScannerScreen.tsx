@@ -1,4 +1,5 @@
 import QRScanner from '@/bcsc-theme/features/qr-core/QRScanner'
+import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
 import { AccountSetupType, BCDispatchAction, BCState } from '@/store'
@@ -23,6 +24,7 @@ type TransferQRScannerScreenProps = {
 const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) => {
   const [, dispatch] = useStore<BCState>()
   const { pairingCodeScannedDuringTransferAlert } = useAlerts()
+  const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
 
   const verificationSuccess = useCallback(() => {
     navigation.navigate(BCSCScreens.VerificationSuccess)
@@ -34,8 +36,9 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
         // action: "Try again" - back to the instructions to scan the right QR code (leaving unmounts the locked scanner)
         navigation.navigate(BCSCScreens.TransferAccountInstructions)
       },
-      () => {
-        // action: "Verify instead" - switch to verifying on this device, as AccountSetup's "Verify my identity" does
+      async () => {
+        // action: "Verify instead" - a failed transfer may have authorized this device; undo it, then verify here
+        await cleanUpAbandonedTransfer()
         dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [AccountSetupType.AddAccount] })
         navigation.dispatch(
           CommonActions.reset({
@@ -45,7 +48,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
         )
       }
     )
-  }, [dispatch, navigation, pairingCodeScannedDuringTransferAlert])
+  }, [cleanUpAbandonedTransfer, dispatch, navigation, pairingCodeScannedDuringTransferAlert])
 
   const pairingCodeStrategy = usePairingCodeQRCodeStrategy(onPairingCodeScanned)
   const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(verificationSuccess)

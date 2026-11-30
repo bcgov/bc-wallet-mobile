@@ -1,3 +1,4 @@
+import * as abandonedTransferCleanupModule from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import * as useAlertsModule from '@/hooks/useAlerts'
 import { AccountSetupType, BCState, initialState } from '@/store'
@@ -94,12 +95,14 @@ describe('TransferQRScanner', () => {
     expect(mockNavigation.dispatch).not.toHaveBeenCalled()
   })
 
-  it('switches to verifying on this device on "Verify instead"', () => {
+  it('undoes a failed transfer\'s authorization, then switches to verifying on this device on "Verify instead"', async () => {
     const pairingCodeScannedDuringTransferAlert = jest.fn()
     jest
       .spyOn(useAlertsModule, 'useAlerts')
       .mockReturnValue({ pairingCodeScannedDuringTransferAlert } as unknown as useAlertsModule.AppAlerts)
     const pairingCodeStrategySpy = jest.spyOn(pairingCodeStrategyModule, 'usePairingCodeQRCodeStrategy')
+    const cleanUpAbandonedTransfer = jest.fn().mockResolvedValue(undefined)
+    jest.spyOn(abandonedTransferCleanupModule, 'useAbandonedTransferCleanup').mockReturnValue(cleanUpAbandonedTransfer)
     // useStore can't be spied on, so read the saved choice from the real store
     let accountSetupType: AccountSetupType | undefined
     const StoreProbe = () => {
@@ -118,8 +121,14 @@ describe('TransferQRScanner', () => {
     const onPairingCodeScanned = pairingCodeStrategySpy.mock.calls.at(-1)![0]
     act(() => onPairingCodeScanned('ABC123'))
     const [, onVerifyInstead] = pairingCodeScannedDuringTransferAlert.mock.calls[0]
-    act(() => onVerifyInstead())
+    await act(async () => {
+      await onVerifyInstead()
+    })
 
+    expect(cleanUpAbandonedTransfer).toHaveBeenCalledTimes(1)
+    expect(cleanUpAbandonedTransfer.mock.invocationCallOrder[0]).toBeLessThan(
+      mockNavigation.dispatch.mock.invocationCallOrder[0]
+    )
     expect(accountSetupType).toBe(AccountSetupType.AddAccount)
     expect(mockNavigation.dispatch).toHaveBeenCalledWith(
       CommonActions.reset({
