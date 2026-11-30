@@ -52,10 +52,10 @@ export const useEnterNonBcscFlow = (
 
       try {
         logger.info(`${logTag} ${reason}, entering the non-BCSC flow`)
-        await updateCardProcess(BCSCCardProcess.NonBCSC)
         if (hasScannedCardData) {
           await deleteScannedCardData()
         }
+        await updateCardProcess(BCSCCardProcess.NonBCSC)
 
         popToThenPush<BCSCVerifyStackParams>(navigation, BCSCScreens.IdentitySelection, routes)
       } catch (error) {
