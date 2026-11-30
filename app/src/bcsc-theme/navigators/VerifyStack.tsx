@@ -45,9 +45,9 @@ import PhotoInstructionsScreen from '../features/verify/PhotoInstructionsScreen'
 import PhotoReviewScreen from '../features/verify/PhotoReviewScreen'
 import { ResidentialAddressScreen } from '../features/verify/ResidentialAddressScreen'
 import ScanSerialScreen from '../features/verify/ScanSerialScreen'
-import ScannedDriversLicence from '../features/verify/ScannedDriversLicence'
 import SerialInstructionsScreen from '../features/verify/SerialInstructionsScreen'
 import TakePhotoScreen from '../features/verify/TakePhotoScreen'
+import UnknownCardTypeScreen from '../features/verify/UnknownCardTypeScreen'
 import VerificationCardErrorScreen from '../features/verify/VerificationCardErrorScreen'
 import VerificationMethodSelectionScreen from '../features/verify/VerificationMethodSelectionScreen'
 import VerificationSuccessScreen from '../features/verify/VerificationSuccessScreen'
@@ -239,8 +239,8 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         options={{ header: createProgressHeader(1, 40) }}
       />
       <Stack.Screen
-        name={BCSCScreens.ScannedDriversLicence}
-        component={ScannedDriversLicence}
+        name={BCSCScreens.UnknownCardType}
+        component={UnknownCardTypeScreen}
         options={{ header: createProgressHeader(1, 40) }}
       />
       <Stack.Screen

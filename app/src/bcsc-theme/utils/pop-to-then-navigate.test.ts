@@ -117,7 +117,7 @@ describe('popToThenPush', () => {
 
   it('drops every route above the anchor and opens the routes on top, in order', () => {
     const payload = dispatchAgainst(
-      [BCSCScreens.IdentitySelection, BCSCScreens.ScanSerial, BCSCScreens.ScannedDriversLicence],
+      [BCSCScreens.IdentitySelection, BCSCScreens.ScanSerial, BCSCScreens.UnknownCardType],
       toEvidenceList
     )
 

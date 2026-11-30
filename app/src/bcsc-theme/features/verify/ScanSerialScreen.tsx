@@ -5,7 +5,8 @@ import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigator
 import { CardBarcodeFailure } from '@/bcsc-theme/utils/bc-card-barcode'
 import { decodeCardBarcode, ScanableCode, toDriversLicenseMetadata } from '@/bcsc-theme/utils/card-barcode-decoder'
 import { CardScan, combineCardBarcodes, EMPTY_CARD_SCAN } from '@/bcsc-theme/utils/card-scan'
-import { isDriversLicenceSerial } from '@/bcsc-theme/utils/card-serial'
+import { parseDcn } from '@/bcsc-theme/utils/card-serial'
+import { isHandledAppError } from '@/errors/appError'
 import { useAutoRequestPermission } from '@/hooks/useAutoRequestPermission'
 import { TestIds } from '@/test-ids/registry'
 import {
@@ -300,34 +301,34 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
 
     const { serial, card } = cardScanRef.current
 
-    // A driver's licence alone can't verify the user, so route it away before the combo card path.
-    // Its DCN comes from the PDF-417's security field, or from its 1D barcode when that field is
-    // blank on an older licence; either one is enough to tell it from a BC Services Card.
-    if (isDriversLicenceSerial(card?.dcn) || isDriversLicenceSerial(serial)) {
-      isProcessingScan.current = true
-      setScanState('locked')
-      navigation.navigate(BCSCScreens.ScannedDriversLicence)
-      return true
-    }
-
     if (serial && card) {
-      // We have both the serial and the birthdate — lock the camera and handle the card.
+      // Both barcodes are read — lock the camera so this card is handled once.
       isProcessingScan.current = true
       setScanState('locked')
+
+      // Decoded to spec, so a card with no DCN on either barcode isn't one the backend can match;
+      // treat it as a scanning problem rather than asking.
+      if (!parseDcn(serial) && !card.dcn) {
+        logger.info('[DecodeBarcodes] Scanned card has no DCN, routing to the card scanning error')
+        navigation.navigate(BCSCScreens.CardScanningError)
+        return true
+      }
+
       try {
-        const authorized = await scanner.handleScanComboCard(serial, {
-          birthDate: toDriversLicenseMetadata(card).birthDate,
-        })
-        if (!authorized) {
-          // Non-BCSC flow and the card didn't authorize. Unlocking would re-authorize the same card
-          // every frame, so stay locked and offer the user a way on instead of freezing here.
-          logger.info('[DecodeBarcodes] Scanned card did not authorize, routing to the card scanning error')
-          navigation.navigate(BCSCScreens.CardScanningError)
+        // The backend decides whether this is a BC Services Card; the app holds no card-type rules.
+        const result = await scanner.handleScanCardBarcodes(serial, toDriversLicenseMetadata(card))
+        if (result.kind === 'unknownCardType') {
+          // Stays locked: unlocking would send the same card again every frame.
+          navigation.navigate(BCSCScreens.UnknownCardType)
         }
         return true
       } catch (error) {
         // Stay locked: the camera is still on the same card, so unlocking would decode it and fail
-        // again every frame. The error screen offers a way on; coming back resets the scanner on focus.
+        // again every frame. A card-status error has already routed the user; anything else gets the
+        // error screen, which offers a way on. Coming back resets the scanner on focus.
+        if (isHandledAppError(error)) {
+          return true
+        }
         logger.error('[DecodeBarcodes] Failed to handle the scanned card', error as Error)
         navigation.navigate(BCSCScreens.CardScanningError)
         return true

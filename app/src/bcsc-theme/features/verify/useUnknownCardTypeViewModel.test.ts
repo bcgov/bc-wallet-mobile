@@ -3,7 +3,7 @@ import { popToThenPush } from '@/bcsc-theme/utils/pop-to-then-navigate'
 import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
 import { BCSCCardProcess } from 'react-native-bcsc-core'
-import { useScannedDriversLicenceViewModel } from './useScannedDriversLicenceViewModel'
+import { useUnknownCardTypeViewModel } from './useUnknownCardTypeViewModel'
 
 const mockUpdateCardProcess = jest.fn()
 const mockDeleteScannedCardData = jest.fn()
@@ -27,10 +27,10 @@ const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: 
 const setStore = (bcscSecure: { birthdate?: Date; serial?: string } = {}) =>
   jest.mocked(Bifold.useStore).mockReturnValue([{ bcscSecure } as never, jest.fn()])
 
-describe('useScannedDriversLicenceViewModel', () => {
+describe('useUnknownCardTypeViewModel', () => {
   let navigation: { goBack: jest.Mock; dispatch: jest.Mock }
 
-  const renderViewModel = () => renderHook(() => useScannedDriversLicenceViewModel(navigation as never)).result
+  const renderViewModel = () => renderHook(() => useUnknownCardTypeViewModel(navigation as never)).result
 
   beforeEach(() => {
     jest.clearAllMocks()
@@ -41,23 +41,22 @@ describe('useScannedDriversLicenceViewModel', () => {
     setStore()
   })
 
-  describe('handleContinueWithLicence', () => {
-    it('enters the non-BCSC flow at its ID list, with IdentitySelection and the two-ID notice behind it', async () => {
+  describe('handleContinue', () => {
+    it('enters the non-BCSC flow at its two-ID explanation, with IdentitySelection behind it', async () => {
       const result = renderViewModel()
 
-      await act(() => result.current.handleContinueWithLicence())
+      await act(() => result.current.handleContinue())
 
       expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
       expect(popToThenPush).toHaveBeenCalledWith(navigation, BCSCScreens.IdentitySelection, [
         { name: BCSCScreens.DualIdentificationRequired },
-        { name: BCSCScreens.EvidenceTypeList, params: { cardProcess: BCSCCardProcess.NonBCSC } },
       ])
     })
 
     it('sets the card process before navigating', async () => {
       const result = renderViewModel()
 
-      await act(() => result.current.handleContinueWithLicence())
+      await act(() => result.current.handleContinue())
 
       expect(mockUpdateCardProcess.mock.invocationCallOrder[0]).toBeLessThan(
         jest.mocked(popToThenPush).mock.invocationCallOrder[0]
@@ -67,7 +66,7 @@ describe('useScannedDriversLicenceViewModel', () => {
     it('leaves scanned card data alone when there is none', async () => {
       const result = renderViewModel()
 
-      await act(() => result.current.handleContinueWithLicence())
+      await act(() => result.current.handleContinue())
 
       expect(mockDeleteScannedCardData).not.toHaveBeenCalled()
     })
@@ -79,7 +78,7 @@ describe('useScannedDriversLicenceViewModel', () => {
       setStore(bcscSecure)
       const result = renderViewModel()
 
-      await act(() => result.current.handleContinueWithLicence())
+      await act(() => result.current.handleContinue())
 
       expect(mockDeleteScannedCardData).toHaveBeenCalledTimes(1)
     })
@@ -88,7 +87,7 @@ describe('useScannedDriversLicenceViewModel', () => {
       const result = renderViewModel()
 
       await act(async () => {
-        await Promise.all([result.current.handleContinueWithLicence(), result.current.handleContinueWithLicence()])
+        await Promise.all([result.current.handleContinue(), result.current.handleContinue()])
       })
 
       expect(mockUpdateCardProcess).toHaveBeenCalledTimes(1)
@@ -104,13 +103,13 @@ describe('useScannedDriversLicenceViewModel', () => {
       failing().mockRejectedValueOnce(error)
       const result = renderViewModel()
 
-      await act(() => result.current.handleContinueWithLicence())
+      await act(() => result.current.handleContinue())
 
       expect(mockFailedToWriteToLocalStorageAlert).toHaveBeenCalledWith(error)
       expect(mockLogger.error).toHaveBeenCalledWith(expect.any(String), error)
       expect(popToThenPush).not.toHaveBeenCalled()
 
-      await act(() => result.current.handleContinueWithLicence())
+      await act(() => result.current.handleContinue())
 
       expect(popToThenPush).toHaveBeenCalledTimes(1)
     })

@@ -31,6 +31,16 @@ const DEVICE_AUTHORIZATION_ERROR_MAP: Partial<Record<AppEventCode, DeviceAuthori
   [AppEventCode.TOO_MANY_MOBILE_CARDS]: DeviceAuthorizationError.TooManyMobileCards,
 }
 
+// On `/device/barcodes`, the codes meaning the scanned card is not a BC Services Card.
+const UNKNOWN_CARD_TYPE_MAP: Partial<Record<AppEventCode, true>> = {
+  [AppEventCode.CARD_NOT_FOUND]: true,
+}
+
+/** The backend's answer for a card scanned on the card scanner. */
+export type ScannedCardAuthorizationResult =
+  | { kind: 'authorized'; deviceAuth: DeviceAuthorizationResponse }
+  | { kind: 'unknownCardType' }
+
 export interface AuthorizationServiceCallOptions {
   /**
    * Skip this service's error handling and rethrow the error
@@ -215,13 +225,50 @@ export const useAuthorizationService = () => {
     [authorizationApi, handleAuthorizationError]
   )
 
+  /**
+   * Asks the backend whether a card scanned on the card scanner is a BC Services Card, authorizing
+   * the device when it is. The backend owns that decision: the app holds no card-type rules.
+   *
+   * `card_not_found` resolves as `unknownCardType`, so the caller can offer the non-BCSC flow; here it
+   * means "not a BC Services Card", not the serial/birthdate mismatch it means on `/device/devicecode`.
+   * Any other failure is surfaced like the other authorize calls and rethrown.
+   *
+   * @param barcodes - Decoded barcodes from the scanned card
+   */
+  const authorizeDeviceFromScannedCard = useCallback(
+    async (barcodes: BarcodePayload[]): Promise<ScannedCardAuthorizationResult> => {
+      try {
+        const deviceAuth = await authorizationApi.authorizeDeviceWithBarcodes(barcodes)
+        return { kind: 'authorized', deviceAuth }
+      } catch (error) {
+        if (
+          isAppError(error) &&
+          !error.handled &&
+          findByTechnicalMessage(error.technicalMessage, UNKNOWN_CARD_TYPE_MAP)
+        ) {
+          return { kind: 'unknownCardType' }
+        }
+        handleAuthorizationError(error)
+        throw error
+      }
+    },
+    [authorizationApi, handleAuthorizationError]
+  )
+
   return useMemo(
     () => ({
       ...authorizationApi,
       authorizeDevice,
       authorizeDeviceWithUnknownBCSC,
       authorizeDeviceWithBarcodes,
+      authorizeDeviceFromScannedCard,
     }),
-    [authorizationApi, authorizeDevice, authorizeDeviceWithUnknownBCSC, authorizeDeviceWithBarcodes]
+    [
+      authorizationApi,
+      authorizeDevice,
+      authorizeDeviceWithUnknownBCSC,
+      authorizeDeviceWithBarcodes,
+      authorizeDeviceFromScannedCard,
+    ]
   )
 }

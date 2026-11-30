@@ -7,7 +7,8 @@ import {
   BC_DL_BARCODE_S,
 } from '@/bcsc-theme/utils/__fixtures__/barcodes'
 import { ScanableCode } from '@/bcsc-theme/utils/card-barcode-decoder'
-import { isDriversLicenceSerial } from '@/bcsc-theme/utils/card-serial'
+import { AppError, ErrorCategory } from '@/errors'
+import { AppEventCode } from '@/events/appEventCode'
 import { TestIds } from '@/test-ids/registry'
 import { bifoldLoggerInstance, testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
@@ -21,10 +22,10 @@ import ScanSerialScreen from './ScanSerialScreen'
 
 jest.mock('@/bcsc-theme/api/hooks/useApi')
 
-const mockHandleScanComboCard = jest.fn()
+const mockHandleScanCardBarcodes = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useCardScanner', () => ({
   useCardScanner: () => ({
-    handleScanComboCard: mockHandleScanComboCard,
+    handleScanCardBarcodes: mockHandleScanCardBarcodes,
   }),
 }))
 
@@ -38,13 +39,6 @@ jest.mock('../../components/CodeScanningCamera', () => ({
     return null
   },
 }))
-
-// Mocked so these tests don't depend on which DCN prefixes count as a licence; each test picks.
-jest.mock('@/bcsc-theme/utils/card-serial', () => ({
-  ...jest.requireActual('@/bcsc-theme/utils/card-serial'),
-  isDriversLicenceSerial: jest.fn(),
-}))
-const mockIsDriversLicenceSerial = isDriversLicenceSerial as jest.Mock
 
 jest.mock('react-native-vision-camera', () => ({
   useCameraPermission: jest.fn(() => ({ hasPermission: true, requestPermission: jest.fn() })),
@@ -118,15 +112,14 @@ describe('ScanSerialScreen onCodeScanned', () => {
   beforeEach(() => {
     navigation = useNavigation()
     jest.clearAllMocks()
-    mockIsDriversLicenceSerial.mockReturnValue(false)
-    mockHandleScanComboCard.mockResolvedValue(true)
+    mockHandleScanCardBarcodes.mockResolvedValue({ kind: 'authorized' })
   })
 
   afterAll(() => {
     debugSpy.mockRestore()
   })
 
-  it('skips an unknown code, then hands a complete card to handleScanComboCard', async () => {
+  it('skips an unknown code, then hands a complete card to handleScanCardBarcodes', async () => {
     render(
       <BasicAppContext>
         <ScanSerialScreen navigation={useNavigation() as never} />
@@ -146,7 +139,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
     // The serial is captured but there is no birth date yet, so the camera keeps scanning.
     expect(firstBatch).toBe(false)
-    expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+    expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
 
     let secondBatch: void | boolean = undefined
     await act(async () => {
@@ -154,7 +147,10 @@ describe('ScanSerialScreen onCodeScanned', () => {
     })
 
     expect(secondBatch).toBe(true)
-    expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: new Date(1982, 0, 4) })
+    expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+      'K12345678',
+      expect.objectContaining({ birthDate: new Date(1982, 0, 4) })
+    )
 
     const loggedArguments = JSON.stringify(debugSpy.mock.calls)
     for (const sensitive of [
@@ -178,16 +174,22 @@ describe('ScanSerialScreen onCodeScanned', () => {
       await renderScreen()
 
       expect(await scan([serial, licence])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
     })
 
     it('completes when the licence comes before the serial in one batch', async () => {
       await renderScreen()
 
       expect(await scan([licence, serial])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
     })
 
     it('completes when the serial arrives first and the licence in a later batch', async () => {
@@ -195,8 +197,11 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await scan([serial])).toBe(false)
       expect(await scan([licence])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
     })
 
     it('completes when the licence arrives first and the serial in a later batch', async () => {
@@ -204,15 +209,18 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await scan([licence])).toBe(false)
       expect(await scan([serial])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
     })
 
     it('keeps scanning on an empty batch', async () => {
       await renderScreen()
 
       expect(await scan([])).toBe(false)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
 
     it('keeps scanning when a combo card is seen twice without a separate 1D serial', async () => {
@@ -221,7 +229,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await scan([combo])).toBe(false)
       expect(await scan([combo])).toBe(false)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
 
     it('uses the 1D serial, not the card number in the PDF-417, whichever card it is', async () => {
@@ -229,7 +237,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await scan([pdf417(BC_BCID_BARCODE_Y)])).toBe(false)
       expect(await scan([pdf417(BC_BCSC_BARCODE_C)])).toBe(false)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
 
     it('replaces the serial with the latest one read across batches', async () => {
@@ -238,8 +246,11 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(await scan([serial])).toBe(false)
       expect(await scan([otherSerial])).toBe(false)
       expect(await scan([licence])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('A06198657', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'A06198657',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
     })
 
     it('replaces the card with the latest one read across batches', async () => {
@@ -248,8 +259,11 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(await scan([otherLicence])).toBe(false)
       expect(await scan([licence])).toBe(false)
       expect(await scan([serial])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
     })
 
     it('treats a card with no card number in its security field like any other card', async () => {
@@ -257,8 +271,11 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await scan([otherLicence])).toBe(false)
       expect(await scan([serial])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: OTHER_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: OTHER_BIRTH_DATE })
+      )
     })
   })
 
@@ -267,24 +284,33 @@ describe('ScanSerialScreen onCodeScanned', () => {
       await renderScreen()
 
       expect(await scan([serial, otherSerial, licence])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('A06198657', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'A06198657',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
     })
 
     it('uses the later card when two cards arrive before the serial', async () => {
       await renderScreen()
 
       expect(await scan([licence, otherLicence, serial])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: OTHER_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: OTHER_BIRTH_DATE })
+      )
     })
 
     it('decides once, after the whole batch, so later replacements win over an earlier complete pair', async () => {
       await renderScreen()
 
       expect(await scan([serial, licence, otherSerial, otherLicence])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('A06198657', { birthDate: OTHER_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'A06198657',
+        expect.objectContaining({ birthDate: OTHER_BIRTH_DATE })
+      )
     })
   })
 
@@ -306,7 +332,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(await scan([unreadable])).toBe(true)
       expect(navigationMock().navigate).toHaveBeenCalledTimes(1)
       expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.CardScanningError)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
 
     it('never changes the path on a single failed read', async () => {
@@ -328,7 +354,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await failTimes(ATTEMPTS - 1)).not.toContain(true)
       expect(await scan([serial, licence])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
       expect(navigationMock().navigate).not.toHaveBeenCalled()
     })
 
@@ -337,7 +363,10 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await scan([damaged, serial])).toBe(false)
       expect(await scan([licence])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
     })
 
     it('keeps counting once half the card has decoded, so a half-read card still asks about the card', async () => {
@@ -349,7 +378,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await scan([damaged])).toBe(true)
       expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.CardScanningError)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
 
     it('completes a half-read card when the other half decodes before the attempts run out', async () => {
@@ -359,8 +388,11 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(await failTimes(ATTEMPTS - 2)).not.toContain(true)
 
       expect(await scan([licence])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
       expect(navigationMock().navigate).not.toHaveBeenCalled()
     })
 
@@ -379,7 +411,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(await scan([damaged])).toBe(false)
       expect(await scan([serial])).toBe(true)
       expect(navigationMock().navigate).not.toHaveBeenCalled()
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
     })
 
     it('skips an unknown code with no hook call and does not count it as a failure', async () => {
@@ -387,7 +419,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await failTimes(ATTEMPTS + 1, [unknown])).not.toContain(true)
       expect(navigationMock().navigate).not.toHaveBeenCalled()
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
 
     it('counts an unreadable code that follows an unknown one', async () => {
@@ -426,78 +458,76 @@ describe('ScanSerialScreen onCodeScanned', () => {
     })
   })
 
-  describe("scanning a driver's licence", () => {
-    const LICENCE_DCN = 'S00023254'
+  describe('when a complete card has no DCN', () => {
+    // A 1D value that passes the loose serial check but is not a DCN (no 9-character letter + 8 digits).
+    const notDcnSerial = code128('AB1234567')
 
+    it('routes to the card scanning error without asking the backend when neither barcode has a DCN', async () => {
+      await renderScreen()
+
+      expect(await scan([notDcnSerial, otherLicence])).toBe(true)
+      expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.CardScanningError)
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
+    })
+
+    it('asks the backend when only the PDF-417 has a DCN', async () => {
+      await renderScreen()
+
+      expect(await scan([notDcnSerial, licence])).toBe(true)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'AB1234567',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
+    })
+
+    it('asks the backend when only the 1D serial is a DCN', async () => {
+      await renderScreen()
+
+      expect(await scan([serial, otherLicence])).toBe(true)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(navigationMock().navigate).not.toHaveBeenCalled()
+    })
+
+    it('stays locked, so the same card is not checked again on later frames', async () => {
+      await renderScreen()
+
+      await scan([notDcnSerial, otherLicence])
+      expect(await scan([notDcnSerial, otherLicence])).toBe(true)
+      expect(navigationMock().navigate).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('when the backend says the card is not a BC Services Card', () => {
     beforeEach(() => {
-      mockIsDriversLicenceSerial.mockImplementation((dcn) => dcn === LICENCE_DCN)
+      mockHandleScanCardBarcodes.mockResolvedValue({ kind: 'unknownCardType' })
     })
 
-    it('routes to the scanned licence screen when the PDF-417 DCN is a licence', async () => {
-      await renderScreen()
-
-      expect(await scan([licence])).toBe(true)
-      expect(mockIsDriversLicenceSerial).toHaveBeenCalledWith(LICENCE_DCN)
-      expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.ScannedDriversLicence)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
-    })
-
-    it('routes to the licence screen rather than completing, even with a 1D serial in the batch', async () => {
+    it('routes to the unknown card type screen', async () => {
       await renderScreen()
 
       expect(await scan([serial, licence])).toBe(true)
-      expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.ScannedDriversLicence)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+      expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.UnknownCardType)
+      expect(navigationMock().navigate).not.toHaveBeenCalledWith(BCSCScreens.CardScanningError)
     })
 
-    it('routes as soon as the licence arrives after a 1D serial', async () => {
+    it('stays locked, so the same card is not sent again on later frames', async () => {
       await renderScreen()
 
-      expect(await scan([serial])).toBe(false)
-      expect(await scan([licence])).toBe(true)
-      expect(navigationMock().navigate).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
-    })
-
-    it('ignores every later batch after routing to the licence screen', async () => {
-      await renderScreen()
-
-      expect(await scan([licence])).toBe(true)
+      await scan([serial, licence])
       expect(await scan([serial, licence])).toBe(true)
+      expect(await scan([serial, licence])).toBe(true)
+
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
       expect(navigationMock().navigate).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
     })
 
-    it('keeps scanning for a card whose PDF-417 is not a licence', async () => {
+    it('does not ask the backend before both barcodes are read', async () => {
       await renderScreen()
 
+      expect(await scan([licence])).toBe(false)
       expect(await scan([pdf417(BC_COMBO_BARCODE_K)])).toBe(false)
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
       expect(navigationMock().navigate).not.toHaveBeenCalled()
-    })
-
-    it('completes a card with no DCN in its security field when its 1D serial is not a licence', async () => {
-      await renderScreen()
-
-      expect(await scan([otherLicence, serial])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: OTHER_BIRTH_DATE })
-      expect(navigationMock().navigate).not.toHaveBeenCalled()
-    })
-
-    it('routes an older licence with no DCN in its security field by its 1D serial, without authorizing it', async () => {
-      await renderScreen()
-
-      expect(await scan([otherLicence, code39(LICENCE_DCN)])).toBe(true)
-      expect(mockIsDriversLicenceSerial).toHaveBeenCalledWith(LICENCE_DCN)
-      expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.ScannedDriversLicence)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
-    })
-
-    it('routes as soon as a licence 1D serial is read, before any PDF-417', async () => {
-      await renderScreen()
-
-      expect(await scan([code39(LICENCE_DCN)])).toBe(true)
-      expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.ScannedDriversLicence)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
     })
   })
 
@@ -508,7 +538,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(await scan([serial, licence])).toBe(true)
       expect(await scan([damaged])).toBe(true)
       expect(await scan([serial, licence])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
     })
 
     it('ignores every later batch after routing to the card scanning error', async () => {
@@ -517,31 +547,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
       await failTimes(ATTEMPTS)
       expect(await scan([serial, licence])).toBe(true)
       expect(navigationMock().navigate).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('when the card does not authorize in the non-BCSC flow', () => {
-    beforeEach(() => {
-      mockHandleScanComboCard.mockResolvedValue(false)
-    })
-
-    it('routes to the card scanning error instead of freezing', async () => {
-      await renderScreen()
-
-      expect(await scan([serial, licence])).toBe(true)
-      expect(navigationMock().navigate).toHaveBeenCalledWith(BCSCScreens.CardScanningError)
-    })
-
-    it('stays locked, so the same card is not authorized again on later frames', async () => {
-      await renderScreen()
-
-      await scan([serial, licence])
-      expect(await scan([serial, licence])).toBe(true)
-      expect(await scan([serial, licence])).toBe(true)
-
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(navigationMock().navigate).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
   })
 
@@ -550,8 +556,8 @@ describe('ScanSerialScreen onCodeScanned', () => {
     const errorSpy = jest.spyOn(bifoldLoggerInstance, 'error').mockImplementation(() => undefined)
 
     beforeEach(() => {
-      mockHandleScanComboCard.mockRejectedValue(
-        new Error('handleScanComboCard: License birthdate is missing or invalid')
+      mockHandleScanCardBarcodes.mockRejectedValue(
+        new Error('handleScanCardBarcodes: License birthdate is missing or invalid')
       )
     })
 
@@ -573,9 +579,27 @@ describe('ScanSerialScreen onCodeScanned', () => {
       expect(await scan([serial, licence])).toBe(true)
       expect(await scan([serial, licence])).toBe(true)
 
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
       expect(errorSpy).toHaveBeenCalledTimes(1)
       expect(navigationMock().navigate).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the routing to the authorization service when it has already handled the error', async () => {
+      const handled = new AppError(
+        'Device authorization failed',
+        { category: ErrorCategory.GENERAL, appEvent: AppEventCode.CARD_EXPIRED, statusCode: 5000 },
+        { cause: new Error('card_expired'), track: false }
+      )
+      handled.handled = true
+      mockHandleScanCardBarcodes.mockRejectedValue(handled)
+      await renderScreen()
+
+      expect(await scan([serial, licence])).toBe(true)
+      expect(await scan([serial, licence])).toBe(true)
+
+      expect(navigationMock().navigate).not.toHaveBeenCalled()
+      expect(errorSpy).not.toHaveBeenCalled()
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -604,7 +628,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
       tryAgain(screen)
 
       expect(await scan([licence])).toBe(false)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
 
     it('resets the failed attempts on Try Again', async () => {
@@ -625,7 +649,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
       tryAgain(screen)
 
       expect(await scan([serial])).toBe(false)
-      expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+      expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
     })
 
     it('scans again after routing to the card scanning error and Try Again', async () => {
@@ -636,8 +660,11 @@ describe('ScanSerialScreen onCodeScanned', () => {
 
       expect(await scan([serial, licence])).toBe(true)
       expect(navigationMock().navigate).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
-      expect(mockHandleScanComboCard).toHaveBeenCalledWith('K12345678', { birthDate: SERIAL_BIRTH_DATE })
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledWith(
+        'K12345678',
+        expect.objectContaining({ birthDate: SERIAL_BIRTH_DATE })
+      )
     })
 
     describe('when the screen regains focus', () => {
@@ -676,7 +703,7 @@ describe('ScanSerialScreen onCodeScanned', () => {
         refocusScreen()
 
         expect(await scan([licence])).toBe(false)
-        expect(mockHandleScanComboCard).not.toHaveBeenCalled()
+        expect(mockHandleScanCardBarcodes).not.toHaveBeenCalled()
       })
 
       it('resets the failed attempts, so returning from the error screen starts the count again', async () => {
@@ -699,8 +726,11 @@ describe('ScanSerialScreen onCodeScanned', () => {
         refocusScreen()
 
         expect(await scan([otherSerial, otherLicence])).toBe(true)
-        expect(mockHandleScanComboCard).toHaveBeenCalledTimes(2)
-        expect(mockHandleScanComboCard).toHaveBeenLastCalledWith('A06198657', { birthDate: OTHER_BIRTH_DATE })
+        expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(2)
+        expect(mockHandleScanCardBarcodes).toHaveBeenLastCalledWith(
+          'A06198657',
+          expect.objectContaining({ birthDate: OTHER_BIRTH_DATE })
+        )
       })
     })
   })
@@ -708,8 +738,8 @@ describe('ScanSerialScreen onCodeScanned', () => {
   describe('while a hook call is still in flight', () => {
     const deferred = () => {
       let resolve: () => void = () => undefined
-      const promise = new Promise<void>((res) => {
-        resolve = res
+      const promise = new Promise<{ kind: 'authorized' }>((res) => {
+        resolve = () => res({ kind: 'authorized' })
       })
       return { promise, resolve }
     }
@@ -741,15 +771,15 @@ describe('ScanSerialScreen onCodeScanned', () => {
       const before = outlineColor(screen)
       expect(before).not.toBe('#00FF00')
       const inFlight = deferred()
-      mockHandleScanComboCard.mockReturnValueOnce(inFlight.promise)
+      mockHandleScanCardBarcodes.mockReturnValueOnce(inFlight.promise)
 
       const first = startScan([serial, licence])
 
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
       expect(outlineColor(screen)).toBe('#00FF00')
       expect(await scan([serial, licence])).toBe(true)
       expect(await scan([damaged])).toBe(true)
-      expect(mockHandleScanComboCard).toHaveBeenCalledTimes(1)
+      expect(mockHandleScanCardBarcodes).toHaveBeenCalledTimes(1)
       expect(navigationMock().navigate).not.toHaveBeenCalled()
 
       await act(async () => {

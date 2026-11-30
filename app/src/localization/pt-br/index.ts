@@ -1164,10 +1164,10 @@ const translation = {
       "ProblemsContinue": "If problems scanning the card continue: (PT-BR)",
       "UseAnotherID": "Use another ID (PT-BR)",
     },
-    "ScannedDriversLicence": {
-      "Heading": "Continue with a driver's licence? (PT-BR)",
-      "Description": "Did you mean to use a BC Services Card? Using a BC Services Card is a faster way to verify your account. (PT-BR)",
-      "ContinueWithLicence": "Continue with a driver's licence (PT-BR)",
+    "UnknownCardType": {
+      "Heading": "This isn't a BC Services Card (PT-BR)",
+      "Description": "Using a BC Services Card is the fastest way to verify your account. You can continue with other ID instead. (PT-BR)",
+      "Continue": "Continue with other ID (PT-BR)",
       "ScanBCSC": "Scan your BC Services Card (PT-BR)",
     },
     "VerificationCardError": {

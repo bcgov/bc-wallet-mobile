@@ -319,10 +319,10 @@ export const TestIds = {
     birthdateLockout: {
       close: 'Close',
     },
-    /** `ScannedDriversLicence` — the scanned barcode was a BC driver's licence, not a BC Services Card.
-     *  `scanBcsc` retries with a BCSC; `continueWithLicence` proceeds with the licence. */
-    scannedDriversLicence: {
-      continueWithLicence: 'ContinueWithDriversLicence',
+    /** `UnknownCardType` — the backend says the scanned card is not a BC Services Card.
+     *  `scanBcsc` retries with a BCSC; `continueWithoutBcsc` enters the non-BCSC (dual ID) flow. */
+    unknownCardType: {
+      continueWithoutBcsc: 'ContinueWithoutBCSC',
       scanBcsc: 'ScanBCSC',
     },
     /** `CardScanningError` — the scanner failed to read a card after repeated attempts.

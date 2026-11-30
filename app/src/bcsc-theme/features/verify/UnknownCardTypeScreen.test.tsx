@@ -3,18 +3,18 @@ import { testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
-import ScannedDriversLicence from './ScannedDriversLicence'
+import UnknownCardType from './UnknownCardTypeScreen'
 
-const mockHandleContinueWithLicence = jest.fn()
+const mockHandleContinue = jest.fn()
 const mockHandleScanServicesCard = jest.fn()
-jest.mock('./useScannedDriversLicenceViewModel', () => ({
-  useScannedDriversLicenceViewModel: () => ({
-    handleContinueWithLicence: mockHandleContinueWithLicence,
+jest.mock('./useUnknownCardTypeViewModel', () => ({
+  useUnknownCardTypeViewModel: () => ({
+    handleContinue: mockHandleContinue,
     handleScanServicesCard: mockHandleScanServicesCard,
   }),
 }))
 
-describe('ScannedDriversLicence', () => {
+describe('UnknownCardType', () => {
   beforeEach(() => {
     jest.clearAllMocks()
   })
@@ -22,34 +22,34 @@ describe('ScannedDriversLicence', () => {
   const renderScreen = () =>
     render(
       <BasicAppContext>
-        <ScannedDriversLicence navigation={{} as never} />
+        <UnknownCardType navigation={{} as never} />
       </BasicAppContext>
     )
 
   it('renders the copy and both buttons', () => {
     const screen = renderScreen()
 
-    expect(screen.getByText('BCSC.ScannedDriversLicence.Heading')).toBeTruthy()
-    expect(screen.getByText('BCSC.ScannedDriversLicence.Description')).toBeTruthy()
-    expect(screen.getByTestId(testIdWithKey(TestIds.verify.scannedDriversLicence.continueWithLicence))).toBeTruthy()
-    expect(screen.getByTestId(testIdWithKey(TestIds.verify.scannedDriversLicence.scanBcsc))).toBeTruthy()
+    expect(screen.getByText('BCSC.UnknownCardType.Heading')).toBeTruthy()
+    expect(screen.getByText('BCSC.UnknownCardType.Description')).toBeTruthy()
+    expect(screen.getByTestId(testIdWithKey(TestIds.verify.unknownCardType.continueWithoutBcsc))).toBeTruthy()
+    expect(screen.getByTestId(testIdWithKey(TestIds.verify.unknownCardType.scanBcsc))).toBeTruthy()
   })
 
-  it('continues with the licence', () => {
+  it('continues without a BC Services Card', () => {
     const screen = renderScreen()
 
-    fireEvent.press(screen.getByTestId(testIdWithKey(TestIds.verify.scannedDriversLicence.continueWithLicence)))
+    fireEvent.press(screen.getByTestId(testIdWithKey(TestIds.verify.unknownCardType.continueWithoutBcsc)))
 
-    expect(mockHandleContinueWithLicence).toHaveBeenCalledTimes(1)
+    expect(mockHandleContinue).toHaveBeenCalledTimes(1)
     expect(mockHandleScanServicesCard).not.toHaveBeenCalled()
   })
 
   it('goes back to scan a BC Services Card', () => {
     const screen = renderScreen()
 
-    fireEvent.press(screen.getByTestId(testIdWithKey(TestIds.verify.scannedDriversLicence.scanBcsc)))
+    fireEvent.press(screen.getByTestId(testIdWithKey(TestIds.verify.unknownCardType.scanBcsc)))
 
     expect(mockHandleScanServicesCard).toHaveBeenCalledTimes(1)
-    expect(mockHandleContinueWithLicence).not.toHaveBeenCalled()
+    expect(mockHandleContinue).not.toHaveBeenCalled()
   })
 })

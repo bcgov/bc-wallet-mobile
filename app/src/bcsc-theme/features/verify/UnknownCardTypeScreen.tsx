@@ -6,16 +6,16 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet } from 'react-native'
 import { ControlContainer } from '../../components/ControlContainer'
-import { useScannedDriversLicenceViewModel } from './useScannedDriversLicenceViewModel'
+import { useUnknownCardTypeViewModel } from './useUnknownCardTypeViewModel'
 
-type ScannedDriversLicenceProps = {
-  navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.ScannedDriversLicence>
+type UnknownCardTypeScreenProps = {
+  navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.UnknownCardType>
 }
 
-const ScannedDriversLicense = ({ navigation }: ScannedDriversLicenceProps) => {
+const UnknownCardTypeScreen = ({ navigation }: UnknownCardTypeScreenProps) => {
   const { t } = useTranslation()
   const { Spacing } = useTheme()
-  const { handleContinueWithLicence, handleScanServicesCard } = useScannedDriversLicenceViewModel(navigation)
+  const { handleContinue, handleScanServicesCard } = useUnknownCardTypeViewModel(navigation)
 
   const styles = StyleSheet.create({
     pageHeaderContainer: {
@@ -30,18 +30,18 @@ const ScannedDriversLicense = ({ navigation }: ScannedDriversLicenceProps) => {
   const controls = (
     <ControlContainer>
       <Button
-        title={t('BCSC.ScannedDriversLicence.ContinueWithLicence')}
+        title={t('BCSC.UnknownCardType.Continue')}
         buttonType={ButtonType.Primary}
-        onPress={handleContinueWithLicence}
-        testID={testIdWithKey(TestIds.verify.scannedDriversLicence.continueWithLicence)}
-        accessibilityLabel={t('BCSC.ScannedDriversLicence.ContinueWithLicence')}
+        onPress={handleContinue}
+        testID={testIdWithKey(TestIds.verify.unknownCardType.continueWithoutBcsc)}
+        accessibilityLabel={t('BCSC.UnknownCardType.Continue')}
       />
       <Button
-        title={t('BCSC.ScannedDriversLicence.ScanBCSC')}
+        title={t('BCSC.UnknownCardType.ScanBCSC')}
         buttonType={ButtonType.Secondary}
         onPress={handleScanServicesCard}
-        testID={testIdWithKey(TestIds.verify.scannedDriversLicence.scanBcsc)}
-        accessibilityLabel={t('BCSC.ScannedDriversLicence.ScanBCSC')}
+        testID={testIdWithKey(TestIds.verify.unknownCardType.scanBcsc)}
+        accessibilityLabel={t('BCSC.UnknownCardType.ScanBCSC')}
       />
     </ControlContainer>
   )
@@ -49,10 +49,10 @@ const ScannedDriversLicense = ({ navigation }: ScannedDriversLicenceProps) => {
   // Unpadded so the ControlContainer reaches the screen edges; the content sets its own padding.
   return (
     <ScreenWrapper padded={false} scrollViewContainerStyle={styles.pageHeaderContainer} controls={controls}>
-      <ThemedText variant="headingThree">{t('BCSC.ScannedDriversLicence.Heading')}</ThemedText>
-      <ThemedText>{t('BCSC.ScannedDriversLicence.Description')}</ThemedText>
+      <ThemedText variant="headingThree">{t('BCSC.UnknownCardType.Heading')}</ThemedText>
+      <ThemedText>{t('BCSC.UnknownCardType.Description')}</ThemedText>
     </ScreenWrapper>
   )
 }
 
-export default ScannedDriversLicense
+export default UnknownCardTypeScreen

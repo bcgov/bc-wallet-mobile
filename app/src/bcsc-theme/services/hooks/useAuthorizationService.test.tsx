@@ -241,6 +241,71 @@ describe('useAuthorizationService', () => {
     })
   })
 
+  describe('authorizeDeviceFromScannedCard', () => {
+    const barcodes = [{ type: 'CODE_128' as const, value: 'S00023254' }]
+
+    it('resolves authorized with the device authorization when the card is a BC Services Card', async () => {
+      const deviceAuth = { device_code: 'barcodes' }
+      mockAuthorizeDeviceWithBarcodes.mockResolvedValue(deviceAuth)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).resolves.toEqual({
+        kind: 'authorized',
+        deviceAuth,
+      })
+      expect(mockAuthorizeDeviceWithBarcodes).toHaveBeenCalledWith(barcodes)
+      expect(mockNavigate).not.toHaveBeenCalled()
+    })
+
+    it('resolves unknownCardType on card_not_found, without routing to MismatchedSerial or alerting', async () => {
+      const error = buildError('card_not_found', AppEventCode.CARD_NOT_FOUND)
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).resolves.toEqual({
+        kind: 'unknownCardType',
+      })
+      expect(mockNavigate).not.toHaveBeenCalled()
+      expect(mockServerErrorAlert).not.toHaveBeenCalled()
+    })
+
+    it('routes a card-status error like the other authorize calls and rethrows it handled', async () => {
+      const error = buildError('card_expired', AppEventCode.CARD_EXPIRED)
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).rejects.toThrow(error)
+      expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
+        errorType: DeviceAuthorizationError.CardExpired,
+      })
+      expect(error.handled).toBe(true)
+    })
+
+    it('rethrows a card_not_found that a client error policy already handled', async () => {
+      const error = buildError('card_not_found', AppEventCode.CARD_NOT_FOUND)
+      error.handled = true
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).rejects.toThrow(error)
+      expect(mockNavigate).not.toHaveBeenCalled()
+    })
+
+    it('rethrows a non-AppError untouched', async () => {
+      const error = new Error('network down')
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes)).rejects.toBe(error)
+      expect(mockNavigate).not.toHaveBeenCalled()
+    })
+  })
+
   describe('memoization', () => {
     it('returns stable function references across re-renders when dependencies are unchanged', () => {
       const { result, rerender } = renderHook(() => useAuthorizationService())

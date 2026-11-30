@@ -1,29 +1,25 @@
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback } from 'react'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { useEnterNonBcscFlow } from './useEnterNonBcscFlow'
 
 /**
- * Handlers for the screen shown when the scanner reads a driver's licence instead of a BC Services Card.
+ * Handlers for the screen shown when the backend says the scanned card is not a BC Services Card.
  */
-export const useScannedDriversLicenceViewModel = (
-  navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.ScannedDriversLicence>
+export const useUnknownCardTypeViewModel = (
+  navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.UnknownCardType>
 ) => {
-  const { enterNonBcscFlow } = useEnterNonBcscFlow(navigation, '[ScannedDriversLicence]')
+  const { enterNonBcscFlow } = useEnterNonBcscFlow(navigation, '[UnknownCardType]')
 
   /**
-   * Enters the non-BCSC flow at its ID list, as if the user had chosen it on IdentitySelection.
-   * Back walks the same way: ID list, DualIdentificationRequired, then IdentitySelection.
+   * Enters the non-BCSC flow at its explanation screen, so the two-ID requirement is explained before
+   * the ID list. Back returns to IdentitySelection, not the scanner.
    */
-  const handleContinueWithLicence = useCallback(
+  const handleContinue = useCallback(
     () =>
       enterNonBcscFlow(
-        [
-          { name: BCSCScreens.DualIdentificationRequired },
-          { name: BCSCScreens.EvidenceTypeList, params: { cardProcess: BCSCCardProcess.NonBCSC } },
-        ],
-        'User chose to continue with a licence'
+        [{ name: BCSCScreens.DualIdentificationRequired }],
+        'User chose to continue without a BC Services Card'
       ),
     [enterNonBcscFlow]
   )
@@ -33,5 +29,5 @@ export const useScannedDriversLicenceViewModel = (
     navigation.goBack()
   }, [navigation])
 
-  return { handleContinueWithLicence, handleScanServicesCard }
+  return { handleContinue, handleScanServicesCard }
 }
