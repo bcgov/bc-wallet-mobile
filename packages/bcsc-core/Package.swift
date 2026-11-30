@@ -16,6 +16,7 @@ let package = Package(
                 "Account.swift",
                 "AccountSecurityMethod.swift",
                 "AuthorizationRequest.swift",
+                "BackgroundTaskKeeper.swift",
                 "Base64URL.swift",
                 "ClientMetadataModel.swift",
                 "ClientRegistration.swift",
