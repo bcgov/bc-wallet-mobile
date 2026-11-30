@@ -20,12 +20,12 @@ export interface FailedScanAttempts {
 export const NO_FAILED_SCAN_ATTEMPTS: FailedScanAttempts = { count: 0, reasons: { damaged: 0, unsupported: 0 } }
 
 /**
- * Records one failed attempt: a scan that ended without a complete card and held at least one
- * barcode that did not decode. A partial read counts, so a card whose other barcode never decodes
- * still reaches the question. Pauses between attempts don't reset the count; only a scanner reset does.
+ * Records one failed attempt: a scan that ended without a complete card. A partial read counts,
+ * even when nothing in it failed to decode, so a card whose other barcode is never read still
+ * reaches the question. Pauses between attempts don't reset the count; only a scanner reset does.
  *
  * @param attempts - The attempts so far.
- * @param reasons - Why each barcode in this attempt failed to decode; must not be empty.
+ * @param reasons - Why each barcode in this attempt failed to decode; empty when none failed.
  */
 export const recordFailedScanAttempt = (
   attempts: FailedScanAttempts,

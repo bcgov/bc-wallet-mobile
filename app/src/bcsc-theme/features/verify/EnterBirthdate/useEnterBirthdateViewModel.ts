@@ -26,7 +26,7 @@ export const useEnterBirthdateViewModel = (
     async (serial: string, date: Date) => {
       await updateUserInfo({ birthdate: date })
       const deviceAuth = await attemptWithRecovery(
-        () => authorizationService.authorizeDevice(serial, date),
+        () => authorizationService.authorizeDevice(serial, date, { cardNotFoundToScanningError: true }),
         BCSCScreens.EnterBirthdate
       )
 

@@ -1,4 +1,5 @@
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
+import { popToThenPush } from '@/bcsc-theme/utils/pop-to-then-navigate'
 import { HelpCentreUrl } from '@/constants'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback } from 'react'
@@ -6,7 +7,8 @@ import { useTranslation } from 'react-i18next'
 import { useEnterNonBcscFlow } from './useEnterNonBcscFlow'
 
 /**
- * Handlers for the screen shown when the scanner keeps failing to read a card.
+ * Handlers for the screen shown when a card can't be read or matched: from the scanner after
+ * repeated failures, or from Enter Birthdate when no card matches the serial and birthdate.
  */
 export const useCardScanningErrorViewModel = (
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.CardScanningError>
@@ -22,14 +24,19 @@ export const useCardScanningErrorViewModel = (
   }, [navigation, t])
 
   /** Returns to the scanner, which resets itself on focus. */
-  const handleScanAgain = useCallback(() => {
-    navigation.goBack()
-  }, [navigation])
+  const handleScanAgain = useCallback(
+    () => popToThenPush(navigation, BCSCScreens.ScanSerial, [], { replaceCurrentIfMissing: true }),
+    [navigation]
+  )
 
-  /** Replaces this screen, so back from manual entry returns to the scanner. */
-  const handleEnterManually = useCallback(() => {
-    navigation.replace(BCSCScreens.ManualSerial)
-  }, [navigation])
+  /** Opens manual entry above the scanner, so back from it returns to the scanner. */
+  const handleEnterManually = useCallback(
+    () =>
+      popToThenPush(navigation, BCSCScreens.ScanSerial, [{ name: BCSCScreens.ManualSerial }], {
+        replaceCurrentIfMissing: true,
+      }),
+    [navigation]
+  )
 
   /** Enters the non-BCSC flow; back returns to IdentitySelection, not the scanner. */
   const handleUseAnotherId = useCallback(

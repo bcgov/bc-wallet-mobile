@@ -1162,7 +1162,7 @@ const translation = {
       "TryAnotherCard": "Try another card",
     },
     "CardScanningError": {
-      "Heading": "Problem scanning the card",
+      "Heading": "Problems with the card",
       "Description": "Make sure you're using a BC Services Card and that the barcodes are not obstructed. ",
       "CheckCardLink": "Check if you have a BC Services Card",
       "ScanAgain": "Scan again",

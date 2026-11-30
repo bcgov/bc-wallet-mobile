@@ -1156,7 +1156,7 @@ const translation = {
       "TryAnotherCard": "Try another card (FR)",
     },
     "CardScanningError": {
-      "Heading": "Problem scanning the card (FR)",
+      "Heading": "Problems with the card (FR)",
       "Description": "Make sure you're using a BC Services Card and that the barcodes are not obstructed. (FR) ",
       "CheckCardLink": "Check if you have a BC Services Card (FR)",
       "ScanAgain": "Scan again (FR)",

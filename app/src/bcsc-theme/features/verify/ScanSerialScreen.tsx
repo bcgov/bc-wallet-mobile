@@ -341,25 +341,24 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
       }
     }
 
-    // This attempt ended without a complete card. If anything in it failed to decode, it counts as
-    // a failed attempt, even when the other half of the card has been read. A single failure never
+    // This attempt ended without a complete card, so it counts as a failed attempt whether or not
+    // anything in it failed to decode. Otherwise a card whose other barcode the camera never reports
+    // (glare, damage, outside the scan zone) would keep scanning forever. A single failure never
     // changes the path: only after repeated ones does the scanner ask about the card.
-    if (failureReasons.length > 0) {
-      failedAttempts.current = recordFailedScanAttempt(failedAttempts.current, failureReasons)
+    failedAttempts.current = recordFailedScanAttempt(failedAttempts.current, failureReasons)
 
-      if (shouldAskAboutCard(failedAttempts.current)) {
-        isProcessingScan.current = true
-        setScanState('locked')
-        // Counts and reasons only, never card data, so we can measure how often this happens.
-        logger.info('[DecodeBarcodes] Repeated failed scans, asking whether the citizen has a BC Services Card', {
-          failedAttempts: failedAttempts.current.count,
-          failureReasons: failedAttempts.current.reasons,
-          hasSerial: Boolean(serial),
-          hasCard: Boolean(card),
-        })
-        navigation.navigate(BCSCScreens.CardScanningError)
-        return true
-      }
+    if (shouldAskAboutCard(failedAttempts.current)) {
+      isProcessingScan.current = true
+      setScanState('locked')
+      // Counts and reasons only, never card data, so we can measure how often this happens.
+      logger.info('[DecodeBarcodes] Repeated failed scans, asking whether the citizen has a BC Services Card', {
+        failedAttempts: failedAttempts.current.count,
+        failureReasons: failedAttempts.current.reasons,
+        hasSerial: Boolean(serial),
+        hasCard: Boolean(card),
+      })
+      navigation.navigate(BCSCScreens.CardScanningError)
+      return true
     }
 
     // Still missing the serial or the birthdate — tell CodeScanningCamera to
