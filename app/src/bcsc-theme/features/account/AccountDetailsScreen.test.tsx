@@ -1,8 +1,7 @@
-import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { BCSCAccount, useAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { makeJwt, UNEXPIRED_JWT } from '@/bcsc-theme/utils/__fixtures__/jwt'
 import { BCSCEvent } from '@/bcsc-theme/utils/id-token'
-import { BCState, initialBCSCSecureState } from '@/store'
+import { BCState, initialBCSCSecureState, initialBCSCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
@@ -64,7 +63,7 @@ const renderScreen = async (account: BCSCAccount, { hasCredentialRecord, refresh
 
   const initialStateOverride: Partial<BCState> = {
     bcscSecure: { ...initialBCSCSecureState, hasCredentialRecord, refreshToken: refreshToken ?? UNEXPIRED_JWT },
-    ...(bcscEvent && { bcsc: { credentialMetadata: makeCredentialMetadata(bcscEvent) } as BCState['bcsc'] }),
+    ...(bcscEvent && { bcsc: { ...initialBCSCState, credentialMetadata: makeCredentialMetadata(bcscEvent) } }),
   }
 
   const tree = render(
@@ -73,24 +72,21 @@ const renderScreen = async (account: BCSCAccount, { hasCredentialRecord, refresh
     </BasicAppContext>
   )
 
-  await waitFor(() => expect(mockGetBCSCClientMetadata).toHaveBeenCalled())
-  // The client metadata loader sets state when it settles; let it finish before the test ends
-  await waitFor(() => expect(tree.getByTestId(testIdWithKey(TestIds.main.accountDetails.seeFullDetails))).toBeTruthy())
+  // The button enables once the client metadata loader settles; waiting keeps its state update inside the test
+  await waitFor(() => expect(tree.getByTestId(testIdWithKey(TestIds.main.accountDetails.seeFullDetails))).toBeEnabled())
 
   return tree
 }
 
-const expiryText = (tree: Awaited<ReturnType<typeof renderScreen>>) =>
-  within(tree.getByTestId(testIdWithKey(TestIds.main.accountDetails.appExpiryField))).queryByText(
-    new RegExp(`^(${EXPIRED}|${MALFORMED_EXPIRY}|[A-Z][a-z]+ \\d{1,2}, \\d{4})$`)
-  )?.props.children
+const expectExpiry = (tree: Awaited<ReturnType<typeof renderScreen>>, expected: string) =>
+  expect(
+    within(tree.getByTestId(testIdWithKey(TestIds.main.accountDetails.appExpiryField))).getByText(expected)
+  ).toBeTruthy()
 
 describe('AccountDetailsScreen expiry', () => {
   beforeEach(() => {
     navigation = useNavigation()
-    jest.clearAllMocks()
-    mockGetBCSCClientMetadata.mockResolvedValue(null)
-    jest.mocked(useApi).mockReturnValue({ metadata: { getBCSCClientMetadata: mockGetBCSCClientMetadata } } as never)
+    mockGetBCSCClientMetadata.mockResolvedValue({ client_ref_id: 'bcsc-account' })
   })
 
   describe('shows Expired when the shared expiry rule says so, even with a future date', () => {
@@ -101,41 +97,41 @@ describe('AccountDetailsScreen expiry', () => {
     ] as [string, Scenario][])('%s', async (_name, scenario) => {
       const tree = await renderScreen(makeAccount(FUTURE), scenario)
 
-      expect(expiryText(tree)).toBe(EXPIRED)
+      expectExpiry(tree, EXPIRED)
     })
   })
 
   it('shows Expired once the date has passed', async () => {
     const tree = await renderScreen(makeAccount(YESTERDAY), { hasCredentialRecord: true })
 
-    expect(expiryText(tree)).toBe(EXPIRED)
+    expectExpiry(tree, EXPIRED)
   })
 
   it('shows the date for an active card', async () => {
     const account = makeAccount(FUTURE)
     const tree = await renderScreen(account, { hasCredentialRecord: true })
 
-    expect(expiryText(tree)).toBe(account.card_expiry)
+    expectExpiry(tree, account.card_expiry)
   })
 
   it('shows the date when setup is not finished, even once the date has passed', async () => {
     const account = makeAccount(YESTERDAY)
     const tree = await renderScreen(account, { hasCredentialRecord: false })
 
-    expect(expiryText(tree)).toBe(account.card_expiry)
+    expectExpiry(tree, account.card_expiry)
   })
 
   describe('with a date that cannot be parsed', () => {
     it('shows the date as received when nothing says the card expired', async () => {
       const tree = await renderScreen(makeAccount(null), { hasCredentialRecord: true })
 
-      expect(expiryText(tree)).toBe(MALFORMED_EXPIRY)
+      expectExpiry(tree, MALFORMED_EXPIRY)
     })
 
     it('shows Expired when the server expired the card', async () => {
       const tree = await renderScreen(makeAccount(null), { hasCredentialRecord: true, bcscEvent: BCSCEvent.Expire })
 
-      expect(expiryText(tree)).toBe(EXPIRED)
+      expectExpiry(tree, EXPIRED)
     })
   })
 })
