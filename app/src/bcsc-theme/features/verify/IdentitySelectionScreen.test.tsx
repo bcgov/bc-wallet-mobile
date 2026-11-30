@@ -3,7 +3,7 @@ import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
-import { BCState, initialState, VerificationStatus } from '@/store'
+import { BCState, initialState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
@@ -79,7 +79,7 @@ describe('IdentitySelection', () => {
     })
 
     // The pop goes ahead to the setup question, so the reset must not drop the user to Home
-    expect(mockVerificationReset).toHaveBeenCalledWith({ verifiedStatus: VerificationStatus.IN_PROGRESS })
+    expect(mockVerificationReset).toHaveBeenCalledWith({ inVerifyFlow: true })
   })
 
   it('does not reset on a replace (a resumed initial route walking back keeps its progress)', async () => {

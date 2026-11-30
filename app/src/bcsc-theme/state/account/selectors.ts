@@ -1,20 +1,23 @@
 import { BCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
-import { BCSCReason } from '@/bcsc-theme/utils/id-token'
 import { BCState } from '@/store'
+import { selectVerificationState } from '../verification/selectors'
 import { AccountPhase, getAccountPhase } from './account-phase'
 import { isRefreshTokenExpired } from './refresh-token'
 
 /**
  * Reads the expiry rule's inputs from the store and the in-memory account.
- * `verified` is the same source `useVerificationStatus` uses.
+ * `isVerified` and `isCardInactive` come from `selectVerificationState`, the one definition of each.
  */
-export const selectAccountPhase = (state: BCState, account: BCSCAccount | null, now: Date): AccountPhase =>
-  getAccountPhase(
+export const selectAccountPhase = (state: BCState, account: BCSCAccount | null, now: Date): AccountPhase => {
+  const { isVerified, isCardInactive } = selectVerificationState(state)
+
+  return getAccountPhase(
     {
-      isVerified: Boolean(state.bcscSecure.verified),
-      expiredByServer: state.bcsc.credentialMetadata?.bcscReason === BCSCReason.ExpiredBySystem,
-      credentialExpired: isRefreshTokenExpired(state.bcscSecure.refreshToken, now.getTime()),
+      isVerified,
+      cardInactive: isCardInactive,
+      credentialExpired: isRefreshTokenExpired(state.bcscSecure.refreshToken, now),
       cardExpiresAt: account?.account_expiration_date,
     },
     now
   )
+}

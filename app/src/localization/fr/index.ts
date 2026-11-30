@@ -284,6 +284,7 @@ const translation = {
       "ManageDevices": "Manage Devices (FR)",
       "Nickname": "Nickname (FR)",
       "AccountDetails": "Account information (FR)",
+      "EnterPIN": "Enter PIN (FR)",
     },
     "HelpMenu": {
       "Title": "Need help? (FR)",
@@ -413,14 +414,33 @@ const translation = {
       "MustCheckBox": "You must check this box to continue. (FR)",
       "PINTooShort": "PIN must be 6 digits (FR)",
       "PINsDoNotMatch": "PINs do not match (FR)",
-      "SettingUpPIN": "Setting up your PIN... (FR)",
-      "SettingUpAccount": "Setting up your account... (FR)",
       "FailedToSetPIN": "Failed to set PIN (FR)",
       "ErrorSettingPIN": "An error occurred while setting the PIN (FR)"
     },
     "EnterPIN": {
       "Title": "Enter your 6-digit PIN (FR)",
-      "Description": "The one you chose to secure this app (FR)"
+      "Description": "The one you chose to secure this app (FR)",
+      "IncorrectPIN": "Incorrect PIN (FR)",
+      "LastAttemptWarning": "Incorrect PIN. For security, if you enter another incorrect PIN, it will temporarily lock the app. (FR)",
+      "VerifyError": "An error occurred while verifying the PIN. (FR)"
+    },
+    "Lockout": {
+      "Title": "Too many PIN attempts (FR)",
+      "Description": "This app is temporarily locked because you've entered an incorrect PIN too many times. (FR)",
+      "TryAgainIn": "You can try again in: (FR)",
+      "ForgotPINTitle": "Cannot remember your PIN? (FR)",
+      "ForgotPINDescription": "We cannot help you get or reset your PIN if you forget it. It's only saved on this device. It's never shared with us. (FR)",
+      "SetUpAgain": "If you've forgotten your PIN you'll need to set up this app again. (FR)",
+      "Countdown": {
+        "Hours_one": "{{ count }} hour (FR)",
+        "Hours_other": "{{ count }} hours (FR)",
+        "Minutes_one": "{{ count }} minute (FR)",
+        "Minutes_other": "{{ count }} minutes (FR)",
+        "Seconds_one": "{{ count }} second (FR)",
+        "Seconds_other": "{{ count }} seconds (FR)",
+        "HoursMinutesSeconds": "{{ hours }} {{ minutes }} {{ seconds }}",
+        "MinutesSeconds": "{{ minutes }} {{ seconds }}"
+      }
     },
     "ChangePIN": {
       "ScreenTitle": "Change your PIN (FR)",
@@ -432,7 +452,6 @@ const translation = {
       "IUnderstand": "I understand if I forget my PIN that I have to set up this app again. (FR)",
       "MustCheckBox": "You must check this box to continue. (FR)",
       "ButtonTitle": "Change PIN (FR)",
-      "ChangingPIN": "Changing your PIN... (FR)",
       "PINTooShort": "Your PIN must be 6 digits (FR)",
       "PINsDoNotMatch": "PIN does not match (FR)",
       "IncorrectPIN": "Incorrect PIN (FR)",
@@ -544,8 +563,6 @@ const translation = {
       "NotListedDescriptionContact": "Contact the service if you wish to see them listed here. (FR)",
       "PrivacyPolicy": "Privacy Policy (FR)",
       "LoginErrorTitle": "Problem with Login (FR)",
-      "SavedServices": "Saved Services (FR)",
-      "NoSavedServices": "No saved services (FR)",
       "Remove": "Remove (FR)",
       "Open": "Open (FR)",
     },
@@ -608,9 +625,6 @@ const translation = {
       "Title": "Home (FR)",
       "Welcome": "Welcome (FR)",
       "Scan": "Scan (FR)",
-      "WhereToUseTitle": "Where to use (FR)",
-      "WhereToUseAccessibilityLabel": "Find services (FR)",
-      "WhereToUseDescription": "Find the websites you can log in to with this app. (FR)",
       "LogInFromComputerTitle": "Log in from another device (FR)",
       "LogInFromComputerAccessibilityLabel": "Log in from another device (FR)",
       "LogInFromComputerDescription": "Log in to a service on a computer, laptop, or tablet using a pairing code (FR)",
@@ -829,6 +843,8 @@ const translation = {
       "ContinueScanning": "Continue Scanning (FR)",
       "Confirm": "Confirm (FR)",
       "TryAgain": "Try Again (FR)",
+      "CameraMissingTitle": "Unable to access camera (FR)",
+      "CameraMissingDescription": "Try again or enter the serial number of your BC Services Card manually (FR)",
       "Connecting": "Connecting… (FR)",
       "UnrecognizedQR": "QR code not recognized (FR)",
       "InvalidConnectionInvitation": "This connection invitation could not be opened. (FR)",
@@ -871,10 +887,10 @@ const translation = {
       "OpenAccountServices": "Open account services (FR)",
     },
     "AccountSetup": {
-      "Title": "Have you verified before? (FR)",
-      "Description": "Do you already have the BC Services Card app set up on another nearby phone or tablet? (FR)",
-      "AddAccount": "No, continue setup (FR)",
-      "TransferAccount": "Yes, connect this device (FR)",
+      "Title": "Are you set up on another device? (FR)",
+      "Description": "If the app works on another phone or tablet you have with you, you can add this device without having to verify again. (FR)",
+      "AddAccount": "Verify my identity (FR)",
+      "TransferAccount": "Add from my other device (FR)",
       "ContinueAs": "Continue as: (FR)",
     },
     "VerifyPrompt": {
@@ -912,6 +928,7 @@ const translation = {
       "CameraPermissionRequiredMessage": "Please enable camera permission to take a photo. (FR)",
       "CameraPermissionRequiredMessage2": "Please enable camera permission to scan a QR code. (FR)",
       "NoCameraAvailable": "No {{device}} camera available (FR)",
+      "NoCameraAvailableDescription": "Make sure your device has a working {{device}} camera and try again (FR)",
       "Error": "Camera Error (FR)",
       "ErrorMessage": "An error occurred while using the camera. Please try again. (FR)",
       "ErrorTakingPhoto": "Failed to take photo. Please try again. (FR)",
@@ -1090,8 +1107,9 @@ const translation = {
         "MicrophonePermissionRequiredDescription": "Please enable microphone permission to record a video. (FR)",
         "CameraError": "Camera Error (FR)",
         "CameraErrorMessage": "There was an issue with the camera. Please try again. (FR)",
+        "MicrophoneInUseError": "Microphone in use (FR)",
+        "MicrophoneInUseErrorMessage": "Another app or a call is using your microphone. End it, then try again. (FR)",
         "CameraAndMicrophonePermissionsRequired": "Camera and microphone permissions required (FR)",
-        "NoFrontCameraAvailable": "No front camera available (FR)",
         "RecordingWillStartIn": "Recording will start in (FR)",
         "ShowNextPrompt": "Show Next Prompt (FR)",
         "Done": "Done (FR)",
@@ -1182,7 +1200,7 @@ const translation = {
       "Title": "Scan your QR code to add your device (FR)",
       "Step1": "<b>On your other device</b>, open and unlock the BC Services Card app. (FR)",
       "Step2": "Tap the <b>menu ‘☰’</b> icon in the top left corner. (FR)",
-      "Step3": "Choose <b>‘Add another device’</b> to get your QR code. (FR)",
+      "Step3": "Choose <b>‘Add device’</b> to get your QR code. (FR)",
       "Step4": "<b>Scan the QR code</b> that appears on your other device. (FR)",
       "ScanQRCode": "Scan QR code (FR)",
     },
@@ -1217,7 +1235,8 @@ const translation = {
     "CancelledVerification": {
       "Title": "Your identity couldn't be verified (FR)",
       "Label": "Details from Service BC agent: \n{{reason}} (FR)",
-      "Button": "Retry verification (FR)",
+      "RetryButton": "Verify a different way (FR)",
+      "RestartButton": "Restart from beginning (FR)",
       "NoReason": "No reason provided (FR)"
     },
     "DualNonBCSCEvidence": {
@@ -1284,6 +1303,8 @@ const translation = {
       "Errors": {
         "ConnectionError": "Connection Error (FR)",
         "GenericError": "An error occurred (FR)",
+        "CallEndFailedTitle": "Couldn't check verification (FR)",
+        "CallEndFailedMessage": "Your call ended, but we couldn't check your verification status. Please try again. (FR)",
         "TryAgain": "Try Again (FR)",
         "GoBack": "Go Back (FR)"
       },
@@ -1541,6 +1562,12 @@ const translation = {
     "InvalidPairingCodeSameDevice": {
       "Title": "Invalid Login (FR)",
       "Description": "Please try again later. If the problem continues, contact the BC Services Card Help Desk. (FR)"
+    },
+    "PairingCodeScannedDuringTransfer": {
+      "Title": "Invalid QR code (FR)",
+      "Description": "This QR code is not for adding your device. On your other device, open and unlock the BC Services Card app and go to Menu > Add device > Get QR code, and scan that QR code. (FR)",
+      "Action1": "Try again (FR)",
+      "Action2": "Verify instead (FR)"
     },
     "LiveCallFileUploadError": {
       "Title": "Problem Calling Agent (FR)",

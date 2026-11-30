@@ -1,8 +1,6 @@
 package com.bcsccore
 
 // Android imports
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.media.AudioDeviceInfo
@@ -12,7 +10,6 @@ import android.provider.Settings
 import android.security.keystore.KeyProperties
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
-import androidx.core.app.NotificationCompat
 import androidx.fragment.app.FragmentActivity
 
 // React Native imports
@@ -105,7 +102,6 @@ import com.bcsccore.storage.KeychainClearingService
 import com.bcsccore.storage.NativeCompatibleStorage
 import com.bcsccore.storage.NativeAccount
 import com.bcsccore.storage.NativeAccountSecurityType
-import com.bcsccore.storage.NativePenalty
 import com.bcsccore.storage.NativeTokens
 import com.bcsccore.storage.NativeToken
 import com.bcsccore.storage.NativeTokenType
@@ -161,10 +157,6 @@ class BcscCoreModule internal constructor(
         // JWS compact serialization: header.payload.signature
         private const val JWS_COMPACT_SEGMENT_COUNT = 3
 
-        // Notification channel constants
-        private const val NOTIFICATION_CHANNEL_ID = "bcsc_foreground_notifications"
-        private const val NOTIFICATION_CHANNEL_NAME = "BCSC Notifications"
-
         // Auto-generated device-security PIN constants
         private const val AUTO_GENERATED_PIN_LENGTH = 6
 
@@ -173,10 +165,6 @@ class BcscCoreModule internal constructor(
     }
 
     override fun getName(): String = NAME
-
-    // Track if notification channel has been created (only needs to happen once)
-    @Volatile
-    private var notificationChannelCreated = false
 
     // Initialize the BC Services Card KeyPair functionality
     private val keyPairSource: BcscKeyPairSource by lazy {
@@ -1041,6 +1029,12 @@ class BcscCoreModule internal constructor(
         }
     }
 
+    /**
+     * Creates the account, or updates its issuer, security method and nickname.
+     *
+     * Never changes the client ID: a new account has none and an existing account keeps the one it has.
+     * Only [setRegistration] and [clearRegistration] change it.
+     */
     @ReactMethod
     override fun setAccount(
         account: ReadableMap,
@@ -1048,19 +1042,15 @@ class BcscCoreModule internal constructor(
     ) {
         try {
             // Validate required fields
-            if (!account.hasKey("issuer") || !account.hasKey("clientID") || !account.hasKey("securityMethod")) {
-                promise.reject("E_INVALID_PARAMETERS", "Account must have issuer, clientID, and securityMethod fields")
+            if (!account.hasKey("issuer") || !account.hasKey("securityMethod")) {
+                promise.reject("E_INVALID_PARAMETERS", "Account must have issuer and securityMethod fields")
                 return
             }
 
             val issuer = account.getString("issuer")
-            val clientID = account.getString("clientID")
             val securityMethod = account.getString("securityMethod")
 
-            // clientID may be an empty placeholder for accounts created before registration
-            // completes (see TEMPORARY_ACCOUNT_CLIENT_ID); only issuer and securityMethod are
-            // required to be non-empty. Matches iOS, which never rejects on an empty clientID.
-            if (issuer.isNullOrEmpty() || clientID == null || securityMethod.isNullOrEmpty()) {
+            if (issuer.isNullOrEmpty() || securityMethod.isNullOrEmpty()) {
                 promise.reject("E_INVALID_PARAMETERS", "Account issuer and securityMethod cannot be empty")
                 return
             }
@@ -1076,16 +1066,20 @@ class BcscCoreModule internal constructor(
 
                 val accountId: String
                 val createdAt: Long
+                val clientId: String
 
                 if (existingAccount != null) {
-                    // Update existing account - preserve ID and creation timestamp
+                    // Update existing account - preserve ID, creation timestamp and client ID
                     Log.d(NAME, "setAccount - Updating existing account with id: ${existingAccount.uuid}")
                     accountId = existingAccount.uuid
                     createdAt = existingAccount.createdAt
+                    // Gson leaves a client ID that is missing from the file as null
+                    clientId = if (hasClientId(existingAccount)) existingAccount.clientId else ""
                 } else {
-                    // Create new account
+                    // Create new account. It has no registration yet, so no client ID.
                     accountId = UUID.randomUUID().toString()
                     createdAt = System.currentTimeMillis()
+                    clientId = ""
                     Log.d(NAME, "setAccount - Creating new account with generated id: $accountId")
                 }
 
@@ -1106,23 +1100,14 @@ class BcscCoreModule internal constructor(
                         else -> null
                     }
 
-                // Get optional penalty info
-                val failedAttempts =
-                    if (account.hasKey("failedAttemptCount")) {
-                        account.getInt("failedAttemptCount")
-                    } else {
-                        0
-                    }
-
                 // Create native-compatible account object
                 val nativeAccount =
                     NativeAccount(
                         uuid = accountId,
                         nickName = nickname,
                         issuer = issuer,
-                        clientId = clientID,
+                        clientId = clientId,
                         createdAt = createdAt,
-                        penalty = NativePenalty(penaltyAttempts = failedAttempts),
                         accountSecurityType = accountSecurityType,
                     )
 
@@ -1152,6 +1137,249 @@ class BcscCoreModule internal constructor(
             Log.e(NAME, "setAccount - Unexpected error: ${e.message}", e)
             promise.reject("E_UNEXPECTED_ERROR", "Unexpected error while setting account: ${e.message}")
         }
+    }
+
+    /**
+     * Saves the device registration in one call: the client ID and issuer on the account record, and the
+     * registration access token in the tokens file. Nothing else writes the client ID.
+     *
+     * The token is written first. It names its own client ID (`aud`), so a save that stops before the
+     * account is written can be completed from the token, and the newest token is never the one lost. If
+     * the account cannot be saved the tokens file is put back, so a failed save leaves the previous
+     * registration in place.
+     *
+     * Matches TypeScript: setRegistration(clientID, issuer, registrationAccessToken | null): Promise<void>
+     */
+    @ReactMethod
+    override fun setRegistration(
+        clientID: String,
+        issuer: String,
+        registrationAccessToken: String?,
+        promise: Promise,
+    ) {
+        // Sites are `setRegistration.<stage>`, matching iOS, so reports show which stage failed
+        val method = "setRegistration"
+
+        if (clientID.isEmpty() || issuer.isEmpty() || registrationAccessToken?.isEmpty() == true) {
+            rejectWithDiagnostics(
+                promise,
+                "E_INVALID_PARAMETERS",
+                "clientID and issuer are required, and a registration access token cannot be empty.",
+                "$method.validate",
+            )
+            return
+        }
+
+        try {
+            val resolution = resolveAccountsWithStatus()
+            val account = resolution.accounts?.firstOrNull()
+            if (account == null) {
+                rejectWithDiagnostics(promise, "E_ACCOUNT_NOT_FOUND", "Account not found.", "$method.read_account")
+                return
+            }
+
+            // Where getAccount and getToken read, so what is saved here is what they read back
+            val issuerName = nativeStorage.getDefaultIssuerName()
+            val previousTokens = nativeStorage.readTokens(issuerName, account.uuid)
+
+            if (registrationAccessToken != null) {
+                // A tokens file that is there but cannot be read may still hold the access and refresh tokens,
+                // which a new file would lose, so nothing is saved
+                if (previousTokens == null && nativeStorage.tokensExist(issuerName, account.uuid)) {
+                    rejectWithDiagnostics(
+                        promise,
+                        "E_TOKEN_SAVE_FAILED",
+                        "Failed to read the stored tokens, so the registration access token was not saved.",
+                        "$method.read_tokens",
+                    )
+                    return
+                }
+
+                // The registration token is kept in idToken.rawToken, as setToken stores it
+                val idToken = NativeIdToken(rawToken = registrationAccessToken)
+                val tokens =
+                    previousTokens?.copy(idToken = idToken) ?: NativeTokens(issuer = issuer, idToken = idToken)
+
+                if (!nativeStorage.saveTokens(tokens, issuerName, account.uuid)) {
+                    rejectWithDiagnostics(
+                        promise,
+                        "E_TOKEN_SAVE_FAILED",
+                        "Failed to save the registration access token.",
+                        "$method.save_token",
+                    )
+                    return
+                }
+            }
+
+            // Skipped when nothing on the account changes, so a rotated token is a single file write. An
+            // account that is only in the legacy file is always written, which copies it to native storage.
+            val registered = account.copy(clientId = clientID, issuer = issuer)
+            val accountChanged = registered != account || resolution.legacy is LegacyAccountsRead.Found
+
+            if (accountChanged && !nativeStorage.saveAccounts(listOf(registered), issuerName)) {
+                val tokenRolledBack =
+                    registrationAccessToken == null || restoreTokens(previousTokens, issuerName, account.uuid)
+                rejectWithDiagnostics(
+                    promise,
+                    "E_SAVE_ACCOUNT_FAILED",
+                    "Failed to save the account with its registration.",
+                    "$method.save_account",
+                    diagnostics = mapOf("tokenRolledBack" to tokenRolledBack),
+                )
+                return
+            }
+
+            Log.d(NAME, "$method: registration saved")
+            promise.resolve(null)
+        } catch (e: Exception) {
+            rejectWithDiagnostics(
+                promise,
+                "E_SAVE_ACCOUNT_FAILED",
+                "Failed to save the registration.",
+                "$method.save_account",
+                e,
+            )
+        }
+    }
+
+    /**
+     * Removes the client ID and the registration access token. The account keeps its issuer, security
+     * method and nickname. Succeeds when there is no account or no registration to clear. An account that
+     * is stored but cannot be read rejects instead, and nothing is changed.
+     *
+     * The client ID goes first. The token names its own client ID, so a clear that stops before the token
+     * is removed leaves a registration that can be put back together, never a client ID without its token.
+     *
+     * Matches TypeScript: clearRegistration(): Promise<void>
+     */
+    @ReactMethod
+    override fun clearRegistration(promise: Promise) {
+        // Sites are `clearRegistration.<stage>`, matching iOS, so reports show which stage failed
+        val method = "clearRegistration"
+
+        try {
+            val resolution = resolveAccountsWithStatus()
+            val account = resolution.accounts?.firstOrNull()
+            if (account == null && resolution.noAccountStored) {
+                Log.d(NAME, "$method: no account, nothing to clear")
+                promise.resolve(null)
+                return
+            }
+            if (account == null) {
+                // It may still hold a registration, so the clear is not reported as done
+                rejectWithDiagnostics(
+                    promise,
+                    "E_GET_ACCOUNT_ERROR",
+                    "Failed to read the account, so its registration was not cleared.",
+                    "$method.read_account",
+                    diagnostics =
+                        mapOf(
+                            "accountReadStatus" to resolution.native.statusCode,
+                            "legacyStatus" to resolution.legacy.statusCode,
+                        ),
+                )
+                return
+            }
+
+            val issuerName = nativeStorage.getDefaultIssuerName()
+            val hadClientId = hasClientId(account)
+
+            if (hadClientId && !nativeStorage.saveAccounts(listOf(account.copy(clientId = "")), issuerName)) {
+                rejectWithDiagnostics(
+                    promise,
+                    "E_SAVE_ACCOUNT_FAILED",
+                    "Failed to save the account without its registration.",
+                    "$method.save_account",
+                )
+                return
+            }
+
+            val failedStage = deleteRegistrationToken(issuerName, account.uuid)
+            if (failedStage != null) {
+                // Put the client ID back so the registration is whole again
+                val accountRolledBack = !hadClientId || nativeStorage.saveAccounts(listOf(account), issuerName)
+                rejectWithDiagnostics(
+                    promise,
+                    "E_TOKEN_DELETE_ERROR",
+                    "Failed to delete the registration access token.",
+                    "$method.$failedStage",
+                    diagnostics = mapOf("accountRolledBack" to accountRolledBack),
+                )
+                return
+            }
+
+            Log.d(NAME, "$method: registration cleared")
+            promise.resolve(null)
+        } catch (e: Exception) {
+            rejectWithDiagnostics(
+                promise,
+                "E_SAVE_ACCOUNT_FAILED",
+                "Failed to clear the registration.",
+                "$method.save_account",
+                e,
+            )
+        }
+    }
+
+    /** Gson leaves a field that is missing from the file as null, whatever the Kotlin type says. */
+    private fun hasClientId(account: NativeAccount): Boolean = !(account.clientId as String?).isNullOrEmpty()
+
+    /** Puts the tokens file back to what it held before a save: the previous tokens, or no file. */
+    private fun restoreTokens(
+        previousTokens: NativeTokens?,
+        issuerName: String,
+        accountUuid: String,
+    ): Boolean {
+        if (previousTokens != null) {
+            return nativeStorage.saveTokens(previousTokens, issuerName, accountUuid)
+        }
+        nativeStorage.deleteTokens(issuerName, accountUuid)
+        return !nativeStorage.tokensExist(issuerName, accountUuid)
+    }
+
+    /**
+     * Removes the registration access token from the tokens file and retires its v3 copy.
+     *
+     * A tokens file that cannot be read is deleted whole. The token in it cannot be removed on its own, and
+     * getToken finds tokens by account, not client ID, so it would come back once the file reads again. The
+     * other tokens in it belong to the registration being cleared as well.
+     *
+     * @return null when no registration token is left, otherwise the stage that failed
+     */
+    private fun deleteRegistrationToken(
+        issuerName: String,
+        accountUuid: String,
+    ): String? {
+        // Retired first, as deleteToken does: a tokens file with no registration token reopens the v3 fallback
+        if (!nativeStorage.retireV3ProviderRecord(issuerName, accountUuid, V3ProviderRecord.REGISTRATION_TOKEN)) {
+            return "retire_v3_token"
+        }
+
+        val tokens = nativeStorage.readTokens(issuerName, accountUuid)
+        if (tokens == null) {
+            if (!nativeStorage.tokensExist(issuerName, accountUuid)) {
+                return null
+            }
+            nativeStorage.deleteTokens(issuerName, accountUuid)
+            return if (nativeStorage.tokensExist(issuerName, accountUuid)) "delete_unreadable_tokens" else null
+        }
+
+        // Only rawToken is a registration token. An idToken without one is a v3 identity token, which
+        // getToken never returns, so there is nothing to remove.
+        if (tokens.idToken?.rawToken == null) {
+            return null
+        }
+
+        val remaining = tokens.copy(idToken = null)
+        val removed =
+            if (remaining.accessToken == null && remaining.refreshToken == null) {
+                nativeStorage.deleteTokens(issuerName, accountUuid)
+                !nativeStorage.tokensExist(issuerName, accountUuid)
+            } else {
+                nativeStorage.saveTokens(remaining, issuerName, accountUuid)
+            }
+
+        return if (removed) null else "delete_token"
     }
 
     @ReactMethod
@@ -1193,7 +1421,11 @@ class BcscCoreModule internal constructor(
 
         account.putString("id", nativeAccount.uuid)
         account.putString("issuer", nativeAccount.issuer)
-        account.putString("clientID", nativeAccount.clientId)
+        // An account with no registration has no client ID. It is stored as an empty string and left
+        // out here, so JS never sees a blank one.
+        if (hasClientId(nativeAccount)) {
+            account.putString("clientID", nativeAccount.clientId)
+        }
 
         // Map AccountSecurityType to securityMethod
         val securityMethod =
@@ -1210,7 +1442,6 @@ class BcscCoreModule internal constructor(
             account.putString("nickname", nickname)
         }
 
-        account.putInt("failedAttemptCount", nativeAccount.penalty.penaltyAttempts)
         account.putBoolean("didPostNicknameToServer", false)
 
         return account
@@ -1248,7 +1479,20 @@ class BcscCoreModule internal constructor(
         val native: AccountsRead,
         val legacy: LegacyAccountsRead,
         val accounts: List<NativeAccount>?,
-    )
+    ) {
+        /**
+         * Neither accounts file holds an account: each is missing or lists none. An account that is stored
+         * but cannot be read also leaves [accounts] null, and is not this.
+         */
+        val noAccountStored: Boolean
+            get() {
+                val nativeHoldsNone =
+                    native is AccountsRead.FileMissing ||
+                        (native is AccountsRead.Parsed && native.accounts.isNullOrEmpty())
+                val legacyHoldsNone = legacy is LegacyAccountsRead.Absent || legacy is LegacyAccountsRead.Empty
+                return nativeHoldsNone && legacyHoldsNone
+            }
+    }
 
     /**
      * Finds the accounts (native storage first, then the legacy file) and records what each step found.
@@ -1322,20 +1566,12 @@ class BcscCoreModule internal constructor(
                 }
             }
 
-        val penaltyObj = accountObj.optJSONObject("penalty")
-        val penalty =
-            NativePenalty(
-                penaltyAttempts = penaltyObj?.optInt("penaltyAttempts", 0) ?: 0,
-                penaltyEndTime = penaltyObj?.optLong("penaltyEndTime", 0L) ?: 0L,
-            )
-
         return NativeAccount(
             uuid = accountObj.optString("uuid", "unknown"),
             nickName = accountObj.optString("nickName", "").ifEmpty { null },
             issuer = accountObj.optString("issuer", ""),
             clientId = accountObj.optString("clientId", ""),
             createdAt = accountObj.optLong("createdAt", System.currentTimeMillis()),
-            penalty = penalty,
             accountSecurityType = securityType,
         )
     }
@@ -1911,6 +2147,23 @@ class BcscCoreModule internal constructor(
     /** iOS-only audio session setup; Android needs nothing before recording. */
     @ReactMethod
     override fun activateAudioSessionForRecording(promise: Promise) {
+        promise.resolve(null)
+    }
+
+    /** iOS-only background time; Android has no equivalent to hold, so no task is granted. */
+    @ReactMethod
+    override fun beginBackgroundTask(
+        name: String,
+        promise: Promise,
+    ) {
+        promise.resolve(null)
+    }
+
+    @ReactMethod
+    override fun endBackgroundTask(
+        taskId: Double,
+        promise: Promise,
+    ) {
         promise.resolve(null)
     }
 
@@ -2713,9 +2966,10 @@ class BcscCoreModule internal constructor(
     }
 
     /**
-     * Verifies a PIN for the current account.
+     * Verifies a PIN for the current account. Only checks the PIN: wrong attempts are counted, and
+     * lockouts enforced, in TypeScript.
      * Matches TypeScript: verifyPIN(pin: string): Promise<PINVerificationResult>
-     * Returns: { success: boolean, locked: boolean, remainingTime: number, walletKey?: string, title?: string, message?: string }
+     * Returns: { success: boolean, walletKey?: string }
      */
     @ReactMethod
     override fun verifyPIN(
@@ -2723,85 +2977,34 @@ class BcscCoreModule internal constructor(
         promise: Promise,
     ) {
         try {
-            val account = resolveFirstAccount()
+            val resolution = resolveAccountsWithStatus()
+            val account = resolution.accounts?.firstOrNull()
             if (account == null) {
                 promise.reject("E_ACCOUNT_NOT_FOUND", "No account found")
                 return
             }
 
-            // Penalty writes below always target native storage, migrating legacy accounts forward
-            val issuerName = nativeStorage.getDefaultIssuerName()
-            val accountID = account.uuid
-            val currentTimeMillis = System.currentTimeMillis()
-
-            // Check if account is currently locked
-            val remainingPenaltyTime = getRemainingPenaltyTime(account.penalty, currentTimeMillis)
-            if (remainingPenaltyTime > 0) {
-                val result = Arguments.createMap()
-                result.putBoolean("success", false)
-                result.putBoolean("locked", true)
-                result.putInt("remainingTime", (remainingPenaltyTime / 1000).toInt()) // Convert to seconds
-                result.putString("title", "Too Many Attempts")
-                result.putString("message", "Please wait before trying again")
-                Log.d(NAME, "verifyPIN: Account locked, remaining time: ${remainingPenaltyTime}ms")
-                promise.resolve(result)
+            // PinService finds the PIN through the account in native storage, so an account that is
+            // only in the legacy file is copied there first. Without the copy its PIN never verifies.
+            if (resolution.legacy is LegacyAccountsRead.Found &&
+                !nativeStorage.saveAccounts(listOf(account), nativeStorage.getDefaultIssuerName())
+            ) {
+                promise.reject("E_STORAGE_ERROR", "Failed to copy the legacy account to native storage")
                 return
             }
 
             // Validate PIN and get hash if successful
-            val validationResult = pinService.validatePINReturningHash(accountID, pin)
+            val validationResult = pinService.validatePINReturningHash(account.uuid, pin)
 
             val result = Arguments.createMap()
             result.putBoolean("success", validationResult.first)
 
-            if (validationResult.first) {
-                // Reset penalty on successful verification
-                val updatedAccount =
-                    account.copy(
-                        penalty = NativePenalty(penaltyAttempts = 0, penaltyEndTime = 0L),
-                    )
-                nativeStorage.saveAccounts(listOf(updatedAccount), issuerName)
-
-                result.putBoolean("locked", false)
-                result.putInt("remainingTime", 0)
-
-                // Include the wallet key (hash) on successful verification
-                validationResult.second?.let { hash ->
-                    result.putString("walletKey", hash)
-                }
-                Log.d(NAME, "verifyPIN: Success, penalty reset")
-            } else {
-                // Increment failed attempts and calculate penalty
-                val newFailedAttempts = account.penalty.penaltyAttempts + 1
-                val penaltyDuration = calculatePenaltyDuration(newFailedAttempts)
-                val penaltyEndTime = if (penaltyDuration > 0) currentTimeMillis + penaltyDuration else 0L
-
-                val updatedAccount =
-                    account.copy(
-                        penalty =
-                            NativePenalty(
-                                penaltyAttempts = newFailedAttempts,
-                                penaltyEndTime = penaltyEndTime,
-                            ),
-                    )
-                nativeStorage.saveAccounts(listOf(updatedAccount), issuerName)
-
-                val (title, message) = getPenaltyMessage(newFailedAttempts, penaltyDuration)
-
-                if (penaltyDuration > 0) {
-                    result.putBoolean("locked", true)
-                    result.putInt("remainingTime", (penaltyDuration / 1000).toInt())
-                } else {
-                    result.putBoolean("locked", false)
-                    result.putInt("remainingTime", 0)
-                }
-
-                result.putString("title", title)
-                result.putString("message", message)
-
-                Log.d(NAME, "verifyPIN: Failed, attempts=$newFailedAttempts, penalty=${penaltyDuration}ms")
+            // Include the wallet key (hash) on successful verification
+            validationResult.second?.let { hash ->
+                result.putString("walletKey", hash)
             }
 
+            Log.d(NAME, "verifyPIN: success=${validationResult.first}")
             promise.resolve(result)
         } catch (e: Exception) {
             Log.e(NAME, "verifyPIN error: ${e.message}", e)
@@ -3085,45 +3288,6 @@ class BcscCoreModule internal constructor(
         } catch (e: Exception) {
             Log.e(NAME, "getAccountSecurityMethod error: ${e.message}", e)
             promise.reject("E_GET_SECURITY_METHOD_ERROR", "Error getting account security method: ${e.message}", e)
-        }
-    }
-
-    /**
-     * Checks if the current account is currently locked due to failed PIN attempts.
-     * Matches TypeScript: isAccountLocked(): Promise<AccountLockStatus>
-     * Returns: { locked: boolean, remainingTime: number }
-     */
-    @ReactMethod
-    override fun isAccountLocked(promise: Promise) {
-        try {
-            val account = resolveFirstAccount()
-            if (account == null) {
-                // No account means no lock
-                val result = Arguments.createMap()
-                result.putBoolean("locked", false)
-                result.putInt("remainingTime", 0)
-                promise.resolve(result)
-                return
-            }
-
-            val currentTimeMillis = System.currentTimeMillis()
-            val remainingPenaltyTime = getRemainingPenaltyTime(account.penalty, currentTimeMillis)
-
-            val result = Arguments.createMap()
-            if (remainingPenaltyTime > 0) {
-                result.putBoolean("locked", true)
-                result.putInt("remainingTime", (remainingPenaltyTime / 1000).toInt()) // Convert to seconds
-                Log.d(NAME, "isAccountLocked: locked=true, remainingTime=${remainingPenaltyTime}ms")
-            } else {
-                result.putBoolean("locked", false)
-                result.putInt("remainingTime", 0)
-                Log.d(NAME, "isAccountLocked: locked=false")
-            }
-
-            promise.resolve(result)
-        } catch (e: Exception) {
-            Log.e(NAME, "isAccountLocked error: ${e.message}", e)
-            promise.reject("E_IS_ACCOUNT_LOCKED_ERROR", "Error checking account lock status: ${e.message}", e)
         }
     }
 
@@ -3683,13 +3847,6 @@ class BcscCoreModule internal constructor(
                 )
             }
 
-            if (globalPrefs.contains("max_devices_banner_last_time_displayed")) {
-                result.putDouble(
-                    "maxDevicesBannerLastTimeDisplayed",
-                    globalPrefs.getLong("max_devices_banner_last_time_displayed", 0L).toDouble(),
-                )
-            }
-
             Log.d(NAME, "getAndroidGlobalFlags: Successfully read global flags")
             promise.resolve(result)
         } catch (e: Exception) {
@@ -3721,13 +3878,6 @@ class BcscCoreModule internal constructor(
                 editor.putBoolean(
                     "device_auth_never_show_again",
                     flags.getBoolean("notShowDeviceAuthenticationPrepAgain"),
-                )
-            }
-
-            if (flags.hasKey("maxDevicesBannerLastTimeDisplayed")) {
-                editor.putLong(
-                    "max_devices_banner_last_time_displayed",
-                    flags.getDouble("maxDevicesBannerLastTimeDisplayed").toLong(),
                 )
             }
 
@@ -4914,68 +5064,6 @@ class BcscCoreModule internal constructor(
     }
 
     /**
-     * Displays a local notification on the device.
-     * @param title The notification title
-     * @param message The notification body/message
-     */
-    @ReactMethod
-    override fun showLocalNotification(
-        title: String,
-        message: String,
-        promise: Promise,
-    ) {
-        Log.d(NAME, "showLocalNotification - title: $title, message: $message")
-
-        try {
-            val notificationManager = reactApplicationContext.getSystemService(NotificationManager::class.java)
-
-            // Create notification channel once on first use (Android O+)
-            if (!notificationChannelCreated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel =
-                    NotificationChannel(
-                        NOTIFICATION_CHANNEL_ID,
-                        NOTIFICATION_CHANNEL_NAME,
-                        NotificationManager.IMPORTANCE_HIGH,
-                    ).apply {
-                        description = "Notifications displayed while app is in foreground"
-                    }
-                notificationManager.createNotificationChannel(channel)
-                notificationChannelCreated = true
-                Log.d(NAME, "showLocalNotification - Notification channel created")
-            }
-
-            // Build and display the notification
-            // Look up icon from app resources (not library resources)
-            val iconResId =
-                reactApplicationContext.resources
-                    .getIdentifier(
-                        "ic_notification",
-                        "drawable",
-                        reactApplicationContext.packageName,
-                    ).takeIf { it != 0 } ?: android.R.drawable.ic_dialog_info
-
-            val notification =
-                NotificationCompat
-                    .Builder(reactApplicationContext, NOTIFICATION_CHANNEL_ID)
-                    .setSmallIcon(iconResId)
-                    .setContentTitle(title)
-                    .setContentText(message)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setAutoCancel(true)
-                    .build()
-
-            val notificationId = System.currentTimeMillis().toInt()
-            notificationManager.notify(notificationId, notification)
-
-            Log.d(NAME, "showLocalNotification - Notification displayed with ID: $notificationId")
-            promise.resolve(null)
-        } catch (e: Exception) {
-            Log.e(NAME, "showLocalNotification - Error displaying notification: ${e.message}", e)
-            promise.reject("E_NOTIFICATION_ERROR", "Failed to display notification: ${e.message}", e)
-        }
-    }
-
-    /**
      * A helper function to read user account files for migration
      */
     private fun readFirstAccountEncryptedFile(accountFileName: AccountFileName): String? {
@@ -5002,101 +5090,6 @@ class BcscCoreModule internal constructor(
 
         return nativeStorage.readEncryptedFile(targetFile)
     }
-
-    // MARK: - PIN Penalty Helper Methods
-
-    /**
-     * Calculates remaining penalty time in milliseconds.
-     * Returns 0 if no penalty is active.
-     */
-    private fun getRemainingPenaltyTime(
-        penalty: NativePenalty,
-        currentTimeMillis: Long,
-    ): Long {
-        if (penalty.penaltyEndTime <= 0) {
-            return 0L
-        }
-        val remaining = penalty.penaltyEndTime - currentTimeMillis
-        return if (remaining > 0) remaining else 0L
-    }
-
-    /**
-     * Calculates penalty duration in milliseconds based on failed attempt count.
-     * Matches iOS penalty schedule:
-     * - 5 attempts: 30 seconds
-     * - 6 attempts: 1 minute
-     * - 7 attempts: 5 minutes
-     * - 8+ attempts (every 3): 15 minutes
-     */
-    private fun calculatePenaltyDuration(failedAttempts: Int): Long =
-        when (failedAttempts) {
-            5 -> {
-                30_000L
-            }
-
-            // 30 seconds
-            6 -> {
-                60_000L
-            }
-
-            // 1 minute
-            7 -> {
-                300_000L
-            }
-
-            // 5 minutes
-            else -> {
-                // For 8+ attempts, apply 15 minute penalty every 3 attempts
-                if (failedAttempts >= 8 && failedAttempts % 3 == 0) {
-                    900_000L // 15 minutes
-                } else {
-                    0L // No penalty
-                }
-            }
-        }
-
-    /**
-     * Gets appropriate title and message for penalty state.
-     * Returns pair of (title, message).
-     */
-    private fun getPenaltyMessage(
-        failedAttempts: Int,
-        penaltyDuration: Long,
-    ): Pair<String, String> =
-        if (penaltyDuration > 0) {
-            Pair("Too Many Attempts", "Please wait before trying again")
-        } else {
-            // Calculate remaining attempts until next penalty
-            val attemptsUntilPenalty =
-                when {
-                    failedAttempts < 5 -> {
-                        5 - failedAttempts
-                    }
-
-                    failedAttempts < 6 -> {
-                        6 - failedAttempts
-                    }
-
-                    failedAttempts < 7 -> {
-                        7 - failedAttempts
-                    }
-
-                    else -> {
-                        // After 7, penalty every 3 attempts
-                        val nextPenaltyAttempt = ((failedAttempts / 3) + 1) * 3
-                        nextPenaltyAttempt - failedAttempts
-                    }
-                }
-
-            val message =
-                if (attemptsUntilPenalty == 1) {
-                    "Enter your PIN. For security, if you enter another incorrect PIN, it will temporarily lock the app."
-                } else {
-                    "Incorrect PIN"
-                }
-
-            Pair("Incorrect PIN", message)
-        }
 
     @ReactMethod
     override fun decodeLoginChallenge(

@@ -16,6 +16,21 @@ Where possible, users should be able to access screens or tools before async res
 (e.g. wallet initialization) are ready. Rather than blocking navigation, show a banner
 message or text on the screen itself informing the user that the feature isn't available yet and to try again shortly.
 
+## Alerts and error modals: one in-app modal, one at a time
+
+Raise alerts with `emitAlert` and errors with `emitErrorModal` (`useErrorAlert`), never `Alert.alert`. Both
+render in `BCSCAlertModal`, the app's one overlay modal: an error uses `ErrorInfoCard` (red "!"), an alert
+`AlertCard` (blue "i"), and both are built on `ModalCard`. Only one shows at a time: an error takes
+priority, and an alert raised meanwhile shows once the error is dismissed. Tapping outside or Android back
+closes an error. An alert closes only from one of its buttons, since it asks for a decision, as a native
+alert does. Close any other
+React Native `Modal` (the help menu, a sheet) before raising one, the way the help menu opens Report a
+problem only after it has closed.
+
+**Why:** a native alert can't be read or dismissed from JS, so it stacked on top of the error modal (a camera
+error and a "Recording interrupted" alert at once) and couldn't match the app's look. iOS won't present a
+second React Native `Modal` while another is on screen, so an alert raised from inside one may never show.
+
 ## Waiting screens
 
 BCSC loading overlays, video submission, video-call waits, and transfer-scan processing use the shared `WaitingScreenContent`
@@ -40,6 +55,53 @@ Keep waiting-screen colors in the theme and follow the
 
 Hidden loading views must not run animations. Concurrent operations own separate
 loading tokens; the overlay stays visible until all tokens are released.
+Releasing a token the overlay has shown takes effect one commit late: the commit the release lands in
+still renders beneath the overlay, and the drop is flushed before that commit paints. A route change
+dispatched in the same continuation as the release (a `handleSuccessfulAuth` caller that waits under the
+overlay: the device-auth prompts) is therefore decided as a cut and the stack it mounts extends the overlay. With automatic batching the release would
+otherwise land in the same commit as the dispatch and reveal the screen the overlay had hidden as the
+first frame of a slide. A token released before it was shown is dropped at once.
+A phase stack's own loading state (MainStack's account load and system-check gate) extends an
+overlay that is already up when the stack mounts, raises it when the root cut to the stack (nothing
+slides then, so the waiting screen shows at once), and otherwise stays inside the stack's card: a
+plain backdrop that becomes the waiting screen only once the wait outlasts the root slide. It never
+raises the global overlay in a card the root slides in, which blanked the whole app for the first
+frames of every slide into Home.
+Both waits belong to the session, not the stack: `BCSCAccountProvider` and `SystemCheckSessionProvider`
+are mounted above the root's route, so a stack that mounts again in the same session (verify → main and
+back) finds the account loaded and its checks settled, and its first frame is the screen itself. Home
+waits on the session's first entry, and only on the account load and on a check batch that can change
+the Home card: an unverified user's request checks (`decidesHomeCard` in `useCreateSystemChecks`), and,
+when Home opens under the global overlay (a cold start, or the root's cut to a verified user's first
+Home), a verified user's id-token checks, which deactivate a card IAS has expired since the last session.
+That wait holds up no slide, as the waiting screen is already showing. Which
+request check applies is decided once, by `getVerificationRequestCheck` (`state/verification/`), and its
+batch is recorded per request (the request ID, or the device authorization's expiry, never the codes), so
+the first Home after a request made during the session waits once more, for that request's outcome.
+A batch starts only as the stack mounts: a key that changes under a mounted Home (a cancelled request
+cleared there, a transfer QR scanned) is left to the next mount, so no check runs under a flow mid-step.
+Any other batch, such as the Terms of Use fetch after a fresh skip or the id-token-backed checks after
+verifying mid-session, resolves after Home has painted, so a slide into Home carries Home rather than a
+blank card.
+The global overlay is raised only around work that will actually wait, such as a network round trip,
+never around a check that usually resolves at once: it hides the whole navigator, so an overlay that
+goes up and comes down within a frame or two flashes the loading screen. `AccountSetupScreen` checks
+the registration service's `isRegistered` before it waits on `ensureRegistered`, and `runDeviceAuth`
+checks device-auth availability before it raises the overlay for the OS prompt, for this reason.
+A wait that ends with a navigation inside a stack (a push, `goBack` or `pop`) stays inside the card
+instead: a spinner on the pressed button or beneath the input, with the inputs locked and the button
+disabled (`disabled={loading}`, so it greys out and ignores further taps), so the slide starts from the
+screen the user is looking at rather than from one the overlay had just hidden.
+Account Setup's device registration, Manual Pairing's code check and the Change PIN forms wait this
+way. Back and the tab bar stay live during an in-card wait, so the completion checks
+`navigation.isFocused()` before it navigates. The exception is a navigation that is the only report of
+what the wait already did: Manual Pairing's confirmation is shown even to a user who left, as the server
+approved the login when it accepted the code. A wait that ends in a root phase swap stays on the button
+the same way: Enter PIN's unlock, which for an unverified user is local work done within a few frames,
+and Create PIN. The root then slides from the PIN screen, and the button keeps spinning while it slides
+out; a verified user's first Home is cut instead, as it still waits for the account ("Root phase
+transitions"). The overlay remains the tool for the device-auth prompts, where it is the backdrop of the
+OS dialog and the swap after it is cut beneath it, and for a wait that navigates nowhere.
 Video-call setup and video submission use `CancellableWaitingScreen` to reveal Cancel
 after 10 seconds without fading or shifting content (#4513). It keeps Cancel hidden
 from accessibility until available, then disables it for good once pressed so repeated
@@ -48,6 +110,32 @@ cancelling stops setup and returns to Start Video Call. Video submission preserv
 existing cancellation destination: verification-method selection (#4585).
 Startup and post-call verification checks have no Cancel control. Post-call checks
 show the existing verification message without a progress bar.
+
+## Skeleton loading: the frame of the real content, pulsing only its fills
+
+Where a short first load is replaced by content whose layout is known, show a skeleton of that layout
+rather than a spinner. The Wallet tab shows `CredentialListSkeleton` until the agent has started and the
+stored credentials have loaded (#4741), following the
+[style guide](https://www.figma.com/design/Npt3lfaWT9oU4N4KBwhB1p/BCSC-Style-Guide?node-id=0-4032).
+
+- The frame (list margins, stripe, logo tile, padding, minimum height) uses the same screen-relative
+  sizes as the live credential card, so a card does not move when it replaces its placeholder. Bifold
+  does not export those sizes; `getCredentialCardFrame` mirrors them, so check it when Bifold is
+  upgraded. The bars inside the card and the shadows follow the style guide instead.
+- Only the grey fills pulse (opacity 1 to 0.4 and back over 2 seconds). The card and logo tile stay
+  solid: an elevated view that fades shows its own shadow through itself on Android.
+- The pulse is one looped native timing with an interpolated opacity, as in `BCAnimatedLoadingIcon`.
+  A looped `Animated.sequence` restarts from JavaScript every cycle and stalls while start-up work
+  holds that thread, which is exactly when a skeleton is on screen.
+- Waits that follow each other share one skeleton. A single gate decides failed, loading or ready
+  (`CredentialsReadyGate`) so the pulse never restarts between them.
+- Like any loading view it stops animating while hidden: pass `active`, from `useIsFocused` in a tab.
+- A skeleton is one screen-reader element ("Loading...", busy) with its blocks hidden from assistive
+  technology.
+- The fill colour is design-fixed (`SKELETON_FILL_COLOR`), like the banner colours.
+
+**Why:** the Wallet tab showed two identical spinners one after the other, which said nothing about
+what was loading and made the swap to the cards abrupt.
 
 ## Submits: one run per request, however many screens mount
 
@@ -147,6 +235,18 @@ box, so they need no change. The photo, video and barcode outputs are independen
 **Why:** overlays sized from the window covered the face oval, the card cutout and most of the preview at
 large OS font sizes (#4401).
 
+## Cameras: a missing camera is not a missing permission
+
+When `useCameraDevice` finds no camera, render `CameraIssue` (`app/src/bcsc-theme/components/CameraIssue.tsx`)
+in place of the preview, with a title and a description that say what is wrong. Keep `PermissionDisabled` for
+a denied permission only. The screen keeps its way out: the card scan screen keeps "Enter manually" (and adds
+Try again after a camera failure) in `ScanSerialScreenWrapper`, and the headerless photo and video screens turn
+the stack header on (`headerShown: !device`) so the user can go back. Runtime camera errors on the photo and
+video screens still go to the error modal (see above).
+
+**Why:** a phone without a usable rear camera showed "Camera permission required" with permission granted, or
+a generic error that took "Enter manually" with it (#5030).
+
 ## Recording: an inactive app is not a user who left
 
 During the video countdown, act on an `inactive` app state only if it lasts until the countdown ends.
@@ -230,6 +330,19 @@ it again on every mount and skip what it already handled. Module-level state sur
 **Why:** `exitApp` finished the Activity for a browser-launched task but left the process alive. The next link
 or notification tap created a new Activity, which fires no `onNewIntent`, so logins after the first were lost.
 
+## Android: a tab header's shadow needs the scene container as its parent
+
+A tab navigator that renders its header with `createTabHeader` passes `TAB_SCENE_CONTAINER_STYLE` as
+`sceneContainerStyle`. It makes the scene container a stacking context, so the header stays mounted inside
+it. The same goes for any elevated view whose shadow must fall outside its own parent: it needs a React
+Native view above that parent, large enough to hold the shadow.
+
+**Why:** Android draws an elevation shadow through the view's parent and cuts it at that parent's bounds
+when the parent sits in a native container that clips its children, as react-native-screens' `Screen` does.
+The scene container has only a background colour, so React Native flattened it and mounted the header's
+background straight under that `Screen`. The main tabs and the QR scanner had no header shadow on Android
+while iOS showed one.
+
 ## Verification flow exits: first-time vs deferred verifiers
 
 The onboarding "Verify your account" prompt decides who may leave the verify flow, through the persisted
@@ -305,12 +418,24 @@ flag that something has to remember to set and clear. The three live together in
 (`bcsc-theme/state/account/`) is the example:
 
 - `getAccountPhase` (`account-phase.ts`) is the only definition of "expired" and "expiring soon".
-- `selectAccountPhase` (`selectors.ts`) reads its inputs: `bcscSecure.verified`, the ID token
-  `bcscReason`, the stored refresh token's expiry (`isRefreshTokenExpired`), and the account's `account_expiration_date`.
+- `selectAccountPhase` (`selectors.ts`) reads its inputs: verification and "card not active" (both through
+  `selectVerificationState`), the stored refresh token's expiry (`isRefreshTokenExpired`), and the account's
+  `account_expiration_date`.
 - `useAccountPhase` re-derives it when the store or the account changes. `useCardStatus` (feature locks) and
   `selectHomeNotice` (Home notices, `bcsc-theme/state/home/`) both read it, so they cannot disagree.
 - `getHomeNotice` (`home-notice.ts`) is the only definition of which notice Home shows. `useCustomNotifications`
   only maps its result to a component.
+- `getVerificationState` (`bcsc-theme/state/verification/`) is the only definition of "verified", "device verified by
+  IAS" and "needs verification". Screens, navigators, Home and system checks read it through `useVerificationState`
+  or `selectVerificationState`, never from `bcscSecure.hasCredentialRecord`, `credentialDeactivated`, `inVerifyFlow` or the tokens directly.
+- `isCardInactive` (`bcsc-theme/state/verification/card-inactive.ts`) is the only definition of "card not active": the
+  credential record read at unlock says cancelled or expired, or the server's event saved with the account details
+  (`bcscEvent`) is Expire or Cancel. Details saved before the event was kept fall back to the "Expired by System" reason.
+  Card expiry and the verification rule both take it from `selectVerificationState`. A cancelled card is inactive and
+  still goes to the device-invalidated screen: the account-change check sends it there.
+- `needsFreshStart` (from `getVerificationState`) marks a registration cancelled or expired before setup finished. Home
+  shows Start verification for it, the verify stack opens on the setup question, and pressing Start runs the same restart
+  a renewal does (`useRestartVerificationAction`), so a stale review request or video is never resumed.
 
 The `unknown` phase (verified, but no usable date and no server signal) shows nothing; a notice is never built
 from data that did not load. Expiry is not refreshed at midnight or on foreground; it re-derives on the next
@@ -355,3 +480,163 @@ rejection takes the caller's, so the FCM, user-info and ID-token paths all surfa
 before every signature check; any failure of that round trip returned `false`, which the app reported as
 error 2509 "signature does not match payload" with nothing to investigate. Verifying a signature needs no
 keychain, and the rejection codes let the next problem report explain itself.
+
+## Device clock: no token request while it is off
+
+The `Date` header of the status call is the clock check. `ServerStatusProvider` records it on the API client
+at startup and on every return to the foreground. A failed check drops the reading; going to the background
+drops it too, along with any status fetch still in flight. A token request with no reading runs the check
+first, and goes ahead only if the check fails. While the device clock is five minutes or more off, the client
+refuses token requests before sending them, since each carries an assertion stamped by that clock. An IAS 401
+rejecting an assertion for its time stamp (`Assertion Token was issued in the future` or `… is expired`) maps
+to `CLOCK_SKEW_ERROR` as well. Both show the clock alert through the global alert policy, and unlock never runs
+key recovery for them.
+
+`… is expired` alone does not prove a slow clock: an assertion sent long after it was signed expires too. When
+that 401's own `Date` header puts the device within five minutes of the server, the error keeps IAS's code and
+unlock recovers as for any other 401. With no usable `Date` header the clock is blamed.
+
+**Why:** with the clock an hour ahead, every token refresh failed with a generic 2111, and unlock took it for
+a key problem and ran key recovery. Fixing the clock is the only fix.
+
+## PIN lockout: one schedule, counted before the PIN is checked
+
+Wrong PINs are counted, and lockouts enforced, in TypeScript, the same on iOS and Android. Native `verifyPIN`
+only says whether a PIN is right.
+
+- `getPinLockout` (`bcsc-theme/state/pin-lockout/pin-lockout.ts`) is the only definition of the schedule: 5
+  wrong PINs in a row lock PIN entry for 1 minute, 10 for 10 minutes, 15 for 1 hour, then 20 and every 5th
+  after it for 1 day. The wrong PIN before each lock comes with a warning.
+- `pin-lockout-service.ts` (`bcsc-theme/features/auth/services/`) owns the attempt record, an AsyncStorage key
+  of its own (`BCLocalStorageKeys.PinAttempts`), and is the only caller of native `verifyPIN`; ESLint blocks
+  the import everywhere else. Check a PIN with `verifyPinWithLockout` and read the lock with `readPinLockout`,
+  which works before the app is unlocked.
+- The attempt is saved **before** the PIN is checked, so closing the app during a check cannot buy a guess
+  that was never counted. If the record cannot be read or saved the PIN is not checked and the unlock fails
+  with an error; a lock is never assumed away.
+- A correct PIN, a newly set PIN and removing the account clear the count. Waiting out a lock does not: the
+  count carries on to the next, longer lock.
+
+**Why:** each platform kept its own schedule and English messages in native code, so the same five wrong PINs
+locked iOS for a minute and Android for 30 seconds, and the lock screen copy could not be translated (#4423).
+
+## Device registration: one owner, saved and cleared together
+
+The device registration is the client ID, the issuer and the registration access token. One module owns it,
+and the three are saved together and cleared together.
+
+- `device-registration.ts` (`bcsc-theme/services/`) is the only code that reads, saves and clears the
+  registration. Hooks reach it through `saveRegistration` and `clearRegistration` in `useSecureActions`, which
+  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and any
+  `getToken`, `setToken` or `deleteToken` of `TokenType.Registration`, everywhere else.
+- A registration the server returns (create, update, or a rotated token) is saved with one native call. It
+  writes the token first, then the client ID and issuer; if the second write fails the first is put back, so a
+  failed save leaves the previous registration in place.
+- `setAccount` saves the issuer, security method and nickname. It cannot change the client ID. An account
+  that has not registered has no `clientID`; the native record keeps an empty string, which never reaches
+  TypeScript.
+- A flow that replaces the registration (verification reset, registration cycle) clears the old one before it
+  creates the new one. If the new registration fails, the account has no registration and `ensureRegistered`
+  registers it again, instead of holding a client ID the server has deleted. The clear also removes the copy
+  of the client ID that an Android authorization request carried over from v3 can hold, because unlock fills
+  a missing client ID in from it.
+- Delete the access and refresh tokens before clearing the registration: iOS stores every token under the
+  client ID.
+- The storage did not move. The client ID and issuer are on the native account record and the token is in the
+  keychain (iOS) or the encrypted tokens file (Android), so an upgrade reads what the previous release wrote.
+- Unlock still fills in a missing client ID from the token and, on Android, repairs a client ID the server
+  rejects (#4874). Both write through the owner. They also finish a save that was cut short: Android writes
+  two files, so an app killed between them leaves the new token with the old client ID.
+
+**Why:** six callers saved the client ID on the account, separately from its token. When the two stopped
+matching, the server rejected the device with error 2210 on every launch and it could not recover (#4868).
+
+## Removing an account: a usable account is confirmed first
+
+A control that removes an account the user could still use opens `RemoveAccountConfirmationScreen` (the shared
+`DestructiveConfirmationScreen`) and never calls `useFactoryReset` itself. The header Back is the cancel.
+Settings, the transfer-complete screen, the "Problem with account" error and the PIN lockout screen all go
+through it. Register the screen in the stack that offers the control, under that stack's own route name
+(`<Stack>RemoveAccountConfirmation`).
+
+A reset the app itself requires skips the confirmation, because the account is already unusable and there is
+nothing left to keep: device authentication turned off, a session that cannot be recovered, an invalidated
+device, an expired setup.
+
+**Why:** Remove account is the PIN lockout screen's only button and it removed the account on the first tap,
+although the same account would have been usable again as soon as the lock ended.
+
+## Root phase transitions: a declarative switch that slides
+
+`BCSCRootStack` registers exactly one route, the current phase's (`loading | onboarding | auth | recovery |
+verify | main`), decided by `getRootPhase` (`state/root/root-phase.ts`) from the store and the routing
+facts the root's ViewModel holds. `useRootStackViewModel` (`navigators/useRootStackViewModel.ts`) reads it
+through `useRootPhase` and owns the startup effects, the once-per-session verification routing and the
+transition decided for each change; the navigator holds the route table and the session
+providers only, the way a screen holds its JSX. A phase change is a store dispatch; nothing
+`navigate`s or `reset`s between phases. React Navigation treats the swapped route as a `replace` and animates
+it like one, with the direction decided per change by `getRootTransition` (`navigators/root-transition.ts`)
+from the route being left and the one being entered:
+
+- Into `loading`, `auth` or `onboarding` (a lock, a removed account, a factory reset): no animation. The agent
+  provider is disabled in the same commit and the store is cleared under the outgoing stack, so it must
+  unmount at once rather than linger for a slide.
+- A change hidden by the global loading overlay: no animation. The device-auth callers of
+  `handleSuccessfulAuth` release their overlay in the same continuation as the dispatch, and the overlay
+  provider applies that release one commit late (see "Waiting screens"), so the change is decided beneath
+  the overlay rather than in the commit that lifts it.
+- The same phase under a new navigation key (the outage fallback re-registering the verify stack): no animation.
+- Into `main` from outside the session (`auth`, `onboarding`, `recovery`) for a verified user: no animation.
+  The session starts with the change and its first Home waits for the account to load, so a slide would
+  carry in a blank card; the main stack shows the waiting screen at once instead.
+- `verify → main`: pop when leaving a started, unfinished verification (back arrow, "Back to home", Skip after
+  walking back to the prompt), so Home comes back from beneath; push otherwise (Skip on the fresh prompt,
+  Setup Complete).
+- Everything else pushes.
+
+Once a route has entered, its options settle on animated (`IDLE_ROOT_TRANSITION`): a popped card exits with
+its own options, so a route left at `animationEnabled: false` would later vanish instead of sliding out.
+A phase stack claims `BCSCStackContext` when it mounts and never re-claims it, as two stacks are mounted while
+the root slides between them and the incoming one mounts last.
+The agent, the account and the record of which system checks have run (`BCSCAgentProvider`,
+`BCSCAccountProvider`, `SystemCheckSessionProvider`) are mounted above the root's route and enabled for the
+`verify` and `main` phases only: a session. A phase change within the session never restarts them, so the
+incoming stack has nothing to wait for; entering any other phase ends the session and clears them.
+
+**Why:** the alternative, every stack always registered and each phase-changing dispatch site also issuing a
+navigation action, is two sources of truth that can disagree, across unlock, lock, factory reset, the
+`continueVerificationProcess` callers, `useLeaveVerification`, the once-per-session resume and the outage
+fallback. The declarative switch had the slide available all along; it only needed the animation turned
+back on and told which way each change goes.
+
+## Safe areas: chrome in view on its first frame reads the hook
+
+A native `SafeAreaView` learns its inset after it mounts: the view reports the inset to the renderer as a
+state update, applied at least a frame later, so it lays out without the padding first. That is invisible
+for a screen that enters from off-screen and visible for anything in view on its first frame. The strip under
+the tab bar was one: when the main stack mounts beneath a pop (`verify → main`), Home is mostly in view at
+once, and the tab bar sat in the home-indicator area for a frame or two before jumping up. Chrome in view on
+its first frame sizes itself from `useSafeAreaInsets()`, which the root provider has right from the first
+render (`initialWindowMetrics`); `SafeAreaView` remains fine for content that slides in from off-screen.
+Bifold's `ScreenWrapper` wraps every screen in the same native view, so a stack's first screen shows the
+jump on a root slide too; that change belongs in Bifold and is tracked there.
+
+## QR codes: draw them with `ScannableQRCode`
+
+Show a QR code with `ScannableQRCode` (`app/src/bcsc-theme/components/ScannableQRCode.tsx`), not Bifold's
+`QRRenderer` or `react-native-qrcode-svg` directly. It draws black modules on a white card with a quiet zone, and
+keeps them that way under the phone's colour inversion settings:
+
+- iOS Smart Invert skips a view marked `accessibilityIgnoresInvertColors`, so the card is marked. It also sets
+  `collapsable={false}`: the renderer flattens a view whose only special prop is that flag out of the native tree,
+  and the flag goes with it.
+- Android colour inversion applies to the whole display and no view can opt out, so while it is on the card is drawn
+  inverted (white on black) and the display turns it back. React Native re-reads the setting each time the app comes
+  to the foreground, so a change made from Quick Settings while the app stays open shows once the app is reopened.
+- Don't redraw from `AccessibilityInfo.isInvertColorsEnabled()` on iOS. Apple documents it as Classic Invert, but it
+  has been reported to follow Smart Invert, where the card already opts out, so a redrawn code would show inverted.
+- iOS Classic Invert inverts the whole display, with no opt-out and no reliable way to detect it; a QR code shown under
+  it stays inverted.
+
+**Why:** with colour inversion on, the Add device QR code showed light on dark and the other phone could not scan it
+(#4768).

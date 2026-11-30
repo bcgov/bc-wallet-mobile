@@ -1,3 +1,5 @@
+import { readPinLockout } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
+import { PinLockoutType } from '@/bcsc-theme/state/pin-lockout/pin-lockout'
 import { mapNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
 import { useAlerts } from '@/hooks/useAlerts'
 import { TOKENS, useServices } from '@bifold/core'
@@ -10,7 +12,6 @@ import {
   canPerformDeviceAuthentication,
   getAccountSecurityMethod,
   getHideDeviceAuthPrepFlag,
-  isAccountLocked,
   unlockWithDeviceSecurity,
 } from 'react-native-bcsc-core'
 import { useLoadingScreen } from '../contexts/BCSCLoadingContext'
@@ -58,9 +59,9 @@ export const useAuthentication = (navigation: StackNavigationProp<BCSCAuthStackP
     let stopStartupLoading
 
     try {
-      stopLoading = startLoading()
-
-      // Check if they have changed their device auth settings
+      // Check if they have changed their device auth settings. A quick native read, so it runs before the
+      // overlay goes up: released as the push to DeviceAuthAppReset started, the overlay left that slide
+      // beginning from the screen it had just hidden.
       const deviceAuthAvailable = await canPerformDeviceAuthentication()
 
       if (!deviceAuthAvailable) {
@@ -68,6 +69,10 @@ export const useAuthentication = (navigation: StackNavigationProp<BCSCAuthStackP
         navigation.navigate(BCSCScreens.DeviceAuthAppReset)
         return
       }
+
+      // The overlay goes up for the prompt on purpose: the app behind the OS dialog is the waiting screen
+      // rather than an unlock form, and the unlock that follows swaps the root, which is cut beneath it.
+      stopLoading = startLoading()
 
       // Unlocks the app using device authentication (biometric or passcode)
       logger.info('[Authentication:runDeviceAuth] Requesting device authentication')
@@ -138,8 +143,9 @@ export const useAuthentication = (navigation: StackNavigationProp<BCSCAuthStackP
 
       // Only attempt device authentication if that is the configured method
       if (accountSecurityMethod !== AccountSecurityMethod.DeviceAuth) {
-        const { locked } = await isAccountLocked()
-        logger.info(`[Authentication:UnlockApp] PIN unlock, account locked: ${locked}`)
+        // Fails rather than assume there is no lock when the attempt record cannot be read
+        const locked = (await readPinLockout(logger)).type === PinLockoutType.Locked
+        logger.info(`[Authentication:UnlockApp] PIN unlock, PIN entry locked: ${locked}`)
 
         if (!locked) {
           // If not locked, navigate to PIN entry screen

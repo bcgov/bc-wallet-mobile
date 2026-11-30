@@ -283,6 +283,28 @@ describe('useEvidenceApi - upload log context', () => {
     expect(apiClient.put.mock.calls[1][2].timeout).toBe(EVIDENCE_UPLOAD_TIMEOUT_MS)
   })
 
+  // The server answers a rejected upload with a JSON error body; an Accept limited to the media type turns that
+  // into a bare 500 (#4763). Content-Type still names the media being sent.
+  it('accepts a JSON error reply on photo and video binary uploads and keeps the media Content-Type', async () => {
+    const result = renderApi()
+
+    await act(async () => {
+      await result.current.uploadPhotoEvidenceBinary('https://upload.test/photo', jpegBytes, 'image')
+      await result.current.uploadVideoEvidenceBinary('https://upload.test/video', mp4Bytes)
+    })
+
+    expect(apiClient.put.mock.calls[0][2].headers).toEqual({
+      Authorization: 'Bearer mock-pre-verification-jwt',
+      'Content-Type': 'image/jpeg',
+      Accept: 'application/json, */*',
+    })
+    expect(apiClient.put.mock.calls[1][2].headers).toEqual({
+      Authorization: 'Bearer mock-pre-verification-jwt',
+      'Content-Type': 'video/mp4',
+      Accept: 'application/json, */*',
+    })
+  })
+
   it('omits media_format (not a placeholder) when the binary is unrecognizable, keeping the other fields', async () => {
     const result = renderApi()
 
@@ -379,6 +401,7 @@ describe('useEvidenceApi - error handling opt-out', () => {
     get: jest.fn(),
     put: jest.fn(),
     post: jest.fn(),
+    delete: jest.fn(),
     logger: mockLogger,
   }
 
@@ -417,5 +440,46 @@ describe('useEvidenceApi - error handling opt-out', () => {
       'https://example.test/evidence/v1/verifications/v1',
       expect.objectContaining({ skipBearerAuth: true, skipOnErrorHandler: true })
     )
+  })
+
+  it('cancels a verification request with a pre-verification token and no global error handling', async () => {
+    apiClient.delete.mockResolvedValue({ data: {} })
+    const result = renderApi()
+
+    await act(async () => {
+      await result.current.cancelVerificationRequest('v1')
+    })
+
+    expect(apiClient.delete).toHaveBeenCalledWith('https://example.test/evidence/v1/verifications/v1', {
+      headers: { Authorization: 'Bearer mock-pre-verification-jwt' },
+      skipBearerAuth: true,
+      skipOnErrorHandler: true,
+      suppressStatusCodeLogs: [404],
+    })
+  })
+
+  it('holds iOS background time for the prompts GET, which IAS treats like a submit', async () => {
+    apiClient.get.mockResolvedValue({ data: { id: 'v1', prompts: [] } })
+    const result = renderApi()
+
+    await act(async () => {
+      await result.current.getVerificationRequestPrompts('v1')
+    })
+
+    expect(apiClient.get).toHaveBeenCalledWith(
+      'https://example.test/evidence/v1/verifications/v1/prompts',
+      expect.objectContaining({ holdBackgroundTime: true })
+    )
+  })
+
+  it('does not opt the status GET into background time', async () => {
+    apiClient.get.mockResolvedValue({ data: { id: 'v1', status: 'pending' } })
+    const result = renderApi()
+
+    await act(async () => {
+      await result.current.getVerificationRequestStatus('v1')
+    })
+
+    expect(apiClient.get.mock.calls[0][1]).not.toHaveProperty('holdBackgroundTime')
   })
 })

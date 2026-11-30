@@ -11,7 +11,14 @@ import { initLanguages } from '@bifold/core'
 import { AxiosError } from 'axios'
 import { jwtDecode } from 'jwt-decode'
 import { DeviceEventEmitter, Platform } from 'react-native'
-import { getAccount, getRefreshTokenRequestBody, getTokenWithDiagnostics, TokenType } from 'react-native-bcsc-core'
+import {
+  beginBackgroundTask,
+  endBackgroundTask,
+  getAccount,
+  getRefreshTokenRequestBody,
+  getTokenWithDiagnostics,
+  TokenType,
+} from 'react-native-bcsc-core'
 
 jest.mock('jwt-decode', () => ({
   jwtDecode: jest.fn(),
@@ -1005,6 +1012,131 @@ describe('BCSC Client', () => {
     })
   })
 
+  describe('iOS background time', () => {
+    const ok = (config: any) =>
+      Promise.resolve({ status: 200, data: { ok: true }, statusText: 'OK', headers: {} as any, config })
+
+    const setup = () => {
+      const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+      client.client.defaults.adapter = ok
+      return client
+    }
+
+    const flush = () => new Promise((resolve) => setImmediate(resolve))
+
+    let nextTaskId: number
+    beforeEach(() => {
+      nextTaskId = 1
+      jest
+        .mocked(beginBackgroundTask)
+        .mockReset()
+        .mockImplementation(async () => nextTaskId++)
+      jest.mocked(endBackgroundTask).mockReset().mockResolvedValue(undefined)
+    })
+
+    it.each([
+      ['post', 'IAS POST', (c: BCSCApiClient) => c.post('/x', {}, { skipBearerAuth: true })],
+      ['put', 'IAS PUT', (c: BCSCApiClient) => c.put('/x', {}, { skipBearerAuth: true })],
+      ['delete', 'IAS DELETE', (c: BCSCApiClient) => c.delete('/x', { skipBearerAuth: true })],
+    ])('holds one task around a successful %s', async (_method, name, call) => {
+      await call(setup())
+      await flush()
+
+      expect(beginBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(beginBackgroundTask).toHaveBeenCalledWith(name)
+      expect(endBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(endBackgroundTask).toHaveBeenCalledWith(1)
+    })
+
+    it.each([
+      ['post', (c: BCSCApiClient) => c.post('/x', {}, { skipBearerAuth: true })],
+      ['put', (c: BCSCApiClient) => c.put('/x', {}, { skipBearerAuth: true })],
+      ['delete', (c: BCSCApiClient) => c.delete('/x', { skipBearerAuth: true })],
+    ])('releases the task when a %s fails', async (_method, call) => {
+      const client = setup()
+      client.client.defaults.adapter = rejectWithStatus(500, 'Server Error')
+
+      await expect(call(client)).rejects.toBeInstanceOf(AppError)
+      await flush()
+
+      expect(beginBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(endBackgroundTask).toHaveBeenCalledWith(1)
+    })
+
+    it('holds no task for a plain get', async () => {
+      await setup().get('/x', { skipBearerAuth: true })
+      await flush()
+
+      expect(beginBackgroundTask).not.toHaveBeenCalled()
+      expect(endBackgroundTask).not.toHaveBeenCalled()
+    })
+
+    it('holds a task for a get that opts in with holdBackgroundTime', async () => {
+      await setup().get('/x', { skipBearerAuth: true, holdBackgroundTime: true })
+      await flush()
+
+      expect(beginBackgroundTask).toHaveBeenCalledWith('IAS GET')
+      expect(endBackgroundTask).toHaveBeenCalledWith(1)
+    })
+
+    it('gives overlapping requests their own tasks and ends each one on its own', async () => {
+      const client = setup()
+      const gates: Array<(config: any) => void> = []
+      client.client.defaults.adapter = (config: any) =>
+        new Promise((resolve) => {
+          gates.push(() => resolve({ status: 200, data: {}, statusText: 'OK', headers: {} as any, config }))
+        })
+
+      const first = client.post('/a', {}, { skipBearerAuth: true })
+      const second = client.put('/b', {}, { skipBearerAuth: true })
+      await flush()
+      expect(beginBackgroundTask).toHaveBeenCalledTimes(2)
+
+      gates[1](undefined)
+      await second
+      await flush()
+      expect(endBackgroundTask).toHaveBeenCalledTimes(1)
+      expect(endBackgroundTask).toHaveBeenCalledWith(2)
+
+      gates[0](undefined)
+      await first
+      await flush()
+      expect(endBackgroundTask).toHaveBeenCalledTimes(2)
+      expect(endBackgroundTask).toHaveBeenLastCalledWith(1)
+    })
+
+    it('gives the 401 token refresh its own task and starts none for the retry', async () => {
+      const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+      client.tokens = { access_token: 'access-1', refresh_token: 'refresh-1' } as any
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+      ;(getRefreshTokenRequestBody as jest.Mock).mockResolvedValueOnce('grant_type=refresh_token')
+
+      let protectedCalls = 0
+      client.client.defaults.adapter = (config: any) => {
+        if (config.url === client.endpoints.token) {
+          return Promise.resolve({
+            status: 200,
+            data: { access_token: 'access-2', refresh_token: 'refresh-2' },
+            statusText: 'OK',
+            headers: {} as any,
+            config,
+          })
+        }
+        protectedCalls += 1
+        return protectedCalls === 1 ? rejectWithStatus(401, 'Unauthorized')(config) : ok(config)
+      }
+
+      await client.post('/protected', {})
+      await flush()
+
+      expect(protectedCalls).toBe(2)
+      expect(client.tokens?.access_token).toBe('access-2')
+      expect(beginBackgroundTask).toHaveBeenCalledTimes(2)
+      expect(jest.mocked(endBackgroundTask).mock.calls).toEqual([[2], [1]])
+    })
+  })
+
   describe('fetchJwk', () => {
     const mockJwk = { kty: 'RSA', kid: 'key-1' }
 
@@ -1602,6 +1734,226 @@ describe('BCSC Client', () => {
       // access token rather than sending the stale one it saw at call time.
       expect(authorizationByUrl['/endpointB']).toBe('Bearer newAccessToken')
       expect(authorizationByUrl['/endpointC']).toBe('Bearer newAccessToken')
+    })
+  })
+
+  describe('device clock', () => {
+    const DEVICE_NOW = Date.parse('2026-11-04T20:41:16Z')
+    const MINUTE_MS = 60 * 1000
+
+    // A device clock an hour ahead, as in the field report
+    const createSkewedClient = (mockLogger = createMockLogger()) => {
+      const client = new BCSCApiClient('https://example.com', mockLogger as any)
+      client.recordServerTime(new Date(DEVICE_NOW - 60 * MINUTE_MS))
+      return client
+    }
+
+    const resolveOk = (config: any) =>
+      Promise.resolve({ status: 200, data: { ok: true }, statusText: 'OK', headers: {} as any, config })
+
+    beforeEach(() => {
+      jest.spyOn(Date, 'now').mockReturnValue(DEVICE_NOW)
+    })
+
+    it('has no reading until a status check records one', () => {
+      const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+
+      expect(client.clockSkewSeconds).toBeNull()
+      expect(client.isClockSkewed).toBe(false)
+    })
+
+    it.each([
+      ['an hour ahead', -60 * MINUTE_MS, true],
+      ['five minutes ahead', -5 * MINUTE_MS, true],
+      ['under five minutes ahead', -5 * MINUTE_MS + 1000, false],
+      ['in sync', 0, false],
+      ['under five minutes behind', 5 * MINUTE_MS - 1000, false],
+      ['five minutes behind', 5 * MINUTE_MS, true],
+    ])('reads a device clock %s as skewed: %s', (_label, serverMinusDeviceMs, skewed) => {
+      const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+
+      client.recordServerTime(new Date(DEVICE_NOW + serverMinusDeviceMs))
+
+      expect(client.isClockSkewed).toBe(skewed)
+      expect(client.clockSkewSeconds).toBe(serverMinusDeviceMs / 1000)
+    })
+
+    it('forgets the reading when recorded without a time', () => {
+      const client = createSkewedClient()
+
+      client.recordServerTime()
+
+      expect(client.clockSkewSeconds).toBeNull()
+      expect(client.isClockSkewed).toBe(false)
+    })
+
+    it('refuses a token request without sending it, and hands the error to the error policies', async () => {
+      const client = createSkewedClient()
+      const onError = jest.fn()
+      client.setErrorHandler(onError)
+      const adapter = jest.fn(resolveOk)
+      client.client.defaults.adapter = adapter
+
+      await expect(
+        client.post(client.endpoints.token, 'grant_type=refresh_token', { skipBearerAuth: true })
+      ).rejects.toMatchObject({
+        appEvent: AppEventCode.CLOCK_SKEW_ERROR,
+        technicalMessage: expect.stringContaining('device clock is 3600s ahead of the server'),
+      })
+
+      expect(adapter).not.toHaveBeenCalled()
+      expect(onError).toHaveBeenCalledWith(
+        expect.objectContaining({ appEvent: AppEventCode.CLOCK_SKEW_ERROR }),
+        expect.objectContaining({ endpoint: client.endpoints.token, statusCode: 0 })
+      )
+    })
+
+    it('keeps the refused request body, which holds the refresh token, out of the logs', async () => {
+      const mockLogger = createMockLogger()
+      const client = createSkewedClient(mockLogger)
+      client.client.defaults.adapter = jest.fn(resolveOk)
+
+      await expect(
+        client.post(client.endpoints.token, 'grant_type=refresh_token&refresh_token=secret-refresh-token', {
+          skipBearerAuth: true,
+        })
+      ).rejects.toMatchObject({ appEvent: AppEventCode.CLOCK_SKEW_ERROR })
+
+      expect(mockLogger.error).toHaveBeenCalled()
+      expect(JSON.stringify(mockLogger.error.mock.calls)).not.toContain('secret-refresh-token')
+    })
+
+    it('refuses the token refresh a bearer request needs, so neither request is sent', async () => {
+      const client = createSkewedClient()
+      client.tokens = { access_token: 'expired-access', refresh_token: 'valid-refresh' } as any
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(getRefreshTokenRequestBody as jest.Mock).mockResolvedValue('grant_type=refresh_token')
+      ;(jwtDecode as jest.Mock).mockImplementation((token: string) => ({
+        exp: token === 'expired-access' ? 0 : Math.floor(DEVICE_NOW / 1000) + 3600,
+      }))
+      const adapter = jest.fn(resolveOk)
+      client.client.defaults.adapter = adapter
+
+      await expect(client.get('/protected')).rejects.toMatchObject({ appEvent: AppEventCode.CLOCK_SKEW_ERROR })
+
+      expect(adapter).not.toHaveBeenCalled()
+    })
+
+    it('sends requests that carry no device assertion while the clock is off', async () => {
+      const client = createSkewedClient()
+      client.client.defaults.adapter = resolveOk
+
+      await expect(client.get('/cardtap/v3/status/ios/mobile_card', { skipBearerAuth: true })).resolves.toMatchObject({
+        status: 200,
+      })
+    })
+
+    it('sends token requests once the reading is forgotten and there is no clock check to run', async () => {
+      const client = createSkewedClient()
+      const adapter = jest.fn(resolveOk)
+      client.client.defaults.adapter = adapter
+
+      client.recordServerTime()
+
+      await expect(
+        client.post(client.endpoints.token, 'grant_type=refresh_token', { skipBearerAuth: true })
+      ).resolves.toMatchObject({ status: 200 })
+      expect(adapter).toHaveBeenCalledTimes(1)
+    })
+
+    describe('with no reading', () => {
+      const postToken = (client: BCSCApiClient) =>
+        client.post(client.endpoints.token, 'grant_type=refresh_token', { skipBearerAuth: true })
+
+      it('runs the clock check before the token request, and refuses it when the clock is off', async () => {
+        const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+        const adapter = jest.fn(resolveOk)
+        client.client.defaults.adapter = adapter
+        const clockCheck = jest.fn(async () => client.recordServerTime(new Date(DEVICE_NOW - 60 * MINUTE_MS)))
+        client.setClockCheck(clockCheck)
+
+        await expect(postToken(client)).rejects.toMatchObject({ appEvent: AppEventCode.CLOCK_SKEW_ERROR })
+
+        expect(clockCheck).toHaveBeenCalledTimes(1)
+        expect(adapter).not.toHaveBeenCalled()
+      })
+
+      it('sends the token request when the check finds the clock in sync', async () => {
+        const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+        const adapter = jest.fn(resolveOk)
+        client.client.defaults.adapter = adapter
+        client.setClockCheck(async () => client.recordServerTime(new Date(DEVICE_NOW)))
+
+        await expect(postToken(client)).resolves.toMatchObject({ status: 200 })
+        expect(adapter).toHaveBeenCalledTimes(1)
+      })
+
+      it('sends the token request when the check fails', async () => {
+        const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+        const adapter = jest.fn(resolveOk)
+        client.client.defaults.adapter = adapter
+        client.setClockCheck(() => Promise.reject(new Error('status fetch failed')))
+
+        await expect(postToken(client)).resolves.toMatchObject({ status: 200 })
+        expect(adapter).toHaveBeenCalledTimes(1)
+      })
+
+      it('does not run the check when there is a reading', async () => {
+        const client = createSkewedClient()
+        client.client.defaults.adapter = jest.fn(resolveOk)
+        const clockCheck = jest.fn(async () => undefined)
+        client.setClockCheck(clockCheck)
+
+        await expect(postToken(client)).rejects.toMatchObject({ appEvent: AppEventCode.CLOCK_SKEW_ERROR })
+        expect(clockCheck).not.toHaveBeenCalled()
+      })
+    })
+
+    it.each([
+      'Assertion Token was issued in the future: Wed Nov 04 12:41:16 PST 2026',
+      'Assertion Token is expired: Wed Nov 04 12:41:16 PST 2026',
+    ])('reports an IAS 401 "%s" as CLOCK_SKEW_ERROR when there was no reading', async (errorDescription) => {
+      const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+      const onError = jest.fn()
+      client.setErrorHandler(onError)
+      client.client.defaults.adapter = (config: any) =>
+        Promise.reject(
+          new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, {
+            status: 401,
+            data: { error: 'unauthorized', error_description: errorDescription },
+            statusText: 'Unauthorized',
+            headers: {} as any,
+            config,
+          })
+        )
+
+      await expect(
+        client.post(client.endpoints.token, 'grant_type=refresh_token', { skipBearerAuth: true })
+      ).rejects.toMatchObject({ appEvent: AppEventCode.CLOCK_SKEW_ERROR, technicalMessage: errorDescription })
+      expect(onError).toHaveBeenCalledWith(
+        expect.objectContaining({ appEvent: AppEventCode.CLOCK_SKEW_ERROR }),
+        expect.objectContaining({ statusCode: 401 })
+      )
+    })
+
+    it('keeps the IAS code for an expired assertion when the 401 shows the device clock in sync', async () => {
+      // Sent long after it was signed: the clock is not the cause, so unlock still gets to recover
+      const errorDescription = 'Assertion Token is expired: Wed Nov 04 12:41:16 PST 2026'
+      const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+      client.client.defaults.adapter = (config: any) =>
+        Promise.reject(
+          new AxiosError('Request failed', 'ERR_BAD_REQUEST', config, null, {
+            status: 401,
+            data: { error: 'unauthorized', error_description: errorDescription },
+            statusText: 'Unauthorized',
+            headers: { date: new Date(DEVICE_NOW).toUTCString() } as any,
+            config,
+          })
+        )
+
+      await expect(
+        client.post(client.endpoints.token, 'grant_type=refresh_token', { skipBearerAuth: true })
+      ).rejects.toMatchObject({ appEvent: AppEventCode.UNKNOWN_SERVER_ERROR, technicalMessage: errorDescription })
     })
   })
 })

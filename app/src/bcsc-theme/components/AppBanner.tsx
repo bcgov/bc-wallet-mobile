@@ -1,7 +1,7 @@
 import { TestIds } from '@/test-ids/registry'
 import { BannerColors, BannerType } from '@bcwallet-theme/theme'
 import { ThemedText, testIdWithKey, useTheme } from '@bifold/core'
-import React, { useState } from 'react'
+import React, { Fragment, useState } from 'react'
 import { StyleSheet, TouchableOpacity, View } from 'react-native'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
 
@@ -17,13 +17,10 @@ export interface BCSCBannerMessage {
   description?: string
   type: BannerType
   dismissible?: boolean
-  metadata?: Record<string, unknown>
+  onPress?: () => void
 }
 
-export interface AppBannerSectionProps extends BCSCBannerMessage {
-  onPress?: (id: string) => void
-  description?: string
-}
+export type AppBannerSectionProps = BCSCBannerMessage
 
 interface AppBannerProps {
   messages: AppBannerSectionProps[]
@@ -42,22 +39,24 @@ export const AppBanner: React.FC<AppBannerProps> = ({ messages }: AppBannerProps
   return (
     <View>
       {ordered.map((message) => (
-        <AppBannerSection
-          key={message.id}
-          id={message.id}
-          title={message.title}
-          description={message.description}
-          type={message.type}
-          onPress={message.onPress}
-          dismissible={message.dismissible}
-        />
+        <Fragment key={message.id}>
+          <AppBannerSection
+            key={message.id}
+            id={message.id}
+            title={message.title}
+            description={message.description}
+            type={message.type}
+            onPress={message.onPress}
+            dismissible={message.dismissible}
+          />
+          <View style={{ height: 2 }} />
+        </Fragment>
       ))}
     </View>
   )
 }
 
 export const AppBannerSection: React.FC<AppBannerSectionProps> = ({
-  id,
   title,
   type,
   onPress,
@@ -115,7 +114,7 @@ export const AppBannerSection: React.FC<AppBannerSectionProps> = ({
         if (dismissible) {
           setShowBanner(false)
         }
-        onPress?.(id)
+        onPress?.()
       }}
     >
       <Icon

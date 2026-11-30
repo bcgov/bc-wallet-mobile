@@ -2,6 +2,7 @@ import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
 import { isHandledAppError } from '@/errors/appError'
 import { ensureAppError } from '@/errors/errorHandler'
@@ -11,7 +12,7 @@ import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useRoute } from '@react-navigation/native'
 import { useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { createDeviceSignedJWT, getAccount } from 'react-native-bcsc-core'
+import { createDeviceSignedJWT, getAccount, isAccountRegistered } from 'react-native-bcsc-core'
 import uuid from 'react-native-uuid'
 import { QRCodeStrategy, QRError } from '../useQRScanner'
 
@@ -40,6 +41,7 @@ export const useAccountTransferQRCodeStrategy = (
   const apiClient = useBCSCApiClient()
   const { updateTokens, updateUserInfo, updateDeviceCodes } = useSecureActions()
   const [store] = useStore<BCState>()
+  const { isVerified } = selectVerificationState(store)
   // Shared by several scanner screens, so the origin screen for recovery is whichever one renders this hook
   const route = useRoute()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
@@ -93,6 +95,11 @@ export const useAccountTransferQRCodeStrategy = (
 
       if (!account) {
         throw new QRError('Local account not found')
+      }
+
+      // The transfer is requested as this device's client, so the account needs its registration
+      if (!isAccountRegistered(account)) {
+        throw new QRError('Local account is not registered')
       }
 
       // ias tokens expect times in seconds since epoch
@@ -167,7 +174,7 @@ export const useAccountTransferQRCodeStrategy = (
         throw new QRError('Unable to extract transfer token from uri')
       }
 
-      if (store.bcscSecure.verified && onAlreadyVerified) {
+      if (isVerified && onAlreadyVerified) {
         updateStep('alreadyVerified')
         onAlreadyVerified()
         return
@@ -182,7 +189,7 @@ export const useAccountTransferQRCodeStrategy = (
       updateStep('accountTransferSuccess')
       onSuccess()
     },
-    [logger, onAlreadyVerified, onSuccess, registerDevice, store.bcscSecure.verified, transferAccount]
+    [logger, onAlreadyVerified, onSuccess, registerDevice, isVerified, transferAccount]
   )
 
   /**

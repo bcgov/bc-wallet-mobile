@@ -1,9 +1,10 @@
 import { DispatchAction, LocalStorageKeys, PersistentStorage, TOKENS } from '@bifold/core'
 import { RemoteLogger, RemoteLoggerOptions } from '@bifold/remote-logs'
 import { Config } from 'react-native-config'
+import { getBuildNumber, getVersion } from 'react-native-device-info'
 import { AppContainer } from './container-imp'
-import { BCSCBanner } from './src/bcsc-theme/types/banners'
 import { BCLocalStorageKeys } from './src/store'
+import { MAX_APP_BUILD_HISTORY } from './src/utils/app-build'
 
 // LOAD_STATE-level regression test for the reportUUID -> installId migration (issue #4325):
 // pins the real TOKENS.LOAD_STATE wiring, which migrateBCSCState()/InstallIdSystemCheck's own
@@ -23,6 +24,9 @@ jest.mock('react-native-keychain', () => ({
 }))
 
 let mockStoredValues: Record<string, unknown>
+
+// A persisted blob that already records the running build, so loading it writes nothing back
+const runningBuildBlob = () => ({ appBuildHistory: [{ version: getVersion(), build: getBuildNumber() }] })
 
 const buildContainer = () => {
   const registrations = new Map<unknown, unknown>()
@@ -99,7 +103,7 @@ describe('AppContainer TOKENS.LOAD_STATE (reportUUID -> installId migration wiri
     expect(writtenBlob).not.toHaveProperty('photoPath')
   })
 
-  it('leaves installId undefined for a fresh install with nothing persisted', async () => {
+  it('leaves installId undefined for a fresh install with nothing persisted, recording the running build', async () => {
     const { registrations } = buildContainer()
     const loadState = registrations.get(TOKENS.LOAD_STATE) as (dispatch: jest.Mock) => Promise<void>
     const dispatch = jest.fn()
@@ -108,11 +112,52 @@ describe('AppContainer TOKENS.LOAD_STATE (reportUUID -> installId migration wiri
 
     const state = dispatch.mock.calls[0][0].payload[0]
     expect(state.bcsc.installId).toBeUndefined()
-    expect(storeValueForKeySpy).not.toHaveBeenCalled()
+    expect(state.bcsc.appBuildHistory).toEqual([{ version: getVersion(), build: getBuildNumber() }])
+    expect(storeCalls).toHaveLength(1)
+    expect(storeCalls[0].key).toBe(BCLocalStorageKeys.BCSC)
+  })
+
+  it('records an updated build ahead of the previous one', async () => {
+    const previousBuild = { version: '3.9.0', build: '1' }
+    mockStoredValues[BCLocalStorageKeys.BCSC] = { installId: 'id', appBuildHistory: [previousBuild] }
+
+    const { registrations } = buildContainer()
+    const loadState = registrations.get(TOKENS.LOAD_STATE) as (dispatch: jest.Mock) => Promise<void>
+    const dispatch = jest.fn()
+
+    await loadState(dispatch)
+
+    const state = dispatch.mock.calls[0][0].payload[0]
+    expect(state.bcsc.appBuildHistory).toEqual([{ version: getVersion(), build: getBuildNumber() }, previousBuild])
+    expect(storeCalls).toHaveLength(1)
+  })
+
+  it('persists a new build when the history is already at the cap, even though its length does not change', async () => {
+    const fullHistory = Array.from({ length: MAX_APP_BUILD_HISTORY }, (_, i) => ({
+      version: '3.9.0',
+      build: String(MAX_APP_BUILD_HISTORY - i),
+    }))
+    mockStoredValues[BCLocalStorageKeys.BCSC] = { installId: 'id', appBuildHistory: fullHistory }
+
+    const { registrations } = buildContainer()
+    const loadState = registrations.get(TOKENS.LOAD_STATE) as (dispatch: jest.Mock) => Promise<void>
+    const dispatch = jest.fn()
+
+    await loadState(dispatch)
+
+    const runningBuild = { version: getVersion(), build: getBuildNumber() }
+    const state = dispatch.mock.calls[0][0].payload[0]
+    expect(state.bcsc.appBuildHistory).toHaveLength(MAX_APP_BUILD_HISTORY)
+    expect(state.bcsc.appBuildHistory[0]).toEqual(runningBuild)
+
+    expect(storeCalls).toHaveLength(1)
+    const [{ value: writtenBlob }] = storeCalls as [{ key: string; value: { appBuildHistory: unknown[] } }]
+    expect(writtenBlob.appBuildHistory).toHaveLength(MAX_APP_BUILD_HISTORY)
+    expect(writtenBlob.appBuildHistory[0]).toEqual(runningBuild)
   })
 
   it('does not re-write storage when installId is already migrated (idempotent)', async () => {
-    mockStoredValues[BCLocalStorageKeys.BCSC] = { appVersion: '1.0.0', installId: 'already-migrated' }
+    mockStoredValues[BCLocalStorageKeys.BCSC] = { ...runningBuildBlob(), installId: 'already-migrated' }
 
     const { registrations } = buildContainer()
     const loadState = registrations.get(TOKENS.LOAD_STATE) as (dispatch: jest.Mock) => Promise<void>
@@ -140,120 +185,6 @@ describe('AppContainer TOKENS.LOAD_STATE (reportUUID -> installId migration wiri
     await loadState(older)
     expect(older.mock.calls[0][0].payload[0].bcsc.rateLimitRetryAt).toBeUndefined()
   })
-
-  it('drops a persisted update-available banner on load but keeps other banners', async () => {
-    const serviceNotice = {
-      id: BCSCBanner.IAS_SERVER_NOTIFICATION,
-      title: 'Notice',
-      type: 'warning',
-      dismissible: false,
-    }
-    mockStoredValues[BCLocalStorageKeys.BCSC] = {
-      appVersion: '1.0.0',
-      installId: 'already-migrated',
-      bannerMessages: [
-        { id: BCSCBanner.APP_UPDATE_AVAILABLE, title: 'Update available', type: 'info', dismissible: true },
-        serviceNotice,
-      ],
-    }
-
-    const { registrations } = buildContainer()
-    const loadState = registrations.get(TOKENS.LOAD_STATE) as (dispatch: jest.Mock) => Promise<void>
-    const dispatch = jest.fn()
-
-    await loadState(dispatch)
-
-    const state = dispatch.mock.calls[0][0].payload[0]
-    expect(state.bcsc.bannerMessages).toEqual([serviceNotice])
-    expect(storeValueForKeySpy).not.toHaveBeenCalled()
-  })
-
-  describe('retired 4.0.x expiry banner', () => {
-    const serviceNotice = {
-      id: BCSCBanner.IAS_SERVER_NOTIFICATION,
-      title: 'Notice',
-      type: 'warning',
-      dismissible: false,
-    }
-    const retiredBanner = {
-      id: 'CardExpiringSoonBanner',
-      title: 'Expires in 9 days',
-      description: 'Renew your account before it expires',
-      type: 'warning',
-      dismissible: false,
-    }
-
-    const load = async () => {
-      const { registrations, logger } = buildContainer()
-      const loadState = registrations.get(TOKENS.LOAD_STATE) as (dispatch: jest.Mock) => Promise<void>
-      const dispatch = jest.fn()
-      await loadState(dispatch)
-      return { dispatch, logger }
-    }
-
-    it('drops it on load, persists the cleaned blob once, and stays gone after a restart', async () => {
-      mockStoredValues[BCLocalStorageKeys.BCSC] = {
-        appVersion: '1.0.0',
-        installId: 'already-migrated',
-        bannerMessages: [retiredBanner, serviceNotice],
-      }
-
-      const { dispatch: firstDispatch } = await load()
-
-      expect(firstDispatch.mock.calls[0][0].payload[0].bcsc.bannerMessages).toEqual([serviceNotice])
-      expect(storeCalls).toHaveLength(1)
-      const [{ key, value }] = storeCalls as [{ key: string; value: { bannerMessages: unknown[] } }]
-      expect(key).toBe(BCLocalStorageKeys.BCSC)
-      expect(value.bannerMessages).toEqual([serviceNotice])
-
-      // Restart: a fresh container reads whatever the first load persisted
-      storeCalls = []
-      storeValueForKeySpy.mockClear()
-
-      const { dispatch: secondDispatch } = await load()
-
-      expect(secondDispatch.mock.calls[0][0].payload[0].bcsc.bannerMessages).toEqual([serviceNotice])
-      expect(storeValueForKeySpy).not.toHaveBeenCalled()
-    })
-
-    it('still loads cleaned state when the write-back fails, logs it, and retries the cleanup next launch', async () => {
-      mockStoredValues[BCLocalStorageKeys.BCSC] = {
-        appVersion: '1.0.0',
-        installId: 'already-migrated',
-        bannerMessages: [retiredBanner, serviceNotice],
-      }
-      storeValueForKeySpy.mockRejectedValue(new Error('disk full'))
-
-      const { dispatch: firstDispatch, logger: firstLogger } = await load()
-      // The write-back is not awaited by LOAD_STATE; let its rejection settle before asserting
-      await new Promise(setImmediate)
-
-      expect(firstDispatch).toHaveBeenCalledTimes(1)
-      expect(firstDispatch.mock.calls[0][0].payload[0].bcsc.bannerMessages).toEqual([serviceNotice])
-      expect(storeValueForKeySpy).toHaveBeenCalledTimes(1)
-      expect(firstLogger.error).toHaveBeenCalledWith('Failed to write back migrated BCSC state', expect.any(Error))
-
-      // Nothing was persisted, so the next launch reads the same legacy blob, cleans it and tries to write again
-      const { dispatch: secondDispatch } = await load()
-      await new Promise(setImmediate)
-
-      expect(secondDispatch.mock.calls[0][0].payload[0].bcsc.bannerMessages).toEqual([serviceNotice])
-      expect(storeValueForKeySpy).toHaveBeenCalledTimes(2)
-    })
-  })
-
-  it('keeps the empty bannerMessages default when the persisted state has none', async () => {
-    mockStoredValues[BCLocalStorageKeys.BCSC] = { appVersion: '1.0.0', installId: 'already-migrated' }
-
-    const { registrations } = buildContainer()
-    const loadState = registrations.get(TOKENS.LOAD_STATE) as (dispatch: jest.Mock) => Promise<void>
-    const dispatch = jest.fn()
-
-    await loadState(dispatch)
-
-    const state = dispatch.mock.calls[0][0].payload[0]
-    expect(state.bcsc.bannerMessages).toEqual([])
-  })
 })
 
 describe('AppContainer TOKENS.LOAD_STATE (mediator preferences vs MEDIATOR_URL)', () => {
@@ -277,7 +208,7 @@ describe('AppContainer TOKENS.LOAD_STATE (mediator preferences vs MEDIATOR_URL)'
   }
 
   beforeEach(() => {
-    mockStoredValues = {}
+    mockStoredValues = { [BCLocalStorageKeys.BCSC]: runningBuildBlob() }
     storeCalls = []
     Config.MEDIATOR_URL = current
     jest

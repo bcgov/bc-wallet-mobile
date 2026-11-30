@@ -6,6 +6,7 @@ import NativeBcscCoreSpec, {
   type LoginChallengeResult,
   type NativeAccount,
   type NativeAccountReadStatus,
+  type NativeAccountWithoutId,
   type NativeAuthorizationRequest,
   type NativeFilesScan,
   type NativeSavedService,
@@ -18,6 +19,7 @@ export type {
   LoginChallengeResult,
   NativeAccount,
   NativeAccountReadStatus,
+  NativeAccountWithoutId,
   NativeAddress,
   NativeAuthorizationRequest,
   NativeFilesScan,
@@ -410,7 +412,10 @@ export const getTokenWithDiagnostics = async (
 
 /**
  * Saves a token to secure native storage.
- * @param tokenType The type of token (Access, Refresh, Registration)
+ *
+ * Use it for the access and refresh tokens. The registration access token is saved with its client ID
+ * by {@link setRegistration}, so the two cannot stop matching.
+ * @param tokenType The type of token (Access, Refresh)
  * @param token The token string to store
  * @param expiry Optional Unix timestamp in seconds when token expires
  * @returns A promise that resolves to true if saved successfully
@@ -421,7 +426,10 @@ export const setToken = async (tokenType: TokenType, token: string, expiry?: num
 
 /**
  * Deletes a token from secure native storage.
- * @param tokenType The type of token to delete (Access, Refresh, Registration)
+ *
+ * Use it for the access and refresh tokens. The registration access token is removed with its client ID
+ * by {@link clearRegistration}.
+ * @param tokenType The type of token to delete (Access, Refresh)
  * @returns A promise that resolves to true if deleted successfully
  */
 export const deleteToken = async (tokenType: TokenType): Promise<boolean> => {
@@ -472,12 +480,51 @@ export const getNativeFilesScan = (): Promise<NativeFilesScan> => {
 };
 
 /**
- * Sets the current account information.
- * @param account The Account object to set as the current account (without id, which will be generated).
+ * Creates the account, or updates its issuer, security method and nickname.
+ *
+ * Never changes the client ID: a new account has none, and an existing account keeps the one it has.
+ * The client ID belongs to the device registration, which only {@link setRegistration} and
+ * {@link clearRegistration} change.
+ * @param account The account fields to save (without id, which is generated for a new account).
  * @returns A promise that resolves when the account has been successfully set.
  */
-export const setAccount = async (account: Omit<NativeAccount, 'id'>): Promise<void> => {
+export const setAccount = (account: NativeAccountWithoutId): Promise<void> => {
   return BcscCore.setAccount(account);
+};
+
+/**
+ * Saves the device registration: the client ID and issuer on the account record, and the registration
+ * access token in secure storage, in one native call.
+ *
+ * The token is written first and the account second. If the account cannot be saved the token is put
+ * back, so a failed save leaves the previous registration in place. Rejects with `E_ACCOUNT_NOT_FOUND`
+ * when there is no account to register.
+ *
+ * The app calls this through its device registration owner only (`services/device-registration`).
+ * @param clientID The client ID the server issued. Never empty.
+ * @param issuer The issuer the device is registered with. Never empty.
+ * @param registrationAccessToken The token that manages this registration; null leaves the stored token as it is.
+ */
+export const setRegistration = (
+  clientID: string,
+  issuer: string,
+  registrationAccessToken: string | null
+): Promise<void> => {
+  return BcscCore.setRegistration(clientID, issuer, registrationAccessToken);
+};
+
+/**
+ * Removes the device registration: the account keeps its issuer, security method and nickname but has no
+ * client ID, and the registration access token is deleted. Clearing a registration that is already
+ * absent succeeds. Rejects with `E_GET_ACCOUNT_ERROR`, changing nothing, when an account is stored but
+ * cannot be read.
+ *
+ * On iOS every token is stored under the client ID, so delete the access and refresh tokens first.
+ *
+ * The app calls this through its device registration owner only (`services/device-registration`).
+ */
+export const clearRegistration = (): Promise<void> => {
+  return BcscCore.clearRegistration();
 };
 
 /**
@@ -496,12 +543,15 @@ export const getAccountReadStatus = async (): Promise<NativeAccountReadStatus> =
   return await BcscCore.getAccountReadStatus();
 };
 
+/** An account that has a device registration, and so a client ID. */
+export type RegisteredNativeAccount = NativeAccount & { readonly clientID: string };
+
 /**
  * Checks if an account is registered by verifying the presence of a client ID.
- * @param account The Account object to check (without securityMethod).
+ * @param account The Account object to check.
  * @returns True if an account is registered, false otherwise.
  */
-export const isAccountRegistered = (account: Omit<NativeAccount, 'securityMethod'> | null): boolean => {
+export const isAccountRegistered = (account: NativeAccount | null): account is RegisteredNativeAccount => {
   return Boolean(account?.clientID);
 };
 
@@ -666,6 +716,23 @@ export const activateAudioSessionForRecording = async (): Promise<void> => {
 };
 
 /**
+ * iOS: holds about 30s of background time (may be refused) until {@link endBackgroundTask}; expiry ends it silently.
+ * Android: resolves `null`. `name` is a fixed label, never a URL. Resolves a task id, or `null` if none was granted.
+ */
+export const beginBackgroundTask = async (name: string): Promise<number | null> => {
+  // iOS delivers a native nil as undefined, so normalise to the documented null
+  return (await BcscCore.beginBackgroundTask(name)) ?? null;
+};
+
+/**
+ * Releases background time taken by {@link beginBackgroundTask}. Safe to call for an id that already ended or
+ * expired. Android: no-op.
+ */
+export const endBackgroundTask = async (taskId: number): Promise<void> => {
+  return BcscCore.endBackgroundTask(taskId);
+};
+
+/**
  * Creates a quick login JWT assertion matching the format used in ias-ios app.
  * This creates a signed JWT with device info claims and access token nonce, following QuickLoginProtocol pattern.
  * @param accessToken The access token to include in the nonce
@@ -690,25 +757,6 @@ export const createQuickLoginJWT = async (
 };
 
 /**
- * Retrieves the registration token (idToken) - currently commented out but ready for use.
- * @returns A promise that resolves to a TokenInfo object containing the idToken, or null if not found.
- */
-export const getRegistrationToken = async (): Promise<TokenInfo | null> => {
-  // Uncomment when ready to use:
-  // const nativeToken = await BcscCore.getToken(TokenType.Registration as number);
-  // if (!nativeToken) {
-  //   return null;
-  // }
-  // return {
-  //   ...nativeToken,
-  //   type: nativeToken.type as TokenType,
-  // };
-
-  // For now, return null
-  return null;
-};
-
-/**
  * Removes the current account from the accounts file
  * @returns A promise that resolves when the account has been successfully removed.
  */
@@ -728,12 +776,7 @@ export const clearAllKeychainData = async (): Promise<void> => {
 
 // Export authentication types
 export { BiometricType } from './NativeBcscCore';
-export type {
-  AccountLockStatus,
-  DeviceSecurityUnlockResult,
-  PINSetupResult,
-  PINVerificationResult,
-} from './NativeBcscCore';
+export type { DeviceSecurityUnlockResult, PINSetupResult, PINVerificationResult } from './NativeBcscCore';
 
 /**
  * Sets a user-created PIN for the current account.
@@ -745,9 +788,10 @@ export const setPIN = async (pin: string): Promise<import('./NativeBcscCore').PI
 };
 
 /**
- * Verifies a PIN for the current account.
+ * Verifies a PIN for the current account. Only checks the PIN: wrong attempts are counted, and
+ * lockouts enforced, by the caller.
  * @param pin The PIN to verify
- * @returns A promise that resolves to verification result with success status, lock status, remaining penalty time, and wallet key hash on success
+ * @returns A promise that resolves to verification result with success status and wallet key hash on success
  */
 export const verifyPIN = async (pin: string): Promise<import('./NativeBcscCore').PINVerificationResult> => {
   return BcscCore.verifyPIN(pin);
@@ -820,14 +864,6 @@ export const setAccountSecurityMethod = async (
  */
 export const getAccountSecurityMethod = async (): Promise<import('./NativeBcscCore').AccountSecurityMethod> => {
   return BcscCore.getAccountSecurityMethod();
-};
-
-/**
- * Checks if the current account is currently locked due to failed PIN attempts.
- * @returns A promise that resolves to lock status with locked boolean and remaining time
- */
-export const isAccountLocked = async (): Promise<import('./NativeBcscCore').AccountLockStatus> => {
-  return BcscCore.isAccountLocked();
 };
 
 /**
@@ -974,8 +1010,6 @@ export interface AccountFlags {
   userSubmittedVerificationVideo?: boolean;
   /** Whether user has dismissed the device auth confirmation screen ("Do not show me this again") */
   notShowDeviceAuthenticationPrepAgain?: boolean;
-  /** Epoch ms timestamp of when the user last closed the max devices banner */
-  userClosedMaxDevicesBannerDate?: number;
 }
 
 /**
@@ -984,8 +1018,6 @@ export interface AccountFlags {
  */
 interface AndroidGlobalFlags {
   notShowDeviceAuthenticationPrepAgain?: boolean;
-  /** Epoch ms timestamp of when the user last closed the max devices banner */
-  maxDevicesBannerLastTimeDisplayed?: number;
 }
 
 /**
@@ -1015,37 +1047,6 @@ export const setHideDeviceAuthPrepFlag = async (value: boolean): Promise<boolean
     return BcscCore.setAccountFlags({ notShowDeviceAuthenticationPrepAgain: value });
   } else {
     return BcscCore.setAndroidGlobalFlags({ notShowDeviceAuthenticationPrepAgain: value });
-  }
-};
-
-/**
- * Returns the epoch ms timestamp of when the user last closed the max devices banner,
- * or undefined if it has never been closed.
- *
- * Platform-aware: on iOS reads from account flags (account_flag file),
- * on Android reads from global SharedPreferences (no account required).
- */
-export const getMaxDevicesBannerLastDisplayedDate = async (): Promise<number | undefined> => {
-  if (Platform.OS === 'ios') {
-    const { userClosedMaxDevicesBannerDate } = (await BcscCore.getAccountFlags()) as AccountFlags;
-    return userClosedMaxDevicesBannerDate;
-  } else {
-    const { maxDevicesBannerLastTimeDisplayed } = (await BcscCore.getAndroidGlobalFlags()) as AndroidGlobalFlags;
-    return maxDevicesBannerLastTimeDisplayed;
-  }
-};
-
-/**
- * Sets the epoch ms timestamp for when the user last closed the max devices banner.
- *
- * Platform-aware: on iOS writes to account flags (account_flag file),
- * on Android writes to global SharedPreferences (no account required).
- */
-export const setMaxDevicesBannerLastDisplayedDate = async (value: number): Promise<boolean> => {
-  if (Platform.OS === 'ios') {
-    return BcscCore.setAccountFlags({ userClosedMaxDevicesBannerDate: value });
-  } else {
-    return BcscCore.setAndroidGlobalFlags({ maxDevicesBannerLastTimeDisplayed: value });
   }
 };
 
@@ -1265,16 +1266,6 @@ export async function deleteCredential(): Promise<void> {
 export async function hasCredential(): Promise<boolean> {
   return BcscCore.hasCredential();
 }
-/**
- * Displays a local notification on the device.
- * @param title The notification title
- * @param message The notification body/message
- * @returns A promise that resolves when the notification has been displayed.
- */
-export const showLocalNotification = async (title: string, message: string): Promise<void> => {
-  return BcscCore.showLocalNotification(title, message);
-};
-
 /**
  *  A native module function that checks if a 3rd party keyboard is currently active on an android device.
  *  iOS does not support this check and will always return false.

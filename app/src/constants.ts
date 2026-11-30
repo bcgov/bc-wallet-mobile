@@ -107,6 +107,8 @@ export const formStringLengths = {
   maximumLength: 30,
 } as const
 export const PIN_LENGTH = 6
+// How long a read or write of the PIN attempt record may take before a PIN check or unlock gives up on it
+export const PIN_ATTEMPTS_STORAGE_TIMEOUT_MS = 5000
 export const DEFAULT_AUTO_LOCK_TIME_MIN = 5
 export const PAIRING_CODE_LENGTH = 6
 export const RECONNECTION_GRACE_PERIOD_MS = 3000
@@ -124,6 +126,12 @@ export const FIVE_MINUTES_IN_SECONDS = 5 * 60
  * screen indefinitely.
  */
 export const SYSTEM_CHECK_LOADING_GATE_MAX_WAIT_MS = 4 * 1000
+/**
+ * How long the main stack's own loading view stays a plain backdrop before it shows the waiting screen.
+ * Shorter than the root slide that brings the stack in, so a wait that ends within the slide (the usual
+ * case) shows no spinner at all, while a longer one is explained before the slide ends.
+ */
+export const STACK_LOADING_REVEAL_DELAY_MS = 250
 /**
  * Time to live for the in-memory IAS JWK cache (1 hour). Once expired, the next fetch goes back to the
  * network so a server key rotation is picked up without an app restart.
@@ -239,8 +247,13 @@ export const HEADER_SHADOW: ViewStyle = {
   borderBottomWidth: 0,
 }
 
-// Account constants
-export const TEMPORARY_ACCOUNT_CLIENT_ID = ''
+// What a tab navigator that uses `createTabHeader` passes as `sceneContainerStyle`, so Android draws
+// HEADER_SHADOW. The scene container is a plain View with only a background colour, so React Native
+// flattens it: the header is mounted next to it, directly under react-native-screens' `Screen`. Unlike a
+// React Native view, that `Screen` clips each child's drawing to the child's own bounds, and the
+// elevation shadow, drawn below the header, is cut off. `isolation` makes the scene container a stacking
+// context, which keeps it as the header's parent. It changes nothing else, on either platform.
+export const TAB_SCENE_CONTAINER_STYLE: ViewStyle = { isolation: 'isolate' }
 
 // Credential constants
 // TODO (MD): Pull these values from well-known urls or remote config (ie: Firebase Remote Config)

@@ -1,4 +1,4 @@
-import { Screens } from '@bifold/core'
+import { Screens, Stacks } from '@bifold/core'
 import { NavigatorScreenParams } from '@react-navigation/native'
 import { BCSCCardProcess, EvidenceType } from 'react-native-bcsc-core'
 import { DeviceAuthorizationError } from '../features/verify/deviceAuthorizationError'
@@ -107,6 +107,7 @@ export enum BCSCScreens {
   MainResetWalletConfirmation = `${BCSCStacks.Main} Reset Wallet Warning`,
   VerifyRemoveAccountConfirmation = `${BCSCStacks.Verify} Reset App Warning`,
   OnboardingRemoveAccountConfirmation = `${BCSCStacks.Onboarding} Reset App Warning`,
+  AuthRemoveAccountConfirmation = `${BCSCStacks.Auth} Reset App Warning`,
   TransferAccountInstructions = 'QR Get Instructions',
   TransferAccountQRDisplay = 'QR Code Display',
   TransferAccountQRScan = 'Scan QR Code',
@@ -169,6 +170,7 @@ export enum BCSCScreens {
   AuthDeveloper = `${BCSCStacks.Auth} Developer`,
   ConnectionLoading = 'BCSCConnectionLoading',
   QRCore = 'QRCore',
+  RootLoading = 'Loading',
 }
 
 export enum BCSCQRCoreScreens {
@@ -176,6 +178,20 @@ export enum BCSCQRCoreScreens {
   Display = 'Display',
   PairingCode = 'PairingCode',
   AccountNotVerified = 'AccountNotVerified',
+}
+
+/**
+ * The one route of Bifold's proof-request stack that BCSC reaches: the credential picker that
+ * Bifold's ProofRequest opens from a card's "Change credential" link. Bifold doesn't export the
+ * stack's param type, so this mirrors the picker's entry.
+ */
+export type BifoldProofRequestsStackParams = {
+  [Screens.ProofChangeCredential]: {
+    selectedCred: string
+    altCredentials: string[]
+    proofId: string
+    onCredChange: (credentialId: string) => void
+  }
 }
 
 export type BCSCQRCoreTabParams = {
@@ -266,6 +282,7 @@ export type BCSCVerifyStackParams = {
   [BCSCModals.InternetDisconnected]: undefined
   [BCSCModals.MandatoryUpdate]: undefined
   [BCSCModals.VerificationSessionExpired]: undefined
+  [BCSCModals.TermsOfUseUpdated]: undefined
   [BCSCModals.ServiceOutage]: ServiceOutageParams
   [BCSCScreens.TransferAccountInstructions]: undefined
   [BCSCScreens.TransferAccountQRScan]: undefined
@@ -325,6 +342,10 @@ export type BCSCMainStackParams = {
   [Screens.CredentialDetails]: { credentialId: string }
   [BCSCScreens.CredentialJSONDetails]: { jsonBlob: string }
 
+  // Bifold's proof-request stack, hosted so the credential picker opened from a proof request
+  // ("Change credential") resolves here. BifoldNavigationAdapter forwards only the picker route.
+  [Stacks.ProofRequestsStack]: NavigatorScreenParams<BifoldProofRequestsStackParams>
+
   [BCSCScreens.QRCore]: NavigatorScreenParams<BCSCQRCoreTabParams> | undefined
   [BCSCScreens.ConnectionLoading]: { oobRecordId?: string; credentialId?: string; proofId?: string }
   [BCSCScreens.VerificationSuccess]: undefined
@@ -347,6 +368,7 @@ export type BCSCAuthStackParams = {
   [BCSCScreens.EnterPIN]: undefined
   [BCSCScreens.DeviceAuthInfo]: undefined
   [BCSCScreens.Lockout]: undefined
+  [BCSCScreens.AuthRemoveAccountConfirmation]: undefined
   [BCSCScreens.DeviceAuthAppReset]: undefined
   [BCSCScreens.AuthSettings]: undefined
   [BCSCScreens.AuthWebView]: { url: string; title: string }
@@ -357,4 +379,16 @@ export type BCSCAuthStackParams = {
   [BCSCModals.InternetDisconnected]: undefined
   [BCSCModals.MandatoryUpdate]: undefined
   [BCSCModals.ServiceOutage]: ServiceOutageParams
+}
+
+/**
+ * Routes of the root navigator: the startup loading screen and one nested stack per phase of the app.
+ * RootStack registers exactly one of them at a time, chosen by the store.
+ */
+export type BCSCRootStackParams = {
+  [BCSCScreens.RootLoading]: undefined
+  [BCSCStacks.Onboarding]: NavigatorScreenParams<BCSCOnboardingStackParams>
+  [BCSCStacks.Auth]: NavigatorScreenParams<BCSCAuthStackParams>
+  [BCSCStacks.Verify]: NavigatorScreenParams<BCSCVerifyStackParams>
+  [BCSCStacks.Main]: NavigatorScreenParams<BCSCMainStackParams>
 }

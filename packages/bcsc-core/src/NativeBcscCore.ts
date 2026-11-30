@@ -127,16 +127,7 @@ export enum BiometricType {
 
 export type PINVerificationResult = {
   success: boolean;
-  locked: boolean;
-  remainingTime: number;
   walletKey?: string; // PBKDF2 hash of PIN, only present on success
-  title?: string;
-  message?: string;
-};
-
-export type AccountLockStatus = {
-  locked: boolean;
-  remainingTime: number;
 };
 
 export type PINSetupResult = {
@@ -240,25 +231,24 @@ export type NativeAuthorizationRequest = {
 export type NativeAccount = {
   readonly id: string;
   issuer: string;
-  clientID: string;
+  /**
+   * The client ID of the device registration. Absent while the account has no registration.
+   * Read-only here: only `setRegistration` and `clearRegistration` change it.
+   */
+  readonly clientID?: string;
   securityMethod: AccountSecurityMethod;
   displayName?: string;
   didPostNicknameToServer?: boolean;
   nickname?: string;
-  failedAttemptCount?: number;
-  // lastAttemptDate?: number; // Timestamp
-  // Penalties are not directly included as it's a computed property
-  // with complex structure
 };
 
+/** What `setAccount` saves. It has no client ID: saving the account never changes the registration. */
 export type NativeAccountWithoutId = {
   issuer: string;
-  clientID: string;
   securityMethod: AccountSecurityMethod;
   displayName?: string;
   didPostNicknameToServer?: boolean;
   nickname?: string;
-  failedAttemptCount?: number;
 };
 
 export type NativeSavedService = {
@@ -332,7 +322,17 @@ export interface Spec extends TurboModule {
   getNativeFilesScan(): Promise<NativeFilesScan>;
   getAccount(): Promise<NativeAccount | null>;
   getAccountReadStatus(): Promise<NativeAccountReadStatus>;
+  /** Creates the account, or updates its issuer, security method and nickname. Never changes the client ID. */
   setAccount(account: NativeAccountWithoutId): Promise<void>;
+
+  /**
+   * Saves the device registration in one call; see the {@link setRegistration} wrapper.
+   * @param registrationAccessToken null leaves the stored token as it is
+   */
+  setRegistration(clientID: string, issuer: string, registrationAccessToken: string | null): Promise<void>;
+
+  /** Removes the client ID and the registration access token; see the {@link clearRegistration} wrapper. */
+  clearRegistration(): Promise<void>;
   getRefreshTokenRequestBody(issuer: string, clientID: string, refreshToken: string): Promise<string | null>;
   signPairingCode(
     code: string,
@@ -372,6 +372,10 @@ export interface Spec extends TurboModule {
   remuxVideoToMp4(path: string): Promise<string>;
   /** Re-activates the audio session for video recording; see the {@link activateAudioSessionForRecording} wrapper. */
   activateAudioSessionForRecording(): Promise<void>;
+  /** Takes iOS background time; see the {@link beginBackgroundTask} wrapper. */
+  beginBackgroundTask(name: string): Promise<number | null>;
+  /** Releases background time taken by `beginBackgroundTask`; see the {@link endBackgroundTask} wrapper. */
+  endBackgroundTask(taskId: number): Promise<void>;
   removeAccount(): Promise<void>;
   createSignedJWT(claims: JWTClaims): Promise<string>;
 
@@ -382,6 +386,9 @@ export interface Spec extends TurboModule {
 
   // PIN Authentication Methods
   setPIN(pin: string): Promise<PINSetupResult>;
+  /**
+   * Only checks the PIN. Wrong attempts are counted, and lockouts enforced, by the caller.
+   */
   verifyPIN(pin: string): Promise<PINVerificationResult>;
   deletePIN(): Promise<boolean>;
   hasPINSet(): Promise<boolean>;
@@ -395,7 +402,6 @@ export interface Spec extends TurboModule {
   // Account Security Methods
   setAccountSecurityMethod(securityMethod: AccountSecurityMethod): Promise<boolean>;
   getAccountSecurityMethod(): Promise<AccountSecurityMethod>;
-  isAccountLocked(): Promise<AccountLockStatus>;
 
   // Device Security Methods
   setupDeviceSecurity(): Promise<PINSetupResult>;
@@ -533,7 +539,6 @@ export interface Spec extends TurboModule {
    * @returns true if credential exists, false otherwise
    */
   hasCredential(): Promise<boolean>;
-  showLocalNotification(title: string, message: string): Promise<void>;
 
   // Saved Services / Client Metadata Storage Methods
   /**

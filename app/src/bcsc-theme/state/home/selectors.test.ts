@@ -2,7 +2,7 @@ import { BCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { EXPIRED_JWT, UNEXPIRED_JWT } from '@/bcsc-theme/utils/__fixtures__/jwt'
 import { BCSCReason } from '@/bcsc-theme/utils/id-token'
 import { VerificationRequestStatus } from '@/constants'
-import { BCSCSecureState, BCState, initialBCSCSecureState, initialState, VerificationStatus } from '@/store'
+import { BCSCSecureState, BCState, initialBCSCSecureState, initialState } from '@/store'
 import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { HomeNotice, HomeNoticeType } from './home-notice'
 import { selectHomeNotice } from './selectors'
@@ -16,7 +16,7 @@ const buildState = (secure: Partial<BCSCSecureState> = {}, bcscReason?: BCSCReas
   bcscSecure: { ...initialBCSCSecureState, ...secure },
 })
 
-const verifiedSecure: Partial<BCSCSecureState> = { verified: true, verifiedStatus: VerificationStatus.VERIFIED }
+const verifiedSecure: Partial<BCSCSecureState> = { hasCredentialRecord: true }
 
 const buildAccount = (date: Date) => ({ account_expiration_date: date }) as unknown as BCSCAccount
 
@@ -40,8 +40,23 @@ describe('selectHomeNotice', () => {
     expect(select(buildState({ verificationRequestId: 'req-1' })).type).toBe(HomeNoticeType.None)
   })
 
-  it('shows nothing while the verification is in progress', () => {
-    expect(select(buildState({ verifiedStatus: VerificationStatus.IN_PROGRESS })).type).toBe(HomeNoticeType.None)
+  describe('while the verification is in progress, as Home slides out beneath the verify stack', () => {
+    // Pressing the card enters the verify flow in the commit that swaps the root; Home is the closing card
+    it('keeps the Start card just pressed', () => {
+      const state = buildState({ inVerifyFlow: true })
+
+      expect(select(state).type).toBe(HomeNoticeType.BCSCStartVerification)
+    })
+
+    it('keeps the Continue card just pressed', () => {
+      const state = buildState({
+        inVerifyFlow: true,
+        cardProcess: BCSCCardProcess.BCSCPhoto,
+        serial: '123456',
+      })
+
+      expect(select(state).type).toBe(HomeNoticeType.BCSCContinueVerification)
+    })
   })
 
   it('shows Finish for a device with a refresh token, until that token expires', () => {
@@ -55,14 +70,45 @@ describe('selectHomeNotice', () => {
     expect(select(state).type).toBe(HomeNoticeType.BCSCContinueVerification)
   })
 
-  it('does not show Finish for a verified account whose status was deactivated', () => {
+  it('shows the expired notice, not Finish, for a verified account whose record says deactivated', () => {
     const state = buildState({
-      verified: true,
-      verifiedStatus: VerificationStatus.DEACTIVATED,
+      hasCredentialRecord: true,
+      credentialDeactivated: true,
       refreshToken: 'token',
     })
 
-    expect(select(state).type).toBe(HomeNoticeType.None)
+    expect(select(state, buildAccount(IN_8_DAYS)).type).toBe(HomeNoticeType.AccountExpired)
+  })
+
+  // Token-only fixtures below stay unfinished because the store has no credential record and no unlock refresh ran
+  it('does not show Finish for an unfinished device whose saved details say the card expired', () => {
+    const state = buildState({ refreshToken: UNEXPIRED_JWT }, BCSCReason.ExpiredBySystem)
+
+    expect(select(state).type).toBe(HomeNoticeType.BCSCStartVerification)
+  })
+
+  it('does not show Finish for an unfinished device whose record says deactivated', () => {
+    const state = buildState({ refreshToken: UNEXPIRED_JWT, credentialDeactivated: true })
+
+    expect(select(state).type).toBe(HomeNoticeType.BCSCStartVerification)
+  })
+
+  it('shows Finish for an approved renewal request whose saved details predate the reset (no record, no token)', () => {
+    const state = buildState(
+      { verificationRequestStatus: VerificationRequestStatus.VERIFIED },
+      BCSCReason.ExpiredBySystem
+    )
+
+    expect(select(state).type).toBe(HomeNoticeType.BCSCVerified)
+  })
+
+  it('does not show Finish for an approved request once the saved details say the card expired', () => {
+    const state = buildState(
+      { verificationRequestStatus: VerificationRequestStatus.VERIFIED, refreshToken: UNEXPIRED_JWT },
+      BCSCReason.ExpiredBySystem
+    )
+
+    expect(select(state).type).toBe(HomeNoticeType.BCSCStartVerification)
   })
 
   it('shows the renewal notice with the date for a verified card expiring soon', () => {

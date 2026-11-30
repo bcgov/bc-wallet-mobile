@@ -1,8 +1,10 @@
+import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { PressableOpacity } from '@/components/PressableOpacity'
 import { CONTACT_US_HELP_URL, hitSlop } from '@/constants'
 import { AppError, ErrorRegistry } from '@/errors'
 import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
+import { formatBuildHistory } from '@/utils/app-build'
 import { reportProblem } from '@/utils/logger'
 import { Button, ButtonType, Link, testIdWithKey, ThemedText, useStore, useTheme } from '@bifold/core'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -34,6 +36,7 @@ export interface ReportProblemModalProps {
 export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps) => {
   const { t } = useTranslation()
   const [store] = useStore<BCState>()
+  const { isCardInactive } = selectVerificationState(store)
   const { Spacing, ColorPalette, TextTheme, maxFontSizeMultiplier } = useTheme()
   // Inset works inside this RN Modal because the app's root SafeAreaProvider context crosses the
   // modal boundary; applied as scroll padding so the action button clears the home indicator.
@@ -87,8 +90,10 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
     // Add context to the error for debugging purposes
     appError.addContext({
       state_ias_environment: store.developer.environment.name,
-      state_verified: store.bcscSecure.verified,
-      state_verified_status: store.bcscSecure.verifiedStatus,
+      state_verified: store.bcscSecure.hasCredentialRecord,
+      state_credential_deactivated: store.bcscSecure.credentialDeactivated,
+      state_card_inactive: isCardInactive,
+      state_in_verify_flow: store.bcscSecure.inVerifyFlow,
       state_card_process: store.bcscSecure.cardProcess,
       // ...
     })
@@ -101,6 +106,7 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
       code: appError.statusCode,
       error: appError,
       installId: store.bcsc.installId, // App install ID
+      buildHistory: formatBuildHistory(store.bcsc.appBuildHistory),
       sessionId: store.developer.remoteDebugging.sessionId, // Remote logging session ID
     })
 
@@ -109,10 +115,13 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
     description,
     store.developer.environment.name,
     store.developer.remoteDebugging.sessionId,
-    store.bcscSecure.verified,
-    store.bcscSecure.verifiedStatus,
-    store.bcscSecure.cardProcess,
+    store.bcsc.appBuildHistory,
     store.bcsc.installId,
+    store.bcscSecure.hasCredentialRecord,
+    store.bcscSecure.credentialDeactivated,
+    isCardInactive,
+    store.bcscSecure.inVerifyFlow,
+    store.bcscSecure.cardProcess,
     t,
   ])
 

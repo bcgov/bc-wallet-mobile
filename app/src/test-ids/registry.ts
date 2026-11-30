@@ -51,7 +51,7 @@ export const TestIds = {
   },
 
   /**
-   * The app-wide error modal (`ErrorInfoCard` inside `BCSCErrorModal`) — an overlay ANY screen can
+   * The app-wide error modal (`ErrorInfoCard` inside `BCSCAlertModal`) — an overlay ANY screen can
    * raise, which is why its ids live here rather than under a feature.
    *
    * `close` is the only one that is always rendered, so it doubles as the "is it up" marker;
@@ -76,6 +76,16 @@ export const TestIds = {
     copyReportId: 'CopyReportId',
     supportLink: 'SupportLink',
     versionNumber: 'VersionNumber',
+  },
+
+  /**
+   * The in-app alert `emitAlert` raises (replaces the native alert). `action` is suffixed with the
+   * button's index in the alert's actions, e.g. `AlertAction0`.
+   */
+  alertModal: {
+    title: 'AlertTitle',
+    body: 'AlertBody',
+    action: 'AlertAction',
   },
 
   /**
@@ -153,9 +163,13 @@ export const TestIds = {
       viewportSuffix: 'Viewport',
       statusSuffix: 'Status',
     },
-    /** Title-derived row ids. `SectionButton` strips whitespace from the title; `CardButton` does not. */
+    /** Title-derived row ids; `CardButton` does not strip whitespace from the title. */
     cardButtonPrefix: 'CardButton-',
-    sectionButtonPrefix: 'SectionButton-',
+    /** `ScannableQRCode` — the card around a displayed QR code (Add device, My QR code). Absent while
+     *  the code fails to generate; the error text shows instead. */
+    scannableQRCode: {
+      card: 'ScannableQRCode',
+    },
   },
 
   /**
@@ -195,6 +209,8 @@ export const TestIds = {
     notifications: {
       enable: 'EnableNotifications',
       skip: 'SkipNotifications',
+      // Not the generic 'Continue': Intro and Privacy Policy stay mounted lower in the stack with that id.
+      continue: 'ContinueWithNotifications',
       // The same route renders a `PermissionDisabled` variant INSTEAD of the enable/skip pair once the
       // user has been prompted and the live OS status is denied/blocked. Re-entering re-runs the check.
       openSettings: 'OpenSettings',
@@ -241,7 +257,9 @@ export const TestIds = {
       continue: 'Continue',
       getHelp: 'GetHelp',
     },
-    /** Timed lockout screen after 5 consecutive wrong PINs (native counter, persisted across relaunches). */
+    /** Timed lockout screen after 5 consecutive wrong PINs (the count is persisted across relaunches).
+     *  `removeAccount` removes nothing itself: it opens the remove-account confirmation
+     *  (`main.removeAccount.confirm`), whose header Back returns here. */
     lockout: {
       removeAccount: 'RemoveAccount',
     },
@@ -325,6 +343,7 @@ export const TestIds = {
     verificationCardError: {
       tryAnother: 'TryAnother',
       getBcsc: 'GetBCSC',
+      birthdate: 'MismatchedSerialBirthdate',
     },
     /** `DeviceAuthorizationError` — device-authorization failure; its only control is the help link. */
     deviceAuthorizationError: {
@@ -581,20 +600,20 @@ export const TestIds = {
   },
 
   main: {
+    /** The stack's own loading view (account load, system checks) inside its card while the root slides it
+     *  in. When the global overlay is already up at mount it is extended instead and this id is not emitted. */
+    loadingGate: 'MainStackLoading',
     /** Bottom tab bar (`tabBarTestID`s in `TabStack`). */
     tabBar: {
       home: 'Home',
       services: 'Services',
       wallet: 'Wallet',
+      /** The strip under the bar in the home-indicator area, sized from the inset by `TabStack`. */
+      bottomInset: 'TabBarBottomInset',
     },
-    /** Home tab. `logInFromComputer` renders TWICE (a card and a SectionButton, different branches)
-     *  and is the pairing entry point, so its key lives under `main.pairing`. Saved-service rows are
-     *  NAME-DERIVED from the service title minus whitespace, same shape as the services catalogue. */
+    /** Home tab. `logInFromComputer` is the pairing entry point, so its key lives under `main.pairing`. */
     home: {
-      whereToUse: 'WhereToUse',
       pairingCodeCard: 'PairingCodeCard',
-      savedServiceOpenPrefix: 'OpenService-',
-      savedServiceRemovePrefix: 'RemoveService-',
     },
     /** Service-notice detail, opened by the "Service notice" banner shown while IAS reports a status
      *  message. That banner is a `warning` `AppBanner`, sharing its ids with the device-limit banner, so
@@ -653,7 +672,8 @@ export const TestIds = {
     verifyPrompt: {
       continue: 'Continue',
     },
-    /** Wallet tab (Bifold credential stack behind the agent gates). The BCSC empty state. */
+    /** Wallet tab (Bifold credential stack behind `CredentialsReadyGate`, whose skeleton and
+     *  agent-failure view both carry `loading`). The BCSC empty state. */
     wallet: {
       loading: 'Wallet.Loading',
       empty: 'Wallet.Empty',
@@ -792,6 +812,9 @@ export const TestIds = {
       // CodeInput renders its inline error as `<input testID>-subtext`. A rejected code (HTTP 404,
       // e.g. a made-up value) ALSO raises a native "Could not verify pairing code" alert.
       codeError: 'ManualPairingCodeInput-subtext',
+      // Shown beneath the locked input while the code is checked: the screen stays in place rather than
+      // going behind the global loading overlay, so the slide to PairingConfirmation starts from it.
+      verifying: 'ManualPairingVerifying',
       confirmationClose: 'Close',
       bookmark: 'BookmarkService',
     },
@@ -988,6 +1011,12 @@ export const TestIds = {
       sent: 'SentProofRequest',
       backToHome: 'BackToHome',
     },
+    /** Bifold's credential picker ("Choose a credential"), opened from a proof-request card's
+     *  "Change credential" link. Hosted in Bifold's proof-request stack behind an agent gate
+     *  (`loading`). */
+    changeCredential: {
+      loading: 'ProofChangeCredential.Loading',
+    },
   },
 
   /**
@@ -1016,7 +1045,6 @@ export const TestIds = {
     toggleWalletNaming: 'ToggleWalletNamingSwitch',
     togglePreventAutoLock: 'TogglePreventAutoLockSwitch',
     toggleEnableAppToAppPersonFlow: 'ToggleEnableAppToAppPersonFlow',
-    toggleEnableAttestation: 'ToggleEnableAttestation',
     toggleRemoteLogging: 'ToggleRemoteLoggingSwitch',
     toggleEnableProxy: 'ToggleEnableProxy',
     toggleTheme: 'ToggleTheme',

@@ -38,6 +38,12 @@ RCT_EXTERN_METHOD(getAccountReadStatus : (RCTPromiseResolveBlock)resolve reject 
 RCT_EXTERN_METHOD(setAccount : (NSDictionary *)account resolve : (RCTPromiseResolveBlock)
                       resolve reject : (RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(
+    setRegistration : (NSString *)clientID issuer : (NSString *)issuer registrationAccessToken : (NSString *_Nullable)
+        registrationAccessToken resolve : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(clearRegistration : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(getAccount : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(getDeviceId : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
@@ -80,6 +86,12 @@ RCT_EXTERN_METHOD(remuxVideoToMp4 : (NSString *)path resolve : (RCTPromiseResolv
 RCT_EXTERN_METHOD(activateAudioSessionForRecording : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)
                       reject)
 
+RCT_EXTERN_METHOD(beginBackgroundTask : (NSString *)name resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(endBackgroundTask : (nonnull NSNumber *)taskId resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(createQuickLoginJWT : (NSString *)accessToken clientId : (NSString *)clientId issuer : (
     NSString *)issuer clientRefId : (NSString *)clientRefId key : (NSDictionary *)key fcmDeviceToken : (NSString *)
                       fcmDeviceToken deviceToken : (NSString *_Nullable)deviceToken resolve : (RCTPromiseResolveBlock)
@@ -116,8 +128,6 @@ RCT_EXTERN_METHOD(setAccountSecurityMethod : (NSString *)securityMethod resolve 
                       resolve reject : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(getAccountSecurityMethod : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(isAccountLocked : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
 
 // Device Security Methods
 RCT_EXTERN_METHOD(setupDeviceSecurity : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
@@ -176,9 +186,6 @@ RCT_EXTERN_METHOD(setSavedServices : (NSArray *)services resolve : (RCTPromiseRe
                       resolve reject : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(deleteSavedServices : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(showLocalNotification : (NSString *)title message : (NSString *)
-                      message resolve : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(isThirdPartyKeyboardActive : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
 
