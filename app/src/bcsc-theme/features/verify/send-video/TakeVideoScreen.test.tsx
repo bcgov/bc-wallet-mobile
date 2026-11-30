@@ -499,23 +499,21 @@ describe('TakeVideoScreen', () => {
       jest.restoreAllMocks()
     })
 
-    it('tells the user the microphone is in use with an alert, not an error modal, when a call holds it', () => {
+    it('alerts that the microphone is in use, throws the recording away and returns to the instructions', async () => {
       const emitAlert = jest.fn()
       const emitErrorModal = jest.fn()
       jest.spyOn(ErrorAlertContext, 'useErrorAlert').mockReturnValue({ emitAlert, emitErrorModal } as never)
       const navigation = useNavigation()
-      const { getByTestId } = render(
-        <BasicAppContext initialStateOverride={storeWithPrompts}>
-          <TakeVideoScreen navigation={navigation as never} />
-        </BasicAppContext>
-      )
+      const { screen, recorder } = await startRecordingScreen(navigation)
 
-      act(() => {
-        getByTestId('mock-camera').props.onError(
-          new Error(
-            `Error Domain=AVFoundationErrorDomain Code=-11800 "The operation could not be completed" UserInfo={NSUnderlyingError=0x0 {Error Domain=NSOSStatusErrorDomain Code=561017449 "(null)" UserInfo={AVErrorFourCharCode='!pri'}}}`
+      await act(async () => {
+        await screen
+          .getByTestId('mock-camera')
+          .props.onError(
+            new Error(
+              `Error Domain=AVFoundationErrorDomain Code=-11800 "The operation could not be completed" UserInfo={NSUnderlyingError=0x0 {Error Domain=NSOSStatusErrorDomain Code=561017449 "(null)" UserInfo={AVErrorFourCharCode='!pri'}}}`
+            )
           )
-        )
       })
 
       expect(emitAlert).toHaveBeenCalledTimes(1)
@@ -524,6 +522,9 @@ describe('TakeVideoScreen', () => {
         'BCSC.SendVideo.TakeVideo.MicrophoneInUseErrorMessage'
       )
       expect(emitErrorModal).not.toHaveBeenCalled()
+      expect(recorder.cancelRecordingVideo).toHaveBeenCalledTimes(1)
+      expect(removeFileSafely).toHaveBeenCalledWith('/tmp/thumbnail.jpg', expect.anything())
+      expect(navigation.goBack).toHaveBeenCalledTimes(1)
     })
 
     it('keeps the generic camera error for other camera failures', () => {

@@ -528,7 +528,7 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
     }
   }, [abandonRecording, appStateStatus, logger, navigation])
 
-  const onError = (error: unknown) => {
+  const onError = async (error: unknown) => {
     if (isBackgroundedAppState(appStateStatus)) {
       // Ignore camera errors while backgrounded or transitioning (app switcher, notification
       // shade, incoming call on iOS) — they are expected and not actionable.
@@ -549,6 +549,9 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
         t('BCSC.SendVideo.TakeVideo.MicrophoneInUseError'),
         t('BCSC.SendVideo.TakeVideo.MicrophoneInUseErrorMessage')
       )
+
+      await abandonRecording()
+      navigation.goBack()
       return
     }
 
