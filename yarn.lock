@@ -7596,6 +7596,7 @@ __metadata:
     "@hyperledger/anoncreds-react-native": "npm:0.4.1-alpha-20260609124337"
     "@hyperledger/indy-vdr-react-native": "npm:0.3.1-dev.1"
     "@hyperledger/indy-vdr-shared": "npm:0.3.1-dev.1"
+    "@noble/hashes": "npm:~1.8.0"
     "@notifee/react-native": "npm:~9.1.8"
     "@openwallet-foundation/askar-react-native": "npm:0.6.1"
     "@pexip/infinity-api": "npm:~19.1.2"

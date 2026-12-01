@@ -179,6 +179,13 @@ export default [
               message:
                 'Check PINs with verifyPinWithLockout (features/auth/services/pin-lockout-service) so the attempt is counted.',
             },
+            // Device assertions are built in TypeScript; the native builders remain only for a device comparison.
+            {
+              name: 'react-native-bcsc-core',
+              importNames: ['createQuickLoginJWT', 'signPairingCode'],
+              message:
+                'Use createQuickLoginToken or createPairingAssertion (bcsc-theme/utils/device-assertions); native code only signs and encrypts.',
+            },
           ],
         },
       ],

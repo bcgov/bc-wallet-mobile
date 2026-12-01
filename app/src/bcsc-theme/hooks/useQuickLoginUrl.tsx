@@ -6,9 +6,10 @@ import { useAlerts } from '@/hooks/useAlerts'
 import { TOKENS, useServices } from '@bifold/core'
 import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native'
 import { useCallback } from 'react'
-import { createQuickLoginJWT, getAccount, isAccountRegistered } from 'react-native-bcsc-core'
+import { getAccount, isAccountRegistered } from 'react-native-bcsc-core'
 import { ClientMetadata } from '../api/hooks/useMetadataApi'
 import { getAccountReadContext } from '../utils/account-read-status'
+import { createQuickLoginToken } from '../utils/device-assertions'
 import { getNotificationTokens } from '../utils/push-notification-tokens'
 import { useBCSCApiClient } from './useBCSCApiClient'
 
@@ -101,15 +102,14 @@ export const useQuickLoginURL = () => {
         }
 
         const loginHint = await steps.run('sign_jwt', () =>
-          createQuickLoginJWT(
+          createQuickLoginToken({
             accessToken,
-            account.clientID,
-            account.issuer,
-            serviceClient.client_ref_id,
+            clientId: account.clientID,
+            issuer: account.issuer,
+            clientRefId: serviceClient.client_ref_id,
             jwk,
-            tokens.fcmDeviceToken,
-            tokens.deviceToken
-          )
+            tokens,
+          })
         )
 
         const encodedTokenHint = encodeURIComponent(loginHint)
