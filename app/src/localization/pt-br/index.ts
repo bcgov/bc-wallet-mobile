@@ -1042,8 +1042,7 @@ const translation = {
     },
     "EmailConfirmation": {
       "ErrorTitle": "Error verifying confirmation code (PT-BR)",
-      "CouldNotVerifyTitle": "Could not verify your email (PT-BR)",
-      "CodeDoesNotMatch": "The code you entered does not match. Try again. (PT-BR)",
+      "CodeDoesNotMatch": "The code you entered does not match. Ensure the most recent code is used. (PT-BR)",
       "EmailError": "Please enter a valid email address (name@host.com). (PT-BR)",
       "CodeError": "Please enter a six digit verification code (PT-BR)",
       "ErrorResendingCode": "Error resending code (PT-BR)",
@@ -1051,8 +1050,10 @@ const translation = {
       "EnterVerificationCode": "Enter your verification code (PT-BR)",
       "CodeSentTo": "A 6-digit verification code was just sent to (PT-BR)",
       "EnterCodeWithin": "Please enter the code within 5 minutes. (PT-BR)",
-      "CantFindCode": "Can't find the code? (PT-BR) ",
+      "CantFindCode": "Can't find the code? (PT-BR)",
       "SendNewCode": "Send a new code (PT-BR)",
+      "RateLimited_one": "Too many incorrect attempts. Please retry in {{count}} minute. (PT-BR)",
+      "RateLimited_other": "Too many incorrect attempts. Please retry in {{count}} minutes. (PT-BR)",
       "GoToMyEmail": "Go to my email (PT-BR)",
     },
     "EmailVerified": {

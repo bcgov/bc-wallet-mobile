@@ -1,3 +1,4 @@
+import ReservedSpace from '@/bcsc-theme/components/ReservedSpace'
 import { useBCSCActivity } from '@/bcsc-theme/contexts/BCSCActivityContext'
 import { PAIRING_CODE_LENGTH as CELL_COUNT } from '@/constants'
 import { ThemedText, useTheme } from '@bifold/core'
@@ -21,6 +22,8 @@ interface CodeInputProps {
   separator?: boolean
   variant?: CodeInputVariant
   textInputProps?: TextInputProps
+  /** Holds room for this text below the cells so an error never moves the layout; the error shows red and centred. */
+  reserveErrorSpaceFor?: string
 }
 
 const CodeInput = ({
@@ -31,6 +34,7 @@ const CodeInput = ({
   separator,
   variant = 'outlined',
   textInputProps,
+  reserveErrorSpaceFor,
 }: CodeInputProps) => {
   const { ColorPalette, Spacing, Inputs } = useTheme()
   const { reportActivity } = useBCSCActivity() ?? {}
@@ -104,7 +108,13 @@ const CodeInput = ({
     subtext: {
       marginTop: Spacing.sm,
     },
+    reservedError: {
+      color: ColorPalette.semantic.error,
+      textAlign: 'center',
+    },
   })
+
+  const subtextTestID = `${textInputProps?.testID}-subtext`
 
   return (
     <View>
@@ -141,10 +151,30 @@ const CodeInput = ({
         )}
         {...textInputProps}
       />
-      {error && (
-        <ThemedText style={styles.subtext} variant={'labelSubtitle'} testID={`${textInputProps?.testID}-subtext`}>
-          {error}
-        </ThemedText>
+      {reserveErrorSpaceFor === undefined ? (
+        error && (
+          <ThemedText style={styles.subtext} variant={'labelSubtitle'} testID={subtextTestID}>
+            {error}
+          </ThemedText>
+        )
+      ) : (
+        <ReservedSpace
+          reserveFor={reserveErrorSpaceFor}
+          variant={'labelSubtitle'}
+          textStyle={styles.reservedError}
+          style={styles.subtext}
+        >
+          {error ? (
+            <ThemedText
+              variant={'labelSubtitle'}
+              style={styles.reservedError}
+              accessibilityLiveRegion={'polite'}
+              testID={subtextTestID}
+            >
+              {error}
+            </ThemedText>
+          ) : null}
+        </ReservedSpace>
       )}
     </View>
   )

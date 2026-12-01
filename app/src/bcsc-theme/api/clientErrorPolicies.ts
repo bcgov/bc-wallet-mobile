@@ -10,6 +10,7 @@ import { Linking } from 'react-native'
 import { BCSCModals, BCSCScreens } from '../types/navigators'
 import { getDigitalServiceCardAccountProblem } from '../utils/getDigitalServiceCardAccountProblem'
 import { ResumeStepRoute } from '../utils/resume-step-route'
+import { parseRetryAfter } from '../utils/retry-after'
 import { BCSCEndpoints } from './client'
 
 /**
@@ -317,6 +318,23 @@ export const emailVerificationCodeErrorPolicy: ErrorHandlingPolicy = {
   },
 }
 
+// Email submit, resend and code entry answer 429 with Retry-After when rate limited; the email
+// screens show the wait inline. Without a usable Retry-After there is no wait to show, so the
+// global retry-later alert still fires.
+const EMAIL_PATH_PATTERN = /\/v1\/emails(?:\/[^/?#]+)?(?:[?#]|$)/
+export const emailRateLimitErrorPolicy: ErrorHandlingPolicy = {
+  matches: (error, context) => {
+    return (
+      context.statusCode === 429 &&
+      EMAIL_PATH_PATTERN.test(context.endpoint) &&
+      parseRetryAfter(error.cause?.response?.headers?.['retry-after'], new Date()) !== null
+    )
+  },
+  handle: (_error, context) => {
+    context.logger.info('[EmailRateLimitErrorPolicy] Suppressing global alert — email screen will show the wait')
+  },
+}
+
 // Error policy for the evidence uploads — backend answers 409 when the verification has already been approved,
 // so rather than show and error we should suppress and route to
 // VerificationSuccess
@@ -593,6 +611,7 @@ export const ClientErrorHandlingPolicies: ErrorHandlingPolicy[] = [
   videoSessionErrorPolicy,
   attestationPollingErrorPolicy,
   emailVerificationCodeErrorPolicy,
+  emailRateLimitErrorPolicy,
   evidenceAlreadyApprovedErrorPolicy,
   pairingCodeErrorPolicy,
   invalidClientMetadataErrorPolicy,

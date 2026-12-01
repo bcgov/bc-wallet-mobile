@@ -48,8 +48,9 @@ describe('useRateLimit', () => {
     ])('stores now + Retry-After for %s on %i', (action, status) => {
       const { result } = renderHook(() => useRateLimit())
 
-      result.current.recordRateLimit(action, buildError(status, { 'retry-after': '600' }))
+      const recorded = result.current.recordRateLimit(action, buildError(status, { 'retry-after': '600' }))
 
+      expect(recorded).toBe(true)
       expect(mockDispatch).toHaveBeenCalledWith({
         type: BCDispatchAction.RATE_LIMIT_RECEIVED,
         payload: [{ action, retryAt: '2026-01-01T00:10:00.000Z' }],
@@ -63,7 +64,7 @@ describe('useRateLimit', () => {
     ])('stores nothing and warns without leaking the error for %s', (_label, error) => {
       const { result } = renderHook(() => useRateLimit())
 
-      result.current.recordRateLimit(RateLimitedAction.CardAdd, error)
+      expect(result.current.recordRateLimit(RateLimitedAction.CardAdd, error)).toBe(false)
 
       expect(mockDispatch).not.toHaveBeenCalled()
       expect(mockLogger.warn).toHaveBeenCalledTimes(1)
@@ -78,7 +79,7 @@ describe('useRateLimit', () => {
     ])('stores nothing for %s', (_label, error) => {
       const { result } = renderHook(() => useRateLimit())
 
-      result.current.recordRateLimit(RateLimitedAction.CardAdd, error)
+      expect(result.current.recordRateLimit(RateLimitedAction.CardAdd, error)).toBe(false)
 
       expect(mockDispatch).not.toHaveBeenCalled()
     })

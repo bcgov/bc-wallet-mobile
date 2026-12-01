@@ -1042,8 +1042,7 @@ const translation = {
     },
     "EmailConfirmation": {
       "ErrorTitle": "Error verifying confirmation code (FR)",
-      "CouldNotVerifyTitle": "Could not verify your email (FR)",
-      "CodeDoesNotMatch": "The code you entered does not match. Try again. (FR)",
+      "CodeDoesNotMatch": "The code you entered does not match. Ensure the most recent code is used. (FR)",
       "EmailError": "Please enter a valid email address (name@host.com). (FR)",
       "CodeError": "Please enter a six digit verification code (FR)",
       "ErrorResendingCode": "Error resending code (FR)",
@@ -1051,8 +1050,10 @@ const translation = {
       "EnterVerificationCode": "Enter your verification code (FR)",
       "CodeSentTo": "A 6-digit verification code was just sent to (FR)",
       "EnterCodeWithin": "Please enter the code within 5 minutes. (FR)",
-      "CantFindCode": "Can't find the code? (FR) ",
+      "CantFindCode": "Can't find the code? (FR)",
       "SendNewCode": "Send a new code (FR)",
+      "RateLimited_one": "Too many incorrect attempts. Please retry in {{count}} minute. (FR)",
+      "RateLimited_other": "Too many incorrect attempts. Please retry in {{count}} minutes. (FR)",
       "GoToMyEmail": "Go to my email (FR)",
     },
     "EmailVerified": {
