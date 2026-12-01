@@ -254,7 +254,7 @@ describe('EmailConfirmation', () => {
           })
         },
       ],
-    ])('replaces resend with the wait and disables Continue after %s', async (_label, trigger) => {
+    ])('replaces resend with the wait after %s but still accepts a code', async (_label, trigger) => {
       mockSendEmailVerificationCode.mockRejectedValue(rateLimitedError('600'))
       mockCreateEmailVerification.mockRejectedValue(rateLimitedError('600'))
       renderScreen({ bcscSecure: { emailAddress: 'test@example.com' } })
@@ -266,15 +266,19 @@ describe('EmailConfirmation', () => {
       )
       expect(screen.queryByTestId(testIdWithKey('ResendCodeLink'))).toBeNull()
       expect(screen.queryByTestId(testIdWithKey('EmailConfirmationCodeInput-subtext'))).toBeNull()
-      expect(screen.getByTestId(testIdWithKey('Continue'))).toBeDisabled()
+
+      const submitsBefore = mockSendEmailVerificationCode.mock.calls.length
+      mockSendEmailVerificationCode.mockResolvedValue(undefined)
+      await submitCode()
+      expect(mockSendEmailVerificationCode).toHaveBeenCalledTimes(submitsBefore + 1)
     })
 
-    test('restores resend and Continue when the wait ends', async () => {
+    test('restores resend when the wait ends', async () => {
       mockSendEmailVerificationCode.mockRejectedValueOnce(rateLimitedError('60')).mockResolvedValue(undefined)
       renderScreen()
 
       await submitCode()
-      expect(screen.getByTestId(testIdWithKey('Continue'))).toBeDisabled()
+      expect(screen.getByTestId(testIdWithKey('EmailRateLimitedMessage'))).toBeTruthy()
 
       act(() => {
         jest.advanceTimersByTime(60_000)
@@ -282,7 +286,6 @@ describe('EmailConfirmation', () => {
 
       expect(screen.queryByTestId(testIdWithKey('EmailRateLimitedMessage'))).toBeNull()
       expect(screen.getByTestId(testIdWithKey('ResendCodeLink'))).toBeTruthy()
-      expect(screen.getByTestId(testIdWithKey('Continue'))).toBeEnabled()
     })
 
     test('shows the generic error for a 429 without a usable Retry-After', async () => {

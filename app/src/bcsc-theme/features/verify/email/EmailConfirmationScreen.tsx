@@ -143,7 +143,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
       <Button
         buttonType={ButtonType.Primary}
         onPress={preventDoublePress(handleSubmit)}
-        disabled={isWaiting || code.length !== PAIRING_CODE_LENGTH}
+        disabled={code.length !== PAIRING_CODE_LENGTH}
         title={t('Global.Continue')}
         accessibilityLabel={t('Global.Continue')}
         testID={testIdWithKey(TestIds.verify.emailConfirmation.continue)}
