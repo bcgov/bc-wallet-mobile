@@ -325,16 +325,18 @@ export const TestIds = {
       continueWithoutBcsc: 'ContinueWithoutBCSC',
       scanBcsc: 'ScanBCSC',
     },
-    /** `CardScanningError` — the scanner failed to read a card after repeated attempts.
-     *  `useAnotherId` enters the non-BCSC (dual ID) flow. */
+    /** `CardScanningError` — the scanner failed to read a card after repeated attempts, or the
+     *  EnterBirthdate submit got `card_not_found`. `scanAgain` / `enterManually` return to ScanSerial
+     *  (the latter with ManualSerial on top); `useAnotherId` enters the non-BCSC (dual ID) flow.
+     *  `enterManually` is distinct from `scanSerial.enterManually` so the two screens' anchors differ. */
     cardScanningError: {
-      enterManually: 'EnterManually',
+      enterManually: 'CardScanningErrorEnterManually',
       scanAgain: 'ScanAgain',
       useAnotherId: 'UseAnotherID',
     },
-    /** `VerificationCardError` — the authorize-failure screen at the EnterBirthdate submit. The
-     *  `MismatchedSerial` variant (CSN/birthdate mismatch or card-not-found — the unhandled-error path)
-     *  shows `tryAnother` → IdentitySelection; the `CardExpired` variant shows `getBcsc` (opens a browser). */
+    /** `VerificationCardError` — a card-status authorize failure. The `MismatchedSerial` variant shows
+     *  `tryAnother` → IdentitySelection; the `CardExpired` variant shows `getBcsc` (opens a browser).
+     *  A `card_not_found` at the EnterBirthdate submit goes to `CardScanningError` instead. */
     verificationCardError: {
       tryAnother: 'TryAnother',
       getBcsc: 'GetBCSC',

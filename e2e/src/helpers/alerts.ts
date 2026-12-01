@@ -3,6 +3,8 @@ import logger from '@wdio/logger'
 const POLL_INTERVAL_MS = 500
 const DEFAULT_APPEAR_TIMEOUT_MS = 5_000
 const DEFAULT_DISMISS_TIMEOUT_MS = 3_000
+/** Taps on an Android permission button before giving up on the dialog dismissing. */
+const ANDROID_PERMISSION_TAP_ATTEMPTS = 3
 
 // 'Open' accepts the iOS "Open in <app>?" confirmation raised when a deep link resolves to the app.
 const IOS_APPROVE_ALERT_BUTTON_LABELS = ['Allow', 'Allow While Using App', 'Allow Once', 'OK', 'Trust', 'Continue', 'Open']
@@ -202,11 +204,16 @@ async function resolveAndroidPermissionDialog(action: 'accept' | 'dismiss', appe
   if (!(await btn.isDisplayed().catch(() => false))) {
     throw new Error(`[alerts] Permission dialog detected but no ${action} button matched ${resourceIdRegex}`)
   }
-  await btn.click()
-
-  if (await waitForDismissal(DEFAULT_DISMISS_TIMEOUT_MS)) {
-    console.log(`[alerts] ${action === 'accept' ? 'Accepted' : 'Dismissed'} Android permission dialog`)
-    return
+  // Re-tapped while the dialog stays up: a physical device can swallow a tap that lands while the
+  // dialog is still animating in. Each tap targets the same decision, so a repeat is harmless.
+  for (let attempt = 1; attempt <= ANDROID_PERMISSION_TAP_ATTEMPTS; attempt++) {
+    if (attempt > 1 && !(await btn.isDisplayed().catch(() => false))) break
+    await btn.click().catch(() => undefined)
+    if (await waitForDismissal(DEFAULT_DISMISS_TIMEOUT_MS)) {
+      console.log(`[alerts] ${action === 'accept' ? 'Accepted' : 'Dismissed'} Android permission dialog`)
+      return
+    }
+    console.log(`[alerts] Android permission dialog still up after ${action} tap ${attempt} — retrying`)
   }
   throw new Error(`[alerts] Tapped ${action} button but Android permission dialog did not dismiss`)
 }

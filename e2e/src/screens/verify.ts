@@ -95,10 +95,29 @@ export const EnterBirthdateScreen = defineScreen({
 })
 
 /**
- * `VerificationCardError` — the authorize-failure screen reached when `authorizeDevice` rejects the CSN/
- * birthdate at the EnterBirthdate submit (the unhandled-error path; a handled AppError would instead stay
- * on EnterBirthdate). This models the `MismatchedSerial` variant: `self`/`primary` (TryAnother) returns to
- * IdentitySelection. (The `CardExpired` variant shows `GetBCSC`, which opens an external browser.)
+ * `CardScanningError` — reached when the serial scanner fails to read a card repeatedly, and when the
+ * EnterBirthdate submit gets `card_not_found` (no card matches the serial + birthdate).
+ *
+ * `primary` (ScanAgain) and `enterManually` both rebuild the stack on ScanSerial — the scanner entry
+ * already in the stack, or a fresh one in place of this screen — so back from ManualSerial lands on
+ * ScanSerial, never here or on EnterBirthdate. `secondary` (UseAnotherID) is one-way: it sets the
+ * non-BCSC card process and opens DualIdentificationRequired above IdentitySelection.
+ */
+export const CardScanningErrorScreen = defineScreen({
+  self: bcsc(v.cardScanningError.scanAgain),
+  primary: bcsc(v.cardScanningError.scanAgain),
+  secondary: bcsc(v.cardScanningError.useAnotherId),
+  back: bcsc(common.back),
+  links: {
+    enterManually: bcsc(v.cardScanningError.enterManually),
+  },
+})
+
+/**
+ * `VerificationCardError` — the card-status authorize-failure screen. This models the `MismatchedSerial`
+ * variant: `self`/`primary` (TryAnother) returns to IdentitySelection. (The `CardExpired` variant shows
+ * `GetBCSC`, which opens an external browser.) A `card_not_found` at the EnterBirthdate submit no longer
+ * lands here — see {@link CardScanningErrorScreen}.
  */
 export const VerificationCardErrorScreen = defineScreen({
   self: bcsc(v.verificationCardError.tryAnother),
