@@ -1,6 +1,6 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { AccountSetupType, BCDispatchAction, BCState } from '@/store'
@@ -34,22 +34,18 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
   const { Spacing, ColorPalette } = useTheme()
   const { ButtonLoading } = useAnimatedComponents()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { clearDeviceCodes } = useSecureActions()
   const [isAddingAccount, setIsAddingAccount] = useState(false)
+  const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
   const registrationService = useRegistrationService()
   const loadingScreen = useLoadingScreen()
   const storeRef = useRef(store)
-  const registrationServiceRef = useRef(registrationService)
   const loadingScreenRef = useRef(loadingScreen)
 
   storeRef.current = store
-  registrationServiceRef.current = registrationService
   loadingScreenRef.current = loadingScreen
 
-  // Arriving (back) at the setup question abandons a previous device registration. Clearing locally isn't enough
-  // IAS still considers the client registered from the abandoned transfer's device
-  // authorization, so a later verification attempt (BCSC, Non BCSC) would run into an 'invald_registration_request' error.
-  // Cycle the registration so that conflict never has a chance to occur.
+  // Arriving (back) at the setup question abandons a previous transfer: clear the choice and undo any device
+  // authorization it left (see useAbandonedTransferCleanup)
   useFocusEffect(
     useCallback(() => {
       const { bcsc, bcscSecure } = storeRef.current
@@ -61,22 +57,9 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
 
       if (bcscSecure.deviceCode && !bcscSecure.serial && !bcscSecure.additionalEvidenceData.length) {
         const stopLoading = loadingScreenRef.current.startLoading()
-        const cleanUpAbandonedTransfer = async () => {
-          try {
-            await registrationServiceRef.current.cycleRegistration()
-          } catch (error) {
-            logger.error('[AccountSetupScreen] Failed to cycle registration after abandoned transfer', error as Error)
-          }
-
-          try {
-            await clearDeviceCodes()
-          } catch (error) {
-            logger.error('[AccountSetupScreen] Failed to clear transfer device authorization', error as Error)
-          }
-        }
         void cleanUpAbandonedTransfer().finally(stopLoading)
       }
-    }, [dispatch, clearDeviceCodes, logger])
+    }, [dispatch, cleanUpAbandonedTransfer])
   )
 
   const styles = StyleSheet.create({
@@ -123,7 +106,7 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
     }
   }, [dispatch, loadingScreen, logger, navigation, registrationService])
 
-  // "Yes, connect this device" — transfer an already-verified account by scanning the QR
+  // "Add from my other device" — transfer an already-verified account by scanning the QR
   // shown on the other device, skipping the identity verification steps.
   const handleTransferAccount = useCallback(async () => {
     const stopLoading = loadingScreen.startLoading()
