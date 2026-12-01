@@ -346,6 +346,9 @@ export const mergeLockedCodesWithAccumulated = (
 // VisionCamera v5 passes iOS errors to JS as `String(describing: NSError)`, so the AVError code is in the message
 const AV_ERROR_MEDIA_SERVICES_WERE_RESET = /AVFoundationErrorDomain Code=-11819\b/
 const AV_ERROR_SESSION_NOT_RUNNING = /AVFoundationErrorDomain Code=-11803\b/
+// 1800 is a generic AVError, but the underlying OS error code is 561017449 / '!pri' (microphone in use by another app)
+const AV_MICROPHONE_IN_USE = /AVFoundationErrorDomain Code=-11800\b.*(?:\b561017449\b|'!pri')/
+
 // CameraX `ImageCaptureException.ERROR_CAMERA_CLOSED`
 const CAMERAX_CAMERA_CLOSED = 'Camera is closed.'
 
@@ -380,6 +383,16 @@ export const isCameraNotReadyCaptureError = (error: unknown): boolean => {
   const message = errorMessage(error)
 
   return AV_ERROR_SESSION_NOT_RUNNING.test(message) || message.includes(CAMERAX_CAMERA_CLOSED)
+}
+
+/**
+ * Whether the microphone is in use by another app (ie: FaceTime, Call, etc.)
+ *
+ * @param error - The error thrown by the camera or microphone
+ * @returns true if the microphone is in use by another app
+ */
+export const isMicrophoneInUseError = (error: unknown): boolean => {
+  return AV_MICROPHONE_IN_USE.test(errorMessage(error))
 }
 
 /**

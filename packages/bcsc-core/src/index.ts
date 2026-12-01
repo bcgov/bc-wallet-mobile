@@ -716,6 +716,23 @@ export const activateAudioSessionForRecording = async (): Promise<void> => {
 };
 
 /**
+ * iOS: holds about 30s of background time (may be refused) until {@link endBackgroundTask}; expiry ends it silently.
+ * Android: resolves `null`. `name` is a fixed label, never a URL. Resolves a task id, or `null` if none was granted.
+ */
+export const beginBackgroundTask = async (name: string): Promise<number | null> => {
+  // iOS delivers a native nil as undefined, so normalise to the documented null
+  return (await BcscCore.beginBackgroundTask(name)) ?? null;
+};
+
+/**
+ * Releases background time taken by {@link beginBackgroundTask}. Safe to call for an id that already ended or
+ * expired. Android: no-op.
+ */
+export const endBackgroundTask = async (taskId: number): Promise<void> => {
+  return BcscCore.endBackgroundTask(taskId);
+};
+
+/**
  * Creates a quick login JWT assertion matching the format used in ias-ios app.
  * This creates a signed JWT with device info claims and access token nonce, following QuickLoginProtocol pattern.
  * @param accessToken - The access token to include in the nonce

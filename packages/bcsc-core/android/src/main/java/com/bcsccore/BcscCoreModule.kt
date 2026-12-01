@@ -2090,6 +2090,23 @@ class BcscCoreModule internal constructor(
         promise.resolve(null)
     }
 
+    /** iOS-only background time; Android has no equivalent to hold, so no task is granted. */
+    @ReactMethod
+    override fun beginBackgroundTask(
+        name: String,
+        promise: Promise,
+    ) {
+        promise.resolve(null)
+    }
+
+    @ReactMethod
+    override fun endBackgroundTask(
+        taskId: Double,
+        promise: Promise,
+    ) {
+        promise.resolve(null)
+    }
+
     @ReactMethod
     override fun hashBase64(
         base64: String,

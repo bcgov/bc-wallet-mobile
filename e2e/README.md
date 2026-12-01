@@ -46,7 +46,7 @@ _Tests are organized into named suites. Use the_ `--suite` _flag to select which
 | `upgradePartial` | _**Upgrade** from a shipped version (`PREV_VERSION`, see **[Upgrade suites](#upgrade-suites-a-shipped-version-to-the-current-build)**) with a **partial** state — nothing submitted: the unverified account (the base PIN/settings check, one spec per lineage), a saved serial, a captured document awaiting its number, partial non-BCSC progress. No IDCheck, no review queue; the platforms run in parallel_ |
 | `upgradeSubmitted` | _Upgrade with a request the server holds but has not decided: an unapproved in-person code (every lineage), a pending send-video review (4.1.x; Android **injection-off** lane, queue drained first). One platform at a time_ |
 | `upgradeApproved` | _Upgrade with a decision that landed while the app was **closed** — the update came before the user reopened it: the in-person approval (every lineage), the send-video approval (4.1.x). One platform at a time_ |
-| `upgradeVerified` | _Upgrade with a **verified account**: the Profile row, Account Details, the Services catalogue and a pairing-code login must survive the swap. One platform at a time (the shared persona)_ |
+| `upgradeVerified` | _Upgrade with a **verified account**: the Profile row, Account Details, the Services catalogue and a pairing-code login must survive the swap. One platform at a time (the shared persona) until its holders mint_ |
 | `scan`       | _Card-barcode scanning — non-BCSC→BCSC reroutes + the serial scanner (`scan/*.journey.ts`). **Android + Sauce only**, and also part of `regression`; the iOS configs `exclude` it_ |
 | `a11y`       | _Automated accessibility audits over the core unverified screens (`a11y/*.journey.ts`): iOS runs Apple's XCTest audit engine, Android the page-source/screenshot heuristics — see **[Accessibility audits](#accessibility-audits)**. Also part of `regression`_ |
 | `device-auth` | _Device authentication on a **locked** device (`device-auth/*.journey.ts`): onboarding on device auth, the "Confirm it's your device" interstitial, a failed match + retry, and the PIN ↔ device-auth switch in Settings with an unlock on each method. **Sauce RDC only**, on its own capability lane (`setupDeviceLock` + `biometricsInterception`, see **[Device authentication](#device-authentication-sauce-device-lock-lane)**) and never inside `regression` — a locked device changes the state every other journey starts from_ |
@@ -229,7 +229,7 @@ PREV_VERSION=4.1.3 IOS_APP_DEVICE=BCSC.ipa yarn test:ios:upgrade:device --suite 
 
 _The upgrade configs start with the shipped build as the initial install. During the test, the shared install helper (`src/helpers/app-install.ts`) installs the current build mid-session — on Sauce via the storage-based `mobile: installApp` script (the plain installApp endpoint only accepts http/https; it passes Sauce resigning on both platforms, validated 2026-08-25), locally via `driver.installApp()`. Both builds share the same bundle/package ID (eg. `ca.bc.gov.id.servicescard.dev`), so the upgrade preserves app data. Android installs only go old → new: versionCode = the build run number, so the version upgraded from must be an **older** run than the current one (Android refuses downgrade installs). The `upgradeApproved` scenarios close the app (`closeRunningApp`) before the scripted approval and install over the closed app (`installCurrentBuildOver`); after the relaunch, `finishApprovedVerification` walks whatever the current build shows first (VerificationSuccess, the in-person or pending-review screen, the verify prompt, the Home card) to verified Home._
 
-_`upgradeSubmitted` / `upgradeApproved` on the 4.1.x lineage include a send-video spec, which reviews the shared blind-FIFO queue: those suites run like the `send-video` lane — one platform at a time, the queue drained first, Android injection-off (the Android upgrade config splits into an injection-on lane and an injection-off send-video lane, routed by spec name). `upgradeVerified` and the in-person paths verify the shared persona, so they also run one platform at a time (SIT keeps one active device per card). `resume-capture` and `non-bcsc-partial` need camera injection (Sauce)._
+_`upgradeSubmitted` / `upgradeApproved` on the 4.1.x lineage include a send-video spec, which reviews the shared blind-FIFO queue: those suites run like the `send-video` lane — one platform at a time, the queue drained first, Android injection-off (the Android upgrade config splits into an injection-on lane and an injection-off send-video lane, routed by spec name). `upgradeVerified` and the in-person paths verify the shared persona until the route table puts counter on the test API (see **[Card holders and approvals](#card-holders-and-approvals)**), so they also run one platform at a time (SIT keeps one active device per card). `resume-capture` and `non-bcsc-partial` need camera injection (Sauce)._
 
 ### _Variant Selection_
 
@@ -330,6 +330,8 @@ yarn queue:drain --dry-run       # log in and report which queues hold work; cla
 ```
 
 _Scope_ `e2e` _is the default everywhere (journeys, nightly, the workflow's inputs);_ `E2E_QUEUE_DRAIN_SCOPE=all` _(or_ `--scope all`_) is the only way to make a run reject requests that are not its own. A moved request keeps everything the tester submitted — the move is the portal's own transfer (reference capture 2026-11-03) — but loses its place in the regular queue, which matters to UAT scenarios meant to be worked from there._
+
+_All of this is the portal's. Once the route table puts `send-video` on the IAS test API (see **[Card holders and approvals](#card-holders-and-approvals)**), a card holder's journey mints its holder, reads its usercode before the upload (`readUsercode`: In person → read the code → back, which persists nothing), and the review is one `SEND_VIDEO` decision keyed by that code. No queue is claimed or drained: the pre-submit drain is skipped, and a teardown declines the journey's own undecided request by usercode. Never rehearse that on SIT before SEND_VIDEO answers there: a minted upload left in SIT's queue is foreign to the drain, which moves it to the specialist queue and holds up the cardless journey._
 
 ### IAS E2E Test API (in `.env.e2e`)
 
@@ -513,14 +515,15 @@ A journey drives one card holder, a `TestUser`: the serial, birthdate, names and
 - A card minted on SIT comes with a verified email, as the personas' do. One minted on DEV does not: there the app shows the email step after the birthdate, and `reachVerificationMethod` skips it.
 - A minted holder's values are registered with the redaction (`src/helpers/redact.ts`) and read `<minted>` in failure text. Each mint logs one `[identity]` line and is counted in the session record, which the brief totals in its Sessions line.
 
-**The personas** are the five hand-minted SIT holders (`TestUsers` in `src/constants.ts`, listed in `assets/USERS.md`). Both platforms and every lane share them, and SIT keeps one active device per card, so two lanes verifying the same persona invalidate each other. Until a channel moves to the API every journey takes them; after that, the journeys the portal decides, the scan suite (its committed card backs carry the personas' serials) and the upgrade suites.
+**The personas** are the five hand-minted SIT holders (`TestUsers` in `src/constants.ts`, listed in `assets/USERS.md`). Both platforms and every lane share them, and SIT keeps one active device per card, so two lanes verifying the same persona invalidate each other. Until a channel moves to the API every journey takes them; after that, only the journeys the portal decides, in the upgrade suites too. The scan suite photographs a card back rendered for its holder, minted or persona (see **[Authoring injected images](#authoring-injected-images)**).
 
 **Moving a channel to the API**, once IAS serves its decision on SIT:
 
 1. Rehearse it locally with `E2E_APPROVAL_SOURCE=api`.
 2. Flip its row in `src/support/approval-routes.ts`. Its journeys, and from the first flip every journey that asks for no decision, then mint their holders.
 3. Rename its checkpoint titles that say they are scripted against the SIT portal, with `src/brief/coverage-map.ts` and the brief fixtures (`yarn brief:check` matches titles verbatim).
-4. Delete what only that channel used on the portal. With no row left on `idcheck`, the portal goes: `scripts/login.mjs`, `scripts/idcheck-session.mjs`, `scripts/entra-auth-guard.mjs`, the queue drains, the `IDCHECK_*` secrets and the personas.
+4. Once its journeys mint, drop the one-platform pins only a shared persona needed (for counter: `upgradeVerified` in `e2e.yml` and `e2e-upgrade-weekly.yml`).
+5. Delete what only that channel used on the portal. With no row left on `idcheck`, the portal goes: `scripts/login.mjs`, `scripts/idcheck-session.mjs`, `scripts/entra-auth-guard.mjs`, the queue drains, the `IDCHECK_*` secrets and the personas.
 
 ### Runner-side API clients
 
@@ -628,19 +631,23 @@ so both platforms keep manual serial entry. See the app-behaviour note at the en
 
 #### _Injecting a scan target_
 
-_Use `injectScanTarget` for a committed asset and `injectQrCode` for a payload only known at runtime
-(a live pairing code). Both centre the code on a frame-aspect white canvas — which doubles as an
-oversized quiet zone — and both must run **before** the scanner opens: swapping the image into a live
-camera leaves transition frames carrying only part of it, which the scanner reads as a malformed code._
+_Use `injectScanTarget` for an image, committed or rendered (a card back), and `injectQrCode` for a
+payload only known at runtime (a live pairing code). Both centre the code on a frame-aspect white
+canvas — which doubles as an oversized quiet zone — and both must run **before** the scanner opens:
+swapping the image into a live camera leaves transition frames carrying only part of it, which the
+scanner reads as a malformed code._
 
 ```typescript
 import { injectQrCode, injectScanTarget } from '../../src/helpers/camera.js'
+import { cardBackOf, renderCardBack } from '../../src/helpers/card-back.js'
 import { fetchPairingCode, pairingQrUri } from '../../src/helpers/pairing-code.js'
 
 const session = await fetchPairingCode()
 await injectQrCode(pairingQrUri(session.pairingCode)) // rendered at runtime
-await injectScanTarget(getTestUser().cardScanTarget) // committed card back
+await injectScanTarget(await renderCardBack(cardBackOf(getTestUser()))) // the holder's card back
 ```
+
+<a id="authoring-injected-images"></a>
 
 #### _Authoring injected images_
 
@@ -656,16 +663,17 @@ _Two rules, both learned the hard way:_
    barcode with a smoothing kernel: a blurred bar merges, and code-39 has no checksum to catch it, so
    it decodes as a silently WRONG serial._
 
-_`scripts/generate-scan-assets.mjs` writes `assets/images/scan/card_<persona>.png` — one combo-card
-back per BCSC persona in `src/constants.ts`, reachable as that persona's `cardScanTarget`. The PDF-417
+_`renderCardBack` (`src/helpers/card-back.ts`) builds a combo-card back at run time for the holder a
+journey scans, a persona or a card minted for the session: nothing is committed. The PDF-417
 carries ICBC's 3-track layout exactly as the app's spec-based parser demands it — track 3 is a fixed
 82-character block whose security field zero-pads the serial — because the parser rejects the whole
 code when any track is malformed, and then the live scanner never reads the card and the reroute never
-fires. Rerun the script after changing a payload or size; it prints px-per-module and px-per-row for
-every code it writes._
+fires. The name comes from the holder, the serial is the card's, and the expiry is five years out.
+`yarn test:unit` reads both codes back off a rendered frame and checks the tracks against that
+parser's grammar (`scripts/card-back.test.mjs`)._
 
 _The cards are generated rather than photographed because the serial screen needs BOTH codes — the
-serial from the 1D code-39 and the birthdate from the PDF-417 — matching the same persona. The shared
+serial from the 1D code-39 and the birthdate from the PDF-417 — matching the same holder. The shared
 `dl_*.jpg` template's own 1D codes encode the design default `S00021029`, which would authorize a
 nonexistent card._
 
@@ -790,7 +798,6 @@ e2e/
 │   ├── brief-check.ts                       # coverage-map validator + fixture self-test (yarn brief:check)
 │   ├── a11y-baseline.ts                     # snapshots a11y findings as the baseline (yarn a11y:baseline)
 │   ├── fixtures/brief/                      # hand-written reports the self-test asserts against
-│   ├── generate-scan-assets.mjs             # combo-card backs for the scan suite
 │   ├── issuer-provision.ts                  # issuer tenant bootstrap / CI preflight (yarn issuer:provision)
 │   ├── issuer-smoke.ts                      # issuer API smoke, no device (yarn issuer:smoke)
 │   ├── test-api-check.ts                    # IAS test-API preflight: token, scopes, decision route (yarn test-api:check)
@@ -851,6 +858,7 @@ e2e/
 │   │   ├── approval.ts                      # in-person approval (as the route table says) + send-video review via the portal
 │   │   ├── biometrics.ts                    # biometric simulation (Sauce Labs RDC)
 │   │   ├── camera.ts                        # camera image injection + padding (photos, QR, video)
+│   │   ├── card-back.ts                     # a holder's card back, rendered to scan: Code 39 serial + ICBC 3-track PDF-417
 │   │   ├── deep-link.ts                     # dispatch <scheme>:// deep links (pairing / login)
 │   │   ├── email.ts                         # temp-inbox email verification helper
 │   │   ├── gestures.ts                      # swipe, scroll, tap-at-coordinate wrappers

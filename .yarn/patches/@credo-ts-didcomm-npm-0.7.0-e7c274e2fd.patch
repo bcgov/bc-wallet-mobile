@@ -48,6 +48,54 @@ index 27241c69c6233e07b98239f226549cb13ef4fcf9..fe8628a77a7e875f21db3865d20417b4
  	}
  }
  /**
+diff --git a/build/modules/routing/DidCommMediationRecipientApi.mjs b/build/modules/routing/DidCommMediationRecipientApi.mjs
+index 1f4452ab9630d7a13598b187f1ad7efebd471fba..f75c1fbd5dcddfb5a15488e28ff68d2550526bf0 100644
+--- a/build/modules/routing/DidCommMediationRecipientApi.mjs
++++ b/build/modules/routing/DidCommMediationRecipientApi.mjs
+@@ -265,19 +265,36 @@ let DidCommMediationRecipientApi = class DidCommMediationRecipientApi {
+ 	/**
+ 	* Requests mediation for a given connection and sets that as default mediator.
+ 	*
++	* Picks up where an earlier call left off: a mediation granted after the grant wait timed out is set
++	* as default, and a mediation that was never granted is requested again.
++	*
+ 	* @param connection connection record which will be used for mediation
+ 	* @returns mediation record
+ 	*/
+ 	async provision(connection) {
+ 		this.logger.debug("Connection completed, requesting mediation");
+ 		let mediation = await this.findByConnectionId(connection.id);
+-		if (!mediation) {
+-			this.logger.info(`Requesting mediation for connection ${connection.id}`);
+-			mediation = await this.requestAndAwaitGrant(connection, 6e4);
+-			this.logger.debug("Mediation granted, setting as default mediator");
+-			await this.setDefaultMediator(mediation);
+-			this.logger.debug("Default mediator set");
+-		} else this.logger.debug(`Mediator invitation has already been ${mediation.isReady ? "granted" : "requested"}`);
++		if (mediation?.isReady) {
++			if (mediation.getTag("default") === true) this.logger.debug("Mediator invitation has already been granted");
++			else {
++				this.logger.info(`Mediation for connection ${connection.id} was granted earlier, setting as default mediator`);
++				await this.setDefaultMediator(mediation);
++				this.logger.debug("Default mediator set");
++			}
++			return mediation;
++		}
++		if (mediation) {
++			// The record is saved before the request is sent, so a request that could not be sent, timed out or was
++			// denied leaves one behind that will never be granted. A grant finds its record by connection id, so the
++			// old record goes before the new request is made.
++			this.logger.info(`Mediation for connection ${connection.id} was never granted (${mediation.state}), requesting it again`);
++			await this.mediationRepository.delete(this.agentContext, mediation);
++		}
++		this.logger.info(`Requesting mediation for connection ${connection.id}`);
++		mediation = await this.requestAndAwaitGrant(connection, 6e4);
++		this.logger.debug("Mediation granted, setting as default mediator");
++		await this.setDefaultMediator(mediation);
++		this.logger.debug("Default mediator set");
+ 		return mediation;
+ 	}
+ 	async getRouting(options) {
 diff --git a/build/util/parseInvitation.mjs b/build/util/parseInvitation.mjs
 index 30f36f9495c7ee4cad31599b63b9fe2412cff9d2..4a11fefc9230266f4c9ce4eda04bb4951b470941 100644
 --- a/build/util/parseInvitation.mjs

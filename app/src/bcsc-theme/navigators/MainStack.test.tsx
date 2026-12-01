@@ -105,6 +105,9 @@ jest.mock('../components/NavigationHeaders', () => ({
 jest.mock('./stack-utils', () => ({
   getDefaultModalOptions: jest.fn(() => ({})),
 }))
+jest.mock('./header-options', () => ({
+  getMainStackHeaderOptions: jest.fn(() => ({})),
+}))
 jest.mock('./TabStack', () => 'BCSCTabStack')
 jest.mock('../../screens/Developer', () => 'Developer')
 jest.mock('../features/account-transfer/transferer/TransferQRDisplayScreen', () => 'TransferQRDisplayScreen')
@@ -253,13 +256,17 @@ describe('MainStack', () => {
   })
 
   it('stops registering VerificationSuccess once the user is verified', () => {
-    // This stack inherits the outgoing navigator's state on the `verified` flip. React Navigation only
+    // This stack inherits the outgoing navigator's state when the record is saved. React Navigation only
     // drops VerificationSuccess from that state if the route no longer exists here; while it was always
     // registered, pressing Continue from the Home "Verified" card left the user on the screen (#4719).
     const screenNames = queryScreenNames(render(<MainStack />))
 
     expect(screenNames).not.toContain(BCSCScreens.VerificationSuccess)
     expect(screenNames).toContain(BCSCScreens.MainSettings)
+  })
+
+  it("registers Bifold's proof-request stack, where a proof request's Change credential link opens the picker", () => {
+    expect(queryScreenNames(render(<MainStack />))).toContain(Bifold.Stacks.ProofRequestsStack)
   })
 
   // The root slides this stack in with the global overlay down, so its loading states stay inside its card

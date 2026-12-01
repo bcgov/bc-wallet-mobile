@@ -2018,6 +2018,26 @@ class BcscCore: NSObject {
     }
   }
 
+  /// Asks iOS for background time so a request in flight survives the app being sent to the background.
+  /// Resolves an id to pass to `endBackgroundTask`, or nil when iOS refuses. Never rejects.
+  func beginBackgroundTask(
+    _ name: String, resolve: @escaping RCTPromiseResolveBlock, reject _: @escaping RCTPromiseRejectBlock
+  ) {
+    DispatchQueue.main.async {
+      resolve(BackgroundTaskKeeper.shared.begin(name: name))
+    }
+  }
+
+  /// Releases background time taken by `beginBackgroundTask`. Safe for an id that already ended or expired.
+  func endBackgroundTask(
+    _ taskId: NSNumber, resolve: @escaping RCTPromiseResolveBlock, reject _: @escaping RCTPromiseRejectBlock
+  ) {
+    DispatchQueue.main.async {
+      BackgroundTaskKeeper.shared.end(taskId.intValue)
+      resolve(nil)
+    }
+  }
+
   // MARK: - PIN Authentication Methods
 
   /// Sets a PIN for the current account
