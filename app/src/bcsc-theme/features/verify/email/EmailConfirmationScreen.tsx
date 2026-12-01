@@ -27,8 +27,8 @@ import {
 import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { Linking, Platform } from 'react-native'
+import { Trans, useTranslation } from 'react-i18next'
+import { Linking, Platform, View } from 'react-native'
 import Toast from 'react-native-toast-message'
 
 type EmailConfirmationScreenProps = {
@@ -166,18 +166,28 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
       controls={controls}
       scrollViewContainerStyle={{
         flexGrow: 1,
-        gap: Spacing.xs,
-        padding: Spacing.xl,
+        gap: Spacing.md,
+        padding: Spacing.lg,
       }}
     >
-      <ThemedText variant={'headingTwo'} style={{ textAlign: 'center', color: ColorPalette.grayscale.black }}>
-        {t('BCSC.EmailConfirmation.EnterVerificationCode')}
-      </ThemedText>
-      <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.CodeSentTo')} </ThemedText>
-      <ThemedText style={{ textAlign: 'center' }} variant={'bold'}>
-        {store.bcscSecure.emailAddress}
-      </ThemedText>
-      <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.EnterCodeWithin')}</ThemedText>
+      <View style={{ gap: Spacing.sm }}>
+        <ThemedText variant={'headingThree'} style={{ textAlign: 'center' }}>
+          {t('BCSC.EmailConfirmation.EnterVerificationCode')}
+        </ThemedText>
+        <View>
+          <ThemedText style={{ textAlign: 'center' }}>
+            <Trans
+              i18nKey={'BCSC.EmailConfirmation.CodeSentTo'}
+              values={{ email: store.bcscSecure.emailAddress }}
+              // An email address is plain text; escaping would show `&` as `&amp;`
+              tOptions={{ interpolation: { escapeValue: false } }}
+              components={{ b: <ThemedText variant={'bold'} /> }}
+              t={t}
+            />
+          </ThemedText>
+          <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.ArrivalTime')}</ThemedText>
+        </View>
+      </View>
       <CodeInput
         value={code}
         onChange={setCode}
@@ -194,36 +204,33 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
           accessibilityLabel: 'Confirmation-Code-Input',
         }}
       />
-      <HighlightDivider style={{ marginVertical: Spacing.md }} />
-      <ThemedText style={{ textAlign: 'center' }} variant={'caption'}>
-        {t('BCSC.EmailConfirmation.CantFindCode')}
-      </ThemedText>
-      <ReservedSpace reserveFor={rateLimitMessage} variant={'caption'} textStyle={{ textAlign: 'center' }}>
-        {isWaiting ? (
-          <ThemedText
-            variant={'caption'}
-            style={{ textAlign: 'center', color: ColorPalette.semantic.error }}
-            accessibilityLiveRegion={'polite'}
-            testID={testIdWithKey(TestIds.verify.emailConfirmation.rateLimited)}
-          >
-            {rateLimitMessage}
-          </ThemedText>
-        ) : (
-          <ThemedText
-            variant={'caption'}
-            style={{ textAlign: 'center', color: ColorPalette.brand.link }}
-            onPress={loading ? undefined : preventDoublePress(handleResendCode)}
-            accessibilityRole={'link'}
-            accessibilityLabel={t('BCSC.EmailConfirmation.SendNewCode')}
-            testID={testIdWithKey(TestIds.verify.emailConfirmation.resendCode)}
-          >
-            {t('BCSC.EmailConfirmation.SendNewCode')}
-          </ThemedText>
-        )}
-      </ReservedSpace>
+      <HighlightDivider />
+      <View>
+        <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.CantFindCode')}</ThemedText>
+        <ReservedSpace reserveFor={rateLimitMessage} textStyle={{ textAlign: 'center' }}>
+          {isWaiting ? (
+            <ThemedText
+              style={{ textAlign: 'center', color: ColorPalette.semantic.error }}
+              accessibilityLiveRegion={'polite'}
+              testID={testIdWithKey(TestIds.verify.emailConfirmation.rateLimited)}
+            >
+              {rateLimitMessage}
+            </ThemedText>
+          ) : (
+            <ThemedText
+              style={{ textAlign: 'center', color: ColorPalette.brand.link }}
+              onPress={loading ? undefined : preventDoublePress(handleResendCode)}
+              accessibilityRole={'link'}
+              accessibilityLabel={t('BCSC.EmailConfirmation.SendNewCode')}
+              testID={testIdWithKey(TestIds.verify.emailConfirmation.resendCode)}
+            >
+              {t('BCSC.EmailConfirmation.SendNewCode')}
+            </ThemedText>
+          )}
+        </ReservedSpace>
+      </View>
       <ThemedText
-        variant={'caption'}
-        style={{ textAlign: 'center', color: ColorPalette.brand.link, marginTop: Spacing.md }}
+        style={{ textAlign: 'center', color: ColorPalette.brand.link }}
         onPress={handleGoToEmail}
         accessibilityRole={'link'}
         accessibilityLabel={t('BCSC.EmailConfirmation.GoToMyEmail')}
