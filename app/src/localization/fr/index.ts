@@ -1044,7 +1044,6 @@ const translation = {
       "ErrorTitle": "Error verifying confirmation code (FR)",
       "CodeDoesNotMatch": "The code you entered does not match. Ensure the most recent code is used. (FR)",
       "EmailError": "Please enter a valid email address (name@host.com). (FR)",
-      "CodeError": "Please enter a six digit verification code (FR)",
       "ErrorResendingCode": "Error resending code (FR)",
       "CodeResent": "Code resent (FR)",
       "EnterVerificationCode": "Enter your verification code (FR)",

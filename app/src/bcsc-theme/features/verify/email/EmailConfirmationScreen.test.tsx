@@ -80,22 +80,16 @@ describe('EmailConfirmation', () => {
   })
 
   describe('Submission', () => {
-    test('shows error when submitting empty code', async () => {
-      renderScreen()
-      await act(async () => {
-        fireEvent.press(screen.getByTestId(testIdWithKey('Continue')))
-      })
-      expect(screen.getByText('BCSC.EmailConfirmation.CodeError')).toBeTruthy()
-    })
-
-    test('shows error when code is less than 6 digits', async () => {
+    test('keeps Continue disabled until all six digits are entered', () => {
       renderScreen()
       const codeInput = screen.getByTestId(testIdWithKey('EmailConfirmationCodeInput'))
-      fireEvent.changeText(codeInput, '123')
-      await act(async () => {
-        fireEvent.press(screen.getByTestId(testIdWithKey('Continue')))
-      })
-      expect(screen.getByText('BCSC.EmailConfirmation.CodeError')).toBeTruthy()
+      const continueButton = () => screen.getByTestId(testIdWithKey('Continue'))
+
+      expect(continueButton()).toBeDisabled()
+      fireEvent.changeText(codeInput, '12345')
+      expect(continueButton()).toBeDisabled()
+      fireEvent.changeText(codeInput, '123456')
+      expect(continueButton()).toBeEnabled()
     })
 
     test('submits valid 6-digit code', async () => {
@@ -161,6 +155,8 @@ describe('EmailConfirmation', () => {
         )
       })
       expect(alertSpy).not.toHaveBeenCalled()
+      expect(codeInput).toHaveProp('value', '')
+      expect(screen.getByTestId(testIdWithKey('Continue'))).toBeDisabled()
 
       alertSpy.mockRestore()
     })

@@ -649,7 +649,7 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": true,
                     "expanded": undefined,
                     "selected": undefined,
                   }
@@ -664,7 +664,7 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                 }
                 accessible={true}
                 collapsable={false}
-                focusable={true}
+                focusable={false}
                 onClick={[Function]}
                 onResponderGrant={[Function]}
                 onResponderMove={[Function]}
@@ -674,7 +674,7 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                 onStartShouldSetResponder={[Function]}
                 style={
                   {
-                    "backgroundColor": "#003366",
+                    "backgroundColor": "#757575",
                     "borderRadius": 4,
                     "opacity": 1,
                     "padding": 16,
@@ -709,7 +709,13 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                             "fontWeight": "bold",
                             "textAlign": "center",
                           },
-                          false,
+                          {
+                            "color": "#FFFFFF",
+                            "fontFamily": "BCSans-Regular",
+                            "fontSize": 18,
+                            "fontWeight": "bold",
+                            "textAlign": "center",
+                          },
                           false,
                         ],
                       ]

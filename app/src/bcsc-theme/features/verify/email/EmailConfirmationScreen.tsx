@@ -8,6 +8,7 @@ import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { useRateLimitWait } from '@/bcsc-theme/state/rate-limit/useRateLimitWait'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
+import { PAIRING_CODE_LENGTH } from '@/constants'
 import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import {
@@ -62,11 +63,6 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
   const rateLimitMessage = t('BCSC.EmailConfirmation.RateLimited', { count: isWaiting ? wait.minutes : 10 })
 
   const handleSubmit = async () => {
-    if (!code || code.length !== 6) {
-      setError(t('BCSC.EmailConfirmation.CodeError'))
-      return
-    }
-
     setError(null)
 
     try {
@@ -88,6 +84,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
       }
 
       if ((error as any)?.cause?.status === 404) {
+        setCode('')
         setError(t('BCSC.EmailConfirmation.CodeDoesNotMatch'))
       } else {
         setError(t('BCSC.EmailConfirmation.ErrorTitle'))
@@ -149,7 +146,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
       <Button
         buttonType={ButtonType.Primary}
         onPress={preventDoublePress(handleSubmit)}
-        disabled={isWaiting}
+        disabled={isWaiting || code.length !== PAIRING_CODE_LENGTH}
         title={t('Global.Continue')}
         accessibilityLabel={t('Global.Continue')}
         testID={testIdWithKey(TestIds.verify.emailConfirmation.continue)}
