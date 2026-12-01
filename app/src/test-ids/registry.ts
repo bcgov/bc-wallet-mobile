@@ -1028,6 +1028,10 @@ export const TestIds = {
     counter: 'DeveloperCounter',
     /** Always-rendered first row — the reliable "Developer screen mounted" marker. */
     toggleDeveloper: 'ToggleDeveloper',
+    /** Build-number check in front of dev-only UI (DevConfirmationGate). */
+    confirmationGate: {
+      input: 'DevConfirmationGateInput',
+    },
     /** i18n-DERIVED: `testIdWithKey(t('Developer.Environment').toLowerCase())` — breaks under a locale change. */
     environment: 'environment',
     staleTermsOfUse: 'StaleTermsOfUse',

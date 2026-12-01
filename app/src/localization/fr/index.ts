@@ -459,6 +459,12 @@ const translation = {
       "FailedToSetPIN": "Failed to change PIN (FR)",
       "ErrorChangingPIN": "An error occurred while changing the PIN (FR)"
     },
+    "DevConfirmationGate": {
+      "Title": "Enter build number (FR)",
+      "Description": "This feature is for testing only. Enter this app's build number to continue. (FR)",
+      "InputLabel": "Build number (FR)",
+      "Error": "That build number doesn't match. (FR)"
+    },
     "Settings": {
       "HeaderA": "App Settings (FR)",
       "HeaderB": "Information (FR)",
