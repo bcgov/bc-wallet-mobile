@@ -16,6 +16,7 @@ import { DeviceVerificationOption } from './bcsc-theme/api/hooks/useAuthorizatio
 import { VerificationPrompt, VerificationStatusResponseData } from './bcsc-theme/api/hooks/useEvidenceApi'
 import { BCSCBanner } from './bcsc-theme/types/banners'
 import { ProvinceCode } from './bcsc-theme/utils/address-utils'
+import { LoadedNativeFlag } from './bcsc-theme/utils/load-native-data'
 import {
   interpretVerificationStatus,
   isDecidedVerificationStatus,
@@ -162,6 +163,10 @@ export interface BCSCState {
    * The value is the timestamp of when the user dismissed it.
    */
   dismissedBanners?: DismissedBanners
+
+  // Native data loading
+  loadedNativeFlags: LoadedNativeFlag[]
+  savedServices: string[]
 }
 
 /**

@@ -38,6 +38,7 @@ import { createFloatingHelpMenuButton } from '@/bcsc-theme/components/FloatingHe
 import { CredentialDetailsSubHeader } from '@/bcsc-theme/features/credentials/CredentialDetailsSubHeader'
 import { getMainStackHeaderOptions } from '@/bcsc-theme/navigators/header-options'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
+import { loadLegacyNativeData } from '@/bcsc-theme/utils/load-native-data'
 import filePersistedLedgers from '@/configs/ledgers/indy/ledgers'
 import useBCAgentSetup from '@/hooks/useBCAgentSetup'
 import { addNewBuildToHistory } from '@/utils/app-build'
@@ -412,6 +413,8 @@ export class AppContainer implements Container {
         loadState<string>(BCLocalStorageKeys.MediatorUrl, (val) => (recordedMediatorUrl = val)),
       ])
 
+      const loadedNativeData = await loadLegacyNativeData(bcsc, this.logger)
+
       // Idempotent load-time migrations of the persisted BCSC blob; see migrateBCSCState for the list.
       const bcscMigration = migrateBCSCState(bcsc)
       bcsc = bcscMigration.bcsc
@@ -429,7 +432,7 @@ export class AppContainer implements Container {
       bcsc.prompts = undefined
       bcsc.photoMetadata = undefined
       bcsc.videoDuration = undefined
-      if (bcscMigration.migrated || added) {
+      if (bcscMigration.migrated || added || loadedNativeData) {
         // Written after the scrub above so the saved blob omits the transient fields it nulled.
         // Failure is non-fatal: the migrations re-run next launch.
         PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc).catch((error) => {
