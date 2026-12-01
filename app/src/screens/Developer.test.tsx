@@ -16,6 +16,12 @@ jest.mock('@bifold/core', () => ({
   useServices: jest.fn(),
 }))
 
+// These tests cover the screen behind the gate, so let the gate through
+jest.mock('@/bcsc-theme/components/DevConfirmationGate', () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => children,
+}))
+
 jest.mock('@/bcsc-theme/hooks/useBCSCApiClient', () => ({
   ...jest.requireActual('@/bcsc-theme/hooks/useBCSCApiClient'),
   useBCSCApiClientState: jest.fn(),
