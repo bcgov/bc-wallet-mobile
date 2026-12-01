@@ -1,5 +1,5 @@
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCState, VerificationStatus } from '@/store'
+import { BCDispatchAction, BCState, VerificationStatus } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useNavigation } from '@react-navigation/core'
 import { NavigationProp, ParamListBase } from '@react-navigation/native'
@@ -16,7 +16,8 @@ import { useSecureActions } from './useSecureActions'
  * The user will be placed passed the onboarding at Setup Step 2 and will be able to reverify
  *
  * Reset sequence:
- *   1. Clears the in-memory secure store, marking the device as unverified
+ *   1. Clears the in-memory secure store, marking the device as unverified, and the saved setup choice
+ *      (new account vs. transfer), so the verify flow restarts at the setup question
  *   2. Deletes the existing IAS registration
  *   3. Deletes all verification data and tokens from native storage
  *   4. Creates a new IAS registration, writing the new account data
@@ -36,7 +37,7 @@ export type VerificationResetOptions = {
 }
 
 export const useVerificationReset = () => {
-  const [store] = useStore<BCState>()
+  const [store, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { clearSecureState, deleteVerificationData } = useSecureActions()
   const navigation = useNavigation<NavigationProp<ParamListBase>>()
@@ -98,6 +99,9 @@ export const useVerificationReset = () => {
             verifiedStatus, // device is no longer verified; whether the verify flow stays mounted is the caller's call
           })
 
+          // Clear account setup so users can choose how to verify
+          dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [] })
+
           logger.info('[useVerificationReset] Secure state cleared. Deleting IAS registration...')
 
           // Delete old account registration in IAS
@@ -133,6 +137,7 @@ export const useVerificationReset = () => {
       store.bcscSecure.securityMethod,
       logger,
       clearSecureState,
+      dispatch,
       deleteRegistration,
       deleteVerificationData,
       registrationService,
