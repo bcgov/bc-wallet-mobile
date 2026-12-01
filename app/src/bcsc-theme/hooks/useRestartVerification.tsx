@@ -20,7 +20,7 @@ import { useVerificationReset } from './useVerificationReset'
  * (see {@link useVerificationReset}) behind a loading screen, then the user re-enters the verify
  * flow so the RootStack remounts the VerifyStack at the first verification step.
  *
- * @returns {() => Promise<void>} Callback that runs the restart. It does not throw: a failed reset
+ * @returns Callback that runs the restart. It does not throw: a failed reset
  * already shows the factory reset alert, and a failed cancel is logged.
  */
 export const useRestartVerificationAction = () => {
@@ -78,7 +78,7 @@ export const useRestartVerificationAction = () => {
  * Returns a callback that asks the user to confirm restarting the identity verification process, and
  * on confirmation runs {@link useRestartVerificationAction}.
  *
- * @returns {(onConfirm?: () => void) => void} Callback that shows the confirmation alert. The
+ * @returns Callback that shows the confirmation alert. The
  * optional `onConfirm` is invoked when the user confirms, before the reset starts (e.g. to
  * close the menu the restart was triggered from).
  */

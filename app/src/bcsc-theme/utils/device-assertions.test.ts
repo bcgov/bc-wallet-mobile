@@ -49,7 +49,6 @@ const pairing: PairingAssertionParams = {
   tokens: { fcmDeviceToken: 'fcm-token', deviceToken: 'apns-token' },
 }
 
-// The claims a call sent to signJWT, parsed from the JSON text
 const signedClaims = (call = 0) => JSON.parse(jest.mocked(signJWT).mock.calls[call][0])
 
 describe('device assertions', () => {
