@@ -1051,8 +1051,8 @@ const translation = {
       "ArrivalTime": "It may take a few minutes to arrive in your inbox. (PT-BR)",
       "CantFindCode": "Can't find the code? (PT-BR)",
       "SendNewCode": "Send a new code (PT-BR)",
-      "RateLimited_one": "Too many incorrect attempts. Please retry in {{count}} minute. (PT-BR)",
-      "RateLimited_other": "Too many incorrect attempts. Please retry in {{count}} minutes. (PT-BR)",
+      "RateLimited_one": "Too many codes sent. Please retry in {{count}} minute. (PT-BR)",
+      "RateLimited_other": "Too many codes sent. Please retry in {{count}} minutes. (PT-BR)",
       "GoToMyEmail": "Go to my email (PT-BR)",
     },
     "EmailVerified": {
