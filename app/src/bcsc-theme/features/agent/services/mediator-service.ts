@@ -94,7 +94,7 @@ const performSwitch = async (
 ): Promise<DidCommMediationRecord> => {
   const previous = await agent.didcomm.mediationRecipient.findDefaultMediator()
   const connection = await connectToMediator(agent, target, logger)
-  // Requests mediation on first use, which also makes it the default; otherwise returns the record as is
+  // Requests mediation unless the mediator granted it before, and makes it the default either way
   const mediation = await agent.didcomm.mediationRecipient.provision(connection)
 
   try {

@@ -457,4 +457,29 @@ describe('useEvidenceApi - error handling opt-out', () => {
       suppressStatusCodeLogs: [404],
     })
   })
+
+  it('holds iOS background time for the prompts GET, which IAS treats like a submit', async () => {
+    apiClient.get.mockResolvedValue({ data: { id: 'v1', prompts: [] } })
+    const result = renderApi()
+
+    await act(async () => {
+      await result.current.getVerificationRequestPrompts('v1')
+    })
+
+    expect(apiClient.get).toHaveBeenCalledWith(
+      'https://example.test/evidence/v1/verifications/v1/prompts',
+      expect.objectContaining({ holdBackgroundTime: true })
+    )
+  })
+
+  it('does not opt the status GET into background time', async () => {
+    apiClient.get.mockResolvedValue({ data: { id: 'v1', status: 'pending' } })
+    const result = renderApi()
+
+    await act(async () => {
+      await result.current.getVerificationRequestStatus('v1')
+    })
+
+    expect(apiClient.get.mock.calls[0][1]).not.toHaveProperty('holdBackgroundTime')
+  })
 })

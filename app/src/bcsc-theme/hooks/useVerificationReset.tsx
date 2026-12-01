@@ -18,8 +18,9 @@ import { discardInFlightVerificationRequests } from './useVideoPrompts'
  *
  * Reset sequence:
  *   0. Discards in-flight verification requests, so a late response can't save its id into the new setup
- *   1. Clears the in-memory secure store, marking the device as unverified. This happens before the
- *      native deletes, so if one fails the surviving record is read back at the next unlock
+ *   1. Clears the in-memory secure store, marking the device as unverified, and the saved setup choice
+ *      (new account vs. transfer), so the verify flow restarts at the setup question. This happens
+ *      before the native deletes, so if one fails the surviving record is read back at the next unlock
  *   2. Deletes the existing IAS registration
  *   3. Deletes all verification data and the access and refresh tokens from native storage
  *   4. Clears the old registration from the device (client ID and registration access token together)
@@ -99,6 +100,9 @@ export const useVerificationReset = () => {
             registrationAccessToken: registration.registrationAccessToken,
             inVerifyFlow, // whether the verify flow stays mounted is the caller's call
           })
+
+          // Clear account setup so users can choose how to verify
+          dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [] })
 
           logger.info('[useVerificationReset] Secure state cleared. Deleting IAS registration...')
 
