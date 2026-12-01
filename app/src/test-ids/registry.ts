@@ -504,7 +504,8 @@ export const TestIds = {
     },
     /** Email confirmation (`'Email Verification'`) — the 6-digit code emailed to the entered address.
      *  A correct `continue` RESETS the stack to EmailVerified. While the server rate limits email,
-     *  `rateLimited` replaces `resendCode` and `continue` is disabled. */
+     *  `rateLimited` replaces `resendCode` and `continue` is disabled. After a resend, `codeResent`
+     *  replaces `resendCode` until a submitted code is rejected. */
     emailConfirmation: {
       codeInput: 'EmailConfirmationCodeInput',
       // `CodeInput` appends `-subtext` to the input's already-prefixed testID, which puts the suffix at
@@ -513,6 +514,7 @@ export const TestIds = {
       continue: 'Continue',
       resendCode: 'ResendCodeLink',
       rateLimited: 'EmailRateLimitedMessage',
+      codeResent: 'EmailCodeResentMessage',
       goToMyEmail: 'GoToMyEmailLink',
     },
     /** Email verified (`'Email Verified'`, no header) — success interstitial. Its only testID is the

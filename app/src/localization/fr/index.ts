@@ -1045,7 +1045,7 @@ const translation = {
       "CodeDoesNotMatch": "The code you entered does not match. Ensure the most recent code is used. (FR)",
       "EmailError": "Please enter a valid email address (name@host.com). (FR)",
       "ErrorResendingCode": "Error resending code (FR)",
-      "CodeResent": "Code resent (FR)",
+      "NewCodeSent": "New code sent. Please use the most recent code. (FR)",
       "EnterVerificationCode": "Enter your verification code (FR)",
       "CodeSentTo": "A 6-digit verification code was sent to <b>{{email}}</b>. (FR)",
       "ArrivalTime": "It may take a few minutes to arrive in your inbox. (FR)",

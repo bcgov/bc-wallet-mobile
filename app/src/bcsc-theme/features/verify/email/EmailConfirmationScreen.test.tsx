@@ -9,7 +9,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { AxiosError } from 'axios'
 import React from 'react'
 import { Alert, Linking, Platform } from 'react-native'
-import Toast from 'react-native-toast-message'
 import EmailConfirmationScreen from './EmailConfirmationScreen'
 
 const mockSendEmailVerificationCode = jest.fn()
@@ -32,10 +31,6 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   default: jest.fn(() => ({
     updateUserInfo: mockUpdateUserInfo,
   })),
-}))
-
-jest.mock('react-native-toast-message', () => ({
-  show: jest.fn(),
 }))
 
 const rateLimitedError = (retryAfterSeconds: string) =>
@@ -163,22 +158,40 @@ describe('EmailConfirmation', () => {
   })
 
   describe('Resend Code', () => {
-    test('resends verification code and shows toast', async () => {
+    test('replaces the resend link with the code-sent message after a resend', async () => {
       mockCreateEmailVerification.mockResolvedValue({ email_address_id: 'new-email-id' })
       renderScreen({
         bcscSecure: { emailAddress: 'test@example.com' },
       })
 
-      fireEvent.press(screen.getByTestId(testIdWithKey('ResendCodeLink')))
-
-      await waitFor(() => {
-        expect(mockCreateEmailVerification).toHaveBeenCalledWith('test@example.com')
-        expect(Toast.show).toHaveBeenCalledWith(
-          expect.objectContaining({
-            text1: 'BCSC.EmailConfirmation.CodeResent',
-          })
-        )
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(testIdWithKey('ResendCodeLink')))
       })
+
+      expect(mockCreateEmailVerification).toHaveBeenCalledWith('test@example.com')
+      expect(screen.getByTestId(testIdWithKey('EmailCodeResentMessage'))).toHaveTextContent(
+        'BCSC.EmailConfirmation.NewCodeSent'
+      )
+      expect(screen.queryByTestId(testIdWithKey('ResendCodeLink'))).toBeNull()
+    })
+
+    test('brings the resend link back when the next code is rejected', async () => {
+      mockCreateEmailVerification.mockResolvedValue({ email_address_id: 'new-email-id' })
+      mockSendEmailVerificationCode.mockRejectedValue(new Error('Not Found', { cause: { status: 404 } }))
+      renderScreen({
+        bcscSecure: { emailAddress: 'test@example.com' },
+      })
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(testIdWithKey('ResendCodeLink')))
+      })
+      fireEvent.changeText(screen.getByTestId(testIdWithKey('EmailConfirmationCodeInput')), '123456')
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(testIdWithKey('Continue')))
+      })
+
+      expect(screen.queryByTestId(testIdWithKey('EmailCodeResentMessage'))).toBeNull()
+      expect(screen.getByTestId(testIdWithKey('ResendCodeLink'))).toBeTruthy()
     })
 
     test('shows error when resend fails', async () => {

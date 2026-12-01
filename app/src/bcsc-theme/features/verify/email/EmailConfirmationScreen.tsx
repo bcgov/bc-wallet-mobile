@@ -17,7 +17,6 @@ import {
   ScreenWrapper,
   testIdWithKey,
   ThemedText,
-  ToastType,
   TOKENS,
   useAnimatedComponents,
   usePreventDoublePress,
@@ -30,7 +29,6 @@ import { StackNavigationProp } from '@react-navigation/stack'
 import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Linking, Platform, View } from 'react-native'
-import Toast from 'react-native-toast-message'
 
 type EmailConfirmationScreenProps = {
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.EmailConfirmation>
@@ -50,6 +48,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
   const [loading, setLoading] = useState(false)
   const [resendLoading, setResendLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [codeResent, setCodeResent] = useState(false)
   const { ButtonLoading } = useAnimatedComponents()
   const { emailAddressId } = route.params
   const [id, setId] = useState(emailAddressId)
@@ -59,8 +58,10 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
   const { recordRateLimit } = useRateLimit()
   const wait = useRateLimitWait(RateLimitedAction.Email)
   const isWaiting = wait.type === RateLimitWaitType.Waiting
-  // Sized for a two-digit wait so the slot keeps one height before, during and after a wait
   const rateLimitMessage = t('BCSC.EmailConfirmation.RateLimited', { count: isWaiting ? wait.minutes : 10 })
+  const codeResentMessage = t('BCSC.EmailConfirmation.NewCodeSent')
+  // Sized for the longest message, with a two-digit wait, so the slot keeps one height whatever it shows
+  const resendSlotReserve = [rateLimitMessage, codeResentMessage].reduce((a, b) => (b.length > a.length ? b : a))
 
   const handleSubmit = async () => {
     setError(null)
@@ -79,6 +80,8 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
         })
       )
     } catch (error) {
+      setCodeResent(false)
+
       if (recordRateLimit(RateLimitedAction.Email, error)) {
         return
       }
@@ -111,13 +114,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
 
       const { email_address_id } = await evidence.createEmailVerification(store.bcscSecure.emailAddress)
       setId(email_address_id)
-      Toast.show({
-        type: ToastType.Success,
-        text1: t('BCSC.EmailConfirmation.CodeResent'),
-        bottomOffset: Spacing.lg,
-        autoHide: true,
-        visibilityTime: 1500,
-      })
+      setCodeResent(true)
     } catch (error) {
       if (recordRateLimit(RateLimitedAction.Email, error)) {
         return
@@ -204,7 +201,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
       <HighlightDivider />
       <View>
         <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.CantFindCode')}</ThemedText>
-        <ReservedSpace reserveFor={rateLimitMessage} textStyle={{ textAlign: 'center' }}>
+        <ReservedSpace reserveFor={resendSlotReserve} textStyle={{ textAlign: 'center' }}>
           {isWaiting ? (
             <ThemedText
               style={{ textAlign: 'center', color: ColorPalette.semantic.error }}
@@ -212,6 +209,14 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
               testID={testIdWithKey(TestIds.verify.emailConfirmation.rateLimited)}
             >
               {rateLimitMessage}
+            </ThemedText>
+          ) : codeResent ? (
+            <ThemedText
+              style={{ textAlign: 'center' }}
+              accessibilityLiveRegion={'polite'}
+              testID={testIdWithKey(TestIds.verify.emailConfirmation.codeResent)}
+            >
+              {codeResentMessage}
             </ThemedText>
           ) : (
             <ThemedText
