@@ -6,6 +6,7 @@ import {
   alreadyRegisteredErrorPolicy,
   alreadyVerifiedErrorPolicy,
   attestationPollingErrorPolicy,
+  attestationRateLimitErrorPolicy,
   AxiosAppError,
   birthdateLockoutErrorPolicy,
   ClientErrorHandlingPolicies,
@@ -1136,6 +1137,35 @@ describe('clientErrorPolicies', () => {
       ['another endpoint', rateLimited(), context(`${evidenceBase}/v1/emailsettings`)],
     ])('does not match with %s, leaving the global alert', (_label, error, ctx) => {
       expect(emailRateLimitErrorPolicy.matches(error, ctx as any)).toBe(false)
+    })
+  })
+
+  describe('attestationRateLimitErrorPolicy', () => {
+    const attestation = 'https://idsit.gov.bc.ca/device/attestations'
+    const rateLimited = (headers: Record<string, string> = { 'retry-after': '1200' }) => {
+      const error = newError('err_212_retry_later')
+      error.cause = { response: { status: 429, headers } } as AxiosError
+      return error
+    }
+    const context = (endpoint: string, statusCode = 429) => ({
+      statusCode,
+      endpoint,
+      apiEndpoints: { attestation },
+    })
+
+    it('is the first policy to match a 429 with Retry-After on the transfer submission', () => {
+      const policy = ClientErrorHandlingPolicies.find((p) => p.matches(rateLimited(), context(attestation) as any))
+
+      expect(policy).toBe(attestationRateLimitErrorPolicy)
+    })
+
+    it.each([
+      ['no Retry-After', rateLimited({}), context(attestation)],
+      ['an unusable Retry-After', rateLimited({ 'retry-after': 'soon' }), context(attestation)],
+      ['another status', rateLimited(), context(attestation, 503)],
+      ['the polling endpoint', rateLimited(), context(`${attestation}/some-jwt-id`)],
+    ])('does not match with %s, leaving the global alert', (_label, error, ctx) => {
+      expect(attestationRateLimitErrorPolicy.matches(error, ctx as any)).toBe(false)
     })
   })
 

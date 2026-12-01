@@ -1218,6 +1218,9 @@ const translation = {
       "Step3": "Choose <b>‘Add device’</b> to get your QR code. (PT-BR)",
       "Step4": "<b>Scan the QR code</b> that appears on your other device. (PT-BR)",
       "ScanQRCode": "Scan QR code (PT-BR)",
+      "RateLimitedTitle": "Scanning is paused for now (PT-BR)",
+      "RateLimited_one": "Too many scan attempts. Please retry in {{count}} minute. (PT-BR)",
+      "RateLimited_other": "Too many scan attempts. Please retry in {{count}} minutes. (PT-BR)",
     },
     "QRDisplay": {
       "SharingDescription": "Sharing this QR code with someone will add them as a Contact. (PT-BR)",

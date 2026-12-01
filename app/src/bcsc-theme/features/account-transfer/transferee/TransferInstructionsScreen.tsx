@@ -1,4 +1,6 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
+import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
+import { useRateLimitWait } from '@/bcsc-theme/state/rate-limit/useRateLimitWait'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { TestIds } from '@/test-ids/registry'
 import AddDeviceScanQr from '@assets/img/add-device-scan-qr.svg'
@@ -21,6 +23,8 @@ const TransferInstructionsScreen: React.FC = () => {
   const { t } = useTranslation()
 
   const navigation = useNavigation<StackNavigationProp<BCSCVerifyStackParams>>()
+  const wait = useRateLimitWait(RateLimitedAction.QRTransfer)
+  const isWaiting = wait.type === RateLimitWaitType.Waiting
 
   const controls = (
     <ControlContainer>
@@ -29,6 +33,7 @@ const TransferInstructionsScreen: React.FC = () => {
         title={t('BCSC.TransferInstructions.ScanQRCode')}
         accessibilityLabel={t('BCSC.TransferInstructions.ScanQRCode')}
         testID={testIdWithKey(TestIds.verify.transferInstructions.scanQrCode)}
+        disabled={isWaiting}
         onPress={() => {
           navigation.navigate(BCSCScreens.TransferAccountQRScan)
         }}
@@ -43,8 +48,32 @@ const TransferInstructionsScreen: React.FC = () => {
       scrollViewContainerStyle={{ padding: Spacing.lg, gap: Spacing.sm }}
     >
       <AddDeviceScanQr width="100%" height={207} />
-      <ThemedText variant={'headingThree'}>{t('BCSC.TransferInstructions.Title')}</ThemedText>
+      {isWaiting ? (
+        <>
+          <ThemedText variant={'headingThree'}>{t('BCSC.TransferInstructions.RateLimitedTitle')}</ThemedText>
+          <ThemedText
+            accessibilityLiveRegion={'polite'}
+            testID={testIdWithKey(TestIds.verify.transferInstructions.rateLimited)}
+          >
+            {t('BCSC.TransferInstructions.RateLimited', { count: wait.minutes })}
+          </ThemedText>
+        </>
+      ) : (
+        <>
+          <ThemedText variant={'headingThree'}>{t('BCSC.TransferInstructions.Title')}</ThemedText>
+          <Steps />
+        </>
+      )}
+    </ScreenWrapper>
+  )
+}
 
+const Steps = () => {
+  const { Spacing } = useTheme()
+  const { t } = useTranslation()
+
+  return (
+    <>
       {STEP_KEYS.map((stepKey, index) => (
         // Numbered list with a hanging indent: the number sits in a gutter and the wrapped
         // step text aligns to the right of it.
@@ -55,7 +84,7 @@ const TransferInstructionsScreen: React.FC = () => {
           </ThemedText>
         </View>
       ))}
-    </ScreenWrapper>
+    </>
   )
 }
 

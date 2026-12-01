@@ -1,6 +1,7 @@
 import en from '@/localization/en'
 import fr from '@/localization/fr'
 import ptBr from '@/localization/pt-br'
+import { initialState } from '@/store'
 import { testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/@react-navigation/native'
 import { BasicAppContext } from '@mocks/helpers/app'
@@ -76,5 +77,52 @@ describe('TransferInstructionsScreen', () => {
       fireEvent.press(scanButton)
     })
     expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.TransferAccountQRScan)
+  })
+
+  describe('while the server makes this device wait', () => {
+    const NOW = new Date('2026-01-01T00:00:00.000Z')
+    const renderWaiting = () =>
+      render(
+        <BasicAppContext
+          initialStateOverride={{
+            bcsc: { ...initialState.bcsc, rateLimitRetryAt: { qrTransfer: '2026-01-01T00:20:00.000Z' } },
+          }}
+        >
+          <TransferInstructionsScreen />
+        </BasicAppContext>
+      )
+
+    beforeEach(() => {
+      jest.setSystemTime(NOW)
+    })
+
+    it('replaces the steps with the wait and keeps scanning off', () => {
+      const { getByTestId, getByText, queryByText } = renderWaiting()
+
+      expect(getByText('BCSC.TransferInstructions.RateLimitedTitle')).toBeTruthy()
+      expect(getByTestId(testIdWithKey('TransferRateLimitedMessage'))).toHaveTextContent(
+        'BCSC.TransferInstructions.RateLimited'
+      )
+      expect(queryByText('BCSC.TransferInstructions.Step1')).toBeNull()
+
+      fireEvent.press(getByTestId(testIdWithKey('ScanQRCode')))
+      expect(getByTestId(testIdWithKey('ScanQRCode'))).toBeDisabled()
+      expect(mockNavigation.navigate).not.toHaveBeenCalled()
+    })
+
+    it('restores the steps and scanning when the wait ends', () => {
+      const { getByTestId, getByText, queryByTestId } = renderWaiting()
+
+      // The wait re-derives each minute, and each tick is scheduled after the previous render
+      for (let minute = 0; minute < 20; minute++) {
+        act(() => {
+          jest.advanceTimersByTime(60 * 1000)
+        })
+      }
+
+      expect(queryByTestId(testIdWithKey('TransferRateLimitedMessage'))).toBeNull()
+      expect(getByText('BCSC.TransferInstructions.Step1')).toBeTruthy()
+      expect(getByTestId(testIdWithKey('ScanQRCode'))).toBeEnabled()
+    })
   })
 })
