@@ -1,3 +1,4 @@
+import { HelpCentreUrl } from '@/constants'
 import en from '@/localization/en'
 import fr from '@/localization/fr'
 import ptBr from '@/localization/pt-br'
@@ -7,6 +8,7 @@ import { useNavigation } from '@mocks/@react-navigation/native'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
+import { Trans } from 'react-i18next'
 import { BCSCScreens } from '../../../types/navigators'
 import TransferInstructionsScreen from './TransferInstructionsScreen'
 
@@ -108,6 +110,35 @@ describe('TransferInstructionsScreen', () => {
       fireEvent.press(getByTestId(testIdWithKey('ScanQRCode')))
       expect(getByTestId(testIdWithKey('ScanQRCode'))).toBeDisabled()
       expect(mockNavigation.navigate).not.toHaveBeenCalled()
+    })
+
+    // The i18n mock renders Trans as its key, so press the link elements it was given
+    it.each([
+      ['computer login guide', 'computerLogin', HelpCentreUrl.COMPUTER_LOGIN],
+      ['Service BC Help Desk', 'contactUs', HelpCentreUrl.CONTACT_US],
+    ])('opens the %s in the app', (_label, component, url) => {
+      const { UNSAFE_getAllByType } = renderWaiting()
+      const help = UNSAFE_getAllByType(Trans).find(
+        (trans) => trans.props.i18nKey === 'BCSC.TransferInstructions.RateLimitedHelp'
+      )!
+
+      act(() => help.props.components[component].props.onPress())
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.VerifyWebView, {
+        url,
+        title: expect.any(String),
+      })
+    })
+
+    it.each([
+      ['en', en],
+      ['fr', fr],
+      ['pt-br', ptBr],
+    ])('links both help pages in the %s copy', (_locale, translation) => {
+      const { RateLimitedHelp } = translation.BCSC.TransferInstructions
+
+      expect(RateLimitedHelp).toMatch(/<computerLogin>.+<\/computerLogin>/)
+      expect(RateLimitedHelp).toMatch(/<contactUs>.+<\/contactUs>/)
     })
 
     it('restores the steps and scanning when the wait ends', () => {
