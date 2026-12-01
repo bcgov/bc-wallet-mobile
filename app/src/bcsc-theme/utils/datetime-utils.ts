@@ -1,5 +1,3 @@
-import moment from 'moment'
-
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
 const YEAR_MS = 365 * DAY_MS
@@ -128,18 +126,4 @@ export function getProofRequestExpiry(
   return [protocolExpiresTime, removalTime]
     .filter((d): d is Date => d !== undefined)
     .reduce((earliest: Date | undefined, d) => (!earliest || d < earliest ? d : earliest), undefined)
-}
-
-/**
- * Determines if the provided date is expired (expiration date is today or in the past).
- * A diff of 0 (expires today) is considered expired.
- *
- * @param {Date | string} dateToCheck - The expiration date. Strings must be formatted as 'MMMM D, YYYY' (e.g. 'January 1, 1970').
- * @returns {boolean} True if the expiration date is today or has passed, false otherwise.
- *
- */
-export const isAccountExpired = (dateToCheck: Date | string): boolean => {
-  const format = typeof dateToCheck === 'string' ? 'MMMM D, YYYY' : undefined
-  // add startOf('day') to fix midnight calculation error
-  return moment(dateToCheck, format).startOf('day').diff(moment().startOf('day'), 'days') <= 0
 }
