@@ -8,6 +8,7 @@ import NativeBcscCoreSpec, {
   type NativeAccountReadStatus,
   type NativeAccountWithoutId,
   type NativeAuthorizationRequest,
+  type NativeDeviceInfo,
   type NativeFilesScan,
   type NativeSavedService,
 } from './NativeBcscCore';
@@ -22,6 +23,7 @@ export type {
   NativeAccountWithoutId,
   NativeAddress,
   NativeAuthorizationRequest,
+  NativeDeviceInfo,
   NativeFilesScan,
   NativeSavedService,
 } from './NativeBcscCore';
@@ -600,6 +602,8 @@ export enum ChallengeSource {
 
 /**
  * Signs a given pairing code.
+ * @deprecated The app builds this token in TypeScript and signs it with {@link signJWT}. Kept until both
+ * versions have been compared on a real device.
  * @param code The pairing code string to sign.
  * @param issuer The issuer URL for the OAuth provider.
  * @param clientID The client ID for the OAuth application.
@@ -683,6 +687,33 @@ export const createPreVerificationJWT = async (deviceCode: string, clientID: str
   return BcscCore.createPreVerificationJWT(deviceCode, clientID);
 };
 
+/**
+ * Reads the device and app values IAS receives as device claims, exactly as the platform reports them.
+ * Never rejects.
+ */
+export const getDeviceInfo = async (): Promise<NativeDeviceInfo> => {
+  return BcscCore.getDeviceInfo();
+};
+
+/**
+ * Signs a JWT payload with the newest device key: RS512, with the key's ID as `kid`.
+ * @param payload The claims as JSON text, signed byte for byte, so the caller controls how they are serialized
+ * @returns The compact JWS
+ */
+export const signJWT = async (payload: string): Promise<string> => {
+  return BcscCore.signJWT(payload);
+};
+
+/**
+ * Encrypts a payload to a server key as a compact JWE, with each platform's existing algorithms:
+ * iOS RSA1_5 + A128CBC-HS256, Android RSA-OAEP-256 + A256GCM.
+ * @param payload The text to encrypt, e.g. a signed JWT
+ * @param key The server's RSA public key
+ */
+export const encryptJWE = async (payload: string, key: JWK): Promise<string> => {
+  return BcscCore.encryptJWE(payload, key);
+};
+
 export const hashBase64 = async (base64: string): Promise<string> => {
   return BcscCore.hashBase64(base64);
 };
@@ -735,6 +766,8 @@ export const endBackgroundTask = async (taskId: number): Promise<void> => {
 /**
  * Creates a quick login JWT assertion matching the format used in ias-ios app.
  * This creates a signed JWT with device info claims and access token nonce, following QuickLoginProtocol pattern.
+ * @deprecated The app builds this token in TypeScript, then signs and encrypts it with {@link signJWT} and
+ * {@link encryptJWE}. Kept until both versions have been compared on a real device.
  * @param accessToken The access token to include in the nonce
  * @param clientId The client ID (used for both iss claim)
  * @param issuer The issuer/audience for the JWT

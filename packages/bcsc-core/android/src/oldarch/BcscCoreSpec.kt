@@ -89,6 +89,19 @@ abstract class BcscCoreSpec internal constructor(
         promise: Promise,
     )
 
+    abstract fun getDeviceInfo(promise: Promise)
+
+    abstract fun signJWT(
+        payload: String,
+        promise: Promise,
+    )
+
+    abstract fun encryptJWE(
+        payload: String,
+        key: com.facebook.react.bridge.ReadableMap,
+        promise: Promise,
+    )
+
     abstract fun createQuickLoginJWT(
         accessToken: String,
         clientId: String,

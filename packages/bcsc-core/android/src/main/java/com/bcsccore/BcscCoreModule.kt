@@ -2392,6 +2392,126 @@ class BcscCoreModule internal constructor(
         }
     }
 
+    /** Reads the device and app values IAS receives as device claims. Never rejects. */
+    @ReactMethod
+    override fun getDeviceInfo(promise: Promise) {
+        promise.resolve(
+            Arguments.createMap().apply {
+                putString("systemName", "Android")
+                putString("systemVersion", Build.VERSION.RELEASE)
+                putString("deviceName", getDeviceName())
+                putString("deviceId", getDeviceIdSync())
+                putString("deviceModel", Build.MODEL)
+                putString("appVersion", getAppVersion())
+                putString("appBuild", getAppBuildNumber())
+                putString("appSetId", getAppSetId())
+            },
+        )
+    }
+
+    /** Signs [payload] (JSON text) with the newest device key, byte for byte. Sites are `signJWT.<stage>`, as on iOS. */
+    @ReactMethod
+    override fun signJWT(
+        payload: String,
+        promise: Promise,
+    ) {
+        val method = "signJWT"
+        if (payload.isEmpty()) {
+            rejectWithDiagnostics(
+                promise,
+                code = "E_INVALID_PARAMETERS",
+                message = "The payload to sign cannot be empty.",
+                site = "$method.validate",
+            )
+            return
+        }
+
+        // Load the key once and sign with it, so a key failure is reported as get_key, not sign (matches iOS)
+        val keyPair =
+            try {
+                keyPairSource.getCurrentBcscKeyPair()
+            } catch (e: Exception) {
+                rejectWithDiagnostics(
+                    promise,
+                    code = "E_KEYPAIR_RETRIEVAL_FAILED",
+                    message = "Failed to retrieve the signing key pair.",
+                    site = "$method.get_key",
+                    error = e,
+                    diagnostics = signingErrorDiagnostics(e),
+                )
+                return
+            }
+
+        val jws =
+            try {
+                keyPairSource.signAndSerializePayload(payload, keyPair)
+            } catch (e: Exception) {
+                rejectWithDiagnostics(
+                    promise,
+                    code = "E_JWT_SIGN_FAILED",
+                    message = "Failed to sign or serialize the JWT.",
+                    site = "$method.sign",
+                    error = e,
+                    diagnostics = signingErrorDiagnostics(e),
+                )
+                return
+            }
+
+        promise.resolve(jws)
+    }
+
+    /**
+     * Encrypts [payload] to a server key with the algorithms quick login has always used on Android.
+     * Sites are `encryptJWE.<stage>`, as on iOS.
+     */
+    @ReactMethod
+    override fun encryptJWE(
+        payload: String,
+        key: ReadableMap,
+        promise: Promise,
+    ) {
+        val method = "encryptJWE"
+        if (payload.isEmpty()) {
+            rejectWithDiagnostics(
+                promise,
+                code = "E_INVALID_PARAMETERS",
+                message = "The payload to encrypt cannot be empty.",
+                site = "$method.validate",
+            )
+            return
+        }
+
+        val publicKey =
+            try {
+                convertJWKToRSAPublicKey(key)
+            } catch (e: Exception) {
+                rejectWithDiagnostics(
+                    promise,
+                    code = "E_INVALID_JWK",
+                    message = "Unusable JWK for encryption.",
+                    site = "$method.parse_jwk",
+                    error = e,
+                )
+                return
+            }
+
+        val jwe =
+            try {
+                encryptJWTWithRSAPublicKey(payload, publicKey)
+            } catch (e: Exception) {
+                rejectWithDiagnostics(
+                    promise,
+                    code = "E_JWT_ENCRYPTION_FAILED",
+                    message = "Failed to encrypt JWT.",
+                    site = "$method.encrypt",
+                    error = e,
+                )
+                return
+            }
+
+        promise.resolve(jwe)
+    }
+
     @ReactMethod
     override fun createQuickLoginJWT(
         accessToken: String,
