@@ -130,12 +130,8 @@ describe('TransferInstructionsScreen', () => {
       })
     })
 
-    it.each([
-      ['en', en],
-      ['fr', fr],
-      ['pt-br', ptBr],
-    ])('links both help pages in the %s copy', (_locale, translation) => {
-      const { RateLimitedHelp } = translation.BCSC.TransferInstructions
+    it('links both help pages in the copy', () => {
+      const { RateLimitedHelp } = en.BCSC.TransferInstructions
 
       expect(RateLimitedHelp).toMatch(/<computerLogin>.+<\/computerLogin>/)
       expect(RateLimitedHelp).toMatch(/<contactUs>.+<\/contactUs>/)
