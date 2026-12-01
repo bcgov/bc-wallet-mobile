@@ -61,7 +61,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
   const rateLimitMessage = t('BCSC.EmailConfirmation.RateLimited', { count: isWaiting ? wait.minutes : 10 })
   const codeResentMessage = t('BCSC.EmailConfirmation.NewCodeSent')
   // Sized for the longest message, with a two-digit wait, so the slot keeps one height whatever it shows
-  const resendSlotReserve = [rateLimitMessage, codeResentMessage].reduce((a, b) => (b.length > a.length ? b : a))
+  const resendSlotReserve = rateLimitMessage.length >= codeResentMessage.length ? rateLimitMessage : codeResentMessage
 
   const handleSubmit = async () => {
     setError(null)
