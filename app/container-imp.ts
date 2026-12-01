@@ -36,6 +36,7 @@ import { DependencyContainer } from 'tsyringe'
 import EmptyWalletList from '@/bcsc-theme/components/EmptyWalletList'
 import { createFloatingHelpMenuButton } from '@/bcsc-theme/components/FloatingHelpMenuHeaderButton'
 import { CredentialDetailsSubHeader } from '@/bcsc-theme/features/credentials/CredentialDetailsSubHeader'
+import { getMainStackHeaderOptions } from '@/bcsc-theme/navigators/header-options'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import filePersistedLedgers from '@/configs/ledgers/indy/ledgers'
 import useBCAgentSetup from '@/hooks/useBCAgentSetup'
@@ -271,6 +272,9 @@ export class AppContainer implements Container {
         [Screens.Credentials]: {
           headerShown: false,
         },
+        // The credential picker renders inside Bifold's proof-request stack (hosted by MainStack),
+        // so give it MainStack's header rather than Bifold's default.
+        [Screens.ProofChangeCredential]: getMainStackHeaderOptions(),
       })
     }
     this._container.registerInstance(TOKENS.COMPONENT_CRED_SUBHEADER, CredentialDetailsSubHeader)
@@ -380,8 +384,7 @@ export class AppContainer implements Container {
       let tours = initialState.tours
       let onboarding = initialState.onboarding
       let personCredOfferDissmissed = initialState.dismissPersonCredentialOffer
-      let { environment, remoteDebugging, enableProxy, enableAppToAppPersonFlow, enableAttestation } =
-        initialState.developer
+      let { environment, remoteDebugging, enableProxy, enableAppToAppPersonFlow } = initialState.developer
       let bcsc = initialState.bcsc
       let mode = initialState.mode
       let recordedMediatorUrl: string | undefined
@@ -404,7 +407,6 @@ export class AppContainer implements Container {
         loadState<RemoteDebuggingState>(BCLocalStorageKeys.RemoteDebugging, (val) => (remoteDebugging = val)),
         loadState<boolean>(BCLocalStorageKeys.EnableProxy, (val) => (enableProxy = val)),
         loadState<boolean>(BCLocalStorageKeys.EnableAppToAppPersonFlow, (val) => (enableAppToAppPersonFlow = val)),
-        loadState<boolean>(BCLocalStorageKeys.EnableAttestation, (val) => (enableAttestation = val)),
         loadState<BCSCState>(BCLocalStorageKeys.BCSC, (val) => (bcsc = val)),
         loadState<Mode>(BCLocalStorageKeys.Mode, (val) => (mode = val)),
         loadState<string>(BCLocalStorageKeys.MediatorUrl, (val) => (recordedMediatorUrl = val)),
@@ -469,7 +471,6 @@ export class AppContainer implements Container {
           },
           enableProxy,
           enableAppToAppPersonFlow,
-          enableAttestation,
         },
         bcsc: { ...initialState.bcsc, ...bcsc },
         mode,

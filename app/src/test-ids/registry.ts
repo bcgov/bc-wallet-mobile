@@ -51,7 +51,7 @@ export const TestIds = {
   },
 
   /**
-   * The app-wide error modal (`ErrorInfoCard` inside `BCSCErrorModal`) — an overlay ANY screen can
+   * The app-wide error modal (`ErrorInfoCard` inside `BCSCAlertModal`) — an overlay ANY screen can
    * raise, which is why its ids live here rather than under a feature.
    *
    * `close` is the only one that is always rendered, so it doubles as the "is it up" marker;
@@ -76,6 +76,16 @@ export const TestIds = {
     copyReportId: 'CopyReportId',
     supportLink: 'SupportLink',
     versionNumber: 'VersionNumber',
+  },
+
+  /**
+   * The in-app alert `emitAlert` raises (replaces the native alert). `action` is suffixed with the
+   * button's index in the alert's actions, e.g. `AlertAction0`.
+   */
+  alertModal: {
+    title: 'AlertTitle',
+    body: 'AlertBody',
+    action: 'AlertAction',
   },
 
   /**
@@ -155,6 +165,11 @@ export const TestIds = {
     },
     /** Title-derived row ids; `CardButton` does not strip whitespace from the title. */
     cardButtonPrefix: 'CardButton-',
+    /** `ScannableQRCode` — the card around a displayed QR code (Add device, My QR code). Absent while
+     *  the code fails to generate; the error text shows instead. */
+    scannableQRCode: {
+      card: 'ScannableQRCode',
+    },
   },
 
   /**
@@ -194,6 +209,8 @@ export const TestIds = {
     notifications: {
       enable: 'EnableNotifications',
       skip: 'SkipNotifications',
+      // Not the generic 'Continue': Intro and Privacy Policy stay mounted lower in the stack with that id.
+      continue: 'ContinueWithNotifications',
       // The same route renders a `PermissionDisabled` variant INSTEAD of the enable/skip pair once the
       // user has been prompted and the live OS status is denied/blocked. Re-entering re-runs the check.
       openSettings: 'OpenSettings',
@@ -1008,6 +1025,12 @@ export const TestIds = {
       sent: 'SentProofRequest',
       backToHome: 'BackToHome',
     },
+    /** Bifold's credential picker ("Choose a credential"), opened from a proof-request card's
+     *  "Change credential" link. Hosted in Bifold's proof-request stack behind an agent gate
+     *  (`loading`). */
+    changeCredential: {
+      loading: 'ProofChangeCredential.Loading',
+    },
   },
 
   /**
@@ -1036,7 +1059,6 @@ export const TestIds = {
     toggleWalletNaming: 'ToggleWalletNamingSwitch',
     togglePreventAutoLock: 'TogglePreventAutoLockSwitch',
     toggleEnableAppToAppPersonFlow: 'ToggleEnableAppToAppPersonFlow',
-    toggleEnableAttestation: 'ToggleEnableAttestation',
     toggleRemoteLogging: 'ToggleRemoteLoggingSwitch',
     toggleEnableProxy: 'ToggleEnableProxy',
     toggleTheme: 'ToggleTheme',

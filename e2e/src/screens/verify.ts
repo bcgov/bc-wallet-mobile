@@ -16,7 +16,7 @@ const { common } = TestIds
 
 /**
  * Add-or-transfer choice (`AccountSetup`) — first screen after VerifyPrompt `Continue`, and where the
- * Home card lands a deferred verifier who never chose. `primary` (AddAccount, "No, continue setup") →
+ * Home card lands a deferred verifier who never chose. `primary` (AddAccount, "Verify my identity") →
  * IdentitySelection · `secondary` (TransferAccount) → transfer instructions.
  * `back` depends on the entry: a first-time verifier returns to VerifyPrompt, a deferred one leaves for Home.
  */

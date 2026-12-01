@@ -15,7 +15,11 @@ import UserNotifications
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+  /// Assigned by `SceneDelegate`. RNFB Messaging, Reanimated and LogBox still read it through
+  /// `UIApplication.shared.delegate`.
   var window: UIWindow?
+
+  private var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
 
   var reactNativeDelegate: ReactNativeDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
@@ -41,14 +45,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
 
     reactNativeDelegate = delegate
     reactNativeFactory = factory
-
-    window = UIWindow(frame: UIScreen.main.bounds)
-
-    factory.startReactNative(
-      withModuleName: "BCWallet",
-      in: window,
-      launchOptions: launchOptions
-    )
+    self.launchOptions = launchOptions
 
     // Exclude .afj folder from backup
     excludeDotAFJFolderFromBackup()
@@ -56,16 +53,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     return true
   }
 
-  func application(
-    _ app: UIApplication,
-    open url: URL,
-    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-  ) -> Bool {
-    return RCTLinkingManager.application(app, open: url, options: options)
-  }
+  /// React Native starts from the scene delegate. `getInitialURL` reads the launch options when the
+  /// React host is created, so the cold-start URL has to be merged in here.
+  func startReactNative(in window: UIWindow, initialURL: URL?) {
+    var options = launchOptions ?? [:]
+    if let initialURL {
+      options[.url] = initialURL
+    }
 
-  func applicationDidBecomeActive(_: UIApplication) {
-    UIApplication.shared.applicationIconBadgeNumber = 0
+    reactNativeFactory?.startReactNative(withModuleName: "BCWallet", in: window, launchOptions: options)
   }
 
   func application(

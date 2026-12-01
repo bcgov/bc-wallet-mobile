@@ -372,6 +372,10 @@ export interface Spec extends TurboModule {
   remuxVideoToMp4(path: string): Promise<string>;
   /** Re-activates the audio session for video recording; see the {@link activateAudioSessionForRecording} wrapper. */
   activateAudioSessionForRecording(): Promise<void>;
+  /** Takes iOS background time; see the {@link beginBackgroundTask} wrapper. */
+  beginBackgroundTask(name: string): Promise<number | null>;
+  /** Releases background time taken by `beginBackgroundTask`; see the {@link endBackgroundTask} wrapper. */
+  endBackgroundTask(taskId: number): Promise<void>;
   removeAccount(): Promise<void>;
   createSignedJWT(claims: JWTClaims): Promise<string>;
 

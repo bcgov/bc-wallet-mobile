@@ -16,6 +16,21 @@ Where possible, users should be able to access screens or tools before async res
 (e.g. wallet initialization) are ready. Rather than blocking navigation, show a banner
 message or text on the screen itself informing the user that the feature isn't available yet and to try again shortly.
 
+## Alerts and error modals: one in-app modal, one at a time
+
+Raise alerts with `emitAlert` and errors with `emitErrorModal` (`useErrorAlert`), never `Alert.alert`. Both
+render in `BCSCAlertModal`, the app's one overlay modal: an error uses `ErrorInfoCard` (red "!"), an alert
+`AlertCard` (blue "i"), and both are built on `ModalCard`. Only one shows at a time: an error takes
+priority, and an alert raised meanwhile shows once the error is dismissed. Tapping outside or Android back
+closes an error. An alert closes only from one of its buttons, since it asks for a decision, as a native
+alert does. Close any other
+React Native `Modal` (the help menu, a sheet) before raising one, the way the help menu opens Report a
+problem only after it has closed.
+
+**Why:** a native alert can't be read or dismissed from JS, so it stacked on top of the error modal (a camera
+error and a "Recording interrupted" alert at once) and couldn't match the app's look. iOS won't present a
+second React Native `Modal` while another is on screen, so an alert raised from inside one may never show.
+
 ## Waiting screens
 
 BCSC loading overlays, video submission, video-call waits, and transfer-scan processing use the shared `WaitingScreenContent`
@@ -220,6 +235,18 @@ box, so they need no change. The photo, video and barcode outputs are independen
 **Why:** overlays sized from the window covered the face oval, the card cutout and most of the preview at
 large OS font sizes (#4401).
 
+## Cameras: a missing camera is not a missing permission
+
+When `useCameraDevice` finds no camera, render `CameraIssue` (`app/src/bcsc-theme/components/CameraIssue.tsx`)
+in place of the preview, with a title and a description that say what is wrong. Keep `PermissionDisabled` for
+a denied permission only. The screen keeps its way out: the card scan screen keeps "Enter manually" (and adds
+Try again after a camera failure) in `ScanSerialScreenWrapper`, and the headerless photo and video screens turn
+the stack header on (`headerShown: !device`) so the user can go back. Runtime camera errors on the photo and
+video screens still go to the error modal (see above).
+
+**Why:** a phone without a usable rear camera showed "Camera permission required" with permission granted, or
+a generic error that took "Enter manually" with it (#5030).
+
 ## Recording: an inactive app is not a user who left
 
 During the video countdown, act on an `inactive` app state only if it lasts until the countdown ends.
@@ -400,11 +427,15 @@ flag that something has to remember to set and clear. The three live together in
   only maps its result to a component.
 - `getVerificationState` (`bcsc-theme/state/verification/`) is the only definition of "verified", "device verified by
   IAS" and "needs verification". Screens, navigators, Home and system checks read it through `useVerificationState`
-  or `selectVerificationState`, never from `bcscSecure.verified`, `credentialDeactivated`, `inVerifyFlow` or the tokens directly.
+  or `selectVerificationState`, never from `bcscSecure.hasCredentialRecord`, `credentialDeactivated`, `inVerifyFlow` or the tokens directly.
 - `isCardInactive` (`bcsc-theme/state/verification/card-inactive.ts`) is the only definition of "card not active": the
-  credential record read at unlock says cancelled or expired, or the saved account details say "Expired by System".
-  Card expiry and the verification rule both take it from `selectVerificationState`. A saved cancel reason is not part
-  of it: the account-change check sends that card to the device-invalidated screen.
+  credential record read at unlock says cancelled or expired, or the server's event saved with the account details
+  (`bcscEvent`) is Expire or Cancel. Details saved before the event was kept fall back to the "Expired by System" reason.
+  Card expiry and the verification rule both take it from `selectVerificationState`. A cancelled card is inactive and
+  still goes to the device-invalidated screen: the account-change check sends it there.
+- `needsFreshStart` (from `getVerificationState`) marks a registration cancelled or expired before setup finished. Home
+  shows Start verification for it, the verify stack opens on the setup question, and pressing Start runs the same restart
+  a renewal does (`useRestartVerificationAction`), so a stale review request or video is never resumed.
 
 The `unknown` phase (verified, but no usable date and no server signal) shows nothing; a notice is never built
 from data that did not load. Expiry is not refreshed at midnight or on foreground; it re-derives on the next
@@ -573,3 +604,23 @@ its first frame sizes itself from `useSafeAreaInsets()`, which the root provider
 render (`initialWindowMetrics`); `SafeAreaView` remains fine for content that slides in from off-screen.
 Bifold's `ScreenWrapper` wraps every screen in the same native view, so a stack's first screen shows the
 jump on a root slide too; that change belongs in Bifold and is tracked there.
+
+## QR codes: draw them with `ScannableQRCode`
+
+Show a QR code with `ScannableQRCode` (`app/src/bcsc-theme/components/ScannableQRCode.tsx`), not Bifold's
+`QRRenderer` or `react-native-qrcode-svg` directly. It draws black modules on a white card with a quiet zone, and
+keeps them that way under the phone's colour inversion settings:
+
+- iOS Smart Invert skips a view marked `accessibilityIgnoresInvertColors`, so the card is marked. It also sets
+  `collapsable={false}`: the renderer flattens a view whose only special prop is that flag out of the native tree,
+  and the flag goes with it.
+- Android colour inversion applies to the whole display and no view can opt out, so while it is on the card is drawn
+  inverted (white on black) and the display turns it back. React Native re-reads the setting each time the app comes
+  to the foreground, so a change made from Quick Settings while the app stays open shows once the app is reopened.
+- Don't redraw from `AccessibilityInfo.isInvertColorsEnabled()` on iOS. Apple documents it as Classic Invert, but it
+  has been reported to follow Smart Invert, where the card already opts out, so a redrawn code would show inverted.
+- iOS Classic Invert inverts the whole display, with no opt-out and no reliable way to detect it; a QR code shown under
+  it stays inverted.
+
+**Why:** with colour inversion on, the Add device QR code showed light on dark and the other phone could not scan it
+(#4768).

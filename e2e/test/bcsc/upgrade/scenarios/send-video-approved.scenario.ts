@@ -1,13 +1,13 @@
 import { unlockWithPin } from '../../../../src/flows/auth.js'
 import { expectVerifiedInSettings } from '../../../../src/flows/main.js'
-import { capability, type PrevBuild } from '../../../../src/flows/prev-build/types.js'
+import { arrangeBcscUser, capability, type PrevBuild } from '../../../../src/flows/prev-build/types.js'
 import {
   cleanUpQueuedSubmission,
   clearReviewQueueBeforeSubmit,
   finishApprovedVerification,
 } from '../../../../src/flows/verify.js'
 import { closeRunningApp, installCurrentBuildOver, relaunchAfterInstall } from '../../../../src/helpers/app-install.js'
-import { reviewSendVideoRequest } from '../../../../src/helpers/approval.js'
+import { describeReview, reviewSendVideoRequest } from '../../../../src/helpers/approval.js'
 import { annotate } from '../../../../src/helpers/sauce.js'
 import { getTestUser, setTestUser } from '../../../../src/support/context.js'
 
@@ -27,8 +27,8 @@ import { getTestUser, setTestUser } from '../../../../src/support/context.js'
 export function defineSendVideoApprovedUpgrade(prev: PrevBuild): void {
   let appId: string | undefined
 
-  before(() => {
-    setTestUser(prev.bcscUser)
+  before(async () => {
+    setTestUser(await arrangeBcscUser(prev, 'send-video'))
   })
 
   after(async () => {
@@ -62,7 +62,7 @@ export function defineSendVideoApprovedUpgrade(prev: PrevBuild): void {
       surname: user.lastName,
       firstName: user.firstName,
     })
-    console.log(`[upgrade-send-video] the scripted review approved ${reviewed.queue} request ${reviewed.requestIdentifier} (${reviewed.persona})`)
+    console.log(`[upgrade-send-video] approved: ${describeReview(reviewed)}`)
   })
 
   it('installs the current build over the closed previous build', async () => {
