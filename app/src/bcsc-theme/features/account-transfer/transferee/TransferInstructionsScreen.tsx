@@ -29,7 +29,6 @@ const TransferInstructionsScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigationProp<BCSCVerifyStackParams>>()
   const wait = useRateLimitWait(RateLimitedAction.QRTransfer)
   const isWaiting = wait.type === RateLimitWaitType.Waiting
-  const contentStyle = { gap: Spacing.sm }
   const fadeIn = FadeIn.duration(TRANSITION_IN_DURATION)
 
   const controls = (
@@ -52,11 +51,11 @@ const TransferInstructionsScreen: React.FC = () => {
       {/* Fades only when the content swaps on screen, such as a wait ending; opening the screen shows it at once */}
       <LayoutAnimationConfig skipEntering>
         {isWaiting ? (
-          <Animated.View key={'rateLimited'} entering={fadeIn} style={contentStyle}>
+          <Animated.View key={'rateLimited'} entering={fadeIn} style={{ gap: Spacing.md }}>
             <RateLimited minutes={wait.minutes} />
           </Animated.View>
         ) : (
-          <Animated.View key={'instructions'} entering={fadeIn} style={contentStyle}>
+          <Animated.View key={'instructions'} entering={fadeIn} style={{ gap: Spacing.sm }}>
             <AddDeviceScanQr width="100%" height={207} />
             <ThemedText variant={'headingThree'}>{t('BCSC.TransferInstructions.Title')}</ThemedText>
             <Steps />
