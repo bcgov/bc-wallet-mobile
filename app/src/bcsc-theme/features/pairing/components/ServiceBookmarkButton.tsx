@@ -33,8 +33,8 @@ const ServiceBookmarkButton = ({ serviceName, serviceId }: ServiceBookmarkButton
   })
 
   const bookmarked = useMemo(() => {
-    return store.bcscSecure.savedServices.includes(serviceId)
-  }, [store.bcscSecure.savedServices, serviceId])
+    return store.bcsc.savedServices.includes(serviceId)
+  }, [store.bcsc.savedServices, serviceId])
 
   const handleBookmarkPress = useCallback(() => {
     void updateSavedService(serviceId, !bookmarked, { clientName: serviceName })

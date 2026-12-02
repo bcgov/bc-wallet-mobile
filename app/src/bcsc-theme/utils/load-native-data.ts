@@ -1,66 +1,63 @@
-import { AbstractBifoldLogger, BifoldLogger } from '@bifold/core'
-import { getSavedServices, NativeSavedService } from 'react-native-bcsc-core'
+import { AbstractBifoldLogger } from '@bifold/core'
+import { getSavedServices } from 'react-native-bcsc-core'
 
 // The flags that indicate which native data has been loaded into the store
-export type LoadedNativeFlag = 'savedServices'
-type LoadResult<TResult> = { status: 'loaded'; value: TResult } | { status: 'failed' } | { status: 'skipped' }
+export type NativeDataFlag = 'SavedServices'
 
 // The current state of the store before merging with the native data
 interface CurrentState {
-  loadedNativeFlags: LoadedNativeFlag[]
+  mergedNativeFlags: NativeDataFlag[]
   savedServices: string[]
 }
 
-export async function loadLegacyNativeData(
-  state: Partial<CurrentState>,
-  logger: AbstractBifoldLogger
-): Promise<boolean> {
-  // Older versions of the app will not have these properties yet
-  state.loadedNativeFlags ??= []
-  state.savedServices ??= []
+/**
+ * Imports data saved by the previous native app into the store state, once per flag.
+ * Flags already in `mergedFlags` are skipped; a failed read leaves its flag unset so it is retried next launch.
+ *
+ * NOTE: Mutates `state`.
+ *
+ * @param state The persisted BCSC state to import into; fields missing on older installs are initialized.
+ * @param logger Logger for failed native reads.
+ * @returns Whether any data was imported, meaning `state` changed and should be persisted.
+ */
+export async function importNativeData(state: CurrentState, logger: AbstractBifoldLogger): Promise<boolean> {
+  let imported = false
 
-  const [savedServicesResult] = await Promise.all([
-    loadFlag('savedServices', state.loadedNativeFlags, getSavedServices, logger),
-  ])
+  state.mergedNativeFlags ??= []
 
-  let loaded = false
-  if (savedServicesResult.status === 'loaded') {
-    loaded = true
-    state.loadedNativeFlags.push('savedServices')
-    state.savedServices = transformSavedServices(savedServicesResult.value)
+  const [savedServices] = await Promise.all([loadNativeSavedServices(state.mergedNativeFlags, logger)])
+
+  if (savedServices) {
+    imported = true
+    state.mergedNativeFlags.push('SavedServices')
+    state.savedServices = savedServices
   }
 
-  // Deduplicate the loadedNativeFlags
-  state.loadedNativeFlags = [...new Set(state.loadedNativeFlags)]
+  state.mergedNativeFlags = [...new Set(state.mergedNativeFlags)] // deduplicate
 
-  return loaded
+  return imported
 }
 
-async function loadFlag<TResult>(
-  flag: LoadedNativeFlag,
-  migratedFlags: LoadedNativeFlag[],
-  load: () => Promise<TResult>,
-  logger: BifoldLogger
-): Promise<LoadResult<TResult>> {
-  if (migratedFlags.includes(flag)) {
-    return { status: 'skipped' }
+/**
+ * Reads the previous native app's saved services and returns the client ref IDs of the bookmarked ones.
+ *
+ * @param mergedFlags Flags already imported; returns `null` without reading when `SavedServices` is among them.
+ * @param logger Logger for a failed native read.
+ * @returns The bookmarked client ref IDs, or `null` when already imported or the read failed.
+ */
+async function loadNativeSavedServices(
+  mergedFlags: NativeDataFlag[],
+  logger: AbstractBifoldLogger
+): Promise<string[] | null> {
+  if (mergedFlags.includes('SavedServices')) {
+    return null
   }
 
   try {
-    const data = await load()
-
-    return { status: 'loaded', value: data }
-  } catch {
-    logger.warn(`[exportLegacyNativeData] Failed to load legacy data for flag: ${flag}`)
-    return { status: 'failed' }
+    const savedServices = await getSavedServices()
+    return savedServices.filter((service) => service.bookmarked).map((service) => service.clientRefId)
+  } catch (error) {
+    logger.error('[loadNativeSavedServices] Failed to load native saved services', error as Error)
+    return null
   }
-}
-
-// Store entries come first; the native services fill in what's missing
-function transformSavedServices(nativeSavedServices: NativeSavedService[]): string[] {
-  const bookmarkedServices = nativeSavedServices
-    .filter((service) => service.bookmarked)
-    .map((service) => service.clientRefId)
-
-  return bookmarkedServices
 }

@@ -31,7 +31,7 @@ const ServiceButton: React.FC<ServiceButtonProps> = ({
   const [store] = useStore<BCState>()
   const { updateSavedService } = useSecureActions()
 
-  const isBookmarked = store.bcscSecure.savedServices.includes(clientRefId)
+  const isBookmarked = store.bcsc.savedServices.includes(clientRefId)
 
   const styles = StyleSheet.create({
     contentContainer: {

@@ -55,10 +55,10 @@ const Services: React.FC = () => {
   // re-sort the list. Sort order is recomputed only when the underlying
   // service list changes (initial load or search filter change), or when
   // the screen regains focus (e.g. user navigates back to the Services tab).
-  const savedServicesRef = useRef(store.bcscSecure.savedServices)
+  const savedServicesRef = useRef(store.bcsc.savedServices)
   useEffect(() => {
-    savedServicesRef.current = store.bcscSecure.savedServices
-  }, [store.bcscSecure.savedServices])
+    savedServicesRef.current = store.bcsc.savedServices
+  }, [store.bcsc.savedServices])
 
   useFocusEffect(
     useCallback(() => {

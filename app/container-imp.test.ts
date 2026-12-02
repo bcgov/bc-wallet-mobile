@@ -25,8 +25,11 @@ jest.mock('react-native-keychain', () => ({
 
 let mockStoredValues: Record<string, unknown>
 
-// A persisted blob that already records the running build, so loading it writes nothing back
-const runningBuildBlob = () => ({ appBuildHistory: [{ version: getVersion(), build: getBuildNumber() }] })
+// A persisted blob that already records the running build and the legacy native data, so loading it writes nothing back
+const runningBuildBlob = () => ({
+  appBuildHistory: [{ version: getVersion(), build: getBuildNumber() }],
+  loadedNativeFlags: ['savedServices'],
+})
 
 const buildContainer = () => {
   const registrations = new Map<unknown, unknown>()

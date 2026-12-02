@@ -16,7 +16,7 @@ import { DeviceVerificationOption } from './bcsc-theme/api/hooks/useAuthorizatio
 import { VerificationPrompt, VerificationStatusResponseData } from './bcsc-theme/api/hooks/useEvidenceApi'
 import { BCSCBanner } from './bcsc-theme/types/banners'
 import { ProvinceCode } from './bcsc-theme/utils/address-utils'
-import { LoadedNativeFlag } from './bcsc-theme/utils/load-native-data'
+import { NativeDataFlag } from './bcsc-theme/utils/load-native-data'
 import {
   interpretVerificationStatus,
   isDecidedVerificationStatus,
@@ -164,8 +164,14 @@ export interface BCSCState {
    */
   dismissedBanners?: DismissedBanners
 
-  // Native data loading
-  loadedNativeFlags: LoadedNativeFlag[]
+  /**
+   * Flags indicating which legacy native data has been merged into the store
+   */
+  mergedNativeFlags: NativeDataFlag[]
+
+  /**
+   * Array of bookmarked/saved service client_ref_id strings
+   */
   savedServices: string[]
 }
 
@@ -244,10 +250,6 @@ export interface BCSCSecureState {
   /** Additional evidence data for non-BCSC verification */
   additionalEvidenceData: EvidenceMetadata[] // initialized as an empty array to prevent ?.length usage
 
-  // === Saved Services ===
-  /** Array of bookmarked/saved service client_ref_id strings */
-  savedServices: string[]
-
   // === Security ===
   /** PBKDF2 hash of PIN used for Askar wallet encryption */
   walletKey?: string
@@ -268,7 +270,6 @@ export interface BCSCSecureState {
 export const initialBCSCSecureState: BCSCSecureState = {
   isHydrated: false,
   additionalEvidenceData: [], // initialized as an empty array to prevent ?.length usage
-  savedServices: [],
   hasCredentialRecord: false,
   credentialDeactivated: false,
   inVerifyFlow: false,
@@ -411,6 +412,7 @@ const dismissPersonCredentialOfferState: DismissPersonCredentialOffer = {
 export const initialBCSCState: BCSCState = {
   appBuildHistory: [],
   hasAccount: false,
+  savedServices: [],
   selectedNickname: undefined,
   analyticsOptIn: false,
 }
@@ -733,19 +735,6 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       const newState = { ...state, bcsc }
       return newState
     }
-    case BCSCDispatchAction.ADD_SAVED_SERVICE: {
-      const serviceId = (action.payload ?? []).pop()
-      const savedServices = [...new Set([...state.bcscSecure.savedServices, serviceId])]
-      const bcscSecure = { ...state.bcscSecure, savedServices }
-      return { ...state, bcscSecure }
-    }
-    case BCSCDispatchAction.REMOVE_SAVED_SERVICE: {
-      const serviceId = (action.payload ?? []).pop()
-      const savedServices = state.bcscSecure.savedServices.filter((s) => s !== serviceId)
-      const bcscSecure = { ...state.bcscSecure, savedServices }
-      return { ...state, bcscSecure }
-    }
-
     // batched state update to prevent re-renders
     case BCSCDispatchAction.SUCCESSFUL_AUTH: {
       const authentication = { ...state.authentication, didAuthenticate: true }
@@ -1022,6 +1011,24 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     case BCSCDispatchAction.SET_VERIFICATION_STARTED: {
       const verificationStarted: boolean | undefined = (action?.payload || []).pop()
       const bcsc = { ...state.bcsc, verificationStarted }
+      const newState = { ...state, bcsc }
+      void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
+      return newState
+    }
+
+    case BCSCDispatchAction.ADD_SAVED_SERVICE: {
+      const serviceId = (action.payload ?? []).pop()
+      const savedServices = [...new Set([...state.bcsc.savedServices, serviceId])]
+      const bcsc = { ...state.bcsc, savedServices }
+      const newState = { ...state, bcsc }
+      void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
+      return newState
+    }
+
+    case BCSCDispatchAction.REMOVE_SAVED_SERVICE: {
+      const serviceId = (action.payload ?? []).pop()
+      const savedServices = state.bcsc.savedServices.filter((s) => s !== serviceId)
+      const bcsc = { ...state.bcsc, savedServices }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
       return newState
