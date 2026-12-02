@@ -1,9 +1,9 @@
 import { PINInput } from '@/bcsc-theme/components/PINInput'
 import { TestIds } from '@/test-ids/registry'
-import { ThemedText, useTheme } from '@bifold/core'
+import { ScreenWrapper, ThemedText, useTheme } from '@bifold/core'
 import React, { PropsWithChildren, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 import { getBuildNumber } from 'react-native-device-info'
 
 /**
@@ -41,7 +41,8 @@ export const DevConfirmationGate = ({ children }: PropsWithChildren) => {
   })
 
   return (
-    <View style={styles.container}>
+    // Scrolls above the auto-opened keyboard, so large text can't push the input out of reach
+    <ScreenWrapper keyboardActive padded={false} scrollViewContainerStyle={styles.container}>
       <ThemedText variant={'headingFour'}>{t('BCSC.DevConfirmationGate.Title')}</ThemedText>
       <ThemedText>{t('BCSC.DevConfirmationGate.Description')}</ThemedText>
       <PINInput
@@ -54,7 +55,7 @@ export const DevConfirmationGate = ({ children }: PropsWithChildren) => {
         testIDKey={TestIds.developer.confirmationGate.input}
         accessibilityLabel={t('BCSC.DevConfirmationGate.InputLabel')}
       />
-    </View>
+    </ScreenWrapper>
   )
 }
 

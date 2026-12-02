@@ -1,7 +1,7 @@
 import CameraInterruptedOverlay from '@/bcsc-theme/components/CameraInterruptedOverlay'
 import { CameraIssue } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
-import { getCameraMetadata } from '@/bcsc-theme/components/utils/camera'
+import { getCameraMetadata, isMicrophoneInUseError } from '@/bcsc-theme/components/utils/camera'
 import {
   OUTPUT_ORIENTATION_SOURCE,
   PREVIEW_IMPLEMENTATION_MODE,
@@ -117,7 +117,7 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
   const promptOpacity = useRef(new Animated.Value(1)).current
   const prompts = useMemo(() => store.bcsc.prompts?.map(({ prompt }) => prompt) || [], [store.bcsc.prompts])
   const safeAreaInsets = useSafeAreaInsets()
-  const { emitErrorModal } = useErrorAlert()
+  const { emitErrorModal, emitAlert } = useErrorAlert()
   const isLastPrompt = useMemo(() => {
     if (prompt === '') {
       return true // Recording finished, treat as last prompt
@@ -346,7 +346,7 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
     try {
       await startRecordingVideo({
         onRecordingError: (error) => {
-          stopTimer() // Stop timer on error
+          stopTimer()
           recordingAttemptActiveRef.current = false
 
           if (abandonedRef.current) {
@@ -364,7 +364,7 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
         },
         onRecordingFinished: async (video) => {
           logger.info(`Recording finished, duration: ${video.duration}`)
-          stopTimer() // Stop timer when manually stopping recording
+          stopTimer()
           recordingAttemptActiveRef.current = false
           setPrompt('')
 
@@ -528,7 +528,7 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
     }
   }, [abandonRecording, appStateStatus, logger, navigation])
 
-  const onError = (error: unknown) => {
+  const onError = async (error: unknown) => {
     if (isBackgroundedAppState(appStateStatus)) {
       // Ignore camera errors while backgrounded or transitioning (app switcher, notification
       // shade, incoming call on iOS) — they are expected and not actionable.
@@ -540,6 +540,18 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
       logger.warn('[TakeVideoScreen] recoverable runtime error, waiting for the camera session to restart', {
         message: (error as Error).message,
       })
+      return
+    }
+
+    if (isMicrophoneInUseError(error)) {
+      logger.warn('[TakeVideoScreen] microphone in use error, likely due to another app using the microphone')
+      emitAlert(
+        t('BCSC.SendVideo.TakeVideo.MicrophoneInUseError'),
+        t('BCSC.SendVideo.TakeVideo.MicrophoneInUseErrorMessage')
+      )
+
+      await abandonRecording()
+      navigation.goBack()
       return
     }
 

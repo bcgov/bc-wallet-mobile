@@ -894,10 +894,10 @@ const translation = {
       "WhichServices": "Which services?",
     },
     "AccountSetup": {
-      "Title": "Have you verified before?",
-      "Description": "Do you already have the BC Services Card app set up on another nearby phone or tablet?",
-      "AddAccount": "No, continue setup",
-      "TransferAccount": "Yes, connect this device",
+      "Title": "Are you set up on another device?",
+      "Description": "If the app works on another phone or tablet you have with you, you can add this device without having to verify again.",
+      "AddAccount": "Verify my identity",
+      "TransferAccount": "Add from my other device",
       "ContinueAs": "Continue as:",
     },
     "VerifyPrompt": {
@@ -1114,6 +1114,8 @@ const translation = {
         "MicrophonePermissionRequiredDescription": "Please enable microphone permission to record a video.",
         "CameraError": "Camera Error",
         "CameraErrorMessage": "There was an issue with the camera. Please try again.",
+        "MicrophoneInUseError": "Microphone in use",
+        "MicrophoneInUseErrorMessage": "Another app or a call is using your microphone. End it, then try again.",
         "CameraAndMicrophonePermissionsRequired": "Camera and microphone permissions required",
         "RecordingWillStartIn": "Recording will start in",
         "ShowNextPrompt": "Show Next Prompt",
@@ -1272,7 +1274,7 @@ const translation = {
       "Title": "Scan your QR code to add your device",
       "Step1": "<b>On your other device</b>, open and unlock the BC Services Card app.",
       "Step2": "Tap the <b>menu ‘☰’</b> icon in the top left corner.",
-      "Step3": "Choose <b>‘Add another device’</b> to get your QR code.",
+      "Step3": "Choose <b>‘Add device’</b> to get your QR code.",
       "Step4": "<b>Scan the QR code</b> that appears on your other device.",
       "ScanQRCode": "Scan QR code",
     },
@@ -1642,6 +1644,12 @@ const translation = {
     "InvalidPairingCodeSameDevice": {
       "Title": "Invalid Login",
       "Description": "Please try again later. If the problem continues, contact the BC Services Card Help Desk."
+    },
+    "PairingCodeScannedDuringTransfer": {
+      "Title": "Invalid QR code",
+      "Description": "This QR code is not for adding your device. On your other device, open and unlock the BC Services Card app and go to Menu > Add device > Get QR code, and scan that QR code.",
+      "Action1": "Try again",
+      "Action2": "Verify instead"
     },
     "LoginRequestExpired": {
       "Title": "Login Request Expired",
