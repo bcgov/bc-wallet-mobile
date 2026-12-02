@@ -2,7 +2,9 @@ import { hmac } from '@noble/hashes/hmac'
 import { sha256 } from '@noble/hashes/sha2'
 import { Buffer } from 'buffer'
 import { ChallengeSource, encryptJWE, getDeviceInfo, JWK, NativeDeviceInfo, signJWT } from 'react-native-bcsc-core'
-import uuid from 'react-native-uuid'
+// uuid draws from crypto.getRandomValues, which Hermes doesn't provide
+import 'react-native-get-random-values'
+import { v4 as uuidv4 } from 'uuid'
 import { NotificationTokens } from './push-notification-tokens'
 
 /*
@@ -97,7 +99,7 @@ export const createQuickLoginToken = async ({
   }
 
   const device = await getDeviceInfo()
-  const jwtId = uuid.v4().toString()
+  const jwtId = uuidv4()
 
   const claims = {
     ...buildDeviceClaims(device, tokens),

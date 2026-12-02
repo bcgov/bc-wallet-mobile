@@ -1,6 +1,9 @@
 import { ChallengeSource, encryptJWE, getDeviceInfo, NativeDeviceInfo, signJWT } from 'react-native-bcsc-core'
-import uuid from 'react-native-uuid'
+import { v4 as uuidv4 } from 'uuid'
 import { createPairingAssertion, createQuickLoginToken, PairingAssertionParams } from './device-assertions'
+
+// Real UUIDs unless a test pins one
+jest.mock('uuid', () => ({ v4: jest.fn(jest.requireActual('uuid').v4) }))
 
 const issuer = 'https://idsit.gov.bc.ca/device/'
 const jwk = { kty: 'RSA', e: 'AQAB', kid: 'server-key', alg: 'RS256', n: 'modulus' }
@@ -75,12 +78,10 @@ describe('device assertions', () => {
 
     it('carries the device claims and the login claims, with the client ID lowercased', async () => {
       const jwtId = '0b7c3e2a-5f4d-4c1e-9a8b-7d6e5f4c3b2a'
-      // v4 is overloaded, so the spy is typed by its number[] overload; the builder uses the string one
-      const uuidSpy = jest.spyOn(uuid, 'v4').mockImplementationOnce((() => jwtId) as typeof uuid.v4)
+      jest.mocked(uuidv4).mockReturnValueOnce(jwtId)
 
       await createQuickLoginToken(quickLogin)
 
-      uuidSpy.mockRestore()
       expect(signedClaims()).toEqual({
         ...deviceClaims,
         aud: issuer,
