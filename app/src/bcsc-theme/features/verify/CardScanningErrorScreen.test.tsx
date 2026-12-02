@@ -22,11 +22,23 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
 describe('CardScanningErrorScreen', () => {
   // The container's init() swaps in this shared logger, whatever BasicAppContext registers.
   const infoSpy = jest.spyOn(bifoldLoggerInstance, 'info').mockImplementation(() => undefined)
-  let mockNavigation: { navigate: jest.Mock; replace: jest.Mock; goBack: jest.Mock; dispatch: jest.Mock }
+  let mockNavigation: {
+    navigate: jest.Mock
+    replace: jest.Mock
+    goBack: jest.Mock
+    dispatch: jest.Mock
+    isFocused: jest.Mock
+  }
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockNavigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), dispatch: jest.fn() }
+    mockNavigation = {
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      goBack: jest.fn(),
+      dispatch: jest.fn(),
+      isFocused: jest.fn().mockReturnValue(true),
+    }
   })
 
   afterAll(() => {
@@ -141,5 +153,22 @@ describe('CardScanningErrorScreen', () => {
 
       expect(mockDeleteScannedCardData).not.toHaveBeenCalled()
     })
+  })
+
+  it('locks the other actions while Use another ID is saving', async () => {
+    mockUpdateCardProcess.mockReturnValueOnce(new Promise(() => undefined))
+    const screen = renderScreen()
+
+    await pressUseAnotherId(screen)
+
+    for (const key of [
+      TestIds.verify.cardScanningError.scanAgain,
+      TestIds.verify.cardScanningError.enterManually,
+      TestIds.verify.cardScanningError.useAnotherId,
+    ]) {
+      expect(screen.getByTestId(testIdWithKey(key))).toBeDisabled()
+    }
+    fireEvent.press(screen.getByTestId(testIdWithKey(TestIds.verify.cardScanningError.scanAgain)))
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled()
   })
 })

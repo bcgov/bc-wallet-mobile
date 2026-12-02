@@ -7,16 +7,19 @@ import UnknownCardType from './UnknownCardTypeScreen'
 
 const mockHandleContinue = jest.fn()
 const mockHandleScanServicesCard = jest.fn()
+let mockIsEntering = false
 jest.mock('./useUnknownCardTypeViewModel', () => ({
   useUnknownCardTypeViewModel: () => ({
     handleContinue: mockHandleContinue,
     handleScanServicesCard: mockHandleScanServicesCard,
+    isEntering: mockIsEntering,
   }),
 }))
 
 describe('UnknownCardType', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    mockIsEntering = false
   })
 
   const renderScreen = () =>
@@ -51,5 +54,13 @@ describe('UnknownCardType', () => {
 
     expect(mockHandleScanServicesCard).toHaveBeenCalledTimes(1)
     expect(mockHandleContinue).not.toHaveBeenCalled()
+  })
+
+  it('locks both buttons while continuing', () => {
+    mockIsEntering = true
+    const screen = renderScreen()
+
+    expect(screen.getByTestId(testIdWithKey(TestIds.verify.unknownCardType.continueWithoutBcsc))).toBeDisabled()
+    expect(screen.getByTestId(testIdWithKey(TestIds.verify.unknownCardType.scanBcsc))).toBeDisabled()
   })
 })

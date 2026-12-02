@@ -9,7 +9,7 @@ import { useEnterNonBcscFlow } from './useEnterNonBcscFlow'
 export const useUnknownCardTypeViewModel = (
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.UnknownCardType>
 ) => {
-  const { enterNonBcscFlow } = useEnterNonBcscFlow(navigation, '[UnknownCardType]')
+  const { enterNonBcscFlow, isEntering } = useEnterNonBcscFlow(navigation, '[UnknownCardType]')
 
   /**
    * Enters the non-BCSC flow at its explanation screen, so the two-ID requirement is explained before
@@ -29,5 +29,5 @@ export const useUnknownCardTypeViewModel = (
     navigation.goBack()
   }, [navigation])
 
-  return { handleContinue, handleScanServicesCard }
+  return { handleContinue, handleScanServicesCard, isEntering }
 }

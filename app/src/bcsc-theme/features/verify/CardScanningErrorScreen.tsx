@@ -7,7 +7,7 @@ import { Link, ScreenWrapper, testIdWithKey, ThemedText, useTheme } from '@bifol
 import { StackNavigationProp } from '@react-navigation/stack'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { StyleSheet } from 'react-native'
+import { ActivityIndicator, StyleSheet } from 'react-native'
 import Icon from 'react-native-vector-icons/MaterialIcons'
 import { useCardScanningErrorViewModel } from './useCardScanningErrorViewModel'
 
@@ -19,15 +19,27 @@ type ActionButtonProps = {
   title: string
   onPress: () => void
   testID: string
+  disabled?: boolean
+  loading?: boolean
 }
 
-const ActionButton = ({ title, onPress, testID }: ActionButtonProps) => {
+const ActionButton = ({ title, onPress, testID, disabled = false, loading = false }: ActionButtonProps) => {
   const { ColorPalette } = useTheme()
 
   return (
-    <ListButton position="only" onPress={onPress} accessibilityLabel={a11yLabel(title)} testID={testIdWithKey(testID)}>
+    <ListButton
+      position="only"
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={a11yLabel(title)}
+      testID={testIdWithKey(testID)}
+    >
       <ThemedText style={[styles.actionTitle, { color: ColorPalette.brand.headerText }]}>{title}</ThemedText>
-      <Icon name="arrow-forward-ios" size={ICON_SIZE} color={ColorPalette.brand.headerText} />
+      {loading ? (
+        <ActivityIndicator size="small" color={ColorPalette.brand.headerText} />
+      ) : (
+        <Icon name="arrow-forward-ios" size={ICON_SIZE} color={ColorPalette.brand.headerText} />
+      )}
     </ListButton>
   )
 }
@@ -35,7 +47,7 @@ const ActionButton = ({ title, onPress, testID }: ActionButtonProps) => {
 const CardScanningErrorScreen = ({ navigation }: CardScanningErrorScreenProps) => {
   const { t } = useTranslation()
   const { Spacing } = useTheme()
-  const { handleCheckCard, handleScanAgain, handleEnterManually, handleUseAnotherId } =
+  const { handleCheckCard, handleScanAgain, handleEnterManually, handleUseAnotherId, isEntering } =
     useCardScanningErrorViewModel(navigation)
 
   const themedStyles = StyleSheet.create({
@@ -62,11 +74,13 @@ const CardScanningErrorScreen = ({ navigation }: CardScanningErrorScreenProps) =
         title={t('BCSC.CardScanningError.ScanAgain')}
         onPress={handleScanAgain}
         testID={TestIds.verify.cardScanningError.scanAgain}
+        disabled={isEntering}
       />
       <ActionButton
         title={t('BCSC.CardScanningError.EnterManually')}
         onPress={handleEnterManually}
         testID={TestIds.verify.cardScanningError.enterManually}
+        disabled={isEntering}
       />
 
       <ThemedText style={themedStyles.sectionLabel}>{t('BCSC.CardScanningError.ProblemsContinue')}</ThemedText>
@@ -74,6 +88,8 @@ const CardScanningErrorScreen = ({ navigation }: CardScanningErrorScreenProps) =
         title={t('BCSC.CardScanningError.UseAnotherID')}
         onPress={handleUseAnotherId}
         testID={TestIds.verify.cardScanningError.useAnotherId}
+        disabled={isEntering}
+        loading={isEntering}
       />
     </ScreenWrapper>
   )

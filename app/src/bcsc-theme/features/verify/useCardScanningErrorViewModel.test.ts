@@ -9,13 +9,25 @@ jest.mock('./useEnterNonBcscFlow', () => ({
 }))
 
 describe('useCardScanningErrorViewModel', () => {
-  let navigation: { navigate: jest.Mock; replace: jest.Mock; goBack: jest.Mock; dispatch: jest.Mock }
+  let navigation: {
+    navigate: jest.Mock
+    replace: jest.Mock
+    goBack: jest.Mock
+    dispatch: jest.Mock
+    isFocused: jest.Mock
+  }
 
   const renderViewModel = () => renderHook(() => useCardScanningErrorViewModel(navigation as never)).result
 
   beforeEach(() => {
     jest.clearAllMocks()
-    navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn(), dispatch: jest.fn() }
+    navigation = {
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      goBack: jest.fn(),
+      dispatch: jest.fn(),
+      isFocused: jest.fn().mockReturnValue(true),
+    }
     mockEnterNonBcscFlow.mockResolvedValue(undefined)
   })
 

@@ -1,6 +1,14 @@
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { TestIds } from '@/test-ids/registry'
-import { Button, ButtonType, ScreenWrapper, testIdWithKey, ThemedText, useTheme } from '@bifold/core'
+import {
+  Button,
+  ButtonType,
+  ScreenWrapper,
+  testIdWithKey,
+  ThemedText,
+  useAnimatedComponents,
+  useTheme,
+} from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,7 +23,8 @@ type UnknownCardTypeScreenProps = {
 const UnknownCardTypeScreen = ({ navigation }: UnknownCardTypeScreenProps) => {
   const { t } = useTranslation()
   const { Spacing } = useTheme()
-  const { handleContinue, handleScanServicesCard } = useUnknownCardTypeViewModel(navigation)
+  const { ButtonLoading } = useAnimatedComponents()
+  const { handleContinue, handleScanServicesCard, isEntering } = useUnknownCardTypeViewModel(navigation)
 
   const styles = StyleSheet.create({
     pageHeaderContainer: {
@@ -35,13 +44,17 @@ const UnknownCardTypeScreen = ({ navigation }: UnknownCardTypeScreenProps) => {
         onPress={handleContinue}
         testID={testIdWithKey(TestIds.verify.unknownCardType.continueWithoutBcsc)}
         accessibilityLabel={t('BCSC.UnknownCardType.Continue')}
-      />
+        disabled={isEntering}
+      >
+        {isEntering && <ButtonLoading />}
+      </Button>
       <Button
         title={t('BCSC.UnknownCardType.ScanBCSC')}
         buttonType={ButtonType.Secondary}
         onPress={handleScanServicesCard}
         testID={testIdWithKey(TestIds.verify.unknownCardType.scanBcsc)}
         accessibilityLabel={t('BCSC.UnknownCardType.ScanBCSC')}
+        disabled={isEntering}
       />
     </ControlContainer>
   )

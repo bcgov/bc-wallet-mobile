@@ -14,7 +14,7 @@ export const useCardScanningErrorViewModel = (
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.CardScanningError>
 ) => {
   const { t } = useTranslation()
-  const { enterNonBcscFlow } = useEnterNonBcscFlow(navigation, '[CardScanningError]')
+  const { enterNonBcscFlow, isEntering } = useEnterNonBcscFlow(navigation, '[CardScanningError]')
 
   const handleCheckCard = useCallback(() => {
     navigation.navigate(BCSCScreens.VerifyWebView, {
@@ -44,5 +44,5 @@ export const useCardScanningErrorViewModel = (
     [enterNonBcscFlow]
   )
 
-  return { handleCheckCard, handleScanAgain, handleEnterManually, handleUseAnotherId }
+  return { handleCheckCard, handleScanAgain, handleEnterManually, handleUseAnotherId, isEntering }
 }

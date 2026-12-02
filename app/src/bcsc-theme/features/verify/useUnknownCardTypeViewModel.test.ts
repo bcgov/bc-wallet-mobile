@@ -28,13 +28,13 @@ const setStore = (bcscSecure: { birthdate?: Date; serial?: string } = {}) =>
   jest.mocked(Bifold.useStore).mockReturnValue([{ bcscSecure } as never, jest.fn()])
 
 describe('useUnknownCardTypeViewModel', () => {
-  let navigation: { goBack: jest.Mock; dispatch: jest.Mock }
+  let navigation: { goBack: jest.Mock; dispatch: jest.Mock; isFocused: jest.Mock }
 
   const renderViewModel = () => renderHook(() => useUnknownCardTypeViewModel(navigation as never)).result
 
   beforeEach(() => {
     jest.clearAllMocks()
-    navigation = { goBack: jest.fn(), dispatch: jest.fn() }
+    navigation = { goBack: jest.fn(), dispatch: jest.fn(), isFocused: jest.fn().mockReturnValue(true) }
     jest.mocked(Bifold.useServices).mockReturnValue([mockLogger] as never)
     mockUpdateCardProcess.mockResolvedValue(undefined)
     mockDeleteScannedCardData.mockResolvedValue(undefined)

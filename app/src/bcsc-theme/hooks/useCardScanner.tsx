@@ -38,10 +38,10 @@ const CARD_CODE_TYPES = [
  *
  * Paths:
  * 	1. Card has serial and license metadata (both barcodes)
- * 		 Outcome: POST /device/barcodes -> setup steps if a BC Services Card, otherwise the caller routes it
+ * 		 Outcome: POST /device/barcodes → setup steps if a BC Services Card, otherwise the caller routes it
  *
  *  2. Card has serial but no license metadata (BCSC card with single barcode)
- *  	 Outcome: validate serial → save serial →? navigate to enter birthdate
+ *  	 Outcome: validate serial → save serial → navigate to enter birthdate
  *
  *  3. Card has only license metadata (DL card barcode)
  *  	 Outcome: navigate to manual serial entry with prefilled license metadata
