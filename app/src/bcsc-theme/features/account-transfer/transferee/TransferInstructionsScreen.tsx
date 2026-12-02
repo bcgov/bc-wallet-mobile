@@ -103,12 +103,13 @@ const RateLimited = ({ minutes }: { minutes: number }) => {
   return (
     <>
       <ThemedText variant={'headingThree'}>{t('BCSC.TransferInstructions.RateLimitedTitle')}</ThemedText>
-      <ThemedText
-        accessibilityLiveRegion={'polite'}
-        testID={testIdWithKey(TestIds.verify.transferInstructions.rateLimited)}
-      >
-        {t('BCSC.TransferInstructions.RateLimited', { count: minutes })}
-      </ThemedText>
+      <ThemedText>{t('BCSC.TransferInstructions.RateLimited')}</ThemedText>
+      <View accessible accessibilityLiveRegion={'polite'}>
+        <ThemedText variant={'bold'}>{t('BCSC.TransferInstructions.RateLimitedTryAgainIn')}</ThemedText>
+        <ThemedText variant={'bold'} testID={testIdWithKey(TestIds.verify.transferInstructions.rateLimited)}>
+          {t('BCSC.TransferInstructions.RateLimitedMinutes', { count: minutes })}
+        </ThemedText>
+      </View>
       <ThemedText>{t('BCSC.TransferInstructions.RateLimitedCheckQRCode')}</ThemedText>
       <ThemedText>
         <Trans

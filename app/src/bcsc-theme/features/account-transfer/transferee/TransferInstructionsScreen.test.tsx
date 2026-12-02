@@ -103,7 +103,7 @@ describe('TransferInstructionsScreen', () => {
 
       expect(getByText('BCSC.TransferInstructions.RateLimitedTitle')).toBeTruthy()
       expect(getByTestId(testIdWithKey('TransferRateLimitedMessage'))).toHaveTextContent(
-        'BCSC.TransferInstructions.RateLimited'
+        'BCSC.TransferInstructions.RateLimitedMinutes'
       )
       expect(queryByText('BCSC.TransferInstructions.Step1')).toBeNull()
 
@@ -115,7 +115,7 @@ describe('TransferInstructionsScreen', () => {
     // The i18n mock renders Trans as its key, so press the link elements it was given
     it.each([
       ['computer login guide', 'computerLogin', HelpCentreUrl.COMPUTER_LOGIN],
-      ['Service BC Help Desk', 'contactUs', HelpCentreUrl.CONTACT_US],
+      ['contact us page', 'contactUs', HelpCentreUrl.CONTACT_US],
     ])('opens the %s in the app', (_label, component, url) => {
       const { UNSAFE_getAllByType } = renderWaiting()
       const help = UNSAFE_getAllByType(Trans).find(
