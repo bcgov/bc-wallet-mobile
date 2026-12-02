@@ -11,8 +11,6 @@ import QRScanner from './QRScanner'
 import { useQRScanner } from './useQRScanner'
 
 /**
- * QRScannerScreen is a React component that renders a QR scanner for various QR code strategies.
- *
  * Compatible QR codes:
  *  - Pairing code QR codes (e.g., for logging into a service)
  *  - Account transfer QR codes (e.g., for transferring an account)
@@ -29,12 +27,11 @@ const QRScannerScreen: React.FC = () => {
    * Callback function that handles the scanned pairing code.
    *
    * Possible scenarios:
-   *  1. If the card is expired => user must re-verify
-   *  2. If the card is not verified => user must verify the card first
-   *  3. If the card is verified => handle the pairing code login
+   *  1. If the card is expired: user must re-verify
+   *  2. If the card is not verified: user must verify the card first
+   *  3. If the card is verified: handle the pairing code login
    *
-   * @param pairingCode The scanned pairing code returned from the QR scanner.
-   * @returns void
+   * @param pairingCode - The scanned pairing code returned from the QR scanner.
    */
   const onPairingCodeFound = useCallback(
     (pairingCode: string) => {

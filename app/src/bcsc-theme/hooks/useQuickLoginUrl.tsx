@@ -6,9 +6,10 @@ import { useAlerts } from '@/hooks/useAlerts'
 import { TOKENS, useServices } from '@bifold/core'
 import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native'
 import { useCallback } from 'react'
-import { createQuickLoginJWT, getAccount, isAccountRegistered } from 'react-native-bcsc-core'
+import { getAccount, isAccountRegistered } from 'react-native-bcsc-core'
 import { ClientMetadata } from '../api/hooks/useMetadataApi'
 import { getAccountReadContext } from '../utils/account-read-status'
+import { createQuickLoginToken } from '../utils/device-assertions'
 import { getNotificationTokens } from '../utils/push-notification-tokens'
 import { useBCSCApiClient } from './useBCSCApiClient'
 
@@ -41,7 +42,7 @@ export const STUB_SERVICE_CLIENT: ClientMetadataStub = { client_ref_id: '' }
  * this is to prevent stale and expired URLs from being used.
  *
  * @see https://citz-cdt.atlassian.net/wiki/spaces/BMS/pages/301574688/5.1+System+Interfaces#IAS-Client-Metadata-endpoint
- * @returns {*} {(serviceClient: ClientMetadataStub) => Promise<QuickLoginURLResult>} A function that takes a service client
+ * @returns A function that takes a service client
  * and returns a promise resolving to the quick login URL or an error message.
  */
 export const useQuickLoginURL = () => {
@@ -53,8 +54,8 @@ export const useQuickLoginURL = () => {
   /**
    * Generates a quick login URL for the given service client.
    *
-   * @param {ClientMetadataStub} serviceClient - The service client metadata.
-   * @returns {*} {Promise<QuickLoginURLResult>} An object containing the quick login URL or an AppError
+   * @param serviceClient - The service client metadata.
+   * @returns An object containing the quick login URL or an AppError
    * recording which step failed.
    */
   const getQuickLoginURL = useCallback(
@@ -101,15 +102,14 @@ export const useQuickLoginURL = () => {
         }
 
         const loginHint = await steps.run('sign_jwt', () =>
-          createQuickLoginJWT(
+          createQuickLoginToken({
             accessToken,
-            account.clientID,
-            account.issuer,
-            serviceClient.client_ref_id,
+            clientId: account.clientID,
+            issuer: account.issuer,
+            clientRefId: serviceClient.client_ref_id,
             jwk,
-            tokens.fcmDeviceToken,
-            tokens.deviceToken
-          )
+            tokens,
+          })
         )
 
         const encodedTokenHint = encodeURIComponent(loginHint)
