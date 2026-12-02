@@ -1,5 +1,6 @@
 import * as useBCSCApiClient from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useQuickLoginURL } from '@/bcsc-theme/hooks/useQuickLoginUrl'
+import * as deviceAssertions from '@/bcsc-theme/utils/device-assertions'
 import * as tokens from '@/bcsc-theme/utils/push-notification-tokens'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
@@ -21,6 +22,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('@bifold/core')
 jest.mock('@/bcsc-theme/hooks/useBCSCApiClient')
 jest.mock('@bcsc-theme/utils/push-notification-tokens')
+jest.mock('@/bcsc-theme/utils/device-assertions')
 jest.mock('@/hooks/useAlerts')
 
 const failure = (step: string, technicalMessage: string, appEvent = AppEventCode.LOGIN_DEVICE_ERROR) =>
@@ -199,7 +201,7 @@ describe('useQuickLoginURL', () => {
     const result = await hook.result.current({ client_ref_id: 'test', initiate_login_uri: 'https://example.com' })
 
     expect(result).toEqual({ success: false, error: failure('account', 'no registration') })
-    expect(bcscCoreMock.createQuickLoginJWT).not.toHaveBeenCalled()
+    expect(deviceAssertions.createQuickLoginToken).not.toHaveBeenCalled()
   })
 
   it('should return error and show alert when no jwk available', async () => {
@@ -272,7 +274,7 @@ describe('useQuickLoginURL', () => {
     bcscCoreMock.getAccount = jest.fn().mockResolvedValue(registeredAccount)
     tokensMock.getNotificationTokens = jest.fn().mockResolvedValue(true)
     const jwtError = new Error('failed jwt')
-    bcscCoreMock.createQuickLoginJWT = jest.fn().mockRejectedValue(jwtError)
+    jest.mocked(deviceAssertions.createQuickLoginToken).mockRejectedValue(jwtError)
 
     useClientMock.useBCSCApiClient.mockReturnValue({
       tokens: { access_token: true },
@@ -289,7 +291,7 @@ describe('useQuickLoginURL', () => {
     expect(tokensMock.getNotificationTokens).toHaveBeenCalledTimes(1)
     expect(bcscCoreMock.getAccount).toHaveBeenCalledTimes(1)
     expect(fetchJwkMock).toHaveBeenCalledTimes(1)
-    expect(bcscCoreMock.createQuickLoginJWT).toHaveBeenCalledTimes(1)
+    expect(deviceAssertions.createQuickLoginToken).toHaveBeenCalledTimes(1)
   })
 
   it('should attach the failed step and the JWK fetch cause to the missing jwk alert', async () => {
@@ -327,8 +329,8 @@ describe('useQuickLoginURL', () => {
 
     bcscCoreMock.getAccount = jest.fn().mockResolvedValue(registeredAccount)
     tokensMock.getNotificationTokens = jest.fn().mockResolvedValue(true)
-    bcscCoreMock.createQuickLoginJWT = jest
-      .fn()
+    jest
+      .mocked(deviceAssertions.createQuickLoginToken)
       .mockRejectedValue(Object.assign(new Error('No keys available'), { code: 'E_NO_KEYS_FOUND' }))
 
     useClientMock.useBCSCApiClient.mockReturnValue({
@@ -399,7 +401,7 @@ describe('useQuickLoginURL', () => {
     const fetchJwkMock = jest.fn().mockResolvedValue({ jwk: 'jwk' })
     bcscCoreMock.getAccount = jest.fn().mockResolvedValue({ clientID: 'client-id', issuer: 'issuer' } as any)
     tokensMock.getNotificationTokens = jest.fn().mockResolvedValue({ fcmDeviceToken: 'fcm', deviceToken: 'apns' })
-    bcscCoreMock.createQuickLoginJWT = jest.fn().mockResolvedValue('test-jwt')
+    jest.mocked(deviceAssertions.createQuickLoginToken).mockResolvedValue('test-jwt')
 
     useClientMock.useBCSCApiClient.mockReturnValue({
       tokens: { access_token: 'access-token' },
@@ -415,15 +417,14 @@ describe('useQuickLoginURL', () => {
     expect(tokensMock.getNotificationTokens).toHaveBeenCalledTimes(1)
     expect(bcscCoreMock.getAccount).toHaveBeenCalledTimes(1)
     expect(fetchJwkMock).toHaveBeenCalledTimes(1)
-    expect(bcscCoreMock.createQuickLoginJWT).toHaveBeenCalledTimes(1)
-    expect(bcscCoreMock.createQuickLoginJWT).toHaveBeenCalledWith(
-      'access-token',
-      'client-id',
-      'issuer',
-      'test',
-      'jwk',
-      'fcm',
-      'apns'
-    )
+    expect(deviceAssertions.createQuickLoginToken).toHaveBeenCalledTimes(1)
+    expect(deviceAssertions.createQuickLoginToken).toHaveBeenCalledWith({
+      accessToken: 'access-token',
+      clientId: 'client-id',
+      issuer: 'issuer',
+      clientRefId: 'test',
+      jwk: 'jwk',
+      tokens: { fcmDeviceToken: 'fcm', deviceToken: 'apns' },
+    })
   })
 })

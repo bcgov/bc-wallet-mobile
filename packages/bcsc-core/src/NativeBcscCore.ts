@@ -151,6 +151,24 @@ export type NativeFilesScan = {
   fileCount: number;
 };
 
+/** Device and app values as each platform reads them; see the {@link getDeviceInfo} wrapper. */
+export type NativeDeviceInfo = {
+  /** 'iOS' or 'Android' */
+  systemName: string;
+  /** iOS `UIDevice.systemVersion`, Android `Build.VERSION.RELEASE` */
+  systemVersion: string;
+  /** iOS `UIDevice.name`; Android the device name setting, else `Build.MODEL` */
+  deviceName: string;
+  /** The same value as `getDeviceId` */
+  deviceId: string;
+  /** iOS `UIDevice.model` (e.g. 'iPhone'), Android `Build.MODEL` */
+  deviceModel: string;
+  appVersion: string;
+  appBuild: string;
+  /** iOS `identifierForVendor`, empty when unavailable; Android a fixed ID derived from the package name */
+  appSetId: string;
+};
+
 /** Why `getAccount` resolved null. Never contains paths, IDs or file contents. */
 export type NativeAccountReadStatus = {
   /** e.g. 'ok', 'account_list_missing', 'account_file_missing', 'account_decode_failed', 'account_decrypt_failed' */
@@ -358,6 +376,12 @@ export interface Spec extends TurboModule {
   decodePayload(jweString: string, key: JWK | null): Promise<DecodePayloadResult>;
   decodeLoginChallenge(jwt: string, key: JWK | null): Promise<LoginChallengeResult>;
   createPreVerificationJWT(deviceCode: string, clientID: string): Promise<string>;
+  /** Reads the device and app values; see the {@link getDeviceInfo} wrapper. */
+  getDeviceInfo(): Promise<NativeDeviceInfo>;
+  /** Signs JSON text with the newest device key; see the {@link signJWT} wrapper. */
+  signJWT(payload: string): Promise<string>;
+  /** Encrypts to a server key; see the {@link encryptJWE} wrapper. */
+  encryptJWE(payload: string, key: JWK): Promise<string>;
   createQuickLoginJWT(
     accessToken: string,
     clientId: string,

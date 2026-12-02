@@ -100,6 +100,14 @@ RCT_EXTERN_METHOD(createQuickLoginJWT : (NSString *)accessToken clientId : (NSSt
 RCT_EXTERN_METHOD(createSignedJWT : (NSDictionary *)claims resolve : (RCTPromiseResolveBlock)
                       resolve reject : (RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(getDeviceInfo : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(signJWT : (NSString *)payload resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(encryptJWE : (NSString *)payload key : (NSDictionary *)key resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
 // PIN Authentication Methods
 RCT_EXTERN_METHOD(setPIN : (NSString *)pin resolve : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)
                       reject)
