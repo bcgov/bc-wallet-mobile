@@ -73,7 +73,7 @@ const OnboardingStack = (): React.ReactElement => {
         name={BCSCScreens.OnboardingDeveloper}
         component={Developer}
         options={{
-          title: t('Developer.DeveloperMode'),
+          title: t('Developer.Title'),
           headerShown: true,
         }}
       />

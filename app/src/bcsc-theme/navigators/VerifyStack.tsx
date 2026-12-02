@@ -195,7 +195,11 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         options={{ headerLeft: () => null, gestureEnabled: false }}
       />
       <Stack.Screen name={BCSCScreens.VerifyPrivacyPolicy} component={VerifyPrivacyPolicyScreen} />
-      <Stack.Screen name={BCSCScreens.VerifyDeveloper} component={Developer} />
+      <Stack.Screen
+        name={BCSCScreens.VerifyDeveloper}
+        component={Developer}
+        options={{ title: t('Developer.Title') }}
+      />
       <Stack.Screen
         name={BCSCScreens.SerialInstructions}
         component={SerialInstructionsScreen}

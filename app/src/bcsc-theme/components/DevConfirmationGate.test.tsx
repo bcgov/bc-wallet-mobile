@@ -8,7 +8,7 @@ import DevConfirmationGate from './DevConfirmationGate'
 
 // The react-native-device-info mock reports build number '142'
 const inputId = testIdWithKey(TestIds.developer.confirmationGate.input)
-const errorId = `${inputId}-subtext`
+const errorText = 'BCSC.DevConfirmationGate.Error'
 
 const renderGate = () =>
   render(
@@ -20,20 +20,26 @@ const renderGate = () =>
   )
 
 describe('DevConfirmationGate', () => {
-  it('shows the build number cells instead of the children until confirmed', () => {
+  it('shows the build number input instead of the children until confirmed', () => {
     const { getByTestId, queryByTestId } = renderGate()
 
     expect(getByTestId(inputId)).toBeTruthy()
     expect(queryByTestId('gated')).toBeNull()
   })
 
+  it('limits the input to the build number length', () => {
+    const { getByTestId } = renderGate()
+
+    expect(getByTestId(inputId).props.maxLength).toBe(3)
+  })
+
   it('waits for every digit before checking', () => {
-    const { getByTestId, queryByTestId } = renderGate()
+    const { getByTestId, queryByTestId, queryByText } = renderGate()
 
     fireEvent.changeText(getByTestId(inputId), '14')
 
     expect(queryByTestId('gated')).toBeNull()
-    expect(queryByTestId(errorId)).toBeNull()
+    expect(queryByText(errorText)).toBeNull()
   })
 
   it('shows the children once the build number matches', () => {
@@ -45,31 +51,30 @@ describe('DevConfirmationGate', () => {
     expect(queryByTestId(inputId)).toBeNull()
   })
 
-  it('clears the cells and shows an error on a wrong build number', () => {
-    const { getByTestId, queryByTestId } = renderGate()
+  it('clears the input and shows an error on a wrong build number', () => {
+    const { getByTestId, getByText, queryByTestId } = renderGate()
 
     fireEvent.changeText(getByTestId(inputId), '999')
 
-    expect(getByTestId(errorId)).toBeTruthy()
+    expect(getByText(errorText)).toBeTruthy()
     expect(getByTestId(inputId).props.value).toBe('')
     expect(queryByTestId('gated')).toBeNull()
   })
 
   it('clears the error when the user types again', () => {
-    const { getByTestId, queryByTestId } = renderGate()
+    const { getByTestId, queryByText } = renderGate()
 
     fireEvent.changeText(getByTestId(inputId), '999')
     fireEvent.changeText(getByTestId(inputId), '1')
 
-    expect(queryByTestId(errorId)).toBeNull()
+    expect(queryByText(errorText)).toBeNull()
   })
 
   it('strips non-digits from the entry', () => {
-    const { getByTestId, queryByTestId } = renderGate()
+    const { getByTestId } = renderGate()
 
-    fireEvent.changeText(getByTestId(inputId), '1a4')
+    fireEvent.changeText(getByTestId(inputId), '1a42')
 
-    expect(getByTestId(inputId).props.value).toBe('14')
-    expect(queryByTestId(errorId)).toBeNull()
+    expect(getByTestId('gated')).toBeTruthy()
   })
 })

@@ -13,6 +13,8 @@ interface PINInputProps {
   onPINComplete?: (pin: string) => void
   errorMessage?: string
   autoFocus?: boolean
+  /** Number of digits; defaults to the PIN length */
+  length?: number
   /** Accessibility label for the PIN input field */
   accessibilityLabel?: string
   /** Test ID key for e2e (e.g. 'PINInput1'). Used for input and VisibilityButton (key + 'VisibilityButton'). */
@@ -27,6 +29,7 @@ export const PINInput = ({
   onPINComplete,
   errorMessage,
   autoFocus = false,
+  length = PIN_LENGTH,
   testIDKey,
   editable,
   ref,
@@ -65,12 +68,12 @@ export const PINInput = ({
   })
 
   const handlePINChange = (value: string) => {
-    // Only allow digits and limit to 6 characters
-    const numericValue = String(value.replaceAll(/\D/g, '')).slice(0, PIN_LENGTH)
+    // Only allow digits and limit to the input's length
+    const numericValue = String(value.replaceAll(/\D/g, '')).slice(0, length)
     setPin(numericValue)
     onPINChange?.(numericValue)
 
-    if (numericValue.length === PIN_LENGTH) {
+    if (numericValue.length === length) {
       onPINComplete?.(numericValue)
     }
   }
@@ -94,7 +97,7 @@ export const PINInput = ({
           onBlur={() => setIsFocused(false)}
           keyboardType="number-pad"
           secureTextEntry={!isVisible}
-          maxLength={PIN_LENGTH}
+          maxLength={length}
           autoFocus={autoFocus}
           editable={editable}
           maxFontSizeMultiplier={1}

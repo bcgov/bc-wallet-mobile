@@ -1,34 +1,28 @@
-import CodeInput from '@/bcsc-theme/components/CodeInput'
+import { PINInput } from '@/bcsc-theme/components/PINInput'
 import { TestIds } from '@/test-ids/registry'
-import { testIdWithKey, ThemedText, useTheme } from '@bifold/core'
+import { ThemedText, useTheme } from '@bifold/core'
 import React, { PropsWithChildren, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet, View } from 'react-native'
 import { getBuildNumber } from 'react-native-device-info'
 
 /**
- * Shows the build-number cells in place of dev-only UI until the user enters the app's build number, then the
- * children. A wrong number clears the cells; there is no attempt limit. Confirmation lasts while it stays mounted.
+ * Shows a build-number input in place of dev-only UI until the user enters the app's build number, then the
+ * children. A wrong number clears the input; there is no attempt limit. Confirmation lasts while it stays mounted.
  */
 export const DevConfirmationGate = ({ children }: PropsWithChildren) => {
   const { t } = useTranslation()
-  const { Spacing, ColorPalette } = useTheme()
+  const { Spacing } = useTheme()
   const [confirmed, setConfirmed] = useState(false)
-  const [code, setCode] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  // PINInput keeps its own value, so a new key remounts it empty after a wrong number
+  const [attempt, setAttempt] = useState(0)
+  const [error, setError] = useState<string>()
   const buildNumber = useMemo(() => getBuildNumber(), [])
 
-  const handleChangeCode = (text: string) => {
-    const digits = text.replaceAll(/\D/g, '')
-    setCode(digits)
-
-    if (digits.length < buildNumber.length) {
-      return
-    }
-
-    if (digits !== buildNumber) {
-      setCode('')
+  const handleComplete = (entered: string) => {
+    if (entered !== buildNumber) {
       setError(t('BCSC.DevConfirmationGate.Error'))
+      setAttempt((previous) => previous + 1)
       return
     }
 
@@ -44,29 +38,21 @@ export const DevConfirmationGate = ({ children }: PropsWithChildren) => {
       padding: Spacing.lg,
       gap: Spacing.md,
     },
-    errorText: {
-      color: ColorPalette.semantic.error,
-    },
   })
 
   return (
     <View style={styles.container}>
-      <ThemedText variant={'headingThree'}>{t('BCSC.DevConfirmationGate.Title')}</ThemedText>
+      <ThemedText variant={'headingFour'}>{t('BCSC.DevConfirmationGate.Title')}</ThemedText>
       <ThemedText>{t('BCSC.DevConfirmationGate.Description')}</ThemedText>
-      <CodeInput
-        value={code}
-        onChange={handleChangeCode}
-        error={error}
-        onErrorClear={() => setError(null)}
-        cellCount={buildNumber.length}
-        textInputProps={{
-          keyboardType: 'number-pad',
-          autoComplete: 'off',
-          autoCorrect: false,
-          autoFocus: true,
-          testID: testIdWithKey(TestIds.developer.confirmationGate.input),
-          accessibilityLabel: t('BCSC.DevConfirmationGate.InputLabel'),
-        }}
+      <PINInput
+        key={attempt}
+        length={buildNumber.length}
+        autoFocus
+        onPINChange={() => setError(undefined)}
+        onPINComplete={handleComplete}
+        errorMessage={error}
+        testIDKey={TestIds.developer.confirmationGate.input}
+        accessibilityLabel={t('BCSC.DevConfirmationGate.InputLabel')}
       />
     </View>
   )

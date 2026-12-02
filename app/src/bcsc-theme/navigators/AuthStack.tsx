@@ -155,7 +155,7 @@ const AuthStack = (): React.ReactElement => {
         name={BCSCScreens.AuthDeveloper}
         component={Developer}
         options={{
-          title: t('Developer.DeveloperMode'),
+          title: t('Developer.Title'),
         }}
       />
       <Stack.Screen

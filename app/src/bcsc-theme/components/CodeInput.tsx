@@ -1,5 +1,5 @@
 import { useBCSCActivity } from '@/bcsc-theme/contexts/BCSCActivityContext'
-import { PAIRING_CODE_LENGTH } from '@/constants'
+import { PAIRING_CODE_LENGTH as CELL_COUNT } from '@/constants'
 import { ThemedText, useTheme } from '@bifold/core'
 import React, { Fragment, useCallback } from 'react'
 import { FocusEvent, StyleSheet, TextInputProps, View } from 'react-native'
@@ -19,8 +19,6 @@ interface CodeInputProps {
   error?: string | null
   onErrorClear?: () => void
   separator?: boolean
-  // Defaults to the pairing code length
-  cellCount?: number
   variant?: CodeInputVariant
   textInputProps?: TextInputProps
 }
@@ -31,7 +29,6 @@ const CodeInput = ({
   error,
   onErrorClear,
   separator,
-  cellCount = PAIRING_CODE_LENGTH,
   variant = 'outlined',
   textInputProps,
 }: CodeInputProps) => {
@@ -43,13 +40,13 @@ const CodeInput = ({
       reportActivity?.()
       onErrorClear?.()
       const sanitized = text.replace(/\s+/g, '')
-      if (sanitized.length > cellCount) {
-        onChange(sanitized.slice(0, cellCount))
+      if (sanitized.length > CELL_COUNT) {
+        onChange(sanitized.slice(0, CELL_COUNT))
         return
       }
       onChange(sanitized)
     },
-    [cellCount, onChange, onErrorClear, reportActivity]
+    [onChange, onErrorClear, reportActivity]
   )
 
   const [props, getCellOnLayoutHandler] = useClearByFocusCell({
@@ -116,30 +113,25 @@ const CodeInput = ({
         value={value}
         onChangeText={onChangeText}
         onFocus={handleFocus}
-        cellCount={cellCount}
+        cellCount={CELL_COUNT}
         // The library defaults maxLength={cellCount}, which is enforced natively on the RAW string
         // before onChangeText can strip whitespace. iOS Voice Control dictation inserts a smart
         // leading space when appending to existing text (e.g. "A" + "BCDEF" -> "A BCDEF" = 7 chars),
         // so the native cap truncates the last real character ("5 of 6"). We give the field headroom
-        // for whitespace artifacts and let onChangeText sanitize + slice to cellCount instead.
-        maxLength={cellCount * 2}
+        // for whitespace artifacts and let onChangeText sanitize + slice to CELL_COUNT instead.
+        maxLength={CELL_COUNT * 2}
         rootStyle={styles.root}
         renderCell={({ index, symbol, isFocused }) => (
           <Fragment key={index}>
             {/* Fixed-size digit cells do not follow the OS font scale (same policy as PINInput): the
                 32pt glyphs are already large, and scaled text would be clipped by the cell box. */}
-            {separator && index === cellCount / 2 && (
+            {separator && index === CELL_COUNT / 2 && (
               <ThemedText style={styles.separator} maxFontSizeMultiplier={1}>
                 {'\u2013'}
               </ThemedText>
             )}
             <ThemedText
-              // The focused cell stays red with the error until something is typed
-              style={[
-                styles.cell,
-                isFocused && styles.cellFocused,
-                error && (!isFocused || !value) && styles.cellError,
-              ]}
+              style={[styles.cell, isFocused && styles.cellFocused, error && !isFocused && styles.cellError]}
               onLayout={getCellOnLayoutHandler(index)}
               maxFontSizeMultiplier={1}
             >

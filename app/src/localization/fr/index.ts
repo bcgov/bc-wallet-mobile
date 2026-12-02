@@ -207,6 +207,7 @@ const translation = {
     "IntroductionToTheApp": "Introduction à l'application",
   },
   "Developer": {
+    "Title": "Developer options (FR)",
     "Environment": "Environnement",
     "DeveloperMode": "Mode développeur",
     "Toggle": "Activer/Désactiver le mode développeur",
@@ -460,8 +461,8 @@ const translation = {
       "ErrorChangingPIN": "An error occurred while changing the PIN (FR)"
     },
     "DevConfirmationGate": {
-      "Title": "Enter build number (FR)",
-      "Description": "This feature is for testing only. Enter this app's build number to continue. (FR)",
+      "Title": "Enter current build number (FR)",
+      "Description": "Changing these settings may cause the app to misbehave or have stability issues. (FR)",
       "InputLabel": "Build number (FR)",
       "Error": "That build number doesn't match. (FR)"
     },

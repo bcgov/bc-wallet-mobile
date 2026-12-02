@@ -118,6 +118,24 @@ describe('PINInput', () => {
 
       expect(mockOnPINComplete).not.toHaveBeenCalled()
     })
+
+    it('limits and completes at a custom length', () => {
+      const { getByA11yHint } = render(
+        <BasicAppContext>
+          <PINInput length={3} onPINComplete={mockOnPINComplete} />
+        </BasicAppContext>
+      )
+
+      const input = getByA11yHint('Enter your 6-digit PIN')
+
+      fireEvent.changeText(input, '12')
+      expect(mockOnPINComplete).not.toHaveBeenCalled()
+
+      fireEvent.changeText(input, '12345')
+      expect(mockOnPINComplete).toHaveBeenCalledWith('123')
+      expect(input.props.value).toBe('123')
+      expect(input.props.maxLength).toBe(3)
+    })
   })
 
   describe('Visibility Toggle', () => {
