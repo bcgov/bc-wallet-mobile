@@ -459,6 +459,7 @@ const ErrorAlertTest: React.FC<ErrorAlertTestProps> = ({ onBack }) => {
   }
 
   const triggerErrorAsAlert = (description: string) => {
+    onBack()
     emitAlert('Native alert triggered', description, {
       actions: [
         { text: t('Global.Cancel'), style: 'cancel' },
@@ -496,6 +497,7 @@ const ErrorAlertTest: React.FC<ErrorAlertTestProps> = ({ onBack }) => {
   }
 
   const triggerAlert = (title: string, body: string) => {
+    onBack()
     emitAlert(title, body, { actions: [{ text: t('Global.Okay'), style: 'default' }] })
   }
 
@@ -520,7 +522,6 @@ const ErrorAlertTest: React.FC<ErrorAlertTestProps> = ({ onBack }) => {
       </View>
 
       <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
-        {/* Error Modal Section */}
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>{t('Developer.ErrorModals')}</Text>
           <Text style={styles.description}>{t('Developer.ErrorModalsDescription')}</Text>
@@ -710,7 +711,6 @@ const ErrorAlertTest: React.FC<ErrorAlertTestProps> = ({ onBack }) => {
           ))}
         </View>
 
-        {/* Plain Alerts Section */}
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>{t('Developer.PlainAlerts')}</Text>
           <Text style={styles.description}>{t('Developer.PlainAlertsDescription')}</Text>
@@ -746,7 +746,6 @@ const ErrorAlertTest: React.FC<ErrorAlertTestProps> = ({ onBack }) => {
           </View>
         </View>
 
-        {/* Crashlytics */}
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>{'Crashlytics'}</Text>
           <Text style={styles.description}>

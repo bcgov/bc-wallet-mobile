@@ -111,7 +111,6 @@ export const getToken = jest.fn().mockResolvedValue(null)
 export const getTokenWithDiagnostics = jest.fn().mockResolvedValue({ token: null })
 export const setToken = jest.fn().mockResolvedValue(true)
 export const deleteToken = jest.fn().mockResolvedValue(true)
-export const getRegistrationToken = jest.fn().mockResolvedValue(null)
 
 // Account Management
 export const setAccount = jest.fn().mockResolvedValue(undefined)
@@ -140,6 +139,8 @@ export const createQuickLoginJWT = jest.fn().mockResolvedValue('mock-quick-login
 export const hashBase64 = jest.fn().mockResolvedValue('mock-hash')
 export const remuxVideoToMp4 = jest.fn((path: string) => Promise.resolve(path))
 export const activateAudioSessionForRecording = jest.fn().mockResolvedValue(undefined)
+export const beginBackgroundTask = jest.fn().mockResolvedValue(1)
+export const endBackgroundTask = jest.fn().mockResolvedValue(undefined)
 
 // PIN Authentication
 export const setPIN = jest

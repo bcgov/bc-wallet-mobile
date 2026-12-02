@@ -31,6 +31,7 @@ import {
   getEvidence,
   getSavedServices,
   getToken,
+  isAccountRegistered,
   NativeAuthorizationRequest,
   NativeSavedService,
   PhotoMetadata,
@@ -104,16 +105,13 @@ export const useSecureActions = () => {
   const { t } = useTranslation()
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
 
-  // ============================================================================
-  // PERSISTENCE LAYER - Direct native storage operations, not for external use
-  // ============================================================================
-
+  // Persistence layer: direct native storage operations, not for external use
   /**
    * Persists tokens to native secure storage. The registration access token is not one of them: it is
    * saved with its client ID (see saveRegistration).
    *
-   * @param refreshToken OAuth refresh token
-   * @param accessToken OAuth access token (not used much from storage in v3, for
+   * @param refreshToken - OAuth refresh token
+   * @param accessToken - OAuth access token (not used much from storage in v3, for
    * most use cases access token doesn't live long enough to need persistence)
    */
   const persistTokens = useCallback(
@@ -218,10 +216,6 @@ export const useSecureActions = () => {
       throwNativeBcscError(error)
     }
   }, [logger])
-
-  // ============================================================================
-  // ACTIONS - High-level operations that update store and persist to storage
-  // ============================================================================
 
   /**
    * Update the refresh and access tokens in state and persist them to native storage
@@ -537,47 +531,39 @@ export const useSecureActions = () => {
   )
 
   /**
-   * Update verification status: persists the credential record (the marker hydration reads on every
-   * unlock, kept in the v3 format for rollback) and then updates the store. When marking as verified,
-   * stores the credential object; when unverified, removes it.
-   *
-   * The native write goes first and its failure is thrown: a session that says verified while the next
-   * unlock says otherwise is the status mismatch this ordering rules out.
+   * Finishes verification: writes the credential record (v3 format, read on every unlock), then records it.
+   * The native write goes first and throws on failure, so the session never claims a record the next unlock lacks.
    */
-  const updateVerified = useCallback(
-    async (verified: boolean) => {
-      if (verified) {
-        const account = await getAccount()
-        if (!account) {
-          throw new Error('Cannot mark as verified: no account found')
-        }
+  const completeVerification = useCallback(async () => {
+    const account = await getAccount()
+    if (!account) {
+      throw new Error('Cannot complete verification: no account found')
+    }
+    if (!isAccountRegistered(account)) {
+      throw new Error('Cannot complete verification: the account has no registration')
+    }
 
-        await setCredential(createVerifiedCredential(account.issuer, account.clientID, store.bcscSecure.cardProcess))
-      } else {
-        await deleteCredential()
-      }
+    await setCredential(createVerifiedCredential(account.issuer, account.clientID, store.bcscSecure.cardProcess))
 
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFIED,
-        payload: [verified],
-      })
-      if (verified) {
-        // Verification is finished: nothing is left to resume on launch, and the user is no longer a
-        // first-time verifier (a later re-verification, e.g. a renewal, starts from Home)
-        dispatch({
-          type: BCDispatchAction.SET_VERIFICATION_STARTED,
-          payload: [false],
-        })
-        dispatch({
-          type: BCDispatchAction.SET_VERIFICATION_SKIPPED,
-          payload: [true],
-        })
-        // Clean up scheduled verification reminders, the user is verified
-        await cancelVerificationReminders(logger)
-      }
-    },
-    [dispatch, logger, store.bcscSecure.cardProcess]
-  )
+    dispatch({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
+    // The saved account details describe the registration this record replaces; the next check saves the new ones
+    dispatch({
+      type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
+      payload: [undefined],
+    })
+    // Verification is finished: nothing is left to resume on launch, and the user is no longer a
+    // first-time verifier (a later re-verification, e.g. a renewal, starts from Home)
+    dispatch({
+      type: BCDispatchAction.SET_VERIFICATION_STARTED,
+      payload: [false],
+    })
+    dispatch({
+      type: BCDispatchAction.SET_VERIFICATION_SKIPPED,
+      payload: [true],
+    })
+    // Clean up scheduled verification reminders, the user is verified
+    await cancelVerificationReminders(logger)
+  }, [dispatch, logger, store.bcscSecure.cardProcess])
 
   /**
    * Enters (or re-enters) the verification flow: RootStack shows the VerifyStack while the user is in
@@ -735,7 +721,6 @@ export const useSecureActions = () => {
         payload: [updatedEvidence],
       })
 
-      // Persist the updated evidence data
       await persistEvidenceData(updatedEvidence)
     },
     [dispatch, persistEvidenceData, store.bcscSecure.additionalEvidenceData]
@@ -784,7 +769,7 @@ export const useSecureActions = () => {
   /**
    * Remove a specific evidence type from secure state and persist to native storage
    *
-   * @param evidenceType The evidence type to remove
+   * @param evidenceType - The evidence type to remove
    * @returns The evidence metadata left
    */
   const removeEvidenceByType = useCallback(
@@ -808,7 +793,7 @@ export const useSecureActions = () => {
   /**
    * Remove incomplete evidence entries and persist to native storage
    *
-   * @param evidence Array of evidence metadata to filter and persist
+   * @param evidence - Array of evidence metadata to filter and persist
    * @returns An updated list of evidence metadata with incomplete entries removed
    */
   const removeIncompleteEvidence = useCallback(
@@ -817,7 +802,6 @@ export const useSecureActions = () => {
         return []
       }
 
-      // Filter out incomplete evidence (those without photo metadata)
       const updatedEvidence = evidence.filter((item) => isCardEvidenceComplete(item))
 
       if (updatedEvidence.length === evidence.length) {
@@ -842,8 +826,8 @@ export const useSecureActions = () => {
    * navigates back to an evidence-type list to release the ID(s) selected from that list onward so
    * they can be picked again, while keeping the ones collected before it.
    *
-   * @param evidence Current evidence metadata array
-   * @param count Number of leading entries to keep
+   * @param evidence - Current evidence metadata array
+   * @param count - Number of leading entries to keep
    * @returns The kept evidence metadata array
    */
   const truncateEvidence = useCallback(
@@ -874,7 +858,7 @@ export const useSecureActions = () => {
    * locking the app mid-collection doesn't discard the captured photos; the user resumes
    * on EvidenceIDCollection instead of being bounced to the start of the ID flow.
    *
-   * @param evidence Array of evidence metadata to filter and persist
+   * @param evidence - Array of evidence metadata to filter and persist
    * @returns An updated list with abandoned (never-captured) entries removed
    */
   const removeAbandonedEvidence = useCallback(
@@ -922,9 +906,9 @@ export const useSecureActions = () => {
    * Updates the in-memory store immediately, then writes through to native storage
    * to maintain v3 compatibility.
    *
-   * @param clientRefId The service client_ref_id
-   * @param bookmarked Whether to bookmark (true) or unbookmark (false)
-   * @param metadata Optional additional metadata about the service (clientName, etc.)
+   * @param clientRefId - The service client_ref_id
+   * @param bookmarked - Whether to bookmark (true) or unbookmark (false)
+   * @param metadata - Optional additional metadata about the service (clientName, etc.)
    */
   const updateSavedService = useCallback(
     async (clientRefId: string, bookmarked: boolean, metadata?: Partial<NativeSavedService>) => {
@@ -942,12 +926,10 @@ export const useSecureActions = () => {
 
         let updatedServices: NativeSavedService[]
         if (existingIndex >= 0) {
-          // Update existing entry
           updatedServices = existingServices.map((s: NativeSavedService) =>
             s.clientRefId === clientRefId ? { ...s, ...metadata, bookmarked, lastUsed: Date.now() / 1000 } : s
           )
         } else if (bookmarked) {
-          // Add new entry
           updatedServices = [
             ...existingServices,
             {
@@ -971,10 +953,6 @@ export const useSecureActions = () => {
     },
     [dispatch, logger]
   )
-
-  // ============================================================================
-  // HYDRATION & CLEARING - Loading and clearing secure state
-  // ============================================================================
 
   /**
    * Loads sensitive data from native secure storage and dispatches to store.
@@ -1295,7 +1273,7 @@ export const useSecureActions = () => {
       const cardProcess = hydrateCardProcess(authRequest, cleanedEvidence)
 
       // The credential record is the persisted "verified" marker, written when the user finishes setup
-      // (see updateVerified). A device can hold a refresh token IAS still accepts without that record:
+      // (see completeVerification). A device can hold a refresh token IAS still accepts without that record:
       // the finish step never ran, or its write failed. Treating such a device as unverified is the
       // status mismatch users report, so once IAS has confirmed the device by issuing fresh tokens the
       // record is restored. Not while a started verification is still being resumed: that resume ends
@@ -1323,10 +1301,11 @@ export const useSecureActions = () => {
 
       const record = credential ?? restoredCredential
       const credentialDeactivated = isCredentialDeactivated(record)
-      const verified = Boolean(record) && !credentialDeactivated
+      // A cancelled or expired record still counts; whether the card is active is credentialDeactivated
+      const hasCredentialRecord = Boolean(record)
 
       // A verified account with no refresh token is unrecoverable
-      const sessionRecoveryRequired = Boolean(verified && account && !refreshToken)
+      const sessionRecoveryRequired = Boolean(hasCredentialRecord && account && !refreshToken)
 
       // Extract bookmarked service IDs from native client metadata
       const savedServices = (nativeSavedServices ?? [])
@@ -1347,7 +1326,7 @@ export const useSecureActions = () => {
 
         ...effectiveTokens,
 
-        verified,
+        hasCredentialRecord,
         credentialDeactivated,
         inVerifyFlow: false,
 
@@ -1482,7 +1461,13 @@ export const useSecureActions = () => {
   /**
    * Handles successful authentication by updating wallet key, hydrating state, and dispatching auth success.
    * Call this after setPIN, setupDeviceSecurity, unlockWithDeviceSecurity, or verifyPIN succeeds.
-   * @param walletKey wallet key (PBKDF2 hash of PIN) for Askar wallet encryption
+   * Enter PIN and Create PIN wait for it on their button, so the root slides from that screen into the next
+   * phase. The device-auth callers wait under the loading overlay, the backdrop of the OS prompt: release it
+   * in the same continuation as this resolves (no `await` in between). SUCCESSFUL_AUTH changes the root's
+   * route, and the overlay provider keeps a shown overlay up through the commit its release lands in, so the
+   * change is rendered beneath it, as a cut rather than a slide, and the stack it mounts extends the overlay
+   * for its own wait.
+   * @param walletKey - wallet key (PBKDF2 hash of PIN) for Askar wallet encryption
    */
   const handleSuccessfulAuth = useCallback(
     async (walletKey?: string) => {
@@ -1494,7 +1479,6 @@ export const useSecureActions = () => {
   )
 
   return {
-    // Actions
     updateTokens,
     saveRegistration,
     clearRegistration,
@@ -1505,7 +1489,7 @@ export const useSecureActions = () => {
     updateCardProcess,
     updateUserMetadata,
     updateResidentialAddressDraft,
-    updateVerified,
+    completeVerification,
     updateWalletKey,
     updateAccountFlags,
     clearAccountFlags,
@@ -1522,7 +1506,6 @@ export const useSecureActions = () => {
     clearAdditionalEvidence,
     updateSavedService,
     handleSuccessfulAuth,
-    // Hydration & clearing
     hydrateSecureState,
     clearSecureState,
     logout,
@@ -1534,8 +1517,8 @@ export const useSecureActions = () => {
 
 /**
  * Hydrate the card process based on evidence data and the authorization request.
- * @param authRequest Authorization request to check for existing card process
- * @param evidenceData Array of evidence metadata to analyze
+ * @param authRequest - Authorization request to check for existing card process
+ * @param evidenceData - Array of evidence metadata to analyze
  * @returns The hydrated card process, or undefined if it cannot be determined
  */
 function hydrateCardProcess(

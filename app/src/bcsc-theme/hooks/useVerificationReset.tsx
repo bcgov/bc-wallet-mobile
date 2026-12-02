@@ -1,5 +1,5 @@
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCState } from '@/store'
+import { BCDispatchAction, BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useNavigation } from '@react-navigation/core'
 import { NavigationProp, ParamListBase } from '@react-navigation/native'
@@ -16,19 +16,21 @@ import { useSecureActions } from './useSecureActions'
  * The user will be placed passed the onboarding at Setup Step 2 and will be able to reverify
  *
  * Reset sequence:
- *   1. Clears the in-memory secure store, marking the device as unverified. This happens before the
- *      native deletes, so if one fails the surviving record is read back at the next unlock
+ *   1. Clears the in-memory secure store, marking the device as unverified, and the saved setup choice
+ *      (new account vs. transfer), so the verify flow restarts at the setup question. This happens
+ *      before the native deletes, so if one fails the surviving record is read back at the next unlock
  *   2. Deletes the existing IAS registration
  *   3. Deletes all verification data and the access and refresh tokens from native storage
  *   4. Clears the old registration from the device (client ID and registration access token together)
- *   5. Creates a new IAS registration, saving its client ID and token together
+ *   5. Clears the saved account details, which describe the registration just deleted
+ *   6. Creates a new IAS registration, saving its client ID and token together
  *
- * If step 5 fails the account is left with no registration, not with a client ID IAS has deleted, so
+ * If step 6 fails the account is left with no registration, not with a client ID IAS has deleted, so
  * the next verification step registers it again.
  *
  * A factory reset alert is shown if any error occurs so the user isn't stuck with a broken app
  *
- * @returns {(options?: VerificationResetOptions) => Promise<boolean>} Callback that performs the
+ * @returns Callback that performs the
  * verification reset and resolves with whether the reset completed successfully
  */
 export type VerificationResetOptions = {
@@ -41,7 +43,7 @@ export type VerificationResetOptions = {
 }
 
 export const useVerificationReset = () => {
-  const [store] = useStore<BCState>()
+  const [store, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { clearSecureState, clearRegistration, deleteVerificationData } = useSecureActions()
   const navigation = useNavigation<NavigationProp<ParamListBase>>()
@@ -84,7 +86,6 @@ export const useVerificationReset = () => {
           }
 
           logger.info('[useVerificationReset] Starting renewal reset')
-          // Clear/reset store values
           clearSecureState({
             isHydrated: true, // this is set to true on app load and shouldn't change during the reset
             walletKey: store.bcscSecure.walletKey,
@@ -92,13 +93,14 @@ export const useVerificationReset = () => {
             securityMethod: store.bcscSecure.securityMethod,
             // the registration is still on the device until it is cleared below, which also drops this token
             registrationAccessToken: registration.registrationAccessToken,
-            verified: false, // device is no longer verified
             inVerifyFlow, // whether the verify flow stays mounted is the caller's call
           })
 
+          // Clear account setup so users can choose how to verify
+          dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [] })
+
           logger.info('[useVerificationReset] Secure state cleared. Deleting IAS registration...')
 
-          // Delete old account registration in IAS
           await deleteRegistration(registration)
 
           // Delete verification data from native storage (credential, auth request, account flags, additional evidence, tokens)
@@ -107,6 +109,10 @@ export const useVerificationReset = () => {
           // After the other tokens: iOS stores them under the client ID this clears
           await clearRegistration()
           logger.info('[useVerificationReset] Verification data, tokens and registration deleted from native storage')
+
+          // After the deletes succeed: if one fails, the record or token read back at the next unlock
+          // still carries its expiry reason. Not in CLEAR_SECURE_STATE, which lock and logout share.
+          dispatch({ type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA, payload: [undefined] })
 
           // Register the device again. The account keeps its security method and nickname.
           logger.info('[useVerificationReset] Creating new IAS registration...')
@@ -124,6 +130,7 @@ export const useVerificationReset = () => {
     [
       store.bcscSecure.walletKey,
       store.bcscSecure.securityMethod,
+      dispatch,
       logger,
       clearSecureState,
       clearRegistration,

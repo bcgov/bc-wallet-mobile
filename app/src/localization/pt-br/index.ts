@@ -843,6 +843,8 @@ const translation = {
       "ContinueScanning": "Continue Scanning (PT-BR)",
       "Confirm": "Confirm (PT-BR)",
       "TryAgain": "Try Again (PT-BR)",
+      "CameraMissingTitle": "Unable to access camera (PT-BR)",
+      "CameraMissingDescription": "Try again or enter the serial number of your BC Services Card manually (PT-BR)",
       "Connecting": "Connecting… (PT-BR)",
       "UnrecognizedQR": "QR code not recognized (PT-BR)",
       "InvalidConnectionInvitation": "This connection invitation could not be opened. (PT-BR)",
@@ -885,10 +887,10 @@ const translation = {
       "OpenAccountServices": "Open account services (PT-BR)",
     },
     "AccountSetup": {
-      "Title": "Have you verified before? (PT-BR)",
-      "Description": "Do you already have the BC Services Card app set up on another nearby phone or tablet? (PT-BR)",
-      "AddAccount": "No, continue setup (PT-BR)",
-      "TransferAccount": "Yes, connect this device (PT-BR)",
+      "Title": "Are you set up on another device? (PT-BR)",
+      "Description": "If the app works on another phone or tablet you have with you, you can add this device without having to verify again. (PT-BR)",
+      "AddAccount": "Verify my identity (PT-BR)",
+      "TransferAccount": "Add from my other device (PT-BR)",
       "ContinueAs": "Continue as: (PT-BR)",
     },
     "VerifyPrompt": {
@@ -926,6 +928,7 @@ const translation = {
       "CameraPermissionRequiredMessage": "Please enable camera permission to take a photo. (PT-BR)",
       "CameraPermissionRequiredMessage2": "Please enable camera permission to scan a QR code. (PT-BR)",
       "NoCameraAvailable": "No {{device}} camera available (PT-BR)",
+      "NoCameraAvailableDescription": "Make sure your device has a working {{device}} camera and try again (PT-BR)",
       "Error": "Camera Error (PT-BR)",
       "ErrorMessage": "An error occurred while using the camera. Please try again. (PT-BR)",
       "ErrorTakingPhoto": "Failed to take photo. Please try again. (PT-BR)",
@@ -1104,8 +1107,9 @@ const translation = {
         "MicrophonePermissionRequiredDescription": "Please enable microphone permission to record a video. (PT-BR)",
         "CameraError": "Camera Error (PT-BR)",
         "CameraErrorMessage": "There was an issue with the camera. Please try again. (PT-BR)",
+        "MicrophoneInUseError": "Microphone in use (PT-BR)",
+        "MicrophoneInUseErrorMessage": "Another app or a call is using your microphone. End it, then try again. (PT-BR)",
         "CameraAndMicrophonePermissionsRequired": "Camera and microphone permissions required (PT-BR)",
-        "NoFrontCameraAvailable": "No front camera available (PT-BR)",
         "RecordingWillStartIn": "Recording will start in (PT-BR)",
         "ShowNextPrompt": "Show Next Prompt (PT-BR)",
         "Done": "Done (PT-BR)",
@@ -1196,7 +1200,7 @@ const translation = {
       "Title": "Scan your QR code to add your device (PT-BR)",
       "Step1": "<b>On your other device</b>, open and unlock the BC Services Card app. (PT-BR)",
       "Step2": "Tap the <b>menu ‘☰’</b> icon in the top left corner. (PT-BR)",
-      "Step3": "Choose <b>‘Add another device’</b> to get your QR code. (PT-BR)",
+      "Step3": "Choose <b>‘Add device’</b> to get your QR code. (PT-BR)",
       "Step4": "<b>Scan the QR code</b> that appears on your other device. (PT-BR)",
       "ScanQRCode": "Scan QR code (PT-BR)",
     },
@@ -1299,6 +1303,8 @@ const translation = {
       "Errors": {
         "ConnectionError": "Connection Error (PT-BR)",
         "GenericError": "An error occurred (PT-BR)",
+        "CallEndFailedTitle": "Couldn't check verification (PT-BR)",
+        "CallEndFailedMessage": "Your call ended, but we couldn't check your verification status. Please try again. (PT-BR)",
         "TryAgain": "Try Again (PT-BR)",
         "GoBack": "Go Back (PT-BR)"
       },
@@ -1556,6 +1562,12 @@ const translation = {
     "InvalidPairingCodeSameDevice": {
       "Title": "Invalid Login (PT-BR)",
       "Description": "Please try again later. If the problem continues, contact the BC Services Card Help Desk. (PT-BR)"
+    },
+    "PairingCodeScannedDuringTransfer": {
+      "Title": "Invalid QR code (PT-BR)",
+      "Description": "This QR code is not for adding your device. On your other device, open and unlock the BC Services Card app and go to Menu > Add device > Get QR code, and scan that QR code. (PT-BR)",
+      "Action1": "Try again (PT-BR)",
+      "Action2": "Verify instead (PT-BR)"
     },
     "LiveCallFileUploadError": {
       "Title": "Problem Calling Agent (PT-BR)",

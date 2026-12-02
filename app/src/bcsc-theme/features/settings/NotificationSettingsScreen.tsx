@@ -45,7 +45,7 @@ const INSTRUCTION_STEPS = [
  *   needed and register the device with the mediator, so setup can be completed end-to-end. Device
  *   settings alone can't produce the first OS prompt, so this path can't collapse into the others.
  *
- * @returns {React.ReactElement} The NotificationSettingsScreen component.
+ * @returns The NotificationSettingsScreen component.
  */
 export const NotificationSettingsScreen = (): React.ReactElement => {
   const { t } = useTranslation()
@@ -132,6 +132,7 @@ export const NotificationSettingsScreen = (): React.ReactElement => {
     try {
       const result = await PushNotifications.setup()
       logger.info(`[NotificationSettingsScreen] Push notification permission status: ${result}`)
+      setHasPrompted(true)
       const granted = result === PushNotifications.NotificationPermissionStatus.GRANTED
       dispatch({ type: DispatchAction.USE_PUSH_NOTIFICATIONS, payload: [granted] })
       // Agent setup already ran, so register the device token with the mediator now.
@@ -143,7 +144,6 @@ export const NotificationSettingsScreen = (): React.ReactElement => {
       logger.error(`[NotificationSettingsScreen] Failed to request push notification permission: ${message}`)
       dispatch({ type: DispatchAction.USE_PUSH_NOTIFICATIONS, payload: [false] })
     } finally {
-      setHasPrompted(true)
       await refresh()
     }
   }, [agent, dispatch, logger, refresh])

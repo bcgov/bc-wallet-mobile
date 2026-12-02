@@ -843,6 +843,8 @@ const translation = {
       "ContinueScanning": "Continue Scanning (FR)",
       "Confirm": "Confirm (FR)",
       "TryAgain": "Try Again (FR)",
+      "CameraMissingTitle": "Unable to access camera (FR)",
+      "CameraMissingDescription": "Try again or enter the serial number of your BC Services Card manually (FR)",
       "Connecting": "Connecting… (FR)",
       "UnrecognizedQR": "QR code not recognized (FR)",
       "InvalidConnectionInvitation": "This connection invitation could not be opened. (FR)",
@@ -885,10 +887,10 @@ const translation = {
       "OpenAccountServices": "Open account services (FR)",
     },
     "AccountSetup": {
-      "Title": "Have you verified before? (FR)",
-      "Description": "Do you already have the BC Services Card app set up on another nearby phone or tablet? (FR)",
-      "AddAccount": "No, continue setup (FR)",
-      "TransferAccount": "Yes, connect this device (FR)",
+      "Title": "Are you set up on another device? (FR)",
+      "Description": "If the app works on another phone or tablet you have with you, you can add this device without having to verify again. (FR)",
+      "AddAccount": "Verify my identity (FR)",
+      "TransferAccount": "Add from my other device (FR)",
       "ContinueAs": "Continue as: (FR)",
     },
     "VerifyPrompt": {
@@ -926,6 +928,7 @@ const translation = {
       "CameraPermissionRequiredMessage": "Please enable camera permission to take a photo. (FR)",
       "CameraPermissionRequiredMessage2": "Please enable camera permission to scan a QR code. (FR)",
       "NoCameraAvailable": "No {{device}} camera available (FR)",
+      "NoCameraAvailableDescription": "Make sure your device has a working {{device}} camera and try again (FR)",
       "Error": "Camera Error (FR)",
       "ErrorMessage": "An error occurred while using the camera. Please try again. (FR)",
       "ErrorTakingPhoto": "Failed to take photo. Please try again. (FR)",
@@ -1104,8 +1107,9 @@ const translation = {
         "MicrophonePermissionRequiredDescription": "Please enable microphone permission to record a video. (FR)",
         "CameraError": "Camera Error (FR)",
         "CameraErrorMessage": "There was an issue with the camera. Please try again. (FR)",
+        "MicrophoneInUseError": "Microphone in use (FR)",
+        "MicrophoneInUseErrorMessage": "Another app or a call is using your microphone. End it, then try again. (FR)",
         "CameraAndMicrophonePermissionsRequired": "Camera and microphone permissions required (FR)",
-        "NoFrontCameraAvailable": "No front camera available (FR)",
         "RecordingWillStartIn": "Recording will start in (FR)",
         "ShowNextPrompt": "Show Next Prompt (FR)",
         "Done": "Done (FR)",
@@ -1196,7 +1200,7 @@ const translation = {
       "Title": "Scan your QR code to add your device (FR)",
       "Step1": "<b>On your other device</b>, open and unlock the BC Services Card app. (FR)",
       "Step2": "Tap the <b>menu ‘☰’</b> icon in the top left corner. (FR)",
-      "Step3": "Choose <b>‘Add another device’</b> to get your QR code. (FR)",
+      "Step3": "Choose <b>‘Add device’</b> to get your QR code. (FR)",
       "Step4": "<b>Scan the QR code</b> that appears on your other device. (FR)",
       "ScanQRCode": "Scan QR code (FR)",
     },
@@ -1299,6 +1303,8 @@ const translation = {
       "Errors": {
         "ConnectionError": "Connection Error (FR)",
         "GenericError": "An error occurred (FR)",
+        "CallEndFailedTitle": "Couldn't check verification (FR)",
+        "CallEndFailedMessage": "Your call ended, but we couldn't check your verification status. Please try again. (FR)",
         "TryAgain": "Try Again (FR)",
         "GoBack": "Go Back (FR)"
       },
@@ -1556,6 +1562,12 @@ const translation = {
     "InvalidPairingCodeSameDevice": {
       "Title": "Invalid Login (FR)",
       "Description": "Please try again later. If the problem continues, contact the BC Services Card Help Desk. (FR)"
+    },
+    "PairingCodeScannedDuringTransfer": {
+      "Title": "Invalid QR code (FR)",
+      "Description": "This QR code is not for adding your device. On your other device, open and unlock the BC Services Card app and go to Menu > Add device > Get QR code, and scan that QR code. (FR)",
+      "Action1": "Try again (FR)",
+      "Action2": "Verify instead (FR)"
     },
     "LiveCallFileUploadError": {
       "Title": "Problem Calling Agent (FR)",
