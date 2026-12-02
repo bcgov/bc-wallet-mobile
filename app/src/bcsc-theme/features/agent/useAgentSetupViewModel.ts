@@ -65,7 +65,7 @@ const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): Age
   const initializingRef = useRef(false)
   const resettingRef = useRef(false)
   const initRunRef = useRef<{ cancel: () => Promise<void> } | null>(null)
-  const pushActivationRef = useRef<Promise<void> | null>(null)
+  const pushActivationRef = useRef<{ controller: AbortController; promise: Promise<void> } | null>(null)
   const teardownRef = useRef<Promise<boolean> | null>(null)
   const warmCacheRef = useRef<{ controller: AbortController; promise: Promise<void> } | null>(null)
   const statusRef = useRef<AgentSetupStatus>('idle')
@@ -293,9 +293,13 @@ const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): Age
 
       if (usePushNotifications) {
         // Never rejects: teardown waits on it, because the token callback queries the wallet
-        pushActivationRef.current = activate(inFlightAgent).catch((err) =>
-          logger.warn(`Push notification activation failed: ${err}`)
-        )
+        const pushController = new AbortController()
+        pushActivationRef.current = {
+          controller: pushController,
+          promise: activate(inFlightAgent, pushController.signal).catch((err) =>
+            logger.warn(`Push notification activation failed: ${err}`)
+          ),
+        }
       }
 
       refreshMonitors(inFlightAgent)
@@ -506,7 +510,7 @@ const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): Age
     const timedOut = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, PUSH_ACTIVATION_DRAIN_TIMEOUT_MS)
     })
-    await Promise.race([activation, timedOut])
+    await Promise.race([activation.promise, timedOut])
     clearTimeout(timer)
   }, [])
 
@@ -531,6 +535,8 @@ const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): Age
     }
 
     resettingRef.current = true
+    // Stops an activation still waiting on its token from reading the wallet after the delete
+    pushActivationRef.current?.controller.abort()
 
     const teardown = (async () => {
       let deleteAttempted = false

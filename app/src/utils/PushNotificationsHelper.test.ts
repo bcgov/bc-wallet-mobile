@@ -1,5 +1,6 @@
 import { DidCommConnectionType } from '@credo-ts/didcomm'
-import { isMediatorCapable } from './PushNotificationsHelper'
+import { getToken } from '@react-native-firebase/messaging'
+import { activate, isMediatorCapable } from './PushNotificationsHelper'
 
 jest.mock('react-native-config', () => ({ Config: { MEDIATOR_USE_PUSH_NOTIFICATIONS: 'true' } }))
 
@@ -12,15 +13,17 @@ const mediatorConnection = (id: string, updatedAt: string) => ({
 
 const makeAgent = (defaultMediatorConnection: unknown, connections: unknown[]) => {
   const queryFeatures = jest.fn().mockResolvedValue({ features: [{ id: 'push-notifications-fcm' }] })
+  const findDefaultMediatorConnection = jest.fn().mockResolvedValue(defaultMediatorConnection)
+  const getAll = jest.fn().mockResolvedValue(connections)
   const agent = {
     config: { logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } },
     didcomm: {
-      mediationRecipient: { findDefaultMediatorConnection: jest.fn().mockResolvedValue(defaultMediatorConnection) },
-      connections: { getAll: jest.fn().mockResolvedValue(connections) },
+      mediationRecipient: { findDefaultMediatorConnection },
+      connections: { getAll },
       discovery: { queryFeatures },
     },
   }
-  return { agent: agent as never, queryFeatures }
+  return { agent: agent as never, queryFeatures, findDefaultMediatorConnection, getAll }
 }
 
 describe('isMediatorCapable', () => {
@@ -53,5 +56,29 @@ describe('isMediatorCapable', () => {
     await expect(isMediatorCapable(agent)).resolves.toBeUndefined()
 
     expect(queryFeatures).not.toHaveBeenCalled()
+  })
+})
+
+describe('activate', () => {
+  it('leaves the wallet alone when aborted while the token is pending', async () => {
+    const controller = new AbortController()
+    jest.mocked(getToken).mockImplementationOnce(async () => {
+      controller.abort()
+      return 'late-token'
+    })
+    const { agent, findDefaultMediatorConnection, getAll } = makeAgent(null, [])
+
+    await activate(agent, controller.signal)
+
+    expect(findDefaultMediatorConnection).not.toHaveBeenCalled()
+    expect(getAll).not.toHaveBeenCalled()
+  })
+
+  it('looks up the mediator connection when not aborted', async () => {
+    const { agent, findDefaultMediatorConnection } = makeAgent(null, [])
+
+    await activate(agent, new AbortController().signal)
+
+    expect(findDefaultMediatorConnection).toHaveBeenCalled()
   })
 })

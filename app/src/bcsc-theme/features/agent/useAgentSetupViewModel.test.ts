@@ -746,13 +746,16 @@ describe('useAgentSetupViewModel', () => {
 
         const { result } = renderHook(() => useAgentSetupViewModel())
         await waitFor(() => expect(result.current.status).toBe('ready'))
-        expect(activate).toHaveBeenCalledWith(agent1)
+        expect(activate).toHaveBeenCalledWith(agent1, expect.any(AbortSignal))
+        const signal: AbortSignal = activate.mock.calls[0][1]
+        expect(signal.aborted).toBe(false)
 
         const { outcome, promise } = startTeardown(result.current.teardownAgent)
         await act(async () => {
           await new Promise((r) => setTimeout(r, 0))
         })
         expect(outcome.settled).toBe(false)
+        expect(signal.aborted).toBe(true)
         expect(agentService.shutdownAgent).not.toHaveBeenCalled()
         expect(agentService.deleteWalletStore).not.toHaveBeenCalled()
 
