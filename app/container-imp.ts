@@ -38,7 +38,7 @@ import { createFloatingHelpMenuButton } from '@/bcsc-theme/components/FloatingHe
 import { CredentialDetailsSubHeader } from '@/bcsc-theme/features/credentials/CredentialDetailsSubHeader'
 import { getMainStackHeaderOptions } from '@/bcsc-theme/navigators/header-options'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
-import { importNativeData } from '@/bcsc-theme/utils/load-native-data'
+import { importNativeData } from '@/bcsc-theme/utils/import-native-data'
 import filePersistedLedgers from '@/configs/ledgers/indy/ledgers'
 import useBCAgentSetup from '@/hooks/useBCAgentSetup'
 import { addNewBuildToHistory } from '@/utils/app-build'

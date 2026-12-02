@@ -1,5 +1,6 @@
 import { AbstractBifoldLogger } from '@bifold/core'
 import { getSavedServices } from 'react-native-bcsc-core'
+import z from 'zod'
 
 // The flags that indicate which native data has been loaded into the store
 export type NativeDataFlag = 'SavedServices'
@@ -12,7 +13,7 @@ interface CurrentState {
 
 /**
  * Imports data saved by the previous native app into the store state, once per flag.
- * Flags already in `mergedFlags` are skipped; a failed read leaves its flag unset so it is retried next launch.
+ * Flags already in `mergedNativeFlags` are skipped; a failed read leaves its flag unset so it is retried next launch.
  *
  * NOTE: Mutates `state`.
  *
@@ -21,42 +22,50 @@ interface CurrentState {
  * @returns Whether any data was imported, meaning `state` changed and should be persisted.
  */
 export async function importNativeData(state: CurrentState, logger: AbstractBifoldLogger): Promise<boolean> {
-  let imported = false
+  const mergedFlags = new Set(state.mergedNativeFlags ?? [])
+  const initialSize = mergedFlags.size
 
-  state.mergedNativeFlags ??= []
-
-  const [savedServices] = await Promise.all([loadNativeSavedServices(state.mergedNativeFlags, logger)])
-
-  if (savedServices) {
-    imported = true
-    state.mergedNativeFlags.push('SavedServices')
-    state.savedServices = savedServices
+  if (!mergedFlags.has('SavedServices')) {
+    const savedServices = await loadNativeSavedServices(logger)
+    if (savedServices) {
+      mergedFlags.add('SavedServices')
+      state.savedServices = savedServices
+    }
   }
 
-  state.mergedNativeFlags = [...new Set(state.mergedNativeFlags)] // deduplicate
+  state.mergedNativeFlags = Array.from(mergedFlags)
 
-  return imported
+  return mergedFlags.size > initialSize
 }
+
+/**
+ * Validates the native saved services one entry at a time, keeping the valid ones.
+ * A single malformed entry is skipped rather than failing the whole list.
+ * A response that isn't an array still fails.
+ */
+const NativeSavedServicesSchema = z.array(z.unknown()).transform((arr) =>
+  arr.flatMap((service) => {
+    const result = z
+      .object({
+        clientRefId: z.string().nonempty(),
+        bookmarked: z.boolean(),
+      })
+      .safeParse(service)
+    return result.success ? [result.data] : []
+  })
+)
 
 /**
  * Reads the previous native app's saved services and returns the client ref IDs of the bookmarked ones.
  *
- * @param mergedFlags Flags already imported; returns `null` without reading when `SavedServices` is among them.
  * @param logger Logger for a failed native read.
  * @returns The bookmarked client ref IDs, or `null` when already imported or the read failed.
  */
-async function loadNativeSavedServices(
-  mergedFlags: NativeDataFlag[],
-  logger: AbstractBifoldLogger
-): Promise<string[] | null> {
-  if (mergedFlags.includes('SavedServices')) {
-    return null
-  }
-
+export async function loadNativeSavedServices(logger: AbstractBifoldLogger): Promise<string[] | null> {
   try {
     const savedServices = await getSavedServices()
-    // zod schema
-    return savedServices.filter((service) => service.bookmarked).map((service) => service.clientRefId)
+    const parsed = NativeSavedServicesSchema.parse(savedServices)
+    return parsed.filter((service) => service.bookmarked).map((service) => service.clientRefId)
   } catch (error) {
     logger.error('[loadNativeSavedServices] Failed to load native saved services', error as Error)
     return null
