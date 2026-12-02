@@ -77,7 +77,6 @@ const isUnhandledCardNotFound = (error: unknown): error is AppError =>
   isAppError(error) && !error.handled && Boolean(error.technicalMessage?.includes(AppEventCode.CARD_NOT_FOUND))
 
 /**
- * Service layer hook for the device authorization (device/code) api.
  * Business logic related to device authorization errors and error-screen navigation should be
  * implemented here.
  *

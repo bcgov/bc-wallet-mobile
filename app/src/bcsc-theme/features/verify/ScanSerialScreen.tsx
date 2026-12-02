@@ -73,7 +73,7 @@ type BarcodeGuideProps = {
   width: number
   height: number
   pattern: number[]
-  /** Direction the individual bars run. @default 'vertical' */
+  /** Direction the individual bars run. @defaultValue 'vertical' */
   bars?: 'vertical' | 'horizontal'
   color?: string
   opacity?: number
@@ -258,7 +258,6 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
     setScanFailed(false)
     setScanState('scanning')
     setCameraKey((prev) => prev + 1)
-    // Reset the caches so we can scan again.
     isProcessingScan.current = false
     cardScanRef.current = EMPTY_CARD_SCAN
     failedAttempts.current = NO_FAILED_SCAN_ATTEMPTS
@@ -509,7 +508,6 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
             style={StyleSheet.absoluteFill}
           />
 
-          {/* Vertical ID-card framing guide (appearance of MaskType.ID_CARD) */}
           {size ? (
             <IdCardMaskOverlay
               width={size.width}

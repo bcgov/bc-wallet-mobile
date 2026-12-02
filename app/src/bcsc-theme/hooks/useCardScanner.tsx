@@ -41,7 +41,7 @@ const CARD_CODE_TYPES = [
  * 		 Outcome: POST /device/barcodes -> setup steps if a BC Services Card, otherwise the caller routes it
  *
  *  2. Card has serial but no license metadata (BCSC card with single barcode)
- *  	 Outcome: validate serial -> save serial ->? navigate to enter birthdate
+ *  	 Outcome: validate serial → save serial →? navigate to enter birthdate
  *
  *  3. Card has only license metadata (DL card barcode)
  *  	 Outcome: navigate to manual serial entry with prefilled license metadata
@@ -283,8 +283,6 @@ export const useCardScanner = () => {
   /**
    * Starts the scanning process by setting the scan enabled flag.
    * This allows scans to be processed.
-   *
-   * @returns void
    */
   const startScan = () => {
     scannerEnabledRef.current = true
@@ -293,8 +291,6 @@ export const useCardScanner = () => {
   /**
    * Completes the scanning process by setting the scan enabled flag.
    * This prevents further scans from being processed.
-   *
-   * @returns void
    */
   const completeScan = () => {
     scannerEnabledRef.current = false

@@ -42,7 +42,6 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { failedToWriteToLocalStorageAlert } = useAlerts()
 
-  // Reset the card registration process when the user navigates back
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (event) => {
       if (
