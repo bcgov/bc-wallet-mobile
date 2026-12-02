@@ -19,6 +19,8 @@ import com.bcsccore.keypair.core.interfaces.KeyPairInfoSource;
 import com.bcsccore.keypair.core.interfaces.BcscKeyPairSource;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSObject;
+import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -567,20 +569,38 @@ public class BcscKeyPairRepo implements BcscKeyPairSource {
     }
   }
 
+  @Override
+  @NonNull
+  public String signAndSerializePayload(@NonNull String payload, @NonNull BcscKeyPair keyPair)
+      throws BcscException {
+    try {
+      JWSObject jws = new JWSObject(signingHeader(keyPair), new Payload(payload));
+      jws.sign(new RSASSASigner(keyPair.getKeyPair().getPrivate()));
+      return jws.serialize();
+    } catch (Exception e) {
+      throw new BcscException(AlertKey.ERR_207_UNABLE_TO_SIGN_CLAIMS_SET, e.getMessage());
+    }
+  }
+
   /** Signs with the given key pair, without reloading it from the keystore. */
   @NonNull
   private SignedJWT signClaimsSet(@NonNull JWTClaimsSet claimsSet, @NonNull BcscKeyPair keyPair)
       throws BcscException {
     try {
-      JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS512)
-          .keyID(keyPair.getKeyInfo().getAlias())
-          .build();
-      SignedJWT signedJWT = new SignedJWT(header, claimsSet);
+      SignedJWT signedJWT = new SignedJWT(signingHeader(keyPair), claimsSet);
       signedJWT.sign(new RSASSASigner(keyPair.getKeyPair().getPrivate()));
       return signedJWT;
     } catch (Exception e) {
       throw new BcscException(AlertKey.ERR_207_UNABLE_TO_SIGN_CLAIMS_SET, e.getMessage());
     }
+  }
+
+  /** RS512, with the key's alias as `kid`. */
+  @NonNull
+  private static JWSHeader signingHeader(@NonNull BcscKeyPair keyPair) {
+    return new JWSHeader.Builder(JWSAlgorithm.RS512)
+        .keyID(keyPair.getKeyInfo().getAlias())
+        .build();
   }
 
   @NonNull

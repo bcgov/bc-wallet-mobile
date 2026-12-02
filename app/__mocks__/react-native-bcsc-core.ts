@@ -136,6 +136,18 @@ export const decodePayload = jest.fn().mockResolvedValue({ verified: true, claim
 export const createDeviceSignedJWT = jest.fn().mockResolvedValue('mock-jwt')
 export const createPreVerificationJWT = jest.fn().mockResolvedValue('mock-pre-verification-jwt')
 export const createQuickLoginJWT = jest.fn().mockResolvedValue('mock-quick-login-jwt')
+export const getDeviceInfo = jest.fn().mockResolvedValue({
+  systemName: 'iOS',
+  systemVersion: '18.1',
+  deviceName: 'Mock iPhone',
+  deviceId: 'mock-device-id',
+  deviceModel: 'iPhone',
+  appVersion: '4.3.0',
+  appBuild: '1234',
+  appSetId: 'mock-app-set-id',
+})
+export const signJWT = jest.fn().mockResolvedValue('mock-signed-jwt')
+export const encryptJWE = jest.fn().mockResolvedValue('mock-encrypted-jwt')
 export const hashBase64 = jest.fn().mockResolvedValue('mock-hash')
 export const remuxVideoToMp4 = jest.fn((path: string) => Promise.resolve(path))
 export const activateAudioSessionForRecording = jest.fn().mockResolvedValue(undefined)

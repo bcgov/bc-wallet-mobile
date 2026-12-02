@@ -25,7 +25,7 @@ class BcscCore: NSObject {
   let logger = AppLogger(
     subsystem: Bundle.main.bundleIdentifier ?? "ca.bc.gov.id.servicescard", category: "BcscCore"
   )
-  static let generalizedOsName = "iOS"
+  static let generalizedOsName = DeviceInfo.systemName
   static let provider = "https://idsit.gov.bc.ca/device/"
   static let clientName = "BC Services Wallet"
   /// JWS compact serialization: header.payload.signature
@@ -239,8 +239,15 @@ class BcscCore: NSObject {
   private func signJWT(
     payload: JWTClaimsSet, method: String, reject: @escaping RCTPromiseRejectBlock
   ) -> String? {
+    signOrReject(method: method, reject: reject) { try $0.sign(payload: payload, method: method) }
+  }
+
+  /// Runs `sign` with the newest key, rejecting with the failing stage's site. Returns nil once rejected.
+  private func signOrReject(
+    method: String, reject: @escaping RCTPromiseRejectBlock, sign: (JWTSigning) throws -> String
+  ) -> String? {
     do {
-      return try JWTSigning(keyPairManager: KeyPairManager()).sign(payload: payload, method: method)
+      return try sign(JWTSigning(keyPairManager: KeyPairManager()))
     } catch let rejection as DiagnosticRejection {
       rejectWithDiagnostics(reject, rejection)
     } catch {
@@ -1712,6 +1719,76 @@ class BcscCore: NSObject {
         error
       )
       return nil
+    }
+  }
+
+  /// Reads the device and app values IAS receives as device claims. Never rejects.
+  func getDeviceInfo(
+    _ resolve: @escaping RCTPromiseResolveBlock, reject _: @escaping RCTPromiseRejectBlock
+  ) {
+    resolve(DeviceInfo.values(deviceId: getDeviceIdSync()))
+  }
+
+  /// Signs `payload` (JSON text) with the newest device key, byte for byte. Sites are `signJWT.<stage>`, as on Android.
+  func signJWT(
+    _ payload: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock
+  ) {
+    let method = "signJWT"
+    guard !payload.isEmpty else {
+      rejectWithDiagnostics(reject, DiagnosticRejection(
+        code: "E_INVALID_PARAMETERS", message: "The payload to sign cannot be empty.", site: "\(method).validate"
+      ))
+      return
+    }
+
+    let jws = signOrReject(method: method, reject: reject) { try $0.sign(payloadJSON: payload, method: method) }
+    if let jws {
+      resolve(jws)
+    }
+  }
+
+  /// Encrypts `payload` to a server key with the algorithms quick login has always used on iOS. Sites are
+  /// `encryptJWE.<stage>`, as on Android.
+  func encryptJWE(
+    _ payload: String, key: NSDictionary,
+    resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock
+  ) {
+    let method = "encryptJWE"
+    guard !payload.isEmpty else {
+      rejectWithDiagnostics(reject, DiagnosticRejection(
+        code: "E_INVALID_PARAMETERS", message: "The payload to encrypt cannot be empty.", site: "\(method).validate"
+      ))
+      return
+    }
+
+    guard let jwk = JWK(json: key) else {
+      rejectWithDiagnostics(reject, DiagnosticRejection(
+        code: "E_INVALID_JWK", message: "Invalid JWK format provided.", site: "\(method).parse_jwk"
+      ))
+      return
+    }
+
+    let publicKey: SecKey
+    do {
+      publicKey = try JWK.jwkToSecKey(jwk: jwk)
+    } catch {
+      rejectWithDiagnostics(reject, DiagnosticRejection(
+        code: "E_INVALID_JWK", message: "Unusable JWK for encryption.",
+        site: "\(method).parse_jwk", error: error, diagnostics: SigningDiagnostics.errorDiagnostics(error)
+      ))
+      return
+    }
+
+    do {
+      guard let jwe = try encryptJWTWithPublicKey(serializedJWT: payload, publicKey: publicKey, reject: reject) else {
+        throw JOSEException("Encryption produced no JWE")
+      }
+      resolve(jwe)
+    } catch {
+      rejectWithDiagnostics(reject, DiagnosticRejection(
+        code: "E_JWT_ENCRYPTION_FAILED", message: "Failed to encrypt JWT.",
+        site: "\(method).encrypt", error: error, diagnostics: SigningDiagnostics.errorDiagnostics(error)
+      ))
     }
   }
 
