@@ -25,7 +25,7 @@ class BcscCore: NSObject {
   let logger = AppLogger(
     subsystem: Bundle.main.bundleIdentifier ?? "ca.bc.gov.id.servicescard", category: "BcscCore"
   )
-  static let generalizedOsName = "iOS"
+  static let generalizedOsName = DeviceInfo.systemName
   static let provider = "https://idsit.gov.bc.ca/device/"
   static let clientName = "BC Services Wallet"
   /// JWS compact serialization: header.payload.signature
@@ -1726,17 +1726,7 @@ class BcscCore: NSObject {
   func getDeviceInfo(
     _ resolve: @escaping RCTPromiseResolveBlock, reject _: @escaping RCTPromiseRejectBlock
   ) {
-    resolve([
-      "systemName": BcscCore.generalizedOsName,
-      "systemVersion": UIDevice.current.systemVersion,
-      "deviceName": UIDevice.current.name,
-      "deviceId": getDeviceIdSync(),
-      "deviceModel": UIDevice.current.model,
-      // Same fallbacks as Android
-      "appVersion": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0",
-      "appBuild": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0",
-      "appSetId": UIDevice.current.identifierForVendor?.uuidString ?? "",
-    ])
+    resolve(DeviceInfo.values(deviceId: getDeviceIdSync()))
   }
 
   /// Signs `payload` (JSON text) with the newest device key, byte for byte. Sites are `signJWT.<stage>`, as on Android.

@@ -23,6 +23,7 @@ let package = Package(
                 "CommonCryptoWrapper.swift",
                 "Credential.swift",
                 "Data.swift",
+                "DeviceInfo.swift",
                 "DocumentsDataModel.swift",
                 "JOSEException.swift",
                 "JOSEHeader.swift",
