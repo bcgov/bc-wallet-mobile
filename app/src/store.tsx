@@ -412,6 +412,7 @@ const dismissPersonCredentialOfferState: DismissPersonCredentialOffer = {
 export const initialBCSCState: BCSCState = {
   appBuildHistory: [],
   hasAccount: false,
+  mergedNativeFlags: [],
   savedServices: [],
   selectedNickname: undefined,
   analyticsOptIn: false,

@@ -55,6 +55,7 @@ async function loadNativeSavedServices(
 
   try {
     const savedServices = await getSavedServices()
+    // zod schema
     return savedServices.filter((service) => service.bookmarked).map((service) => service.clientRefId)
   } catch (error) {
     logger.error('[loadNativeSavedServices] Failed to load native saved services', error as Error)

@@ -1330,6 +1330,9 @@ export const getSavedServices = async (): Promise<NativeSavedService[]> => {
 /**
  * Saves services to native storage.
  *
+ * TODO (MD): Remove this method and all references
+ * @deprecated `savedServices` now live in the store, use store `dispatch` instead.
+ *
  * These are stored in v3-compatible locations:
  * - iOS: client_metadata file in Application Support (NSKeyedArchiver)
  * - Android: Encrypted clientmetadata file
@@ -1343,6 +1346,9 @@ export const setSavedServices = async (services: NativeSavedService[]): Promise<
 
 /**
  * Deletes all saved services from native storage.
+ *
+ * TODO (MD): Remove this method and all references
+ * @deprecated `savedServices` now live in the store, use store `dispatch` instead.
  *
  * @returns A promise that resolves to true if deleted successfully
  */
