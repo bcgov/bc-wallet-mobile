@@ -1,5 +1,4 @@
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
-import { BCState } from '@/store'
+import { BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { testIdWithKey, ThemedText, useStore, useTheme } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
@@ -12,11 +11,10 @@ type ServiceBookmarkButtonProps = {
   serviceId: string
 }
 
-const ServiceBookmarkButton = ({ serviceName, serviceId }: ServiceBookmarkButtonProps) => {
+const ServiceBookmarkButton = ({ serviceId }: ServiceBookmarkButtonProps) => {
   const { ColorPalette, Spacing, TextTheme } = useTheme()
-  const [store] = useStore<BCState>()
+  const [store, dispatch] = useStore<BCState>()
   const { t } = useTranslation()
-  const { updateSavedService } = useSecureActions()
 
   const styles = StyleSheet.create({
     button: {
@@ -37,8 +35,8 @@ const ServiceBookmarkButton = ({ serviceName, serviceId }: ServiceBookmarkButton
   }, [store.bcsc.savedServices, serviceId])
 
   const handleBookmarkPress = useCallback(() => {
-    void updateSavedService(serviceId, !bookmarked, { clientName: serviceName })
-  }, [serviceId, bookmarked, serviceName, updateSavedService])
+    dispatch({ type: BCDispatchAction.TOGGLE_SAVED_SERVICE, payload: [serviceId] })
+  }, [dispatch, serviceId])
 
   return (
     <TouchableOpacity

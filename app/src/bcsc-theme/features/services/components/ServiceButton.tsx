@@ -1,7 +1,6 @@
 import { ListButton, ListButtonProps } from '@/bcsc-theme/components/ListButton'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { hitSlop } from '@/constants'
-import { BCState } from '@/store'
+import { BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { testIdWithKey, ThemedText, useStore, useTheme } from '@bifold/core'
 import { a11yLabel } from '@utils/accessibility'
@@ -28,8 +27,7 @@ const ServiceButton: React.FC<ServiceButtonProps> = ({
   position,
 }) => {
   const { ColorPalette, Spacing } = useTheme()
-  const [store] = useStore<BCState>()
-  const { updateSavedService } = useSecureActions()
+  const [store, dispatch] = useStore<BCState>()
 
   const isBookmarked = store.bcsc.savedServices.includes(clientRefId)
 
@@ -50,7 +48,7 @@ const ServiceButton: React.FC<ServiceButtonProps> = ({
   })
 
   const handleToggleBookmark = () => {
-    void updateSavedService(clientRefId, !isBookmarked, { clientName: title })
+    dispatch({ type: BCDispatchAction.TOGGLE_SAVED_SERVICE, payload: [clientRefId] })
   }
 
   return (

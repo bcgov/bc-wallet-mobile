@@ -21,6 +21,8 @@ describe('WalletNameDisplay', () => {
           bcsc: {
             selectedNickname: nickname,
             appBuildHistory: [],
+            mergedNativeFlags: [],
+            savedServices: [],
             hasAccount: false,
             analyticsOptIn: false,
           },

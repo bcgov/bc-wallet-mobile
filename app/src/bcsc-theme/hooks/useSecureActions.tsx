@@ -20,7 +20,6 @@ import {
   deleteAuthorizationRequest,
   deleteCredential,
   deleteEvidence,
-  deleteSavedServices,
   deleteToken,
   EvidenceMetadata,
   EvidenceType,
@@ -29,17 +28,14 @@ import {
   getAuthorizationRequest,
   getCredential,
   getEvidence,
-  getSavedServices,
   getToken,
   isAccountRegistered,
   NativeAuthorizationRequest,
-  NativeSavedService,
   PhotoMetadata,
   setAccountFlags,
   setAuthorizationRequest,
   setCredential,
   setEvidence,
-  setSavedServices,
   setToken,
   TokenType,
 } from 'react-native-bcsc-core'
@@ -910,61 +906,6 @@ export const useSecureActions = () => {
     await persistEvidenceData([])
   }, [dispatch, persistEvidenceData])
 
-  /**
-   * Update a saved service bookmark status and persist to native storage.
-   * Updates the in-memory store immediately, then writes through to native storage
-   * to maintain v3 compatibility.
-   *
-   * @param clientRefId The service client_ref_id
-   * @param bookmarked Whether to bookmark (true) or unbookmark (false)
-   * @param metadata Optional additional metadata about the service (clientName, etc.)
-   */
-  const updateSavedService = useCallback(
-    async (clientRefId: string, bookmarked: boolean, metadata?: Partial<NativeSavedService>) => {
-      // Update in-memory store immediately
-      if (bookmarked) {
-        dispatch({ type: BCDispatchAction.ADD_SAVED_SERVICE, payload: [clientRefId] })
-      } else {
-        dispatch({ type: BCDispatchAction.REMOVE_SAVED_SERVICE, payload: [clientRefId] })
-      }
-
-      // Write through to native storage for v3 compatibility
-      try {
-        const existingServices = await getSavedServices()
-        const existingIndex = existingServices.findIndex((s: NativeSavedService) => s.clientRefId === clientRefId)
-
-        let updatedServices: NativeSavedService[]
-        if (existingIndex >= 0) {
-          // Update existing entry
-          updatedServices = existingServices.map((s: NativeSavedService) =>
-            s.clientRefId === clientRefId ? { ...s, ...metadata, bookmarked, lastUsed: Date.now() / 1000 } : s
-          )
-        } else if (bookmarked) {
-          // Add new entry
-          updatedServices = [
-            ...existingServices,
-            {
-              clientRefId,
-              bookmarked: true,
-              dateAdded: Date.now() / 1000,
-              lastUsed: Date.now() / 1000,
-              ...metadata,
-            },
-          ]
-        } else {
-          // Removing a service that doesn't exist in native storage — no-op
-          updatedServices = existingServices
-        }
-
-        await setSavedServices(updatedServices)
-        logger.info(`Saved service ${clientRefId} ${bookmarked ? 'bookmarked' : 'unbookmarked'}`)
-      } catch (error) {
-        logger.error('Failed to persist saved service update:', error as Error)
-      }
-    },
-    [dispatch, logger]
-  )
-
   // ============================================================================
   // HYDRATION & CLEARING - Loading and clearing secure state
   // ============================================================================
@@ -981,25 +922,16 @@ export const useSecureActions = () => {
       const account = await getAccount()
 
       // Load the rest from native storage in parallel
-      const [
-        registration,
-        authRequest,
-        refreshTokenObj,
-        accessTokenObj,
-        accountFlags,
-        evidenceData,
-        credential,
-        nativeSavedServices,
-      ] = await Promise.all([
-        readStoredDeviceRegistration(account),
-        getAuthorizationRequest(),
-        getToken(TokenType.Refresh),
-        getToken(TokenType.Access),
-        getAccountFlags(),
-        getEvidence(),
-        getCredential(),
-        getSavedServices(),
-      ])
+      const [registration, authRequest, refreshTokenObj, accessTokenObj, accountFlags, evidenceData, credential] =
+        await Promise.all([
+          readStoredDeviceRegistration(account),
+          getAuthorizationRequest(),
+          getToken(TokenType.Refresh),
+          getToken(TokenType.Access),
+          getAccountFlags(),
+          getEvidence(),
+          getCredential(),
+        ])
 
       const refreshToken = refreshTokenObj?.token
       const accessToken = accessTokenObj?.token
@@ -1322,11 +1254,6 @@ export const useSecureActions = () => {
       // A verified account with no refresh token is unrecoverable
       const sessionRecoveryRequired = Boolean(hasCredentialRecord && account && !refreshToken)
 
-      // Extract bookmarked service IDs from native client metadata
-      const savedServices = (nativeSavedServices ?? [])
-        .filter((s: NativeSavedService) => s.bookmarked)
-        .map((s: NativeSavedService) => s.clientRefId)
-
       const secureData: BCSCSecureState = {
         isHydrated: true,
 
@@ -1358,7 +1285,6 @@ export const useSecureActions = () => {
         verificationRequestId: authRequest?.backCheckVerificationId,
         additionalEvidenceData: cleanedEvidence,
         userMetadata,
-        savedServices,
 
         sessionRecoveryRequired,
       }
@@ -1427,7 +1353,7 @@ export const useSecureActions = () => {
         deleteAuthorizationRequest(),
         deleteAccountFlags(),
         deleteEvidence(),
-        deleteSavedServices(),
+        //deleteSavedServices(), THOUGHT (MD): Do we need to do anything with saved services?
         deleteCredential(),
         deleteToken(TokenType.Refresh),
         deleteToken(TokenType.Access),
@@ -1520,7 +1446,6 @@ export const useSecureActions = () => {
     truncateEvidence,
     removeAbandonedEvidence,
     clearAdditionalEvidence,
-    updateSavedService,
     handleSuccessfulAuth,
     // Hydration & clearing
     hydrateSecureState,

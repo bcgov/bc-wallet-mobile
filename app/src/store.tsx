@@ -16,7 +16,7 @@ import { DeviceVerificationOption } from './bcsc-theme/api/hooks/useAuthorizatio
 import { VerificationPrompt, VerificationStatusResponseData } from './bcsc-theme/api/hooks/useEvidenceApi'
 import { BCSCBanner } from './bcsc-theme/types/banners'
 import { ProvinceCode } from './bcsc-theme/utils/address-utils'
-import { NativeDataFlag } from './bcsc-theme/utils/load-native-data'
+import type { NativeDataFlag } from './bcsc-theme/utils/import-native-data'
 import {
   interpretVerificationStatus,
   isDecidedVerificationStatus,
@@ -309,8 +309,7 @@ enum BCSCDispatchAction {
   SAVE_PHOTO = 'bcsc/savePhoto',
   SAVE_VIDEO = 'bcsc/saveVideo',
   SAVE_VIDEO_THUMBNAIL = 'bcsc/saveVideoThumbnail',
-  ADD_SAVED_SERVICE = 'bcsc/addSavedService',
-  REMOVE_SAVED_SERVICE = 'bcsc/removeSavedService',
+  TOGGLE_SAVED_SERVICE = 'bcsc/toggleSavedService',
   CLEAR_BCSC = 'bcsc/clearBCSC',
   DISMISS_BANNER = 'bcsc/dismissBanner',
   RESET_SEND_VIDEO = 'bcsc/clearPhotoAndVideo',
@@ -1017,18 +1016,16 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
 
-    case BCSCDispatchAction.ADD_SAVED_SERVICE: {
-      const serviceId = (action.payload ?? []).pop()
-      const savedServices = [...new Set([...state.bcsc.savedServices, serviceId])]
-      const bcsc = { ...state.bcsc, savedServices }
-      const newState = { ...state, bcsc }
-      void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
-      return newState
-    }
+    case BCSCDispatchAction.TOGGLE_SAVED_SERVICE: {
+      const clientRefId = (action?.payload || []).pop()
 
-    case BCSCDispatchAction.REMOVE_SAVED_SERVICE: {
-      const serviceId = (action.payload ?? []).pop()
-      const savedServices = state.bcsc.savedServices.filter((s) => s !== serviceId)
+      if (!clientRefId) {
+        return state
+      }
+
+      const savedServices = state.bcsc.savedServices.includes(clientRefId)
+        ? state.bcsc.savedServices.filter((id) => id !== clientRefId)
+        : [clientRefId, ...state.bcsc.savedServices]
       const bcsc = { ...state.bcsc, savedServices }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
