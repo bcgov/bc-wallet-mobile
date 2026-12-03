@@ -128,7 +128,7 @@ describe('useVideoPrompts with a missing signing key (#5189)', () => {
 
     const outcome = await startVideo()
 
-    if (outcome.ready) {
+    if (outcome.ready || outcome.discarded) {
       throw new Error('expected the prompts to fail')
     }
     expect(outcome.error.appEvent).toBe(AppEventCode.VIDEO_PROMPTS_MISSING)
@@ -161,7 +161,7 @@ describe('useVideoPrompts with a missing signing key (#5189)', () => {
 
     const outcome = await startVideo()
 
-    if (outcome.ready) {
+    if (outcome.ready || outcome.discarded) {
       throw new Error('expected the prompts to fail')
     }
     expect(findMissingSetupError(outcome.error)).toMatchObject({ appEvent: AppEventCode.NO_SIGNING_KEYS })
