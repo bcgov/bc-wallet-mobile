@@ -38,16 +38,15 @@ const apply = (state: BCState, ...actions: { type: BCDispatchAction; payload?: u
 // Only the dispatches below follow the store's shape; the expected observations are what users see
 // and must survive a store reshape.
 const unlock =
-  (record: CredentialInfo | null): Step =>
+  (record: CredentialInfo | null, { withToken = true } = {}): Step =>
   (state) => {
-    const credentialDeactivated = isCredentialDeactivated(record)
     return apply(state, {
       type: BCDispatchAction.HYDRATE_SECURE_STATE,
       payload: [
         {
-          refreshToken: UNEXPIRED_JWT,
-          verified: Boolean(record) && !credentialDeactivated,
-          credentialDeactivated,
+          refreshToken: withToken ? UNEXPIRED_JWT : undefined,
+          hasCredentialRecord: Boolean(record),
+          credentialDeactivated: isCredentialDeactivated(record),
           inVerifyFlow: false,
         },
       ],
@@ -55,13 +54,39 @@ const unlock =
   }
 
 const expire: Step = (state) =>
+  apply(state, {
+    type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
+    payload: [{ bcscEvent: BCSCEvent.Expire, bcscReason: BCSCReason.ExpiredBySystem }],
+  })
+
+const cancel: Step = (state) =>
+  apply(state, {
+    type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
+    payload: [{ bcscEvent: BCSCEvent.Cancel, bcscReason: BCSCReason.Cancel }],
+  })
+
+// A new registration's tokens arrive before the finish step, which does not write them
+const receiveToken: Step = (state) =>
+  apply(state, { type: BCDispatchAction.UPDATE_SECURE_REFRESH_TOKEN, payload: [UNEXPIRED_JWT] })
+
+// Mirrors the finish step: the record is written, the saved account details are dropped, and the
+// verify prompt counts as answered
+const finish: Step = (state) =>
   apply(
     state,
-    {
-      type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
-      payload: [{ bcscEvent: BCSCEvent.Expire, bcscReason: BCSCReason.ExpiredBySystem }],
-    },
-    { type: BCDispatchAction.UPDATE_SECURE_CREDENTIAL_DEACTIVATED, payload: [true] }
+    { type: BCDispatchAction.CREDENTIAL_RECORD_SAVED },
+    { type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA, payload: [undefined] },
+    { type: BCDispatchAction.SET_VERIFICATION_STARTED, payload: [false] },
+    { type: BCDispatchAction.SET_VERIFICATION_SKIPPED, payload: [true] }
+  )
+
+// A video and review request the registration submitted before it was cancelled or expired
+const submittedReview: Step = (state) =>
+  apply(
+    state,
+    { type: BCDispatchAction.UPDATE_SECURE_USER_SUBMITTED_VERIFICATION_VIDEO, payload: [true] },
+    { type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_ID, payload: ['req-1'] },
+    { type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: ['pending'] }
   )
 
 const enterFlow: Step = (state) =>
@@ -74,21 +99,25 @@ const enterFlow: Step = (state) =>
 const leaveFlow: Step = (state) =>
   apply(state, { type: BCDispatchAction.UPDATE_SECURE_IN_VERIFY_FLOW, payload: [false] })
 
-// Verification reset clears memory (tokens included); the native records are read back at the next unlock
+// Verification reset clears memory (tokens included), then the saved account details once the native
+// deletes succeed; the native records are read back at the next unlock
 const reset =
   (stayInFlow: boolean): Step =>
   (state) =>
-    apply(state, {
-      type: BCDispatchAction.CLEAR_SECURE_STATE,
-      payload: [
-        {
-          isHydrated: true,
-          registrationAccessToken: state.bcscSecure.registrationAccessToken,
-          verified: false,
-          inVerifyFlow: stayInFlow,
-        },
-      ],
-    })
+    apply(
+      state,
+      {
+        type: BCDispatchAction.CLEAR_SECURE_STATE,
+        payload: [
+          {
+            isHydrated: true,
+            registrationAccessToken: state.bcscSecure.registrationAccessToken,
+            inVerifyFlow: stayInFlow,
+          },
+        ],
+      },
+      { type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA, payload: [undefined] }
+    )
 
 interface Observation {
   verifyStackShown: boolean
@@ -117,7 +146,13 @@ const transitions: [string, Step][] = [
   ['reset, staying in the flow', reset(true)],
 ]
 
-const scenarios: { name: string; start: Step; unlockAgain: Step }[] = [
+const restartTransitions: [string, Step][] = [
+  ['enter the flow', enterFlow],
+  ['leave the flow', leaveFlow],
+  ['enter the flow again', enterFlow],
+]
+
+const scenarios: { name: string; start: Step; unlockAgain: Step; steps?: [string, Step][] }[] = [
   {
     name: 'unlocked with a deactivated record',
     start: unlock(credential(BCSCEvent.Cancel)),
@@ -138,6 +173,79 @@ const scenarios: { name: string; start: Step; unlockAgain: Step }[] = [
     start: (state) => expire(unlock(credential(BCSCEvent.Authorization))(state)),
     unlockAgain: unlock(credential(BCSCEvent.Authorization)),
   },
+  {
+    name: 'token-only account, expires, then a restart with no reset',
+    start: (state) => expire(unlock(null)(state)),
+    unlockAgain: unlock(null),
+    steps: restartTransitions,
+  },
+  {
+    // An older version's reset never cleared the saved details, and its record and tokens are gone
+    name: 'details left by an older reset, with no record and no token',
+    start: (state) => expire(unlock(null, { withToken: false })(state)),
+    unlockAgain: unlock(null, { withToken: false }),
+    steps: restartTransitions,
+  },
+  {
+    name: 'finished account, expires, then a restart with no reset',
+    start: (state) => expire(unlock(credential(BCSCEvent.Authorization))(state)),
+    unlockAgain: unlock(credential(BCSCEvent.Authorization)),
+    steps: restartTransitions,
+  },
+  {
+    name: 'token-only account finishes verification',
+    start: unlock(null),
+    unlockAgain: unlock(credential(BCSCEvent.Authorization)),
+    steps: [['finish', finish]],
+  },
+  {
+    name: 'finished account, then the card is cancelled',
+    start: (state) => finish(unlock(null)(state)),
+    unlockAgain: unlock(credential(BCSCEvent.Authorization)),
+    steps: [['cancel', cancel]],
+  },
+  {
+    name: 'token-only account, then the card is cancelled',
+    start: unlock(null),
+    unlockAgain: unlock(null),
+    steps: [['cancel', cancel]],
+  },
+  {
+    name: 'token-only account with a submitted review, then the card is cancelled',
+    start: (state) => submittedReview(unlock(null)(state)),
+    unlockAgain: unlock(null),
+    steps: [
+      ['cancel', cancel],
+      ['enter the flow', enterFlow],
+    ],
+  },
+  {
+    name: 'token-only account with a submitted review, then the card expires',
+    start: (state) => submittedReview(unlock(null)(state)),
+    unlockAgain: unlock(null),
+    steps: [
+      ['expire', expire],
+      ['enter the flow', enterFlow],
+    ],
+  },
+  {
+    name: 'finished account, expires, then renews',
+    start: unlock(credential(BCSCEvent.Authorization)),
+    unlockAgain: unlock(credential(BCSCEvent.Authorization)),
+    steps: [
+      ['expire', expire],
+      ['reset, leaving the flow', reset(false)],
+      ['enter the flow', enterFlow],
+      ['receive the new token', receiveToken],
+      ['finish', finish],
+    ],
+  },
+  {
+    name: 'finished account, then verification is reset',
+    start: (state) => finish(unlock(null)(state)),
+    unlockAgain: unlock(null, { withToken: false }),
+    steps: [['reset, leaving the flow', reset(false)]],
+  },
 ]
 
 const row = (
@@ -150,29 +258,36 @@ const row = (
 // One row per step: the start, each transition in order, then unlocking again. A change here is a
 // change in what users see. With the verify stack up, the notice is the card Home slides out with.
 const expected: Record<string, Observation[]> = {
-  'unlocked with a deactivated record': [
+  'details left by an older reset, with no record and no token': [
     row(false, false, HomeNoticeType.BCSCStartVerification, null),
-    row(true, true, HomeNoticeType.BCSCVerified, BCSCScreens.VerificationSuccess),
-    row(false, true, HomeNoticeType.BCSCVerified, null),
-    row(true, true, HomeNoticeType.BCSCVerified, BCSCScreens.VerificationSuccess),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
     row(false, false, HomeNoticeType.BCSCStartVerification, null),
     row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
     row(false, false, HomeNoticeType.BCSCStartVerification, null),
   ],
+  'unlocked with a deactivated record': [
+    row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+  ],
   'token-only account, then the credential expires': [
     row(false, false, HomeNoticeType.BCSCStartVerification, null),
-    row(true, true, HomeNoticeType.BCSCVerified, BCSCScreens.VerificationSuccess),
-    row(false, true, HomeNoticeType.BCSCVerified, null),
-    row(true, true, HomeNoticeType.BCSCVerified, BCSCScreens.VerificationSuccess),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
     row(false, false, HomeNoticeType.BCSCStartVerification, null),
     row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
     row(false, true, HomeNoticeType.BCSCVerified, null),
   ],
   'in the verify flow when the credential expires': [
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
     row(false, false, HomeNoticeType.BCSCStartVerification, null),
-    row(true, true, HomeNoticeType.BCSCVerified, BCSCScreens.VerificationSuccess),
-    row(false, true, HomeNoticeType.BCSCVerified, null),
-    row(true, true, HomeNoticeType.BCSCVerified, BCSCScreens.VerificationSuccess),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
     row(false, false, HomeNoticeType.BCSCStartVerification, null),
     row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
     row(false, true, HomeNoticeType.BCSCVerified, null),
@@ -184,15 +299,74 @@ const expected: Record<string, Observation[]> = {
     row(false, true, HomeNoticeType.AccountExpired, null),
     row(false, false, HomeNoticeType.BCSCStartVerification, null),
     row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
+    row(false, true, HomeNoticeType.None, null),
+  ],
+  'token-only account, expires, then a restart with no reset': [
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+  ],
+  'finished account, expires, then a restart with no reset': [
     row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+  ],
+  'token-only account finishes verification': [
+    row(false, true, HomeNoticeType.BCSCVerified, null),
+    row(false, true, HomeNoticeType.None, null),
+    row(false, true, HomeNoticeType.None, null),
+  ],
+  // A saved Cancel marks the card inactive. The device-invalidated screen sits above Home, so these
+  // rows are what is beneath it, and what a launch shows when the account-change check cannot run.
+  'finished account, then the card is cancelled': [
+    row(false, true, HomeNoticeType.None, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+  ],
+  'token-only account, then the card is cancelled': [
+    row(false, true, HomeNoticeType.BCSCVerified, null),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+  ],
+  // The submitted review belongs to a registration IAS no longer honours: Home offers Start, and the
+  // verify stack opens on the setup question instead of the pending review
+  'token-only account with a submitted review, then the card is cancelled': [
+    row(false, true, HomeNoticeType.BCSCVerified, null),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+  ],
+  'token-only account with a submitted review, then the card expires': [
+    row(false, true, HomeNoticeType.BCSCVerified, null),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+  ],
+  'finished account, expires, then renews': [
+    row(false, true, HomeNoticeType.None, null),
+    row(false, true, HomeNoticeType.AccountExpired, null),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+    row(true, false, HomeNoticeType.BCSCStartVerification, BCSCScreens.AccountSetup),
+    row(true, true, HomeNoticeType.BCSCVerified, BCSCScreens.VerificationSuccess),
+    row(false, true, HomeNoticeType.None, null),
+    row(false, true, HomeNoticeType.None, null),
+  ],
+  'finished account, then verification is reset': [
+    row(false, true, HomeNoticeType.None, null),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
+    row(false, false, HomeNoticeType.BCSCStartVerification, null),
   ],
 }
 
 describe('verification transitions', () => {
-  it.each(scenarios)('$name', ({ name, start, unlockAgain }) => {
+  it.each(scenarios)('$name', ({ name, start, unlockAgain, steps = transitions }) => {
     let state = start(initialState)
     const observed: Observation[] = [observe(state)]
-    for (const [, step] of transitions) {
+    for (const [, step] of steps) {
       state = step(state)
       observed.push(observe(state))
     }

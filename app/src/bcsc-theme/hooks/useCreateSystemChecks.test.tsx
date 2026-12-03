@@ -1,5 +1,4 @@
-import { EXPIRED_JWT } from '@/bcsc-theme/utils/__fixtures__/jwt'
-import { BCDispatchAction } from '@/store'
+import { EXPIRED_JWT, UNEXPIRED_JWT } from '@/bcsc-theme/utils/__fixtures__/jwt'
 import { renderHook } from '@testing-library/react-native'
 import React from 'react'
 import { getAccount, getToken, TokenType } from 'react-native-bcsc-core'
@@ -90,19 +89,12 @@ jest.mock('@/services/system-checks/UpdateAppSystemCheck', () => ({
 
 jest.mock('@/services/system-checks/UpdateDeviceRegistrationSystemCheck', () => ({
   UpdateDeviceRegistrationSystemCheck: class UpdateDeviceRegistrationSystemCheck {
-    lastAppVersion: unknown
-    lastAppBuildNumber: unknown
+    runningBuild: unknown
     updateRegistration: () => Promise<unknown>
     utils: unknown
 
-    constructor(
-      lastAppVersion: unknown,
-      lastAppBuildNumber: unknown,
-      updateRegistration: () => Promise<unknown>,
-      utils: unknown
-    ) {
-      this.lastAppVersion = lastAppVersion
-      this.lastAppBuildNumber = lastAppBuildNumber
+    constructor(runningBuild: unknown, updateRegistration: () => Promise<unknown>, utils: unknown) {
+      this.runningBuild = runningBuild
       this.updateRegistration = updateRegistration
       this.utils = utils
     }
@@ -111,13 +103,13 @@ jest.mock('@/services/system-checks/UpdateDeviceRegistrationSystemCheck', () => 
 
 jest.mock('@/services/system-checks/KeyRotationSystemCheck', () => ({
   KeyRotationSystemCheck: class KeyRotationSystemCheck {
-    deferForPendingRegistrationUpdate: boolean
+    deferForPendingRegistrationUpdate: () => boolean
     lastRotationAttemptAt: unknown
     rotate: unknown
     utils: unknown
 
     constructor(
-      deferForPendingRegistrationUpdate: boolean,
+      deferForPendingRegistrationUpdate: () => boolean,
       lastRotationAttemptAt: unknown,
       rotate: unknown,
       utils: unknown
@@ -191,7 +183,6 @@ jest.mock('@/bcsc-theme/components/AppBanner', () => ({
 jest.mock('@/store', () => ({
   BCDispatchAction: {
     SET_INSTALL_ID: 'bcsc/setInstallId',
-    RECORD_APP_LAUNCH_VERSION: 'bcsc/recordAppLaunchVersion',
   },
 }))
 
@@ -202,7 +193,7 @@ describe('useGetSystemChecks', () => {
       serverStatus: null,
       refresh: jest.fn().mockResolvedValue({ serverStatus: null }),
     })
-    mockUseSecureActions.mockReturnValue({ updateTokens: jest.fn() })
+    mockUseSecureActions.mockReturnValue({ saveRegistration: jest.fn() })
     mockUseRegistrationService.mockImplementation(
       jest.requireActual('../services/hooks/useRegistrationService').useRegistrationService
     )
@@ -498,6 +489,123 @@ describe('useGetSystemChecks', () => {
       })
     })
 
+    describe('sessionKey', () => {
+      const renderWithSecure = (bcscSecure: object) => {
+        jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+        mockUseStore.mockReturnValue([
+          {
+            stateLoaded: true,
+            developer: { environment: { analyticsAppId: 'test-app-id' } },
+            bcsc: { analyticsOptIn: true },
+            bcscSecure: { isHydrated: true, ...bcscSecure },
+          },
+          jest.fn(),
+        ])
+        mockUseServices.mockReturnValue([{ info: jest.fn(), error: jest.fn() }])
+        mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
+        mockUseNavigationContainer.mockReturnValue({ isNavigationReady: true })
+        // The hook reads the account and error-alert contexts; neither decides the key
+        jest.spyOn(React, 'useContext').mockReturnValue({})
+
+        return renderHook(() => useCreateSystemChecks())
+      }
+
+      const mainStackKey = (bcscSecure: object) =>
+        renderWithSecure(bcscSecure).result.current[SystemCheckScope.MAIN_STACK].sessionKey
+
+      const expiresAt = new Date('2026-11-26T00:00:00.000Z')
+      const laterExpiresAt = new Date('2026-11-27T00:00:00.000Z')
+      const deviceCodes = { deviceCode: 'device-code', userCode: 'user-code', deviceCodeExpiresAt: expiresAt }
+
+      it('runs the main stack batch once per session, and once more when the user verifies', () => {
+        expect(mainStackKey({ hasCredentialRecord: false })).toBe('MAIN_STACK:unverified')
+        expect(mainStackKey({ hasCredentialRecord: true })).toBe('MAIN_STACK:verified')
+      })
+
+      it('gives each submitted verification request a batch of its own', () => {
+        const first = mainStackKey({ hasCredentialRecord: false, verificationRequestId: 'req-1', ...deviceCodes })
+        // "Verify a different way": a second request under the same device authorization
+        const second = mainStackKey({ hasCredentialRecord: false, verificationRequestId: 'req-2', ...deviceCodes })
+
+        expect(first).toBe('MAIN_STACK:unverified:RequestStatus:req-1')
+        expect(second).toBe('MAIN_STACK:unverified:RequestStatus:req-2')
+      })
+
+      it('gives each device authorization awaiting recovery a batch of its own, named by its expiry', () => {
+        const first = mainStackKey({ hasCredentialRecord: false, ...deviceCodes })
+        const second = mainStackKey({ hasCredentialRecord: false, ...deviceCodes, deviceCodeExpiresAt: laterExpiresAt })
+
+        expect(first).toBe(`MAIN_STACK:unverified:PendingRecovery:${expiresAt.getTime()}`)
+        expect(second).toBe(`MAIN_STACK:unverified:PendingRecovery:${laterExpiresAt.getTime()}`)
+      })
+
+      it('never puts the device or user code in the key', () => {
+        const keys = [
+          mainStackKey({ hasCredentialRecord: false, ...deviceCodes }),
+          mainStackKey({ hasCredentialRecord: false, verificationRequestId: 'req-1', ...deviceCodes }),
+        ]
+
+        expect(keys.join()).not.toContain('device-code')
+        expect(keys.join()).not.toContain('user-code')
+      })
+
+      it('still keys a device authorization whose expiry was never recorded apart from having nothing to check', () => {
+        expect(mainStackKey({ hasCredentialRecord: false, deviceCode: 'device-code', userCode: 'user-code' })).toBe(
+          'MAIN_STACK:unverified:PendingRecovery:'
+        )
+      })
+
+      it('keeps the one verified key whatever request data is still held', () => {
+        expect(mainStackKey({ hasCredentialRecord: true, verificationRequestId: 'req-1', ...deviceCodes })).toBe(
+          'MAIN_STACK:verified'
+        )
+      })
+
+      it('leaves the startup and verify scopes to run once per mount', () => {
+        const { result } = renderWithSecure({ hasCredentialRecord: false })
+
+        expect(result.current[SystemCheckScope.STARTUP].sessionKey).toBeUndefined()
+        expect(result.current[SystemCheckScope.VERIFY].sessionKey).toBeUndefined()
+      })
+    })
+
+    describe('decidesHomeCard', () => {
+      const renderWithSecure = (bcscSecure: object) => {
+        jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+        mockUseStore.mockReturnValue([
+          {
+            stateLoaded: true,
+            developer: { environment: { analyticsAppId: 'test-app-id' } },
+            bcsc: { analyticsOptIn: true },
+            bcscSecure: { isHydrated: true, ...bcscSecure },
+          },
+          jest.fn(),
+        ])
+        mockUseServices.mockReturnValue([{ info: jest.fn(), error: jest.fn() }])
+        mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
+        mockUseNavigationContainer.mockReturnValue({ isNavigationReady: true })
+        jest.spyOn(React, 'useContext').mockReturnValue({})
+
+        return renderHook(() => useCreateSystemChecks()).result.current[SystemCheckScope.MAIN_STACK].decidesHomeCard
+      }
+
+      it('is false for an unverified user with nothing submitted, whose batch is the Terms of Use fetch', () => {
+        expect(renderWithSecure({ hasCredentialRecord: false })).toBe(false)
+      })
+
+      it('is true while a verification request can resolve', () => {
+        expect(renderWithSecure({ hasCredentialRecord: false, verificationRequestId: 'req-1' })).toBe(true)
+      })
+
+      it('is true while a pending verification can be recovered from its device codes', () => {
+        expect(renderWithSecure({ hasCredentialRecord: false, deviceCode: 'device', userCode: 'user' })).toBe(true)
+      })
+
+      it('is false for a verified user, who has no request left to check', () => {
+        expect(renderWithSecure({ hasCredentialRecord: true, verificationRequestId: 'req-1' })).toBe(false)
+      })
+    })
+
     describe('getSystemChecks', () => {
       it('should return the correct system checks for MAIN_STACK scope', async () => {
         jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
@@ -515,7 +623,8 @@ describe('useGetSystemChecks', () => {
             },
             bcscSecure: {
               isHydrated: true,
-              verified: true,
+              hasCredentialRecord: true,
+              refreshToken: UNEXPIRED_JWT,
               registrationAccessToken: 'test-registration-token',
             },
           },
@@ -565,7 +674,7 @@ describe('useGetSystemChecks', () => {
             },
             bcscSecure: {
               isHydrated: true,
-              verified: true,
+              hasCredentialRecord: true,
               refreshToken: EXPIRED_JWT,
               registrationAccessToken: 'test-registration-token',
             },
@@ -612,7 +721,7 @@ describe('useGetSystemChecks', () => {
             },
             bcscSecure: {
               isHydrated: true,
-              verified: false,
+              hasCredentialRecord: false,
             },
           },
           jest.fn(),
@@ -664,7 +773,7 @@ describe('useGetSystemChecks', () => {
               stateLoaded: true,
               developer: { environment: { analyticsAppId: 'test-app-id' } },
               bcsc: { analyticsOptIn: true, ...bcsc },
-              bcscSecure: { isHydrated: true, verified: false, ...bcscSecure },
+              bcscSecure: { isHydrated: true, hasCredentialRecord: false, ...bcscSecure },
             },
             jest.fn(),
           ])
@@ -727,7 +836,11 @@ describe('useGetSystemChecks', () => {
         it('skips the registration update and key rotation on a non-BCSC bundle, even with a nickname and token', async () => {
           mockMainStackStore({
             bundleId: 'ca.bc.gov.BCWallet',
-            bcscSecure: { verified: true, registrationAccessToken: 'test-registration-token' },
+            bcscSecure: {
+              hasCredentialRecord: true,
+              refreshToken: UNEXPIRED_JWT,
+              registrationAccessToken: 'test-registration-token',
+            },
             bcsc: { selectedNickname: 'Test Device' },
           })
 
@@ -736,16 +849,41 @@ describe('useGetSystemChecks', () => {
 
         it('skips the registration update and key rotation without a registration token, even with a nickname', async () => {
           mockMainStackStore({
-            bcscSecure: { verified: true },
+            bcscSecure: { hasCredentialRecord: true, refreshToken: UNEXPIRED_JWT },
             bcsc: { selectedNickname: 'Test Device' },
           })
 
           expect(await getCheckNames()).toEqual(verifiedUserChecksWithoutRegistrationUpdate)
         })
 
-        it('passes the registration token and nickname to the registration service, suppressing transient alerts', async () => {
+        // The account-change check needs a usable sign-in token, not a finished setup. Token-only devices are
+        // unfinished here because the mocked store holds no credential record (verified is false).
+        describe('the account-change check (EventReasonAlertsSystemCheck)', () => {
+          it('runs for an unfinished device with a usable token, with no other verified-only check', async () => {
+            mockMainStackStore({ bcscSecure: { refreshToken: UNEXPIRED_JWT, registrationAccessToken: 'reg-token' } })
+
+            expect(await getCheckNames()).toEqual(['EventReasonAlertsSystemCheck', 'TermsOfUseSystemCheck'])
+          })
+
+          it('does not run for an unfinished device with no token', async () => {
+            mockMainStackStore()
+
+            expect(await getCheckNames()).not.toContain('EventReasonAlertsSystemCheck')
+          })
+
+          it.each([
+            ['an unfinished device', { hasCredentialRecord: false }],
+            ['a finished account', { hasCredentialRecord: true }],
+          ])('does not run for %s whose token has expired', async (_name, secure) => {
+            mockMainStackStore({ bcscSecure: { ...secure, refreshToken: EXPIRED_JWT } })
+
+            expect(await getCheckNames()).not.toContain('EventReasonAlertsSystemCheck')
+          })
+        })
+
+        it('passes the nickname to the registration service, suppressing transient alerts', async () => {
           const updateRegistration = mockMainStackStore({
-            bcscSecure: { verified: true, registrationAccessToken: 'test-registration-token' },
+            bcscSecure: { hasCredentialRecord: true, registrationAccessToken: 'test-registration-token' },
             bcsc: { selectedNickname: 'Test Device' },
           })
 
@@ -756,7 +894,8 @@ describe('useGetSystemChecks', () => {
           }
           await check.updateRegistration()
 
-          expect(updateRegistration).toHaveBeenCalledWith('test-registration-token', 'Test Device', {
+          // No token is passed: the service reads the client ID and its token together, from storage
+          expect(updateRegistration).toHaveBeenCalledWith('Test Device', {
             suppressTransientAlerts: true,
           })
         })
@@ -783,10 +922,14 @@ describe('useGetSystemChecks', () => {
           {
             stateLoaded: true,
             developer: { environment: { analyticsAppId: 'test-app-id' } },
-            bcsc: { analyticsOptIn: true, selectedNickname: 'Test Device', ...bcsc },
+            bcsc: {
+              analyticsOptIn: true,
+              selectedNickname: 'Test Device',
+              ...bcsc,
+            },
             bcscSecure: {
               isHydrated: true,
-              verified: true,
+              hasCredentialRecord: true,
               registrationAccessToken: 'test-registration-token',
               ...bcscSecure,
             },
@@ -842,130 +985,71 @@ describe('useGetSystemChecks', () => {
         return systemChecks.find((check) => check.constructor.name === 'KeyRotationSystemCheck') as any
       }
 
-      describe('deferForPendingRegistrationUpdate (the app-version-changed signal)', () => {
-        const currentLaunch = { lastSeenAppVersion: '4.1.0', lastSeenAppBuildNumber: '1000' }
-        const previousLaunch = { lastSeenAppVersion: '4.0.0', lastSeenAppBuildNumber: '999' }
-        const recordLaunchAction = {
-          type: BCDispatchAction.RECORD_APP_LAUNCH_VERSION,
-          payload: [{ version: '4.1.0', buildNumber: '1000' }],
+      describe('deferForPendingRegistrationUpdate (registered during this launch)', () => {
+        const getChecks = async () => {
+          const { result } = renderHook(() => useCreateSystemChecks())
+          const checks = await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
+          return {
+            registration: checks.find((c) => c.constructor.name === 'UpdateDeviceRegistrationSystemCheck') as any,
+            rotation: checks.find((c) => c.constructor.name === 'KeyRotationSystemCheck') as any,
+          }
         }
-        const anyRecordLaunchAction = expect.objectContaining({ type: BCDispatchAction.RECORD_APP_LAUNCH_VERSION })
 
-        beforeEach(() => {
-          jest.spyOn(DeviceInfo, 'getVersion').mockReturnValue('4.1.0')
-          jest.spyOn(DeviceInfo, 'getBuildNumber').mockReturnValue('1000')
+        it('does not defer when the registration update has not run this launch', async () => {
+          mockStoreWith()
+          mockUseRegistrationService.mockReturnValue({ updateRegistration: jest.fn() })
+
+          const { rotation } = await getChecks()
+
+          expect(rotation.deferForPendingRegistrationUpdate()).toBe(false)
         })
 
-        // RECORD_APP_LAUNCH_VERSION is the only thing keeping lastSeenApp* current; losing it
-        // would latch rotation off forever. Every test here asserts the dispatch too, not just
-        // the boolean passed to the constructor.
-        it('does NOT dispatch RECORD_APP_LAUNCH_VERSION, and does not defer, when lastSeen already matches this launch', async () => {
-          const dispatch = mockStoreWith({ bcsc: currentLaunch })
+        it('defers once the registration update has succeeded this launch', async () => {
+          mockStoreWith()
+          mockUseRegistrationService.mockReturnValue({ updateRegistration: jest.fn().mockResolvedValue({}) })
 
-          const check = await findKeyRotationCheck()
+          const { registration, rotation } = await getChecks()
+          await registration.updateRegistration()
 
-          expect(check.deferForPendingRegistrationUpdate).toBe(false)
-          expect(dispatch).not.toHaveBeenCalledWith(anyRecordLaunchAction)
+          expect(rotation.deferForPendingRegistrationUpdate()).toBe(true)
         })
 
-        it('DISPATCHES RECORD_APP_LAUNCH_VERSION with the current version/build, and defers, on the first launch of a new version', async () => {
-          const dispatch = mockStoreWith({ bcsc: previousLaunch })
+        // A persistently failing PUT must never turn rotation off
+        it('does not defer when the registration update failed this launch', async () => {
+          mockStoreWith()
+          mockUseRegistrationService.mockReturnValue({
+            updateRegistration: jest.fn().mockRejectedValue(new Error('PUT failed')),
+          })
 
-          const check = await findKeyRotationCheck()
+          const { registration, rotation } = await getChecks()
+          await expect(registration.updateRegistration()).rejects.toThrow('PUT failed')
 
-          expect(check.deferForPendingRegistrationUpdate).toBe(true)
-          expect(dispatch).toHaveBeenCalledWith(recordLaunchAction)
+          expect(rotation.deferForPendingRegistrationUpdate()).toBe(false)
         })
 
-        // Population 1: no selectedNickname means UpdateDeviceRegistrationSystemCheck is never
-        // constructed, so reading its signal directly (the old, buggy approach) would defer
-        // rotation forever. The per-launch marker must not be fooled by this.
-        it('does not defer, and needs no RECORD_APP_LAUNCH_VERSION dispatch, for a verified user with no selectedNickname (population 1)', async () => {
-          const dispatch = mockStoreWith({ bcsc: { ...currentLaunch, selectedNickname: undefined } })
+        // No selectedNickname means UpdateDeviceRegistrationSystemCheck is never constructed, so nothing
+        // can ever set the ref and rotation must not be deferred.
+        it('does not defer for a verified user with no selectedNickname', async () => {
+          mockStoreWith({ bcsc: { selectedNickname: undefined } })
 
-          const { result } = renderHook(() => useCreateSystemChecks())
-          const systemChecks = await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
-          const names = systemChecks.map((check) => check.constructor.name)
-          const check = systemChecks.find((c) => c.constructor.name === 'KeyRotationSystemCheck') as any
+          const { registration, rotation } = await getChecks()
 
-          expect(names).not.toContain('UpdateDeviceRegistrationSystemCheck')
-          expect(names).toContain('KeyRotationSystemCheck')
-          expect(check.deferForPendingRegistrationUpdate).toBe(false)
-          expect(dispatch).not.toHaveBeenCalledWith(anyRecordLaunchAction)
+          expect(registration).toBeUndefined()
+          expect(rotation.deferForPendingRegistrationUpdate()).toBe(false)
         })
 
-        // Population 2: appVersion is stuck (its owning PUT keeps failing), but lastSeenApp* is
-        // stamped independent of that success, so rotation must still not defer here.
-        it('does not defer, and needs no RECORD_APP_LAUNCH_VERSION dispatch, even though appVersion is permanently stale from a persistently-failing PUT (population 2)', async () => {
-          // appVersion is stuck on the OLD version (the registration PUT that would advance it via
-          // UPDATE_APP_VERSION keeps failing) but the per-launch marker IS current.
-          const dispatch = mockStoreWith({ bcsc: { ...currentLaunch, appVersion: '3.9.0', appBuildNumber: '1' } })
+        // The answer is read when the check runs, so a registration that finishes after the checks were
+        // built still defers rotation.
+        it('reads the registration outcome when the check runs, not when it is built', async () => {
+          mockStoreWith()
+          mockUseRegistrationService.mockReturnValue({ updateRegistration: jest.fn().mockResolvedValue({}) })
 
-          const check = await findKeyRotationCheck()
+          const { registration, rotation } = await getChecks()
+          expect(rotation.deferForPendingRegistrationUpdate()).toBe(false)
 
-          expect(check.deferForPendingRegistrationUpdate).toBe(false)
-          expect(dispatch).not.toHaveBeenCalledWith(anyRecordLaunchAction)
-        })
+          await registration.updateRegistration()
 
-        // Same population 2 setup, but lastSeen itself is stale — the dispatch must still fire.
-        it('DISPATCHES RECORD_APP_LAUNCH_VERSION even with a stale appVersion from a persistently-failing PUT, when lastSeen itself is stale', async () => {
-          const dispatch = mockStoreWith({ bcsc: { ...previousLaunch, appVersion: '3.9.0', appBuildNumber: '1' } })
-
-          const check = await findKeyRotationCheck()
-
-          expect(check.deferForPendingRegistrationUpdate).toBe(true)
-          expect(dispatch).toHaveBeenCalledWith(recordLaunchAction)
-        })
-
-        // findKeyRotationCheck does its own renderHook per call, which would mask the regression
-        // this guards against — a single hook instance must be kept alive across the store update.
-        it('keeps deferring after a later store rebuild reflects the just-dispatched marker (regression guard)', async () => {
-          const dispatch = mockStoreWith({ bcsc: previousLaunch })
-
-          const { result, rerender } = renderHook(() => useCreateSystemChecks())
-          const firstChecks = await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
-          const firstCheck = firstChecks.find((c) => c.constructor.name === 'KeyRotationSystemCheck') as any
-
-          expect(firstCheck.deferForPendingRegistrationUpdate).toBe(true)
-          expect(dispatch).toHaveBeenCalledWith(recordLaunchAction)
-
-          // Simulate the reducer having applied the dispatched marker: lastSeen now matches.
-          mockStoreWith({ bcsc: currentLaunch, dispatch })
-          rerender(undefined)
-
-          const secondChecks = await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
-          const secondCheck = secondChecks.find((c) => c.constructor.name === 'KeyRotationSystemCheck') as any
-
-          expect(secondCheck.deferForPendingRegistrationUpdate).toBe(true)
-        })
-
-        it('dispatches RECORD_APP_LAUNCH_VERSION at most once per mount, even across repeated and post-update batch builds', async () => {
-          const dispatch = mockStoreWith({ bcsc: previousLaunch })
-
-          const { result, rerender } = renderHook(() => useCreateSystemChecks())
-          await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
-          await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
-
-          mockStoreWith({ bcsc: currentLaunch, dispatch })
-          rerender(undefined)
-          await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
-
-          const recordCalls = dispatch.mock.calls.filter(
-            ([action]) => action.type === BCDispatchAction.RECORD_APP_LAUNCH_VERSION
-          )
-          expect(recordCalls).toEqual([[recordLaunchAction]])
-        })
-
-        it('does not dispatch RECORD_APP_LAUNCH_VERSION merely from mounting the hook, only once getSystemChecks is awaited', async () => {
-          const dispatch = mockStoreWith({ bcsc: previousLaunch })
-
-          const { result } = renderHook(() => useCreateSystemChecks())
-
-          expect(dispatch).not.toHaveBeenCalledWith(anyRecordLaunchAction)
-
-          await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
-
-          expect(dispatch).toHaveBeenCalledWith(anyRecordLaunchAction)
+          expect(rotation.deferForPendingRegistrationUpdate()).toBe(true)
         })
       })
 
@@ -981,10 +1065,12 @@ describe('useGetSystemChecks', () => {
       // above to just record its constructor args) — this drives the captured `rotate` closure
       // directly, the way the real class's onFail would.
       describe('rotate (the closure passed to KeyRotationSystemCheck)', () => {
-        const mockUpdateTokens = jest.fn()
+        const mockSaveRegistration = jest.fn()
+        const issuer = 'https://idsit.gov.bc.ca/device/'
+        const storedAccount = { clientID: 'client-abc', issuer } as any
 
         beforeEach(() => {
-          mockUseSecureActions.mockReturnValue({ updateTokens: mockUpdateTokens })
+          mockUseSecureActions.mockReturnValue({ saveRegistration: mockSaveRegistration })
           mockRotateSigningKey.mockResolvedValue({ status: 'rotated', confirmed: true })
         })
 
@@ -996,7 +1082,7 @@ describe('useGetSystemChecks', () => {
             token: 'native-registration-token',
             created: 0,
           })
-          jest.mocked(getAccount).mockResolvedValue({ clientID: 'client-abc' } as any)
+          jest.mocked(getAccount).mockResolvedValue(storedAccount)
 
           const check = await findKeyRotationCheck()
           await check.rotate()
@@ -1004,8 +1090,7 @@ describe('useGetSystemChecks', () => {
           expect(getToken).toHaveBeenCalledWith(TokenType.Registration)
           expect(mockRotateSigningKey).toHaveBeenCalledWith(
             expect.anything(),
-            'client-abc',
-            'native-registration-token',
+            { clientId: 'client-abc', issuer, registrationAccessToken: 'native-registration-token' },
             expect.anything()
           )
         })
@@ -1013,15 +1098,14 @@ describe('useGetSystemChecks', () => {
         it('falls back to the store registration token when the native read comes back empty', async () => {
           mockStoreWith({ bcscSecure: { registrationAccessToken: 'store-registration-token' } })
           jest.mocked(getToken).mockResolvedValue(null)
-          jest.mocked(getAccount).mockResolvedValue({ clientID: 'client-abc' } as any)
+          jest.mocked(getAccount).mockResolvedValue(storedAccount)
 
           const check = await findKeyRotationCheck()
           await check.rotate()
 
           expect(mockRotateSigningKey).toHaveBeenCalledWith(
             expect.anything(),
-            'client-abc',
-            'store-registration-token',
+            { clientId: 'client-abc', issuer, registrationAccessToken: 'store-registration-token' },
             expect.anything()
           )
         })
@@ -1031,15 +1115,14 @@ describe('useGetSystemChecks', () => {
         it('falls back to the store registration token when the native token read rejects', async () => {
           mockStoreWith({ bcscSecure: { registrationAccessToken: 'store-registration-token' } })
           jest.mocked(getToken).mockRejectedValue(new Error('E_ACCOUNT_NOT_FOUND'))
-          jest.mocked(getAccount).mockResolvedValue({ clientID: 'client-abc' } as any)
+          jest.mocked(getAccount).mockResolvedValue(storedAccount)
 
           const check = await findKeyRotationCheck()
           await check.rotate()
 
           expect(mockRotateSigningKey).toHaveBeenCalledWith(
             expect.anything(),
-            'client-abc',
-            'store-registration-token',
+            { clientId: 'client-abc', issuer, registrationAccessToken: 'store-registration-token' },
             expect.anything()
           )
         })
@@ -1068,6 +1151,18 @@ describe('useGetSystemChecks', () => {
           expect(mockRotateSigningKey).not.toHaveBeenCalled()
         })
 
+        it('does the same for an account that has no registration, whatever token app state holds', async () => {
+          mockStoreWith({ bcscSecure: { registrationAccessToken: 'store-registration-token' } })
+          jest.mocked(getToken).mockResolvedValue(null)
+          jest.mocked(getAccount).mockResolvedValue({ issuer } as any)
+
+          const check = await findKeyRotationCheck()
+          const result = await check.rotate()
+
+          expect(result).toEqual({ status: 'failed', confirmed: false })
+          expect(mockRotateSigningKey).not.toHaveBeenCalled()
+        })
+
         it('syncs the rotated registration token into the store when rotateSigningKey returns one', async () => {
           mockStoreWith({ bcscSecure: { registrationAccessToken: 'store-registration-token' } })
           jest.mocked(getToken).mockResolvedValue({
@@ -1076,7 +1171,7 @@ describe('useGetSystemChecks', () => {
             token: 'native-registration-token',
             created: 0,
           })
-          jest.mocked(getAccount).mockResolvedValue({ clientID: 'client-abc' } as any)
+          jest.mocked(getAccount).mockResolvedValue(storedAccount)
           mockRotateSigningKey.mockResolvedValue({
             status: 'rotated',
             confirmed: true,
@@ -1086,7 +1181,12 @@ describe('useGetSystemChecks', () => {
           const check = await findKeyRotationCheck()
           await check.rotate()
 
-          expect(mockUpdateTokens).toHaveBeenCalledWith({ registrationAccessToken: 'rotated-registration-token' })
+          // Saved with the client ID and issuer it belongs to, never as a token on its own
+          expect(mockSaveRegistration).toHaveBeenCalledWith({
+            clientId: 'client-abc',
+            issuer,
+            registrationAccessToken: 'rotated-registration-token',
+          })
         })
 
         it('does not touch the store when rotateSigningKey returns no rotated token', async () => {
@@ -1097,13 +1197,13 @@ describe('useGetSystemChecks', () => {
             token: 'native-registration-token',
             created: 0,
           })
-          jest.mocked(getAccount).mockResolvedValue({ clientID: 'client-abc' } as any)
+          jest.mocked(getAccount).mockResolvedValue(storedAccount)
           mockRotateSigningKey.mockResolvedValue({ status: 'rotated', confirmed: true })
 
           const check = await findKeyRotationCheck()
           await check.rotate()
 
-          expect(mockUpdateTokens).not.toHaveBeenCalled()
+          expect(mockSaveRegistration).not.toHaveBeenCalled()
         })
       })
     })
@@ -1116,7 +1216,7 @@ describe('useGetSystemChecks', () => {
             stateLoaded: true,
             developer: { environment: { analyticsAppId: 'test-app-id' } },
             bcsc: { analyticsOptIn: true },
-            bcscSecure: { isHydrated: true, verified: false, ...bcscSecureOverrides },
+            bcscSecure: { isHydrated: true, hasCredentialRecord: false, ...bcscSecureOverrides },
           },
           jest.fn(),
         ])
@@ -1141,7 +1241,7 @@ describe('useGetSystemChecks', () => {
       })
 
       it('is not added once the user is verified, even with a verificationRequestId', async () => {
-        mockStoreWith({ verified: true, verificationRequestId: 'req-1' })
+        mockStoreWith({ hasCredentialRecord: true, verificationRequestId: 'req-1' })
         mockUseTokenApi.mockReturnValue({ getCachedIdTokenMetadata: jest.fn() })
         mockUseEvidenceService.mockReturnValue({ getVerificationRequestStatus: jest.fn() })
 
@@ -1236,7 +1336,7 @@ describe('useGetSystemChecks', () => {
             stateLoaded: true,
             developer: { environment: { analyticsAppId: 'test-app-id' } },
             bcsc: { analyticsOptIn: true },
-            bcscSecure: { isHydrated: true, verified: false, ...bcscSecureOverrides },
+            bcscSecure: { isHydrated: true, hasCredentialRecord: false, ...bcscSecureOverrides },
           },
           jest.fn(),
         ])
@@ -1261,7 +1361,7 @@ describe('useGetSystemChecks', () => {
       })
 
       it('is not added once the user is verified, even with deviceCode/userCode present', async () => {
-        mockStoreWith({ verified: true, deviceCode: 'device-1', userCode: 'user-1' })
+        mockStoreWith({ hasCredentialRecord: true, deviceCode: 'device-1', userCode: 'user-1' })
         mockUseTokenApi.mockReturnValue({ getCachedIdTokenMetadata: jest.fn(), checkDeviceCodeStatus: jest.fn() })
 
         const { result } = renderHook(() => useCreateSystemChecks())

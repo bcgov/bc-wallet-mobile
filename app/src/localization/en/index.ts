@@ -212,7 +212,6 @@ const translation = {
     "Toggle": "Toggle Developer Mode",
     "EnableProxy": "Enable proxy",
     "EnableAppToAppPersonFlow": "App-to-app Person flow",
-    "EnableAttestation": "Enable attestation",
     "SwitchTheme": "Switch theme",
     "SelectedMediator": "Selected mediator",
     "MediatorSection": "Mediator",
@@ -844,6 +843,8 @@ const translation = {
       "ContinueScanning": "Continue Scanning",
       "Confirm": "Confirm",
       "TryAgain": "Try Again",
+      "CameraMissingTitle": "Unable to access camera",
+      "CameraMissingDescription": "Try again or enter the serial number of your BC Services Card manually",
       "Connecting": "Connecting…",
       "UnrecognizedQR": "QR code not recognized",
       "InvalidConnectionInvitation": "This connection invitation could not be opened.",
@@ -886,10 +887,10 @@ const translation = {
       "WhichServices": "Which services?",
     },
     "AccountSetup": {
-      "Title": "Have you verified before?",
-      "Description": "Do you already have the BC Services Card app set up on another nearby phone or tablet?",
-      "AddAccount": "No, continue setup",
-      "TransferAccount": "Yes, connect this device",
+      "Title": "Are you set up on another device?",
+      "Description": "If the app works on another phone or tablet you have with you, you can add this device without having to verify again.",
+      "AddAccount": "Verify my identity",
+      "TransferAccount": "Add from my other device",
       "ContinueAs": "Continue as:",
     },
     "VerifyPrompt": {
@@ -927,6 +928,7 @@ const translation = {
       "CameraPermissionRequiredMessage": "Please enable camera permission to take a photo.",
       "CameraPermissionRequiredMessage2": "Please enable camera permission to scan a QR code.",
       "NoCameraAvailable": "No {{device}} camera available",
+      "NoCameraAvailableDescription": "Make sure your device has a working {{device}} camera and try again",
       "Error": "Camera Error",
       "ErrorMessage": "An error occurred while using the camera. Please try again.",
       "ErrorTakingPhoto": "Failed to take photo. Please try again.",
@@ -1105,8 +1107,9 @@ const translation = {
         "MicrophonePermissionRequiredDescription": "Please enable microphone permission to record a video.",
         "CameraError": "Camera Error",
         "CameraErrorMessage": "There was an issue with the camera. Please try again.",
+        "MicrophoneInUseError": "Microphone in use",
+        "MicrophoneInUseErrorMessage": "Another app or a call is using your microphone. End it, then try again.",
         "CameraAndMicrophonePermissionsRequired": "Camera and microphone permissions required",
-        "NoFrontCameraAvailable": "No front camera available",
         "RecordingWillStartIn": "Recording will start in",
         "ShowNextPrompt": "Show Next Prompt",
         "Done": "Done",
@@ -1160,6 +1163,21 @@ const translation = {
       "SerialNumber": "Serial number: {{serial}}",
       "Birthdate": "Birthdate: {{birthdate}}",
       "TryAnotherCard": "Try another card",
+    },
+    "CardScanningError": {
+      "Heading": "Problems with the card",
+      "Description": "Make sure you're using a BC Services Card and that the barcodes are not obstructed. ",
+      "CheckCardLink": "Check if you have a BC Services Card",
+      "ScanAgain": "Scan again",
+      "EnterManually": "Enter serial number manually",
+      "ProblemsContinue": "If problems scanning the card continue:",
+      "UseAnotherID": "Use another ID",
+    },
+    "UnknownCardType": {
+      "Heading": "ID scanned is not a BC Services Card",
+      "Description": "Did you mean to use a BC Services Card? Using a BC Services Card is a faster way to verify your account.",
+      "Continue": "Continue with this ID",
+      "ScanBCSC": "Scan your BC Services Card",
     },
     "VerificationCardError": {
       "CardExpired": {
@@ -1264,7 +1282,7 @@ const translation = {
       "Title": "Scan your QR code to add your device",
       "Step1": "<b>On your other device</b>, open and unlock the BC Services Card app.",
       "Step2": "Tap the <b>menu ‘☰’</b> icon in the top left corner.",
-      "Step3": "Choose <b>‘Add another device’</b> to get your QR code.",
+      "Step3": "Choose <b>‘Add device’</b> to get your QR code.",
       "Step4": "<b>Scan the QR code</b> that appears on your other device.",
       "ScanQRCode": "Scan QR code",
     },
@@ -1367,6 +1385,8 @@ const translation = {
       "Errors": {
         "ConnectionError": "Connection Error",
         "GenericError": "An error occurred",
+        "CallEndFailedTitle": "Couldn't check verification",
+        "CallEndFailedMessage": "Your call ended, but we couldn't check your verification status. Please try again.",
         "TryAgain": "Try Again",
         "GoBack": "Go Back"
       },
@@ -1632,6 +1652,12 @@ const translation = {
     "InvalidPairingCodeSameDevice": {
       "Title": "Invalid Login",
       "Description": "Please try again later. If the problem continues, contact the BC Services Card Help Desk."
+    },
+    "PairingCodeScannedDuringTransfer": {
+      "Title": "Invalid QR code",
+      "Description": "This QR code is not for adding your device. On your other device, open and unlock the BC Services Card app and go to Menu > Add device > Get QR code, and scan that QR code.",
+      "Action1": "Try again",
+      "Action2": "Verify instead"
     },
     "LoginRequestExpired": {
       "Title": "Login Request Expired",

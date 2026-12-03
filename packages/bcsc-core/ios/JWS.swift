@@ -36,6 +36,22 @@ class JWS {
     self.state = State.unsigned
   }
 
+  /// Signs `payloadJSON` exactly as given, so the caller controls how the claims are serialized.
+  init(header: JWSHeader, payloadJSON: String) {
+    self.header = header
+    self.payload = Base64URL.encode(payloadJSON)
+    self.signature = ""
+    self.state = State.unsigned
+  }
+
+  /// The base64url payload segment: serialized from the claims set if there is one, else as given or parsed.
+  private func encodedPayload() throws -> String {
+    guard let jwtPayload else {
+      return payload
+    }
+    return try Base64URL.encode(jwtPayload.toJSONString())
+  }
+
   class func parse(s: String) throws -> JWS {
     let parts: [String] = s.components(separatedBy: ".")
 
@@ -48,7 +64,7 @@ class JWS {
 
   func sign(signer: JWSSigner) throws {
     if State.unsigned == state {
-      let signatureInput = try header.serialize() + "." + Base64URL.encode((jwtPayload?.toJSONString())!)
+      let signatureInput = try header.serialize() + "." + encodedPayload()
       if let signingInput = signatureInput.data(using: String.Encoding.utf8) {
         let signatureData = try signer.sign(alg: header.alg, signingInput: signingInput.arrayOfBytes())
         signature = Base64URL.encode(signatureData)
@@ -66,7 +82,7 @@ class JWS {
       throw JOSEException("The JWS object must be in a signed or verified state to serialize")
     }
 
-    return try header.serialize() + "." + Base64URL.encode((jwtPayload?.toJSONString())!) + "." + signature
+    return try header.serialize() + "." + encodedPayload() + "." + signature
   }
 
   func getJwtClaimsSet() throws -> JWTClaimsSet? {

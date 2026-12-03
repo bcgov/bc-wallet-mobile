@@ -6,7 +6,8 @@ import {
 } from '@/bcsc-theme/api/hooks/useAuthorizationApi'
 import { DeviceAuthorizationError } from '@/bcsc-theme/features/verify/deviceAuthorizationError'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
-import { isAppError, isHandledAppError } from '@/errors/appError'
+import { parseBirthdateToLocalDate } from '@/bcsc-theme/utils/birthdate'
+import { AppError, isAppError, isHandledAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import { useAlerts } from '@/hooks/useAlerts'
 import { useNavigation } from '@react-navigation/native'
@@ -31,12 +32,27 @@ const DEVICE_AUTHORIZATION_ERROR_MAP: Partial<Record<AppEventCode, DeviceAuthori
   [AppEventCode.TOO_MANY_MOBILE_CARDS]: DeviceAuthorizationError.TooManyMobileCards,
 }
 
+/** The backend's answer for a card scanned on the card scanner. */
+export type ScannedCardAuthorizationResult =
+  | { kind: 'authorized'; deviceAuth: DeviceAuthorizationResponse }
+  | { kind: 'unknownCardType' }
+
+/** The card details sent with an authorize call, shown on the card error screen if the backend rejects them. */
+export interface RejectedCardDetails {
+  serial?: string
+  birthdate?: Date
+}
+
 export interface AuthorizationServiceCallOptions {
   /**
    * Skip this service's error handling and rethrow the error
    * Barcode scanning is an example of a flow that will handle errors on it's own
    */
   skipErrorHandling?: boolean
+}
+
+export interface AuthorizeDeviceOptions extends AuthorizationServiceCallOptions {
+  cardNotFoundToScanningError?: boolean
 }
 
 /**
@@ -56,8 +72,11 @@ const findByTechnicalMessage = <T,>(
   return matchedEvent ? map[matchedEvent] : undefined
 }
 
+/** Whether `error` is a `card_not_found` that no client error policy has handled yet. */
+const isUnhandledCardNotFound = (error: unknown): error is AppError =>
+  isAppError(error) && !error.handled && Boolean(error.technicalMessage?.includes(AppEventCode.CARD_NOT_FOUND))
+
 /**
- * Service layer hook for the device authorization (device/code) api.
  * Business logic related to device authorization errors and error-screen navigation should be
  * implemented here.
  *
@@ -94,10 +113,10 @@ export const useAuthorizationService = () => {
    * Anything not matched will emit a global alert
    *
    * @param error - The error thrown by a device authorization api call.
-   * @param extraCardErrorMap - Additional VerificationCardError routing specific to the calling method.
+   * @param card - The card details sent with the call, shown on the card error screen.
    */
   const handleAuthorizationError = useCallback(
-    (error: unknown) => {
+    (error: unknown, card?: RejectedCardDetails) => {
       if (isHandledAppError(error)) {
         // Already handled by a global client error policy (e.g. invalid_registration_request).
         return
@@ -111,9 +130,11 @@ export const useAuthorizationService = () => {
         [AppEventCode.CARD_NOT_FOUND]: DeviceAuthorizationError.MismatchedSerial,
         [AppEventCode.INVALID_PARAMETER]: DeviceAuthorizationError.InvalidParameter,
       }
+      const birthdate = card?.birthdate && !Number.isNaN(card.birthdate.getTime()) ? card.birthdate : undefined
+      const cardDetails = { serial: card?.serial, birthdate: birthdate?.toISOString() }
       const cardErrorType = findByTechnicalMessage(error.technicalMessage, cardErrorMap)
       if (cardErrorType) {
-        navigation.navigate(BCSCScreens.VerificationCardError, { errorType: cardErrorType })
+        navigation.navigate(BCSCScreens.VerificationCardError, { errorType: cardErrorType, ...cardDetails })
         error.handled = true
         return
       }
@@ -129,7 +150,7 @@ export const useAuthorizationService = () => {
           deviceAuthErrorType === DeviceAuthorizationError.InvalidParameter ||
           deviceAuthErrorType === DeviceAuthorizationError.CardExpired
         ) {
-          navigation.navigate(BCSCScreens.VerificationCardError, { errorType: deviceAuthErrorType })
+          navigation.navigate(BCSCScreens.VerificationCardError, { errorType: deviceAuthErrorType, ...cardDetails })
           return
         }
         navigation.navigate(BCSCScreens.DeviceAuthorizationError, { errorType: deviceAuthErrorType })
@@ -145,13 +166,14 @@ export const useAuthorizationService = () => {
    *
    * @param serial - BCSC serial number
    * @param birthdate - Birth date
-   * @param options - Set `skipErrorHandling` to rethrow errors untouched instead of navigating/alerting
+   * @param options - Set `skipErrorHandling` to rethrow errors untouched instead of navigating/alerting,
+   *   or `cardNotFoundToScanningError` to send `card_not_found` to Card Scanning Error
    */
   const authorizeDevice = useCallback(
     async (
       serial?: string,
       birthdate?: Date,
-      options?: AuthorizationServiceCallOptions
+      options?: AuthorizeDeviceOptions
     ): Promise<DeviceAuthorizationResponse> => {
       try {
         return await authorizationApi.authorizeDevice(serial, birthdate)
@@ -159,11 +181,16 @@ export const useAuthorizationService = () => {
         if (options?.skipErrorHandling) {
           throw error
         }
-        handleAuthorizationError(error)
+        if (options?.cardNotFoundToScanningError && isUnhandledCardNotFound(error)) {
+          error.handled = true
+          navigation.navigate(BCSCScreens.CardScanningError)
+          throw error
+        }
+        handleAuthorizationError(error, { serial, birthdate })
         throw error
       }
     },
-    [authorizationApi, handleAuthorizationError]
+    [authorizationApi, handleAuthorizationError, navigation]
   )
 
   /**
@@ -183,7 +210,7 @@ export const useAuthorizationService = () => {
         if (options?.skipErrorHandling) {
           throw error
         }
-        handleAuthorizationError(error)
+        handleAuthorizationError(error, { birthdate: parseBirthdateToLocalDate(config.birthdate) })
         throw error
       }
     },
@@ -215,13 +242,47 @@ export const useAuthorizationService = () => {
     [authorizationApi, handleAuthorizationError]
   )
 
+  /**
+   * Asks the backend whether a card scanned on the card scanner is a BC Services Card, authorizing
+   * the device when it is. The backend owns that decision: the app holds no card-type rules.
+   *
+   * `card_not_found` resolves as `unknownCardType`, so the caller can offer the non-BCSC flow; here it
+   * means "not a BC Services Card", not the serial/birthdate mismatch it means on `/device/devicecode`.
+   * Any other failure is surfaced like the other authorize calls and rethrown.
+   *
+   * @param barcodes - Decoded barcodes from the scanned card
+   * @param card - The serial and birthdate read off the card, shown if the backend rejects it.
+   */
+  const authorizeDeviceFromScannedCard = useCallback(
+    async (barcodes: BarcodePayload[], card: RejectedCardDetails): Promise<ScannedCardAuthorizationResult> => {
+      try {
+        const deviceAuth = await authorizationApi.authorizeDeviceWithBarcodes(barcodes)
+        return { kind: 'authorized', deviceAuth }
+      } catch (error) {
+        if (isUnhandledCardNotFound(error)) {
+          return { kind: 'unknownCardType' }
+        }
+        handleAuthorizationError(error, card)
+        throw error
+      }
+    },
+    [authorizationApi, handleAuthorizationError]
+  )
+
   return useMemo(
     () => ({
       ...authorizationApi,
       authorizeDevice,
       authorizeDeviceWithUnknownBCSC,
       authorizeDeviceWithBarcodes,
+      authorizeDeviceFromScannedCard,
     }),
-    [authorizationApi, authorizeDevice, authorizeDeviceWithUnknownBCSC, authorizeDeviceWithBarcodes]
+    [
+      authorizationApi,
+      authorizeDevice,
+      authorizeDeviceWithUnknownBCSC,
+      authorizeDeviceWithBarcodes,
+      authorizeDeviceFromScannedCard,
+    ]
   )
 }

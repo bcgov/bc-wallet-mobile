@@ -36,15 +36,18 @@ import { DependencyContainer } from 'tsyringe'
 import EmptyWalletList from '@/bcsc-theme/components/EmptyWalletList'
 import { createFloatingHelpMenuButton } from '@/bcsc-theme/components/FloatingHelpMenuHeaderButton'
 import { CredentialDetailsSubHeader } from '@/bcsc-theme/features/credentials/CredentialDetailsSubHeader'
+import { getMainStackHeaderOptions } from '@/bcsc-theme/navigators/header-options'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import filePersistedLedgers from '@/configs/ledgers/indy/ledgers'
 import useBCAgentSetup from '@/hooks/useBCAgentSetup'
+import { addNewBuildToHistory } from '@/utils/app-build'
 import { activate, deactivate, setup, status } from '@utils/PushNotificationsHelper'
 import { IASEnvironment } from '@utils/environment'
 import { expirationOverrideInMinutes } from '@utils/expiration'
 import { createAppLogger } from '@utils/logger'
 import { reconcileMediatorPreferences } from '@utils/mediator-preferences'
 import { TFunction } from 'i18next'
+import { getBuildNumber, getVersion } from 'react-native-device-info'
 import { buildDigitalServicesCardCredentialRule } from './src/bcsc-theme/services/digitalServicesCardProvisioner'
 import AddCredentialSlider from './src/bcwallet-theme/components/AddCredentialSlider'
 import EmptyList from './src/bcwallet-theme/components/EmptyList'
@@ -269,6 +272,9 @@ export class AppContainer implements Container {
         [Screens.Credentials]: {
           headerShown: false,
         },
+        // The credential picker renders inside Bifold's proof-request stack (hosted by MainStack),
+        // so give it MainStack's header rather than Bifold's default.
+        [Screens.ProofChangeCredential]: getMainStackHeaderOptions(),
       })
     }
     this._container.registerInstance(TOKENS.COMPONENT_CRED_SUBHEADER, CredentialDetailsSubHeader)
@@ -378,8 +384,7 @@ export class AppContainer implements Container {
       let tours = initialState.tours
       let onboarding = initialState.onboarding
       let personCredOfferDissmissed = initialState.dismissPersonCredentialOffer
-      let { environment, remoteDebugging, enableProxy, enableAppToAppPersonFlow, enableAttestation } =
-        initialState.developer
+      let { environment, remoteDebugging, enableProxy, enableAppToAppPersonFlow } = initialState.developer
       let bcsc = initialState.bcsc
       let mode = initialState.mode
       let recordedMediatorUrl: string | undefined
@@ -402,7 +407,6 @@ export class AppContainer implements Container {
         loadState<RemoteDebuggingState>(BCLocalStorageKeys.RemoteDebugging, (val) => (remoteDebugging = val)),
         loadState<boolean>(BCLocalStorageKeys.EnableProxy, (val) => (enableProxy = val)),
         loadState<boolean>(BCLocalStorageKeys.EnableAppToAppPersonFlow, (val) => (enableAppToAppPersonFlow = val)),
-        loadState<boolean>(BCLocalStorageKeys.EnableAttestation, (val) => (enableAttestation = val)),
         loadState<BCSCState>(BCLocalStorageKeys.BCSC, (val) => (bcsc = val)),
         loadState<Mode>(BCLocalStorageKeys.Mode, (val) => (mode = val)),
         loadState<string>(BCLocalStorageKeys.MediatorUrl, (val) => (recordedMediatorUrl = val)),
@@ -412,6 +416,12 @@ export class AppContainer implements Container {
       const bcscMigration = migrateBCSCState(bcsc)
       bcsc = bcscMigration.bcsc
 
+      const currentBuild = { version: getVersion(), build: getBuildNumber() }
+      const { history, added } = addNewBuildToHistory(currentBuild, bcsc.appBuildHistory)
+
+      // Update the build history
+      bcsc.appBuildHistory = history
+
       // Reset paths and prompts on load as they should not be persisted
       bcsc.photoPath = undefined
       bcsc.videoPath = undefined
@@ -419,7 +429,7 @@ export class AppContainer implements Container {
       bcsc.prompts = undefined
       bcsc.photoMetadata = undefined
       bcsc.videoDuration = undefined
-      if (bcscMigration.migrated) {
+      if (bcscMigration.migrated || added) {
         // Written after the scrub above so the saved blob omits the transient fields it nulled.
         // Failure is non-fatal: the migrations re-run next launch.
         PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc).catch((error) => {
@@ -461,7 +471,6 @@ export class AppContainer implements Container {
           },
           enableProxy,
           enableAppToAppPersonFlow,
-          enableAttestation,
         },
         bcsc: { ...initialState.bcsc, ...bcsc },
         mode,

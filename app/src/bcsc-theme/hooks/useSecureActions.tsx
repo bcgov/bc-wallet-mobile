@@ -31,10 +31,10 @@ import {
   getEvidence,
   getSavedServices,
   getToken,
+  isAccountRegistered,
   NativeAuthorizationRequest,
   NativeSavedService,
   PhotoMetadata,
-  setAccount,
   setAccountFlags,
   setAuthorizationRequest,
   setCredential,
@@ -45,6 +45,13 @@ import {
 } from 'react-native-bcsc-core'
 import { DeviceVerificationOption } from '../api/hooks/useAuthorizationApi'
 import { TokenResponse } from '../api/hooks/useTokens'
+import {
+  clearDeviceRegistration,
+  DeviceRegistration,
+  fillInDeviceRegistration,
+  readStoredDeviceRegistration,
+  saveDeviceRegistration,
+} from '../services/device-registration'
 import { ProvinceCode } from '../utils/address-utils'
 import { createVerifiedCredential, isCredentialDeactivated } from '../utils/bcsc-credential'
 import { isCardEvidenceComplete, isEvidenceAwaitingDocumentNumber } from '../utils/card-utils'
@@ -79,6 +86,9 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  * // Save tokens received from API
  * await updateTokens({ refreshToken: 'abc123' })
  *
+ * // Save the registration the server returned
+ * await saveRegistration({ clientId, issuer, registrationAccessToken })
+ *
  * // After successful authentication:
  * await hydrateSecureState()
  *
@@ -95,31 +105,23 @@ export const useSecureActions = () => {
   const { t } = useTranslation()
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
 
-  // ============================================================================
-  // PERSISTENCE LAYER - Direct native storage operations, not for external use
-  // ============================================================================
-
+  // Persistence layer: direct native storage operations, not for external use
   /**
-   * Persists tokens to native secure storage.
+   * Persists tokens to native secure storage. The registration access token is not one of them: it is
+   * saved with its client ID (see saveRegistration).
    *
-   * @param refreshToken OAuth refresh token
-   * @param registrationAccessToken DCR registration access token
-   * @param accessToken OAuth access token (not used much from storage in v3, for
+   * @param refreshToken - OAuth refresh token
+   * @param accessToken - OAuth access token (not used much from storage in v3, for
    * most use cases access token doesn't live long enough to need persistence)
    */
   const persistTokens = useCallback(
-    async (refreshToken?: string, registrationAccessToken?: string, accessToken?: string) => {
+    async (refreshToken?: string, accessToken?: string) => {
       try {
         const promises: Promise<boolean | TokenResponse>[] = []
 
         if (refreshToken) {
           logger.info(`Persisting refresh token`)
           promises.push(setToken(TokenType.Refresh, refreshToken))
-        }
-
-        if (registrationAccessToken) {
-          logger.info(`Persisting registration access token`)
-          promises.push(setToken(TokenType.Registration, registrationAccessToken))
         }
 
         if (accessToken) {
@@ -194,26 +196,36 @@ export const useSecureActions = () => {
     [logger]
   )
 
-  // ============================================================================
-  // ACTIONS - High-level operations that update store and persist to storage
-  // ============================================================================
+  /**
+   * Removes the copy of the client ID that an authorization request carried over from v3 can hold (Android
+   * only: an iOS request has none). The rest of the request, such as a verification in progress, is kept.
+   */
+  const removeCarriedOverClientId = useCallback(async () => {
+    try {
+      const existingData = await getAuthorizationRequest()
+      if (!existingData?.clientID) {
+        return
+      }
+
+      const remainingData = { ...existingData }
+      delete remainingData.clientID
+      await setAuthorizationRequest(remainingData)
+      logger.info('Client ID carried over from v3 removed from the authorization request')
+    } catch (error) {
+      logger.error('Failed to remove the client ID carried over from v3:', error as Error)
+      throwNativeBcscError(error)
+    }
+  }, [logger])
 
   /**
-   * Update tokens in state and persist to native storage
+   * Update the refresh and access tokens in state and persist them to native storage
    */
   const updateTokens = useCallback(
-    async (tokens: { refreshToken?: string; registrationAccessToken?: string; accessToken?: string }) => {
+    async (tokens: { refreshToken?: string; accessToken?: string }) => {
       if (tokens.refreshToken !== undefined) {
         dispatch({
           type: BCDispatchAction.UPDATE_SECURE_REFRESH_TOKEN,
           payload: [tokens.refreshToken],
-        })
-      }
-
-      if (tokens.registrationAccessToken !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN,
-          payload: [tokens.registrationAccessToken],
         })
       }
 
@@ -224,10 +236,47 @@ export const useSecureActions = () => {
         })
       }
 
-      await persistTokens(tokens.refreshToken, tokens.registrationAccessToken, tokens.accessToken)
+      await persistTokens(tokens.refreshToken, tokens.accessToken)
     },
     [dispatch, persistTokens]
   )
+
+  /**
+   * Save the device registration (client ID, issuer and registration access token) in one step, then
+   * keep the token in state.
+   *
+   * The save goes first and its failure is thrown: the previous registration is then still in place, and
+   * the state still holds its token.
+   */
+  const saveRegistration = useCallback(
+    async (registration: DeviceRegistration) => {
+      await saveDeviceRegistration(registration, logger)
+
+      dispatch({
+        type: BCDispatchAction.UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN,
+        payload: [registration.registrationAccessToken],
+      })
+    },
+    [dispatch, logger]
+  )
+
+  /**
+   * Clear the device registration (client ID and registration access token), then drop the token from
+   * state. Delete the access and refresh tokens first (see clearDeviceRegistration).
+   *
+   * A copy of the client ID that an authorization request carried over from v3 can hold is removed first.
+   * Unlock fills a missing client ID in from it (hydrateSecureState), so it would bring back a client ID the
+   * server may have deleted, and ensureRegistered would then not register again.
+   *
+   * The clear goes first and its failure is thrown, so the state never says the device has no
+   * registration while storage still holds one.
+   */
+  const clearRegistration = useCallback(async () => {
+    await removeCarriedOverClientId()
+    await clearDeviceRegistration(logger)
+
+    dispatch({ type: BCDispatchAction.UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN, payload: [] })
+  }, [dispatch, logger, removeCarriedOverClientId])
 
   /**
    * Update user info in state and persist to native storage
@@ -406,19 +455,22 @@ export const useSecureActions = () => {
   }, [logger])
 
   /**
-   * Update the identification process type in state and persist to native storage.
+   * Persist the identification process type to native storage, then update it in state.
    * Process value determines which verification flow to use (e.g., 'IDIM L3 Remote BCSC Photo Identity Verification').
+   *
+   * State changes only after the native write succeeds, so a failed write leaves the previous process in
+   * place rather than one native storage doesn't hold.
    */
   const updateCardProcess = useCallback(
     async (cardProcess: BCSCCardProcess | undefined | null) => {
+      if (cardProcess !== undefined) {
+        await persistAuthorizationRequest({ cardProcess: cardProcess ?? undefined })
+      }
+
       dispatch({
         type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS,
         payload: [cardProcess],
       })
-
-      if (cardProcess !== undefined) {
-        await persistAuthorizationRequest({ cardProcess: cardProcess ?? undefined })
-      }
     },
     [dispatch, persistAuthorizationRequest]
   )
@@ -482,47 +534,39 @@ export const useSecureActions = () => {
   )
 
   /**
-   * Update verification status: persists the credential record (the marker hydration reads on every
-   * unlock, kept in the v3 format for rollback) and then updates the store. When marking as verified,
-   * stores the credential object; when unverified, removes it.
-   *
-   * The native write goes first and its failure is thrown: a session that says verified while the next
-   * unlock says otherwise is the status mismatch this ordering rules out.
+   * Finishes verification: writes the credential record (v3 format, read on every unlock), then records it.
+   * The native write goes first and throws on failure, so the session never claims a record the next unlock lacks.
    */
-  const updateVerified = useCallback(
-    async (verified: boolean) => {
-      if (verified) {
-        const account = await getAccount()
-        if (!account) {
-          throw new Error('Cannot mark as verified: no account found')
-        }
+  const completeVerification = useCallback(async () => {
+    const account = await getAccount()
+    if (!account) {
+      throw new Error('Cannot complete verification: no account found')
+    }
+    if (!isAccountRegistered(account)) {
+      throw new Error('Cannot complete verification: the account has no registration')
+    }
 
-        await setCredential(createVerifiedCredential(account.issuer, account.clientID, store.bcscSecure.cardProcess))
-      } else {
-        await deleteCredential()
-      }
+    await setCredential(createVerifiedCredential(account.issuer, account.clientID, store.bcscSecure.cardProcess))
 
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFIED,
-        payload: [verified],
-      })
-      if (verified) {
-        // Verification is finished: nothing is left to resume on launch, and the user is no longer a
-        // first-time verifier (a later re-verification, e.g. a renewal, starts from Home)
-        dispatch({
-          type: BCDispatchAction.SET_VERIFICATION_STARTED,
-          payload: [false],
-        })
-        dispatch({
-          type: BCDispatchAction.SET_VERIFICATION_SKIPPED,
-          payload: [true],
-        })
-        // Clean up scheduled verification reminders, the user is verified
-        await cancelVerificationReminders(logger)
-      }
-    },
-    [dispatch, logger, store.bcscSecure.cardProcess]
-  )
+    dispatch({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
+    // The saved account details describe the registration this record replaces; the next check saves the new ones
+    dispatch({
+      type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
+      payload: [undefined],
+    })
+    // Verification is finished: nothing is left to resume on launch, and the user is no longer a
+    // first-time verifier (a later re-verification, e.g. a renewal, starts from Home)
+    dispatch({
+      type: BCDispatchAction.SET_VERIFICATION_STARTED,
+      payload: [false],
+    })
+    dispatch({
+      type: BCDispatchAction.SET_VERIFICATION_SKIPPED,
+      payload: [true],
+    })
+    // Clean up scheduled verification reminders, the user is verified
+    await cancelVerificationReminders(logger)
+  }, [dispatch, logger, store.bcscSecure.cardProcess])
 
   /**
    * Enters (or re-enters) the verification flow: RootStack shows the VerifyStack while the user is in
@@ -680,7 +724,6 @@ export const useSecureActions = () => {
         payload: [updatedEvidence],
       })
 
-      // Persist the updated evidence data
       await persistEvidenceData(updatedEvidence)
     },
     [dispatch, persistEvidenceData, store.bcscSecure.additionalEvidenceData]
@@ -729,7 +772,7 @@ export const useSecureActions = () => {
   /**
    * Remove a specific evidence type from secure state and persist to native storage
    *
-   * @param evidenceType The evidence type to remove
+   * @param evidenceType - The evidence type to remove
    * @returns The evidence metadata left
    */
   const removeEvidenceByType = useCallback(
@@ -753,7 +796,7 @@ export const useSecureActions = () => {
   /**
    * Remove incomplete evidence entries and persist to native storage
    *
-   * @param evidence Array of evidence metadata to filter and persist
+   * @param evidence - Array of evidence metadata to filter and persist
    * @returns An updated list of evidence metadata with incomplete entries removed
    */
   const removeIncompleteEvidence = useCallback(
@@ -762,7 +805,6 @@ export const useSecureActions = () => {
         return []
       }
 
-      // Filter out incomplete evidence (those without photo metadata)
       const updatedEvidence = evidence.filter((item) => isCardEvidenceComplete(item))
 
       if (updatedEvidence.length === evidence.length) {
@@ -787,8 +829,8 @@ export const useSecureActions = () => {
    * navigates back to an evidence-type list to release the ID(s) selected from that list onward so
    * they can be picked again, while keeping the ones collected before it.
    *
-   * @param evidence Current evidence metadata array
-   * @param count Number of leading entries to keep
+   * @param evidence - Current evidence metadata array
+   * @param count - Number of leading entries to keep
    * @returns The kept evidence metadata array
    */
   const truncateEvidence = useCallback(
@@ -819,7 +861,7 @@ export const useSecureActions = () => {
    * locking the app mid-collection doesn't discard the captured photos; the user resumes
    * on EvidenceIDCollection instead of being bounced to the start of the ID flow.
    *
-   * @param evidence Array of evidence metadata to filter and persist
+   * @param evidence - Array of evidence metadata to filter and persist
    * @returns An updated list with abandoned (never-captured) entries removed
    */
   const removeAbandonedEvidence = useCallback(
@@ -867,9 +909,9 @@ export const useSecureActions = () => {
    * Updates the in-memory store immediately, then writes through to native storage
    * to maintain v3 compatibility.
    *
-   * @param clientRefId The service client_ref_id
-   * @param bookmarked Whether to bookmark (true) or unbookmark (false)
-   * @param metadata Optional additional metadata about the service (clientName, etc.)
+   * @param clientRefId - The service client_ref_id
+   * @param bookmarked - Whether to bookmark (true) or unbookmark (false)
+   * @param metadata - Optional additional metadata about the service (clientName, etc.)
    */
   const updateSavedService = useCallback(
     async (clientRefId: string, bookmarked: boolean, metadata?: Partial<NativeSavedService>) => {
@@ -887,12 +929,10 @@ export const useSecureActions = () => {
 
         let updatedServices: NativeSavedService[]
         if (existingIndex >= 0) {
-          // Update existing entry
           updatedServices = existingServices.map((s: NativeSavedService) =>
             s.clientRefId === clientRefId ? { ...s, ...metadata, bookmarked, lastUsed: Date.now() / 1000 } : s
           )
         } else if (bookmarked) {
-          // Add new entry
           updatedServices = [
             ...existingServices,
             {
@@ -917,10 +957,6 @@ export const useSecureActions = () => {
     [dispatch, logger]
   )
 
-  // ============================================================================
-  // HYDRATION & CLEARING - Loading and clearing secure state
-  // ============================================================================
-
   /**
    * Loads sensitive data from native secure storage and dispatches to store.
    * Call this after successful authentication.
@@ -929,22 +965,23 @@ export const useSecureActions = () => {
     try {
       logger.info('Hydrating secure state from native storage...')
 
-      // Load all data from native storage in parallel
+      // The registration (client ID, issuer and its token) is read through its owner, from this account
+      const account = await getAccount()
+
+      // Load the rest from native storage in parallel
       const [
-        account,
+        registration,
         authRequest,
         refreshTokenObj,
-        registrationAccessTokenObj,
         accessTokenObj,
         accountFlags,
         evidenceData,
         credential,
         nativeSavedServices,
       ] = await Promise.all([
-        getAccount(),
+        readStoredDeviceRegistration(account),
         getAuthorizationRequest(),
         getToken(TokenType.Refresh),
-        getToken(TokenType.Registration),
         getToken(TokenType.Access),
         getAccountFlags(),
         getEvidence(),
@@ -953,14 +990,21 @@ export const useSecureActions = () => {
       ])
 
       const refreshToken = refreshTokenObj?.token
-      let registrationAccessToken = registrationAccessTokenObj?.token
       const accessToken = accessTokenObj?.token
 
-      let issuer = account?.issuer
-      let clientID = account?.clientID
+      let { issuer, clientId: clientID, registrationAccessToken } = registration
+      // The token storage holds. One the server rotates during this unlock differs from it until it is saved.
+      let savedRegistrationAccessToken = registrationAccessToken
       const tokenClientID = getRegistrationTokenClientId(registrationAccessToken)
 
-      if (account && (!issuer || !clientID)) {
+      // An account that has not registered yet has no client ID, no tokens, and nothing to fill one in
+      // from. A refresh token without a client ID is not that: it is a registration that lost its client ID.
+      const fillInClientID = registrationAccessToken ? tokenClientID : authRequest?.clientID
+      const isUnregistered = Boolean(
+        issuer && !clientID && !registrationAccessToken && !refreshToken && !fillInClientID
+      )
+
+      if (account && (!issuer || !clientID) && !isUnregistered) {
         // A missing issuer or clientID breaks refresh. Prefer the registration token's `aud`; the
         // authorization request (possibly re-imported from v3) is the fallback only when there is no token.
         const clientIDSource = registrationAccessToken ? 'registration token' : 'authorization request'
@@ -970,15 +1014,14 @@ export const useSecureActions = () => {
 
         try {
           issuer = issuer || authRequest?.issuer
-          clientID = clientID || (registrationAccessToken ? tokenClientID : authRequest?.clientID)
+          clientID = clientID || fillInClientID
 
           if (issuer && clientID) {
-            // The account record already carries its security method, so only the recovered fields change.
-            const updatedAccount = { ...account, issuer, clientID }
+            // Only the recovered fields change: the stored token, if there is one, is left as it is.
             logger.info(
               `[hydrateSecureState] Recovered issuer/clientID (clientID source: ${clientIDSource}); updating account`
             )
-            await setAccount(updatedAccount)
+            await fillInDeviceRegistration({ clientId: clientID, issuer }, logger)
           } else {
             logger.warn(
               `[hydrateSecureState] Could not recover account fields: issuer=${issuer ? 'OK' : 'MISSING'}, clientID=${clientID ? 'OK' : 'MISSING'}`
@@ -1003,6 +1046,25 @@ export const useSecureActions = () => {
           clientID !== tokenClientID
       )
 
+      // Saves a registration access token the server rotated during this unlock, with the client ID the
+      // account holds. Returns whether storage now holds the token in use.
+      const saveRotatedRegistrationAccessToken = async (): Promise<boolean> => {
+        if (!registrationAccessToken || registrationAccessToken === savedRegistrationAccessToken) {
+          return true
+        }
+        if (!clientID || !issuer) {
+          return false
+        }
+
+        try {
+          await saveRegistration({ clientId: clientID, issuer, registrationAccessToken })
+          savedRegistrationAccessToken = registrationAccessToken
+          return true
+        } catch {
+          return false
+        }
+      }
+
       // Switches the account to the client ID the registration token was issued for, but only after the
       // server confirms that registration. Returns whether the local clientID now equals the token's.
       const repairClientIdDrift = async (): Promise<boolean> => {
@@ -1016,18 +1078,18 @@ export const useSecureActions = () => {
         )
         const confirmation = await confirmRegistrationClientId(apiClient, tokenClientID, registrationAccessToken)
 
-        // The server revokes the old token when it rotates, so persist the new one whatever the outcome.
+        // The server revokes the old token when it rotates, so the new one is kept whatever the outcome.
         if (confirmation.status !== 'request_failed' && confirmation.newRegistrationAccessToken) {
           registrationAccessToken = confirmation.newRegistrationAccessToken
-          try {
-            await updateTokens({ registrationAccessToken })
-          } catch {
-            logger.error('[hydrateSecureState] event=client_id_drift_rejected reason=persist_failed')
-            return false
-          }
         }
 
         if (confirmation.status !== 'confirmed') {
+          // Not switching, so a rotated token is saved with the client ID the account already holds
+          if (!(await saveRotatedRegistrationAccessToken())) {
+            logger.error('[hydrateSecureState] event=client_id_drift_rejected reason=persist_failed')
+            return false
+          }
+
           const httpStatus = confirmation.status === 'request_failed' ? (confirmation.httpStatus ?? 'none') : 'none'
           logger.warn(
             `[hydrateSecureState] event=client_id_drift_rejected reason=${confirmation.status} http_status=${httpStatus}`
@@ -1036,19 +1098,12 @@ export const useSecureActions = () => {
         }
 
         try {
-          await setAccount({ ...account, issuer, clientID: tokenClientID })
+          // One save: the confirmed client ID together with its token, rotated or not
+          await saveRegistration({ clientId: tokenClientID, issuer, registrationAccessToken })
           clientID = tokenClientID
+          savedRegistrationAccessToken = registrationAccessToken
         } catch {
-          // Android can save the account and then fail on the issuer file, so trust what is stored.
-          try {
-            clientID = (await getAccount())?.clientID ?? clientID
-          } catch {
-            logger.error('[hydrateSecureState] event=client_id_drift_rejected reason=persist_failed')
-            return false
-          }
-        }
-
-        if (clientID !== tokenClientID) {
+          // Nothing was switched. A rotated token is still saved, at the end of hydration.
           logger.error('[hydrateSecureState] event=client_id_drift_rejected reason=persist_failed')
           return false
         }
@@ -1148,11 +1203,14 @@ export const useSecureActions = () => {
         }
       }
 
+      // A token the recovery probe or the re-registration surfaced replaces the one in use
+      registrationAccessToken = recoveredRegistrationAccessToken ?? registrationAccessToken
+
       // Computed once and used for both the keychain write-back and the store, so the
       // HYDRATE_SECURE_STATE dispatch below can't clobber a refreshed or rotated token.
       const effectiveTokens = {
         refreshToken: freshTokens?.refresh_token ?? refreshToken,
-        registrationAccessToken: recoveredRegistrationAccessToken ?? registrationAccessToken,
+        registrationAccessToken,
         accessToken: freshTokens?.access_token ?? accessToken,
       }
 
@@ -1160,9 +1218,17 @@ export const useSecureActions = () => {
       // "Device Authentication Failed" (#4645). The tokens are in memory either way, and the next
       // unlock refreshes from the stored token again, so log and continue.
       try {
-        await updateTokens(effectiveTokens)
+        await updateTokens({ refreshToken: effectiveTokens.refreshToken, accessToken: effectiveTokens.accessToken })
       } catch (error) {
         logger.error('[hydrateSecureState] Failed to persist tokens; continuing with in-memory tokens', error as Error)
+      }
+
+      // The registration access token is written only when the server rotated it: the server has
+      // revoked the stored one. Same as above, a failed write must not fail the unlock.
+      if (!(await saveRotatedRegistrationAccessToken())) {
+        logger.error(
+          '[hydrateSecureState] Failed to persist the rotated registration access token; continuing with it in memory'
+        )
       }
 
       // Reconstruct userMetadata from authorizationRequest (matches IAS apps)
@@ -1210,7 +1276,7 @@ export const useSecureActions = () => {
       const cardProcess = hydrateCardProcess(authRequest, cleanedEvidence)
 
       // The credential record is the persisted "verified" marker, written when the user finishes setup
-      // (see updateVerified). A device can hold a refresh token IAS still accepts without that record:
+      // (see completeVerification). A device can hold a refresh token IAS still accepts without that record:
       // the finish step never ran, or its write failed. Treating such a device as unverified is the
       // status mismatch users report, so once IAS has confirmed the device by issuing fresh tokens the
       // record is restored. Not while a started verification is still being resumed: that resume ends
@@ -1238,10 +1304,11 @@ export const useSecureActions = () => {
 
       const record = credential ?? restoredCredential
       const credentialDeactivated = isCredentialDeactivated(record)
-      const verified = Boolean(record) && !credentialDeactivated
+      // A cancelled or expired record still counts; whether the card is active is credentialDeactivated
+      const hasCredentialRecord = Boolean(record)
 
       // A verified account with no refresh token is unrecoverable
-      const sessionRecoveryRequired = Boolean(verified && account && !refreshToken)
+      const sessionRecoveryRequired = Boolean(hasCredentialRecord && account && !refreshToken)
 
       // Extract bookmarked service IDs from native client metadata
       const savedServices = (nativeSavedServices ?? [])
@@ -1262,7 +1329,7 @@ export const useSecureActions = () => {
 
         ...effectiveTokens,
 
-        verified,
+        hasCredentialRecord,
         credentialDeactivated,
         inVerifyFlow: false,
 
@@ -1303,6 +1370,7 @@ export const useSecureActions = () => {
     apiClient,
     isClientReady,
     updateTokens,
+    saveRegistration,
     removeAbandonedEvidence,
     dispatch,
     store.bcsc.verificationStarted,
@@ -1339,7 +1407,7 @@ export const useSecureActions = () => {
 
   /**
    * Completely removes sensitive data from native storage.
-   * Call this on account removal.
+   * Call this on account removal, before `removeAccount`, which also takes the registration with it.
    */
   const deleteSecureData = useCallback(async () => {
     try {
@@ -1350,9 +1418,16 @@ export const useSecureActions = () => {
         deleteSavedServices(),
         deleteCredential(),
         deleteToken(TokenType.Refresh),
-        deleteToken(TokenType.Registration),
         deleteToken(TokenType.Access),
       ])
+      // After the other tokens: iOS stores them under the client ID this clears. Best effort, so a failed
+      // clear cannot stop a factory reset: removing the account next takes the registration with it.
+      try {
+        await clearDeviceRegistration(logger)
+      } catch {
+        // clearDeviceRegistration has logged the cause
+        logger.warn('Registration not cleared; continuing, as removing the account removes it')
+      }
       // doesn't throw
       await cancelVerificationReminders(logger)
       logger.info('Secure data deleted from native storage')
@@ -1379,17 +1454,43 @@ export const useSecureActions = () => {
   }, [logger])
 
   /**
-   * Deletes card info (birthdate and serial) from secure state. Does not delete from native storage.
+   * Deletes card info (birthdate and serial) from native storage, then from secure state. Other
+   * authorization request fields are kept.
+   *
+   * The scanner persists the serial and birthdate before the backend accepts the card, so a rejected
+   * card's data would otherwise be restored on the next unlock and pre-filled for another ID.
+   *
+   * State changes only after the native write succeeds, so a failure leaves the two in step.
    */
   const deleteCardInfo = useCallback(async () => {
+    try {
+      const existingData = await getAuthorizationRequest()
+      if (existingData) {
+        const remainingData = { ...existingData }
+        delete remainingData.csn
+        delete remainingData.birthdate
+        await setAuthorizationRequest(remainingData)
+        logger.info('Card info cleared from native storage')
+      }
+    } catch (error) {
+      logger.error('Failed to clear card info:', error as Error)
+      throwNativeBcscError(error)
+    }
+
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_BIRTHDATE, payload: [undefined] })
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_SERIAL, payload: [undefined] })
-  }, [dispatch])
+  }, [dispatch, logger])
 
   /**
    * Handles successful authentication by updating wallet key, hydrating state, and dispatching auth success.
    * Call this after setPIN, setupDeviceSecurity, unlockWithDeviceSecurity, or verifyPIN succeeds.
-   * @param walletKey wallet key (PBKDF2 hash of PIN) for Askar wallet encryption
+   * Enter PIN and Create PIN wait for it on their button, so the root slides from that screen into the next
+   * phase. The device-auth callers wait under the loading overlay, the backdrop of the OS prompt: release it
+   * in the same continuation as this resolves (no `await` in between). SUCCESSFUL_AUTH changes the root's
+   * route, and the overlay provider keeps a shown overlay up through the commit its release lands in, so the
+   * change is rendered beneath it, as a cut rather than a slide, and the stack it mounts extends the overlay
+   * for its own wait.
+   * @param walletKey - wallet key (PBKDF2 hash of PIN) for Askar wallet encryption
    */
   const handleSuccessfulAuth = useCallback(
     async (walletKey?: string) => {
@@ -1401,8 +1502,9 @@ export const useSecureActions = () => {
   )
 
   return {
-    // Actions
     updateTokens,
+    saveRegistration,
+    clearRegistration,
     updateUserInfo,
     updateDeviceCodes,
     clearDeviceCodes,
@@ -1410,7 +1512,7 @@ export const useSecureActions = () => {
     updateCardProcess,
     updateUserMetadata,
     updateResidentialAddressDraft,
-    updateVerified,
+    completeVerification,
     updateWalletKey,
     updateAccountFlags,
     clearAccountFlags,
@@ -1427,7 +1529,6 @@ export const useSecureActions = () => {
     clearAdditionalEvidence,
     updateSavedService,
     handleSuccessfulAuth,
-    // Hydration & clearing
     hydrateSecureState,
     clearSecureState,
     logout,
@@ -1439,8 +1540,8 @@ export const useSecureActions = () => {
 
 /**
  * Hydrate the card process based on evidence data and the authorization request.
- * @param authRequest Authorization request to check for existing card process
- * @param evidenceData Array of evidence metadata to analyze
+ * @param authRequest - Authorization request to check for existing card process
+ * @param evidenceData - Array of evidence metadata to analyze
  * @returns The hydrated card process, or undefined if it cannot be determined
  */
 function hydrateCardProcess(

@@ -1,10 +1,25 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
+import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BCState, initialState } from '@/store'
+import { TestIds } from '@/test-ids/registry'
+import { bifoldLoggerInstance, testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
-import { act, render } from '@testing-library/react-native'
+import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
+import { BCSCCardProcess } from 'react-native-bcsc-core'
 import IdentitySelectionScreen from './IdentitySelectionScreen'
+
+const mockUpdateCardProcess = jest.fn()
+const mockDeleteScannedCardData = jest.fn()
+jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
+  __esModule: true,
+  default: () => ({ updateCardProcess: mockUpdateCardProcess, deleteScannedCardData: mockDeleteScannedCardData }),
+}))
+const mockFailedToWriteToLocalStorageAlert = jest.fn()
+jest.mock('@/hooks/useAlerts', () => ({
+  useAlerts: () => ({ failedToWriteToLocalStorageAlert: mockFailedToWriteToLocalStorageAlert }),
+}))
 
 jest.mock('@/bcsc-theme/hooks/useVerificationReset', () => ({
   useVerificationReset: jest.fn(),
@@ -81,5 +96,75 @@ describe('IdentitySelection', () => {
     })
 
     expect(mockVerificationReset).not.toHaveBeenCalled()
+  })
+
+  describe('choosing an ID', () => {
+    const errorSpy = jest.spyOn(bifoldLoggerInstance, 'error').mockImplementation(() => undefined)
+    const withCard: Partial<BCState> = {
+      bcscSecure: { ...initialState.bcscSecure, serial: 'S00023254', birthdate: new Date(1990, 0, 31) },
+    }
+
+    beforeEach(() => {
+      // clearAllMocks keeps implementations, so a rejection set by one test would leak into the next
+      mockDeleteScannedCardData.mockReset().mockResolvedValue(undefined)
+      mockUpdateCardProcess.mockReset().mockResolvedValue(undefined)
+    })
+
+    afterAll(() => {
+      errorSpy.mockRestore()
+    })
+
+    const press = async (testId: string) => {
+      await act(async () => {
+        fireEvent.press(renderedScreen.getByTestId(testIdWithKey(testId)))
+      })
+    }
+    let renderedScreen: ReturnType<typeof renderScreen>
+
+    it('clears the earlier card and resets the card process before opening the scanner', async () => {
+      renderedScreen = renderScreen(withCard)
+
+      await press(TestIds.verify.identitySelection.scan)
+
+      expect(mockDeleteScannedCardData).toHaveBeenCalled()
+      expect(mockUpdateCardProcess).toHaveBeenCalledWith(null)
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.ScanSerial)
+    })
+
+    it('clears the card before setting the non-BCSC process, then opens the dual ID flow', async () => {
+      const order: string[] = []
+      mockDeleteScannedCardData.mockImplementation(async () => order.push('delete'))
+      mockUpdateCardProcess.mockImplementation(async () => order.push('cardProcess'))
+      renderedScreen = renderScreen(withCard)
+
+      await press(TestIds.verify.identitySelection.otherId)
+
+      expect(order).toEqual(['delete', 'cardProcess'])
+      expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.DualIdentificationRequired)
+    })
+
+    it('skips the delete when no card is on file', async () => {
+      renderedScreen = renderScreen()
+
+      await press(TestIds.verify.identitySelection.scan)
+
+      expect(mockDeleteScannedCardData).not.toHaveBeenCalled()
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.ScanSerial)
+    })
+
+    it.each([
+      ['delete', () => mockDeleteScannedCardData],
+      ['card process', () => mockUpdateCardProcess],
+    ])('alerts and stays put when the %s write fails', async (_, failing) => {
+      const error = new Error('write failed')
+      failing().mockRejectedValue(error)
+      renderedScreen = renderScreen(withCard)
+
+      await press(TestIds.verify.identitySelection.scan)
+
+      expect(mockFailedToWriteToLocalStorageAlert).toHaveBeenCalledWith(error)
+      expect(mockNavigation.navigate).not.toHaveBeenCalled()
+    })
   })
 })

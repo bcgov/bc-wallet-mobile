@@ -63,8 +63,6 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
   const defaultNavigation = useNavigation<NavigationProp<any>>()
   const navigation = navigationProp ?? defaultNavigation
 
-  // HELPER FUNCTIONS
-
   const _createBasicErrorModal = useCallback(
     (event: AppEventCode, alertKey: string, params?: Record<string, unknown>) => {
       return (error?: AppError | unknown) => {
@@ -409,11 +407,35 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
     [emitAlert, t]
   )
 
+  const pairingCodeScannedDuringTransferAlert = useCallback(
+    (onTryAgain: AlertOnPressAction, onVerifyInstead: AlertOnPressAction) => {
+      emitAlert(
+        t('Alerts.PairingCodeScannedDuringTransfer.Title'),
+        t('Alerts.PairingCodeScannedDuringTransfer.Description'),
+        {
+          event: AppEventCode.PAIRING_CODE_SCANNED_DURING_TRANSFER,
+          actions: [
+            {
+              text: t('Alerts.PairingCodeScannedDuringTransfer.Action1'),
+              style: 'default',
+              onPress: onTryAgain,
+            },
+            {
+              text: t('Alerts.PairingCodeScannedDuringTransfer.Action2'),
+              style: 'cancel',
+              onPress: onVerifyInstead,
+            },
+          ],
+        }
+      )
+    },
+    [emitAlert, t]
+  )
+
   return useMemo(
     () =>
       // prettier-ignore
       ({
-      // ALERTS
       clockSkewAlert,
       appUpdateRequiredAlert,
       setupExpiredAlert,
@@ -423,8 +445,8 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       cancelVerificationRequestAlert,
       loginRequestExpiredAlert,
       forgetPairingsAlert: _createBasicAlert(AppEventCode.FORGET_ALL_PAIRINGS, 'ForgetPairings'), // Informative success alert
+      pairingCodeScannedDuringTransferAlert,
 
-      // ERROR MODALS
       unknownErrorModal,
       factoryResetAlert: factoryResetErrorModal,
       problemWithAppAlert: _createBasicErrorModal(AppEventCode.GENERAL, 'SomethingWentWrong'),
@@ -514,6 +536,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       liveCallHavingTroubleAlert,
       cancelVerificationRequestAlert,
       loginRequestExpiredAlert,
+      pairingCodeScannedDuringTransferAlert,
       _createBasicAlert,
       unknownErrorModal,
       factoryResetErrorModal,
@@ -530,7 +553,6 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
  * Falls back to a generic unknown error modal if not recognized.
  * @param error - The error to handle.
  * @param alerts - The AppAlerts object containing alert functions.
- * @returns void
  */
 export function showErrorAlert(error: unknown, alerts: AppAlerts) {
   const alert = isAppError(error) && getGlobalAlertMap(alerts).get(error.appEvent)

@@ -1,4 +1,4 @@
-import { Screens } from '@bifold/core'
+import { Screens, Stacks } from '@bifold/core'
 import { NavigatorScreenParams } from '@react-navigation/native'
 import { BCSCCardProcess, EvidenceType } from 'react-native-bcsc-core'
 import { DeviceAuthorizationError } from '../features/verify/deviceAuthorizationError'
@@ -51,6 +51,8 @@ export enum BCSCScreens {
   ScanSerial = 'Scan Card',
   EnterBirthdate = 'Birthdate',
   VerificationCardError = 'Card Status Error',
+  CardScanningError = 'Card Scanning Error',
+  UnknownCardType = 'Unknown Card Type',
   DeviceAuthorizationError = 'Card Authorization Error',
   BirthdateLockout = 'Too Many Add Attempts',
   EnterEmail = 'Email Entry',
@@ -170,6 +172,7 @@ export enum BCSCScreens {
   AuthDeveloper = `${BCSCStacks.Auth} Developer`,
   ConnectionLoading = 'BCSCConnectionLoading',
   QRCore = 'QRCore',
+  RootLoading = 'Loading',
 }
 
 export enum BCSCQRCoreScreens {
@@ -177,6 +180,20 @@ export enum BCSCQRCoreScreens {
   Display = 'Display',
   PairingCode = 'PairingCode',
   AccountNotVerified = 'AccountNotVerified',
+}
+
+/**
+ * The one route of Bifold's proof-request stack that BCSC reaches: the credential picker that
+ * Bifold's ProofRequest opens from a card's "Change credential" link. Bifold doesn't export the
+ * stack's param type, so this mirrors the picker's entry.
+ */
+export type BifoldProofRequestsStackParams = {
+  [Screens.ProofChangeCredential]: {
+    selectedCred: string
+    altCredentials: string[]
+    proofId: string
+    onCredChange: (credentialId: string) => void
+  }
 }
 
 export type BCSCQRCoreTabParams = {
@@ -219,7 +236,9 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.ManualSerial]: undefined
   [BCSCScreens.ScanSerial]: undefined
   [BCSCScreens.EnterBirthdate]: undefined
-  [BCSCScreens.VerificationCardError]: { errorType: DeviceAuthorizationError }
+  [BCSCScreens.VerificationCardError]: { errorType: DeviceAuthorizationError; serial?: string; birthdate?: string }
+  [BCSCScreens.CardScanningError]: undefined
+  [BCSCScreens.UnknownCardType]: undefined
   [BCSCScreens.DeviceAuthorizationError]: { errorType: DeviceAuthorizationError }
   [BCSCScreens.BirthdateLockout]: undefined
   [BCSCScreens.EnterEmail]: { cardProcess: BCSCCardProcess }
@@ -267,6 +286,7 @@ export type BCSCVerifyStackParams = {
   [BCSCModals.InternetDisconnected]: undefined
   [BCSCModals.MandatoryUpdate]: undefined
   [BCSCModals.VerificationSessionExpired]: undefined
+  [BCSCModals.TermsOfUseUpdated]: undefined
   [BCSCModals.ServiceOutage]: ServiceOutageParams
   [BCSCScreens.TransferAccountInstructions]: undefined
   [BCSCScreens.TransferAccountQRScan]: undefined
@@ -326,6 +346,10 @@ export type BCSCMainStackParams = {
   [Screens.CredentialDetails]: { credentialId: string }
   [BCSCScreens.CredentialJSONDetails]: { jsonBlob: string }
 
+  // Bifold's proof-request stack, hosted so the credential picker opened from a proof request
+  // ("Change credential") resolves here. BifoldNavigationAdapter forwards only the picker route.
+  [Stacks.ProofRequestsStack]: NavigatorScreenParams<BifoldProofRequestsStackParams>
+
   [BCSCScreens.QRCore]: NavigatorScreenParams<BCSCQRCoreTabParams> | undefined
   [BCSCScreens.ConnectionLoading]: { oobRecordId?: string; credentialId?: string; proofId?: string }
   [BCSCScreens.VerificationSuccess]: undefined
@@ -359,4 +383,16 @@ export type BCSCAuthStackParams = {
   [BCSCModals.InternetDisconnected]: undefined
   [BCSCModals.MandatoryUpdate]: undefined
   [BCSCModals.ServiceOutage]: ServiceOutageParams
+}
+
+/**
+ * Routes of the root navigator: the startup loading screen and one nested stack per phase of the app.
+ * RootStack registers exactly one of them at a time, chosen by the store.
+ */
+export type BCSCRootStackParams = {
+  [BCSCScreens.RootLoading]: undefined
+  [BCSCStacks.Onboarding]: NavigatorScreenParams<BCSCOnboardingStackParams>
+  [BCSCStacks.Auth]: NavigatorScreenParams<BCSCAuthStackParams>
+  [BCSCStacks.Verify]: NavigatorScreenParams<BCSCVerifyStackParams>
+  [BCSCStacks.Main]: NavigatorScreenParams<BCSCMainStackParams>
 }

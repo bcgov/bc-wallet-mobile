@@ -24,49 +24,11 @@ import { Config } from 'react-native-config'
 import { checkNotifications, PermissionStatus, requestNotifications, RESULTS } from 'react-native-permissions'
 import { BCLocalStorageKeys } from '../store'
 
-const REQUEST_NOTIFICATIONS_TIMEOUT_MS = 2000
-
 export const enum NotificationPermissionStatus {
   DENIED = 'denied',
   GRANTED = 'granted',
   UNKNOWN = 'unknown',
   BLOCKED = 'blocked',
-}
-
-/**
- * Permissions Section
- */
-
-/**
- * Requests device notification permissions
- *
- * TODO (MD): Workaround for a known React Native issue where `requestNotifications` may hang indefinitely
- * on Android if the user previously denied the permission prompt `twice`. Update to standard implementation
- * when using React Native version 0.81.x or later.
- *
- * @see
- * Issue: https://github.com/facebook/react-native/pull/53898
- * Fixed in: https://github.com/reactwg/react-native-releases/issues/1151 V0.81.x
- * Commit: https://github.com/facebook/react-native/commit/447a7a3527e3e38e4c3ceb330d12d77afe7bc0b4
- *
- * @example previously:
- * const { status } = await requestNotifications()
- * return status
- */
-const requestNotificationPermission = async (): Promise<PermissionStatus> => {
-  return new Promise((resolve) => {
-    const timeout = setTimeout(() => {
-      resolve(NotificationPermissionStatus.BLOCKED)
-    }, REQUEST_NOTIFICATIONS_TIMEOUT_MS)
-
-    void requestNotifications()
-      .then(({ status }) => {
-        resolve(status)
-      })
-      .finally(() => {
-        clearTimeout(timeout)
-      })
-  })
 }
 
 const formatPermissionIos = (permission: FirebaseMessagingTypes.AuthorizationStatus): NotificationPermissionStatus => {
@@ -106,16 +68,12 @@ const requestPermission = async (): Promise<NotificationPermissionStatus> => {
   const { status } = await checkNotifications()
 
   if (status !== RESULTS.GRANTED) {
-    const result = await requestNotificationPermission()
+    const { status: requested } = await requestNotifications()
 
-    return formatPermissionAndroid(result)
+    return formatPermissionAndroid(requested)
   }
   return formatPermissionAndroid(status)
 }
-
-/**
- * Helper Functions Section
- */
 
 const getMediatorConnection = async (agent: Agent): Promise<DidCommConnectionRecord | undefined> => {
   // The default mediator wins; the most recent mediator connection is the fallback
@@ -155,7 +113,6 @@ const getMediatorConnection = async (agent: Agent): Promise<DidCommConnectionRec
  * Checks if we have previously prompted the user for notification permissions.
  * This helps work around a React Native bug where permission status may not be
  * correctly reported on fresh installs.
- * @returns {Promise<boolean>}
  */
 const hasPromptedForNotifications = async (): Promise<boolean> => {
   return (await PersistentStorage.fetchValueForKey<boolean>(BCLocalStorageKeys.UserDeniedPushNotifications)) ?? false
@@ -163,7 +120,6 @@ const hasPromptedForNotifications = async (): Promise<boolean> => {
 
 /**
  * Marks that we have prompted the user for notification permissions.
- * @returns {Promise<void>}
  */
 const setHasPromptedForNotifications = async (): Promise<void> => {
   await PersistentStorage.storeValueForKey<boolean>(BCLocalStorageKeys.UserDeniedPushNotifications, true)
@@ -172,7 +128,6 @@ const setHasPromptedForNotifications = async (): Promise<void> => {
 /**
  * Uses the discover didcomm protocol to check with the mediator if it supports the firebase push notification protocol
  * @param agent - The active aries agent
- * @returns {Promise<boolean>}
  */
 const isMediatorCapable = async (agent: Agent): Promise<boolean | undefined> => {
   if (Config.MEDIATOR_USE_PUSH_NOTIFICATIONS !== 'true') {
@@ -203,7 +158,6 @@ const isMediatorCapable = async (agent: Agent): Promise<boolean | undefined> => 
 /**
  * Checks if the device token is already registered by checking the permission was granted and the storage key was used
  * @param token - If defined will use this token instead of fetching with firebase
- * @returns {Promise<boolean>}
  */
 const isRegistered = async (): Promise<boolean> => {
   const messagingInstance = getMessaging(getApp())
@@ -223,7 +177,6 @@ const isRegistered = async (): Promise<boolean> => {
 
 /**
  * Checks if push notifications are enabled by checking if the stored token matches the expected firebase token
- * @returns {Promise<boolean>}
  */
 const isEnabled = async (): Promise<boolean> => {
   try {
@@ -241,7 +194,6 @@ const isEnabled = async (): Promise<boolean> => {
  * Attempts to send the device token to the mediator agent. If the token is blank this is equivalent to disabling
  * @param agent - The active aries agent
  * @param blankDeviceToken - If true, will send an empty string as the device token to the mediator
- * @returns {Promise<void>}
  */
 const setDeviceInfo = async (agent: Agent, blankDeviceToken = false): Promise<void> => {
   const messagingInstance = getMessaging(getApp())

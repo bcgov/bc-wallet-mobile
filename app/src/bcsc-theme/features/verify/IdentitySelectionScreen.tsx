@@ -3,10 +3,21 @@ import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
+import { useAlerts } from '@/hooks/useAlerts'
 import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import ScanExampleImage from '@assets/img/scan_example.png'
-import { Button, ButtonType, ScreenWrapper, testIdWithKey, ThemedText, useStore, useTheme } from '@bifold/core'
+import {
+  Button,
+  ButtonType,
+  ScreenWrapper,
+  testIdWithKey,
+  ThemedText,
+  TOKENS,
+  useServices,
+  useStore,
+  useTheme,
+} from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -28,8 +39,9 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
   const { updateCardProcess, deleteScannedCardData: deleteCardInfo } = useSecureActions()
   const verificationReset = useVerificationReset()
   const loadingScreen = useLoadingScreen()
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
+  const { failedToWriteToLocalStorageAlert } = useAlerts()
 
-  // Reset the card registration process when the user navigates back
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (event) => {
       if (
@@ -49,21 +61,38 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
     return unsubscribe
   }, [verificationReset, navigation, store.bcscSecure?.deviceCode, store.bcscSecure?.userCode, loadingScreen])
 
-  const onPressScan = useCallback(async () => {
-    navigation.navigate(BCSCScreens.ScanSerial)
-    if (store.bcscSecure.birthdate || store.bcscSecure.serial) {
-      await deleteCardInfo()
-    }
-    await updateCardProcess(null)
-  }, [deleteCardInfo, navigation, store.bcscSecure.birthdate, store.bcscSecure.serial, updateCardProcess])
+  const hasScannedCardData = Boolean(store.bcscSecure.birthdate || store.bcscSecure.serial)
 
-  const onPressOtherID = useCallback(async () => {
-    navigation.navigate(BCSCScreens.DualIdentificationRequired)
-    await updateCardProcess(BCSCCardProcess.NonBCSC)
-    if (store.bcscSecure.birthdate || store.bcscSecure.serial) {
-      await deleteCardInfo()
-    }
-  }, [deleteCardInfo, navigation, store.bcscSecure.birthdate, store.bcscSecure.serial, updateCardProcess])
+  /**
+   * Clears what an earlier attempt left on file and sets the card process before navigating, so a failed
+   * storage write keeps the user here with an alert instead of in a flow whose state was half written.
+   * The card data goes first: a card process left beside a stale serial would resume the wrong flow.
+   */
+  const startCardProcess = useCallback(
+    async (
+      cardProcess: BCSCCardProcess | null,
+      screen: BCSCScreens.ScanSerial | BCSCScreens.DualIdentificationRequired
+    ) => {
+      try {
+        if (hasScannedCardData) {
+          await deleteCardInfo()
+        }
+        await updateCardProcess(cardProcess)
+        navigation.navigate(screen)
+      } catch (error) {
+        logger.error('[IdentitySelection] Failed to reset the card process', error as Error)
+        failedToWriteToLocalStorageAlert(error)
+      }
+    },
+    [hasScannedCardData, deleteCardInfo, updateCardProcess, navigation, logger, failedToWriteToLocalStorageAlert]
+  )
+
+  const onPressScan = useCallback(() => startCardProcess(null, BCSCScreens.ScanSerial), [startCardProcess])
+
+  const onPressOtherID = useCallback(
+    () => startCardProcess(BCSCCardProcess.NonBCSC, BCSCScreens.DualIdentificationRequired),
+    [startCardProcess]
+  )
 
   const controls = (
     <ControlContainer>

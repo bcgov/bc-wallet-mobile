@@ -1,5 +1,6 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
+import ScannableQRCode from '@/bcsc-theme/components/ScannableQRCode'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
 import { BCState } from '@/store'
@@ -7,7 +8,6 @@ import { TestIds } from '@/test-ids/registry'
 import {
   Button,
   ButtonType,
-  QRRenderer,
   ScreenWrapper,
   testIdWithKey,
   ThemedText,
@@ -21,8 +21,8 @@ import { StackNavigationProp } from '@react-navigation/stack'
 import { jwtDecode } from 'jwt-decode'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
-import { createDeviceSignedJWT, getAccount } from 'react-native-bcsc-core'
+import { ActivityIndicator, useWindowDimensions } from 'react-native'
+import { createDeviceSignedJWT, getAccount, isAccountRegistered } from 'react-native-bcsc-core'
 import uuid from 'react-native-uuid'
 
 const qrCodeRefreshInterval = 50000 // 50 seconds
@@ -32,7 +32,8 @@ const attestationPollInterval = 3000 // 3 seconds
 const TransferQRDisplayScreen: React.FC = () => {
   const jtiRef = useRef(uuid.v4().toString())
   const { deviceAttestation } = useApi()
-  const { ColorPalette, Spacing } = useTheme()
+  const { Spacing } = useTheme()
+  const { width } = useWindowDimensions()
   const [qrValue, setQRValue] = useState<string | null>(null)
   const [store] = useStore<BCState>()
   const { t } = useTranslation()
@@ -56,17 +57,6 @@ const TransferQRDisplayScreen: React.FC = () => {
     }
   }, [])
 
-  const styles = StyleSheet.create({
-    qrCodeContainer: {
-      backgroundColor: ColorPalette.grayscale.white,
-      flexShrink: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      padding: Spacing.sm,
-      borderRadius: Spacing.sm,
-    },
-  })
-
   const createToken = useCallback(async (): Promise<boolean> => {
     if (completedRef.current || !isMountedRef.current) {
       return false
@@ -77,8 +67,13 @@ const TransferQRDisplayScreen: React.FC = () => {
       logger.info('[TransferQRDisplayScreen] Skipping QR token creation: transfer completed or screen unmounted')
       return false
     }
-    if (!account) {
-      logger.error('[TransferQRDisplayScreen] Account not found in native storage')
+    // The token is signed as the device's client, so an account with no registration cannot make one
+    if (!isAccountRegistered(account)) {
+      logger.error(
+        account
+          ? '[TransferQRDisplayScreen] Account has no registration'
+          : '[TransferQRDisplayScreen] Account not found in native storage'
+      )
       accountNotFoundAlert()
       setIsLoading(false)
       return false
@@ -223,11 +218,7 @@ const TransferQRDisplayScreen: React.FC = () => {
       <ThemedText style={{ marginBottom: Spacing.xxl }} variant={'headingThree'}>
         {t('BCSC.TransferQRDisplay.Instructions')}
       </ThemedText>
-      {qrValue && (
-        <View style={styles.qrCodeContainer}>
-          <QRRenderer value={qrValue} />
-        </View>
-      )}
+      {qrValue && <ScannableQRCode value={qrValue} size={width - Spacing.lg * 2} />}
     </ScreenWrapper>
   )
 }

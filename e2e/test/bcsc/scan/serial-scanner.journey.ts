@@ -1,12 +1,8 @@
 import { Timeouts } from '../../../src/constants.js'
 import { completeOnboarding } from '../../../src/flows/onboarding.js'
-import {
-  chooseAddAccount,
-  expectDualIdentificationRequired,
-  openSerialScanner,
-  startVerification,
-} from '../../../src/flows/verify.js'
+import { chooseAddAccount, openSerialScanner, startVerification } from '../../../src/flows/verify.js'
 import { canInjectCardBarcodes, injectCode39 } from '../../../src/helpers/camera.js'
+import { CardScanningErrorScreen } from '../../../src/screens/verify.js'
 
 /**
  * Scan journey: the card-serial scanner, driven by a barcode that is not a BC Services Card.
@@ -17,16 +13,19 @@ import { canInjectCardBarcodes, injectCode39 } from '../../../src/helpers/camera
  * green evidence-capture scan says nothing about it.
  *
  * A digits-only code is the right payload: it decodes cleanly yet matches no BCSC serial shape
- * (`letters then digits`) and no AAMVA licence, so the decoder declines it and the app treats the
- * scan as "this is not a BC Services Card" — routing to the two-government-ID flow. That outcome is
- * stable whether or not the app later stops reacting to value-less partial detections, which a real
- * card's barcodes would trip first.
+ * (`letters then digits`) and no AAMVA licence, so the decoder declines it and every scan of it counts
+ * as a failed attempt. A single failure never changes the path: the scanner resets and reads the same
+ * injected image again, and after `FAILED_SCAN_ATTEMPTS_BEFORE_ASKING` (5) failed attempts the app
+ * routes to CardScanningError. The static injection supplies the repeats — the test does nothing
+ * between them.
  *
  * ANDROID + SAUCE ONLY: iOS decodes in the OS from metadata Sauce synthesizes for QR alone, so an
  * injected 1D code can never fire there.
  *
- * ONE CHECKPOINT PER SESSION: the resulting non-BCSC card process survives "Restart verification", so
- * nothing after this can scan again.
+ * ONE JOURNEY PER SESSION: the error screen's way on (Use another ID) sets a non-BCSC card process that
+ * survives "Restart verification". Its Scan again / Enter manually exits are not covered yet — leaving
+ * through either needs a blank frame injected first, or the same code fails five more times and
+ * returns here.
  */
 
 /**
@@ -49,13 +48,12 @@ describe('Scan journey: unrecognised barcode at the serial scanner', () => {
     await openSerialScanner()
   })
 
-  it('routes to the two-ID flow when the scanned code is not a BC Services Card', async () => {
-    // Injected AFTER the scanner is up, reversing the usual inject-first rule: the non-BCSC branch
-    // fires on the FIRST decoded frame, so a code already in the feed navigates away before
-    // `openSerialScanner` can ever see the screen. A torn transition frame lands here too — it decodes
-    // to no value, which is what the branch keys on — so the assertion holds either way.
+  it('routes to Card Scanning Error after repeated scans of a code that is not a BC Services Card', async () => {
+    // Injected AFTER the scanner is up, reversing the usual inject-first rule: a code already in the
+    // feed can reach the error screen before `openSerialScanner` ever sees ScanSerial. A torn
+    // transition frame that decodes to no value counts as a failed attempt too, so the assertion holds.
     await injectCode39(NON_SERIAL_BARCODE)
-    // Generous: one clean decode through the 2× zoom can take a while.
-    await expectDualIdentificationRequired(Timeouts.CARD_SCAN)
+    // Generous: five lock-and-reset cycles through the 2× zoom, each needing several clean readings.
+    await CardScanningErrorScreen.expectVisible(Timeouts.CARD_SCAN)
   })
 })
