@@ -9,7 +9,8 @@
 import Foundation
 
 /// A promise rejection for the RN bridge. `message` is fixed text (never `localizedDescription`, which can contain
-/// paths); `diagnostics` hold status codes and counts only. This all reaches remote logs and problem reports.
+/// paths); `diagnostics` hold status codes, counts and key attributes, never key tags, labels or key material.
+/// This all reaches remote logs and problem reports.
 struct DiagnosticRejection: Error {
   let code: String
   let message: String
@@ -92,9 +93,10 @@ struct JWTSigning {
     }
 
     guard let latestKeyInfo = keys.sorted(by: { $0.created > $1.created }).first else {
+      // The census tells a report whether the keychain is empty or holds a key the query skips or can't see (#5189)
       throw DiagnosticRejection(
         code: "E_NO_KEYS_FOUND", message: "No keys available to sign the JWT.",
-        site: "\(method).select_key", diagnostics: ["keyCount": 0]
+        site: "\(method).select_key", diagnostics: ["keyCount": 0, "census": keyPairManager.keychainCensus()]
       )
     }
 
