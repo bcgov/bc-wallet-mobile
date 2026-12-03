@@ -455,19 +455,22 @@ export const useSecureActions = () => {
   }, [logger])
 
   /**
-   * Update the identification process type in state and persist to native storage.
+   * Persist the identification process type to native storage, then update it in state.
    * Process value determines which verification flow to use (e.g., 'IDIM L3 Remote BCSC Photo Identity Verification').
+   *
+   * State changes only after the native write succeeds, so a failed write leaves the previous process in
+   * place rather than one native storage doesn't hold.
    */
   const updateCardProcess = useCallback(
     async (cardProcess: BCSCCardProcess | undefined | null) => {
+      if (cardProcess !== undefined) {
+        await persistAuthorizationRequest({ cardProcess: cardProcess ?? undefined })
+      }
+
       dispatch({
         type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS,
         payload: [cardProcess],
       })
-
-      if (cardProcess !== undefined) {
-        await persistAuthorizationRequest({ cardProcess: cardProcess ?? undefined })
-      }
     },
     [dispatch, persistAuthorizationRequest]
   )
@@ -1454,12 +1457,32 @@ export const useSecureActions = () => {
   }, [logger])
 
   /**
-   * Deletes card info (birthdate and serial) from secure state. Does not delete from native storage.
+   * Deletes card info (birthdate and serial) from native storage, then from secure state. Other
+   * authorization request fields are kept.
+   *
+   * The scanner persists the serial and birthdate before the backend accepts the card, so a rejected
+   * card's data would otherwise be restored on the next unlock and pre-filled for another ID.
+   *
+   * State changes only after the native write succeeds, so a failure leaves the two in step.
    */
   const deleteCardInfo = useCallback(async () => {
+    try {
+      const existingData = await getAuthorizationRequest()
+      if (existingData) {
+        const remainingData = { ...existingData }
+        delete remainingData.csn
+        delete remainingData.birthdate
+        await setAuthorizationRequest(remainingData)
+        logger.info('Card info cleared from native storage')
+      }
+    } catch (error) {
+      logger.error('Failed to clear card info:', error as Error)
+      throwNativeBcscError(error)
+    }
+
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_BIRTHDATE, payload: [undefined] })
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_SERIAL, payload: [undefined] })
-  }, [dispatch])
+  }, [dispatch, logger])
 
   /**
    * Handles successful authentication by updating wallet key, hydrating state, and dispatching auth success.

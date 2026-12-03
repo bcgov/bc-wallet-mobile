@@ -14,18 +14,8 @@ export const useSavedServices = () => {
   const { updateSavedService } = useSecureActions()
   const savedServices = store.bcscSecure.savedServices
 
-  /**
-   * Check if a service is bookmarked based on its ID.
-   *
-   * @param clientRefId - The ID of the service to check.
-   */
   const isBookmarked = useCallback((clientRefId: string) => savedServices.includes(clientRefId), [savedServices])
 
-  /**
-   * Toggle the saved service bookmark for a given service ID.
-   *
-   * @param clientRefId - The ID of the service to toggle the bookmark for.
-   */
   const toggleBookmark = useCallback(
     (clientRefId: string) => {
       void updateSavedService(clientRefId, !savedServices.includes(clientRefId))

@@ -2000,6 +2000,114 @@ describe('useSecureActions', () => {
     })
   })
 
+  describe('updateCardProcess', () => {
+    beforeEach(() => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValue(null as any)
+      jest
+        .mocked(setAuthorizationRequest)
+        .mockReset()
+        .mockResolvedValue(undefined as any)
+    })
+
+    it('persists the process, then dispatches it', async () => {
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.updateCardProcess(BCSCCardProcess.NonBCSC)
+      })
+
+      expect(setAuthorizationRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ cardProcess: BCSCCardProcess.NonBCSC })
+      )
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS,
+        payload: [BCSCCardProcess.NonBCSC],
+      })
+      expect(jest.mocked(setAuthorizationRequest).mock.invocationCallOrder[0]).toBeLessThan(
+        mockDispatch.mock.invocationCallOrder[0]
+      )
+    })
+
+    it('leaves state unchanged when the native write fails', async () => {
+      jest.mocked(setAuthorizationRequest).mockRejectedValueOnce(new Error('write failed'))
+      const { result } = renderHook(() => useSecureActions())
+
+      await expect(result.current.updateCardProcess(BCSCCardProcess.NonBCSC)).rejects.toBeDefined()
+
+      expect(mockDispatch).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS })
+      )
+    })
+
+    it('only dispatches when the process is undefined', async () => {
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.updateCardProcess(undefined)
+      })
+
+      expect(setAuthorizationRequest).not.toHaveBeenCalled()
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS,
+        payload: [undefined],
+      })
+    })
+  })
+
+  describe('deleteScannedCardData', () => {
+    beforeEach(() => {
+      jest
+        .mocked(setAuthorizationRequest)
+        .mockReset()
+        .mockResolvedValue(undefined as any)
+    })
+
+    it('removes csn and birthdate from native storage, keeping other fields', async () => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValue({
+        csn: '123456789',
+        birthdate: 631152000,
+        deviceCode: 'device-code',
+        userCode: 'USER',
+        cardProcess: BCSCCardProcess.BCSCPhoto,
+      } as any)
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.deleteScannedCardData()
+      })
+
+      const written = jest.mocked(setAuthorizationRequest).mock.calls[0][0]
+      expect(written).toEqual({ deviceCode: 'device-code', userCode: 'USER', cardProcess: BCSCCardProcess.BCSCPhoto })
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: BCDispatchAction.UPDATE_SECURE_BIRTHDATE,
+        payload: [undefined],
+      })
+      expect(mockDispatch).toHaveBeenCalledWith({ type: BCDispatchAction.UPDATE_SECURE_SERIAL, payload: [undefined] })
+    })
+
+    it('skips the native write when there is no authorization request', async () => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValue(null as any)
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.deleteScannedCardData()
+      })
+
+      expect(setAuthorizationRequest).not.toHaveBeenCalled()
+      expect(mockDispatch).toHaveBeenCalledWith({ type: BCDispatchAction.UPDATE_SECURE_SERIAL, payload: [undefined] })
+    })
+
+    it('leaves state unchanged when the native write fails', async () => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValue({ csn: '123456789' } as any)
+      jest.mocked(setAuthorizationRequest).mockRejectedValueOnce(new Error('write failed'))
+      const { result } = renderHook(() => useSecureActions())
+
+      await expect(result.current.deleteScannedCardData()).rejects.toBeDefined()
+
+      expect(mockDispatch).not.toHaveBeenCalled()
+    })
+  })
+
   describe('updateUserInfo', () => {
     beforeEach(() => {
       jest.mocked(getAuthorizationRequest).mockResolvedValue(null as any)
@@ -2308,7 +2416,7 @@ describe('useSecureActions', () => {
     })
 
     it('still infers NonBCSC when a failed combo-card scan left a stale serial (no deviceCode)', async () => {
-      // handleScanComboCard persists csn before attempting authorization, so a Non-BCSC session
+      // handleScanCardBarcodes persists csn before attempting authorization, so a Non-BCSC session
       // can carry a serial from that failed attempt (see resume-step-route.test.ts:51-58).
       jest.mocked(getEvidence).mockResolvedValue(completeEvidence as any)
       jest.mocked(getAuthorizationRequest).mockResolvedValue({ csn: '123456789' } as any)

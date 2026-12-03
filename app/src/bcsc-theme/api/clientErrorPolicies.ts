@@ -389,11 +389,16 @@ export const alreadyRegisteredErrorPolicy: ErrorHandlingPolicy = {
   },
 }
 
-// Error policy for device authorization endpoint (too many birthdate + serial attempts)
-// Handles 503 errors from deviceAuthorization endpoint, with or without retry-after header
+// Error policy for the card-lookup endpoints (too many birthdate + serial attempts)
+// Handles 503 errors from deviceAuthorization and barcodes, with or without retry-after header.
+// IAS rate-limits both (`idimApiLimitFilter` covers `/device/barcodes/*`).
 export const birthdateLockoutErrorPolicy: ErrorHandlingPolicy = {
   matches: (error, context) => {
-    return error.cause.response?.status === 503 && context.endpoint.includes(context.apiEndpoints.deviceAuthorization)
+    if (error.cause.response?.status !== 503) {
+      return false
+    }
+    const { deviceAuthorization, barcodes } = context.apiEndpoints
+    return [deviceAuthorization, barcodes].some((endpoint) => Boolean(endpoint) && context.endpoint.includes(endpoint))
   },
   handle: (error, context) => {
     context.logger.info(`[BirthdateLockoutErrorPolicy] Lockout with error:`, { error })
