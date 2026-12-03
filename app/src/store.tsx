@@ -234,7 +234,10 @@ export interface BCSCSecureState {
   /** Additional evidence data for non-BCSC verification */
   additionalEvidenceData: EvidenceMetadata[] // initialized as an empty array to prevent ?.length usage
 
-  /** Array of bookmarked/saved service client_ref_id strings */
+  /**
+   * Array of bookmarked/saved service client_ref_id strings
+   * @deprecated Read through `useSavedServices` instead. Moves to `bcsc.savedServices` once saved services leave bcsc-core.
+   */
   savedServices: string[]
 
   /** PBKDF2 hash of PIN used for Askar wallet encryption */
@@ -256,6 +259,9 @@ export interface BCSCSecureState {
 export const initialBCSCSecureState: BCSCSecureState = {
   isHydrated: false,
   additionalEvidenceData: [], // initialized as an empty array to prevent ?.length usage
+  /**
+   * @deprecated Read through `useSavedServices` instead. Moves to `bcsc.savedServices` once saved services leave bcsc-core.
+   */
   savedServices: [],
   hasCredentialRecord: false,
   credentialDeactivated: false,
