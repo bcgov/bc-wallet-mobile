@@ -2,6 +2,7 @@ import { contextHost } from './config.ts'
 import { CliError, ExitCode } from './exit-codes.ts'
 import { OUTCOME_UNKNOWN, readJson, sendApiRequest } from './request.ts'
 import type { HandlerContext } from './spec.ts'
+import { normalizeUsercode } from './usercode.ts'
 
 const MAX_TEXT_LENGTH = 500
 const CHANNELS = ['counter', 'live-video', 'send-video']
@@ -44,7 +45,7 @@ const decisionPath = (usercode: string): string => `/verifications/${encodeURICo
 export const approve = async (ctx: HandlerContext): Promise<number> => {
   checkChannel(ctx.flags.channel)
   const host = contextHost(ctx)
-  const usercode = ctx.args.usercode
+  const usercode = normalizeUsercode(ctx.args.usercode)
   const response = await sendApiRequest(ctx, host, {
     method: 'POST',
     path: decisionPath(usercode),
@@ -67,7 +68,7 @@ export const decline = async (ctx: HandlerContext): Promise<number> => {
   const userMessage = requiredText(ctx, 'user-message')
   const internalComment = requiredText(ctx, 'internal-comment')
   const host = contextHost(ctx)
-  const usercode = ctx.args.usercode
+  const usercode = normalizeUsercode(ctx.args.usercode)
   const response = await sendApiRequest(ctx, host, {
     method: 'POST',
     path: decisionPath(usercode),
