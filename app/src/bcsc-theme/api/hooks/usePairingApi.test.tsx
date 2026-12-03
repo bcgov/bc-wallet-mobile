@@ -1,10 +1,11 @@
+import { createPairingAssertion } from '@/bcsc-theme/utils/device-assertions'
 import { getPushTokenStatus } from '@/bcsc-theme/utils/push-notification-tokens'
 import { VERIFY_DEVICE_ASSERTION_PATH } from '@/constants'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
 import { renderHook } from '@testing-library/react-native'
-import { ChallengeSource, signPairingCode } from 'react-native-bcsc-core'
+import { ChallengeSource } from 'react-native-bcsc-core'
 import usePairingApi from './usePairingApi'
 import { AccountNotFoundError, withAccount } from './withAccountGuard'
 
@@ -27,8 +28,11 @@ jest.mock('@bifold/core', () => ({
   TOKENS: { UTIL_LOGGER: 'UTIL_LOGGER' },
 }))
 
+jest.mock('@/bcsc-theme/utils/device-assertions', () => ({
+  createPairingAssertion: jest.fn(),
+}))
+
 jest.mock('react-native-bcsc-core', () => ({
-  signPairingCode: jest.fn(),
   ChallengeSource: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').ChallengeSource,
   // Delegate to the central manual mock so the predicate can't drift from the real implementation.
   isBcscNativeError: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').isBcscNativeError,
@@ -66,20 +70,19 @@ describe('usePairingApi', () => {
       'signs the pairing code with challenge source %s and returns the client metadata',
       async (challengeSource) => {
         const metadata = { transaction_id: 'txn-1', client_name: 'Test Client' }
-        ;(signPairingCode as jest.Mock).mockResolvedValue('signed-assertion')
+        jest.mocked(createPairingAssertion).mockResolvedValue('signed-assertion')
         mockApiClient.post.mockResolvedValue({ data: metadata })
 
         const { result } = renderHook(() => usePairingApi(mockApiClient))
         const response = await result.current.loginByPairingCode('pairing-code', challengeSource)
 
-        expect(signPairingCode).toHaveBeenCalledWith(
-          'pairing-code',
-          mockAccount.issuer,
-          mockAccount.clientID,
-          'mock-fcm-token',
-          'mock-device-token',
-          challengeSource
-        )
+        expect(createPairingAssertion).toHaveBeenCalledWith({
+          code: 'pairing-code',
+          issuer: mockAccount.issuer,
+          clientId: mockAccount.clientID,
+          challengeSource,
+          tokens: { fcmDeviceToken: 'mock-fcm-token', deviceToken: 'mock-device-token' },
+        })
         expect(mockApiClient.post).toHaveBeenCalledWith(
           `${mockApiClient.endpoints.cardTap}/${VERIFY_DEVICE_ASSERTION_PATH}`,
           { assertion: 'signed-assertion' },
@@ -100,10 +103,10 @@ describe('usePairingApi', () => {
       throw new Error('Expected loginByPairingCode to reject')
     }
 
-    it('reports a native signPairingCode rejection as a device failure at the signing step', async () => {
-      ;(signPairingCode as jest.Mock).mockRejectedValue(
-        Object.assign(new Error('native failure'), { code: 'E_JWT_SIGN_FAILED' })
-      )
+    it('reports a native signing rejection as a device failure at the signing step', async () => {
+      jest
+        .mocked(createPairingAssertion)
+        .mockRejectedValue(Object.assign(new Error('native failure'), { code: 'E_JWT_SIGN_FAILED' }))
 
       const error = await loginFailure()
 
@@ -114,17 +117,6 @@ describe('usePairingApi', () => {
       // The native mapper's error is kept as the cause
       expect((error.cause as AppError).appEvent).toBe(AppEventCode.ERR_207_UNABLE_TO_SIGN_CLAIMS_SET)
       expect(error.context.failure_cause_code).toBe((error.cause as AppError).code)
-      expect(mockApiClient.post).not.toHaveBeenCalled()
-    })
-
-    it('reports a null signPairingCode result as a device failure caused by SIGN_CLAIMS_ERROR', async () => {
-      ;(signPairingCode as jest.Mock).mockResolvedValue(null)
-
-      const error = await loginFailure()
-
-      expect(error.appEvent).toBe(AppEventCode.LOGIN_DEVICE_ERROR)
-      expect(error.context.failure_step).toBe('sign_pairing_code')
-      expect((error.cause as AppError).appEvent).toBe(AppEventCode.ERR_207_UNABLE_TO_SIGN_CLAIMS_SET)
       expect(mockApiClient.post).not.toHaveBeenCalled()
     })
 
@@ -159,7 +151,7 @@ describe('usePairingApi', () => {
     })
 
     it('reports a plain error after the account is read as unexpected, not as an account failure', async () => {
-      ;(signPairingCode as jest.Mock).mockResolvedValue('signed-assertion')
+      jest.mocked(createPairingAssertion).mockResolvedValue('signed-assertion')
       jest.mocked(getPushTokenStatus).mockImplementationOnce(() => {
         throw new TypeError('bad tokens')
       })
@@ -172,7 +164,7 @@ describe('usePairingApi', () => {
     })
 
     it('keeps the code of an unhandled request error and adds where it failed', async () => {
-      ;(signPairingCode as jest.Mock).mockResolvedValue('signed-assertion')
+      jest.mocked(createPairingAssertion).mockResolvedValue('signed-assertion')
       const requestError = AppError.fromErrorDefinition(ErrorRegistry.NO_INTERNET, { track: false })
       mockApiClient.post.mockRejectedValue(requestError)
 
@@ -189,7 +181,7 @@ describe('usePairingApi', () => {
     })
 
     it('rethrows a request error a policy already handled, still handled, with where it failed added', async () => {
-      ;(signPairingCode as jest.Mock).mockResolvedValue('signed-assertion')
+      jest.mocked(createPairingAssertion).mockResolvedValue('signed-assertion')
       const handledError = AppError.fromErrorDefinition(ErrorRegistry.INVALID_PAIRING_CODE, { track: false })
       handledError.handled = true
       mockApiClient.post.mockRejectedValue(handledError)
@@ -208,7 +200,7 @@ describe('usePairingApi', () => {
 
     it('reports a non-AppError at the request step as a device failure', async () => {
       // ie: a native failure in the request interceptor, which passes non-Axios errors through unchanged
-      ;(signPairingCode as jest.Mock).mockResolvedValue('signed-assertion')
+      jest.mocked(createPairingAssertion).mockResolvedValue('signed-assertion')
       const nativeError = Object.assign(new Error('keychain unavailable'), { code: 'E_KEYCHAIN' })
       mockApiClient.post.mockRejectedValue(nativeError)
 
@@ -220,7 +212,7 @@ describe('usePairingApi', () => {
     })
 
     it('adds the push token status to a request error it keeps', async () => {
-      ;(signPairingCode as jest.Mock).mockResolvedValue('signed-assertion')
+      jest.mocked(createPairingAssertion).mockResolvedValue('signed-assertion')
       const requestError = AppError.fromErrorDefinition(ErrorRegistry.SERVER_ERROR, { track: false })
       mockApiClient.post.mockRejectedValue(requestError)
 
@@ -235,7 +227,7 @@ describe('usePairingApi', () => {
     })
 
     it('adds the push token status to a request error it wraps', async () => {
-      ;(signPairingCode as jest.Mock).mockResolvedValue('signed-assertion')
+      jest.mocked(createPairingAssertion).mockResolvedValue('signed-assertion')
       mockApiClient.post.mockRejectedValue(new Error('socket hang up'))
 
       const error = await loginFailure()
@@ -245,7 +237,7 @@ describe('usePairingApi', () => {
     })
 
     it('does not add the push token status to a failure before the request', async () => {
-      ;(signPairingCode as jest.Mock).mockRejectedValue(new Error('signing failed'))
+      jest.mocked(createPairingAssertion).mockRejectedValue(new Error('signing failed'))
 
       const error = await loginFailure()
 

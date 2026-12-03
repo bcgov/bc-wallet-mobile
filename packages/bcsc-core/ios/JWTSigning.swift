@@ -72,6 +72,15 @@ struct JWTSigning {
   let keyPairManager: KeyPairManagerProtocol
 
   func sign(payload: JWTClaimsSet, method: String) throws -> String {
+    try sign(method: method) { header in JWS(header: header, payload: payload) }
+  }
+
+  /// Signs `payloadJSON` byte for byte, so the caller controls how the claims are serialized.
+  func sign(payloadJSON: String, method: String) throws -> String {
+    try sign(method: method) { header in JWS(header: header, payloadJSON: payloadJSON) }
+  }
+
+  private func sign(method: String, makeJWS: (JWSHeader) -> JWS) throws -> String {
     let keys: [PrivateKeyInfo]
     do {
       keys = try keyPairManager.findAllPrivateKeys()
@@ -103,8 +112,7 @@ struct JWTSigning {
       )
     }
 
-    let header = JWSHeader(alg: .RS512, kid: latestKeyInfo.tag)
-    var jwt = JWS(header: header, payload: payload)
+    let jwt = makeJWS(JWSHeader(alg: .RS512, kid: latestKeyInfo.tag))
 
     do {
       try jwt.sign(signer: signer)

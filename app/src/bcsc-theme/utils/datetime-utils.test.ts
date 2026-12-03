@@ -1,10 +1,4 @@
-import {
-  formatCalendarDate,
-  formatExpiryBadge,
-  formatTimestamp,
-  getProofRequestExpiry,
-  isAccountExpired,
-} from './datetime-utils'
+import { formatCalendarDate, formatExpiryBadge, formatTimestamp, getProofRequestExpiry } from './datetime-utils'
 
 const NOW = new Date('2026-06-04T12:00:00.000Z')
 const minutes = (n: number) => n * 60_000
@@ -148,27 +142,5 @@ describe('getProofRequestExpiry', () => {
 
   it('ignores a negative TTL', () => {
     expect(getProofRequestExpiry(createdAt, -1)).toBeUndefined()
-  })
-})
-
-describe('isAccountExpired', () => {
-  it('treats a past date as expired', () => {
-    expect(isAccountExpired(ago(days(1)))).toBe(true)
-  })
-
-  it('treats today as expired', () => {
-    expect(isAccountExpired(NOW)).toBe(true)
-  })
-
-  it('treats a future date as not expired', () => {
-    expect(isAccountExpired(ahead(days(1)))).toBe(false)
-  })
-
-  it('accepts a "MMMM D, YYYY" string in the past', () => {
-    expect(isAccountExpired('January 1, 2020')).toBe(true)
-  })
-
-  it('accepts a "MMMM D, YYYY" string in the future', () => {
-    expect(isAccountExpired('January 1, 2030')).toBe(false)
   })
 })

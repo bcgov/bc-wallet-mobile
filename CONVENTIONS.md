@@ -481,6 +481,24 @@ before every signature check; any failure of that round trip returned `false`, w
 error 2509 "signature does not match payload" with nothing to investigate. Verifying a signature needs no
 keychain, and the rejection codes let the next problem report explain itself.
 
+## Device assertions: claims in TypeScript, keys in native code
+
+The quick login token and the pairing code assertion are built by `device-assertions.ts` (`bcsc-theme/utils/`).
+TypeScript assembles the claims; native code reads the device values and does the key work, nothing else.
+
+- `getDeviceInfo` returns the device and app values exactly as each platform reads them. `buildDeviceClaims`
+  turns them and the push tokens into the device claims, which both tokens carry.
+- `signJWT` signs the JSON text it is given, byte for byte, with the newest device key (RS512, the key's ID as
+  `kid`). Native code never re-serializes the claims, so the payload is what TypeScript wrote.
+- `encryptJWE` encrypts to the server key with each platform's existing algorithms: iOS RSA1_5 +
+  A128CBC-HS256, Android RSA-OAEP-256 + A256GCM.
+- New device-signed tokens follow the same split. Native `createQuickLoginJWT` and `signPairingCode` stay only
+  until the two versions have been compared on a real device; ESLint blocks their import.
+
+**Why:** Swift and Kotlin each assembled the same tokens, and the copies drifted: Android quick login sent a new
+random `device_id` every time and no `device_name`, Android pairing left out `app_set_id`, and iOS quick login
+left out `has_other_accounts`. One builder gives both tokens the same claims on both platforms.
+
 ## Device clock: no token request while it is off
 
 The `Date` header of the status call is the clock check. `ServerStatusProvider` records it on the API client
@@ -640,3 +658,16 @@ keeps them that way under the phone's colour inversion settings:
 
 **Why:** with colour inversion on, the Add device QR code showed light on dark and the other phone could not scan it
 (#4768).
+
+## Comments: TSDoc on functions, "why not what" everywhere else
+
+A function's doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`.
+Leave types out of the tags; the signature already has them. Leave out a tag that would only repeat the
+parameter name or its type (`@param props`, `@returns void`), and a doc block whose summary only restates the
+function's name. For an async function, say when the promise resolves or rejects if the type doesn't make it
+obvious. Every other comment explains why, an assumption, or an invariant, never what the next line
+does. No section banners and no commented-out code. `eslint-plugin-tsdoc` (`tsdoc/syntax`) checks the
+syntax: code samples go in fenced blocks under `@example`, and a literal `{`, `}` or `>` goes in backticks.
+
+**Why:** the tags describe what the types can't (units, accepted ranges, what `null` means), and one shape
+for every doc comment is easier to read and review than a mix of TSDoc and bare summaries.

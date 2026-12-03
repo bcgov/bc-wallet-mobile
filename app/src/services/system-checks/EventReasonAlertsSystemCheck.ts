@@ -22,10 +22,6 @@ import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './
  *  - emits an alert informing the user their card type has changed
  *
  * Details saved before the event was kept, or whose event alone changed, are saved again without an alert.
- *
- * @export
- * @class EventReasonAlertsSystemCheck
- * @implements {SystemCheckStrategy}
  */
 export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
   private readonly navigation: SystemCheckNavigation
@@ -62,7 +58,6 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
       return false
     }
 
-    // Compare new and stored credential metadata
     return compareCredentialMetadata(this.tokenMetadata, this.credentialMetadata)
   }
 
@@ -107,7 +102,6 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
     })
   }
 
-  // helper function for building the alert to emit
   alertBuilder(eventCode: AppEventCode) {
     this.emitAlert(
       this.utils.translation('Alerts.AccountUpdated.Title'),

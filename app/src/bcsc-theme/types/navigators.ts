@@ -51,6 +51,8 @@ export enum BCSCScreens {
   ScanSerial = 'Scan Card',
   EnterBirthdate = 'Birthdate',
   VerificationCardError = 'Card Status Error',
+  CardScanningError = 'Card Scanning Error',
+  UnknownCardType = 'Unknown Card Type',
   DeviceAuthorizationError = 'Card Authorization Error',
   BirthdateLockout = 'Too Many Add Attempts',
   EnterEmail = 'Email Entry',
@@ -234,7 +236,9 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.ManualSerial]: undefined
   [BCSCScreens.ScanSerial]: undefined
   [BCSCScreens.EnterBirthdate]: undefined
-  [BCSCScreens.VerificationCardError]: { errorType: DeviceAuthorizationError }
+  [BCSCScreens.VerificationCardError]: { errorType: DeviceAuthorizationError; serial?: string; birthdate?: string }
+  [BCSCScreens.CardScanningError]: undefined
+  [BCSCScreens.UnknownCardType]: undefined
   [BCSCScreens.DeviceAuthorizationError]: { errorType: DeviceAuthorizationError }
   [BCSCScreens.BirthdateLockout]: undefined
   [BCSCScreens.EnterEmail]: { cardProcess: BCSCCardProcess }

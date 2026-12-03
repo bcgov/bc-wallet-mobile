@@ -39,14 +39,8 @@ export interface ErrorAlertContextType {
    */
   emitErrorModal: (title: string, description: string, error: AppError, options?: ErrorModalOptions) => void
 
-  /**
-   * Show alert (via BCSCAlertModal) with title and description
-   */
   emitAlert: (title: string, description: string, options?: AlertOptions) => void
 
-  /**
-   * Indicates whether the error modal is currently visible
-   */
   isErrorModalVisible: boolean
 }
 
@@ -77,19 +71,10 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
 
   const reportEnabled = errorModalOptions?.enableReport !== false && enableReport !== false
 
-  /**
-   * Show error via ErrorModal
-   *
-   * @param title - The title to display in the error modal
-   * @param description - The description/message to display in the error modal
-   * @param error - The AppError instance containing error details and analytics info
-   * @returns void
-   */
   const emitErrorModal = useCallback(
     (title: string, description: string, error: AppError, options?: ErrorModalOptions): void => {
       setErrorModalOptions(options ?? null)
 
-      // Track alert display and error events in analytics
       Analytics.trackAlertDisplayEvent(error.appEvent)
       error.track()
 
@@ -112,9 +97,6 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
     [store.bcsc.appBuildHistory, store.bcsc.installId, store.developer.remoteDebugging.sessionId]
   )
 
-  /**
-   * Show alert with title and description
-   */
   const emitAlert = useCallback((title: string, description: string, options?: AlertOptions): void => {
     setAlertPayload({
       title,
@@ -132,9 +114,6 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
     setAlertPayload(null)
   }, [])
 
-  /**
-   * Dismiss the currently displayed error modal
-   */
   const dismissErrorModal = useCallback((): void => {
     setErrorPayload(null)
     setErrorModalOptions(null)
