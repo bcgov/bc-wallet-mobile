@@ -86,5 +86,37 @@ describe('TransferQRInformationScreen', () => {
       })
       expect(mockAccountTransferUnavailableAlert).not.toHaveBeenCalled()
     })
+
+    describe('leaving the screen while the status check is pending', () => {
+      afterEach(() => {
+        jest.restoreAllMocks()
+      })
+
+      it.each([
+        ['active', (settle: Settle) => settle.resolve(true)],
+        ['not active', (settle: Settle) => settle.resolve(false)],
+        ['failed', (settle: Settle) => settle.reject(new Error('network'))],
+      ])('ignores a %s result', async (_label, settleWith) => {
+        let settle!: Settle
+        mockIsDeviceActive.mockReturnValue(
+          new Promise<boolean>((resolve, reject) => {
+            settle = { resolve, reject }
+          })
+        )
+
+        pressGetQRCode()
+        await waitFor(() => expect(mockIsDeviceActive).toHaveBeenCalledTimes(1))
+
+        jest.spyOn(mockNavigation, 'isFocused').mockReturnValue(false)
+        await act(async () => {
+          settleWith(settle)
+        })
+
+        expect(mockNavigation.navigate).not.toHaveBeenCalled()
+        expect(mockAccountTransferUnavailableAlert).not.toHaveBeenCalled()
+      })
+    })
   })
 })
+
+type Settle = { resolve: (value: boolean) => void; reject: (reason: Error) => void }

@@ -35,18 +35,25 @@ const TransferQRInformationScreen: React.FC = () => {
   // IAS rejects transfers approved by a suspended or deactivated mobile card, so check before showing a QR code
   const onGetQRCode = useCallback(async () => {
     setIsLoading(true)
+    let isActive = true
     try {
-      const isActive = await deviceAttestation.isDeviceActive()
-      if (!isActive) {
-        logger.warn('[TransferQRInformationScreen] Mobile card is not active, account transfer unavailable')
-        accountTransferUnavailableAlert()
-        return
-      }
+      isActive = await deviceAttestation.isDeviceActive()
     } catch (error) {
       // Let the transfer proceed; IAS still enforces the rule when the new device submits the attestation
       logger.error('[TransferQRInformationScreen] Failed to check mobile card status', error as Error)
     } finally {
       setIsLoading(false)
+    }
+
+    // The user may have left (e.g. header back) while the check was pending
+    if (!navigation.isFocused()) {
+      return
+    }
+
+    if (!isActive) {
+      logger.warn('[TransferQRInformationScreen] Mobile card is not active, account transfer unavailable')
+      accountTransferUnavailableAlert()
+      return
     }
     navigation.navigate(BCSCScreens.TransferAccountQRDisplay)
   }, [deviceAttestation, logger, accountTransferUnavailableAlert, navigation])
