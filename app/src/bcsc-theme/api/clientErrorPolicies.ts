@@ -389,6 +389,13 @@ export const alreadyRegisteredErrorPolicy: ErrorHandlingPolicy = {
   },
 }
 
+// Shared with useAuthorizationService, which lands a locally blocked card request on the same screens
+export const birthdateLockoutResetAction = () =>
+  CommonActions.reset({
+    index: 1,
+    routes: [{ name: BCSCScreens.IdentitySelection }, { name: BCSCScreens.BirthdateLockout }],
+  })
+
 // Error policy for the card-lookup endpoints (too many birthdate + serial attempts)
 // Handles 503 errors from deviceAuthorization and barcodes, with or without retry-after header.
 // IAS rate-limits both (`idimApiLimitFilter` covers `/device/barcodes/*`).
@@ -402,12 +409,7 @@ export const birthdateLockoutErrorPolicy: ErrorHandlingPolicy = {
   },
   handle: (error, context) => {
     context.logger.info(`[BirthdateLockoutErrorPolicy] Lockout with error:`, { error })
-    context.navigation.dispatch(
-      CommonActions.reset({
-        index: 1,
-        routes: [{ name: BCSCScreens.IdentitySelection }, { name: BCSCScreens.BirthdateLockout }],
-      })
-    )
+    context.navigation.dispatch(birthdateLockoutResetAction())
   },
 }
 
