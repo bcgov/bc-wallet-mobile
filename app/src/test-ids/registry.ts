@@ -335,6 +335,7 @@ export const TestIds = {
     /** `BirthdateLockout` — too many wrong birthdates. `close` just goes back; there is no header. */
     birthdateLockout: {
       close: 'Close',
+      message: 'Message',
     },
     /** `UnknownCardType` — the backend says the scanned card is not a BC Services Card.
      *  `scanBcsc` retries with a BCSC; `continueWithoutBcsc` enters the non-BCSC (dual ID) flow. */
