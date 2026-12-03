@@ -26,7 +26,7 @@ const listClients = (entry: ClientEntry): string =>
 
 const requireEntry = (config: HostsConfig, host: string): ClientEntry => {
   const entry = hostEntry(config, host)
-  if (!entry) throw new CliError(`Not logged in to ${host}. Run \`bcsc-test auth login\`.`)
+  if (!entry) throw new CliError(`Not logged in to ${host}. Run \`bcsc-test auth login --hostname ${host}\`.`)
   return entry
 }
 

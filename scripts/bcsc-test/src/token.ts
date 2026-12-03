@@ -248,7 +248,7 @@ export const requireToken = async (host: string, env: NodeJS.ProcessEnv): Promis
   const entry = hostEntry(readHosts(env), host)
   if (!entry) {
     throw new CliError(
-      `Not logged in to ${host}. Run \`bcsc-test auth login\`, or set BCSC_TEST_TOKEN.`,
+      `Not logged in to ${host}. Run \`bcsc-test auth login --hostname ${host}\`, or set BCSC_TEST_TOKEN.`,
       ExitCode.authRequired
     )
   }

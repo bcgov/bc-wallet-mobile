@@ -75,11 +75,11 @@ const renderDetails = (status: ClientStatus): string[] => [
   `    - Token expires: ${status.tokenExpiresAt ? describeExpiry(Date.parse(status.tokenExpiresAt) / 1000) : 'unknown'}`,
 ]
 
-const renderClient = (status: ClientStatus): string => {
+const renderClient = (status: ClientStatus, host: string): string => {
   const who = status.client ?? 'BCSC_TEST_TOKEN'
   if (status.state === 'overridden') return `  - ${who} (overridden by BCSC_TEST_TOKEN; not checked)`
   if (status.state === 'unchecked') {
-    return `  - ${who} (not checked; \`bcsc-test auth switch --user ${who}\` makes it active)`
+    return `  - ${who} (not checked; \`bcsc-test auth switch --hostname ${host} --user ${who}\` makes it active)`
   }
   if (status.state === 'error') {
     return status.client ? `  X Could not get a token for ${who}: ${status.error}` : `  X ${status.error}`
@@ -93,7 +93,7 @@ const renderClient = (status: ClientStatus): string => {
 const requestedHost = (requested: string, config: HostsConfig, hasOverride: boolean): string => {
   const host = validateHost(requested)
   if (hasOverride || hostEntry(config, host)) return host
-  throw new CliError(`Not logged in to ${host}. Run \`bcsc-test auth login\`.`)
+  throw new CliError(`Not logged in to ${host}. Run \`bcsc-test auth login --hostname ${host}\`.`)
 }
 
 const statusHosts = (ctx: HandlerContext, config: HostsConfig, hasOverride: boolean): string[] => {
@@ -140,7 +140,7 @@ export const status = async (ctx: HandlerContext): Promise<number> => {
   } else {
     ctx.io.stdout(
       Object.entries(report)
-        .map(([host, clients]) => `${host}\n${clients.map(renderClient).join('\n')}\n`)
+        .map(([host, clients]) => `${host}\n${clients.map((client) => renderClient(client, host)).join('\n')}\n`)
         .join('\n')
     )
   }
