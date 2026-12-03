@@ -68,7 +68,13 @@ const setup = ({ registrationCheck }: { registrationCheck: 'ok' | 'network-error
     const call = `${config.method?.toUpperCase()} ${String(config.url).replace(IAS, '')}`
     calls.push(call)
 
-    const respond = (status: number, data: unknown) => ({ status, statusText: 'OK', data, headers: new AxiosHeaders(), config })
+    const respond = (status: number, data: unknown) => ({
+      status,
+      statusText: 'OK',
+      data,
+      headers: new AxiosHeaders(),
+      config,
+    })
 
     if (call.startsWith('GET ') && call.endsWith('/client-id')) {
       if (registrationCheck === 'network-error') {
@@ -82,10 +88,9 @@ const setup = ({ registrationCheck }: { registrationCheck: 'ok' | 'network-error
     throw new Error(`unexpected request ${call}`)
   }
 
-  jest.mocked(Bifold).useStore.mockReturnValue([
-    { bcsc: { prompts: [] }, bcscSecure: { deviceCode: 'device-code' } },
-    jest.fn(),
-  ] as any)
+  jest
+    .mocked(Bifold)
+    .useStore.mockReturnValue([{ bcsc: { prompts: [] }, bcscSecure: { deviceCode: 'device-code' } }, jest.fn()] as any)
   jest.mocked(Bifold).useServices.mockReturnValue([logger] as any)
   jest.mocked(useApi).mockImplementation(() => ({ evidence: useEvidenceApi(client) }) as any)
 
@@ -120,7 +125,10 @@ describe('useVideoPrompts with a missing signing key (#5189)', () => {
 
     expect(outcome).toEqual({ ready: true })
     expect(rotateSigningKey).toHaveBeenCalledTimes(1)
-    expect(calls).toEqual([expect.stringMatching(/^GET .*\/client-id$/), expect.stringMatching(/^POST .*\/v1\/verifications$/)])
+    expect(calls).toEqual([
+      expect.stringMatching(/^GET .*\/client-id$/),
+      expect.stringMatching(/^POST .*\/v1\/verifications$/),
+    ])
   })
 
   it('still shows 2412 when IAS cannot be reached, with the reason and keychain census in the report', async () => {

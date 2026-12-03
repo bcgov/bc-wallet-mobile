@@ -165,7 +165,9 @@ export const withSigningKeyRecovery = async <T>(sign: () => Promise<T>, deps: Si
     return await sign()
   } catch (error) {
     if (isNoSigningKeysRejection(error)) {
-      deps.apiClient.logger.error('[SigningKeyRecovery] event=replacement_not_found', { census: error.userInfo?.census })
+      deps.apiClient.logger.error('[SigningKeyRecovery] event=replacement_not_found', {
+        census: error.userInfo?.census,
+      })
       throw noSigningKeysError(error, 'replacement_not_found')
     }
 
@@ -186,7 +188,10 @@ export const findMissingSetupError = (error: unknown): AppError | undefined => {
   let current: unknown = error
 
   for (let depth = 0; current instanceof Error && depth <= MAX_CAUSE_DEPTH; depth++) {
-    if (isAppError(current, AppEventCode.NO_SIGNING_KEYS) && current.context.signing_key_recovery === 'no_registration') {
+    if (
+      isAppError(current, AppEventCode.NO_SIGNING_KEYS) &&
+      current.context.signing_key_recovery === 'no_registration'
+    ) {
       return current
     }
     current = current.cause
