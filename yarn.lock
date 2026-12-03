@@ -1753,9 +1753,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@bifold/core@npm:3.1.5":
-  version: 3.1.5
-  resolution: "@bifold/core@npm:3.1.5"
+"@bifold/core@npm:3.1.6":
+  version: 3.1.6
+  resolution: "@bifold/core@npm:3.1.6"
   dependencies:
     "@openwallet-foundation/askar-react-native": "npm:0.6.1"
     "@openwallet-foundation/askar-shared": "npm:0.6.1"
@@ -1834,13 +1834,13 @@ __metadata:
     uuid: ~9.0.1
   bin:
     bifold: bin/bifold
-  checksum: 10c0/486a3bb2cf0820ee9d7997907cde1776cb7d02bc9884229d6e2858e77025860c10c913808044d1bbd73bc92f2498b8ced64b712459877bfbdee70cdc0d0133f9
+  checksum: 10c0/2780cec6a44c300f1c78833554ecb9a46c5adc7e4698863217d680d70327efbd83e7ec8caccf9c9cc13f9f9a14b3d718d349e7088c9d216f6798d893d6970c17
   languageName: node
   linkType: hard
 
-"@bifold/oca@npm:3.1.5":
-  version: 3.1.5
-  resolution: "@bifold/oca@npm:3.1.5"
+"@bifold/oca@npm:3.1.6":
+  version: 3.1.6
+  resolution: "@bifold/oca@npm:3.1.6"
   dependencies:
     "@credo-ts/anoncreds": "npm:0.7.0"
     "@credo-ts/core": "npm:0.7.0"
@@ -1848,13 +1848,13 @@ __metadata:
     axios: "npm:~1.15.0"
     lodash.startcase: "npm:~4.4.0"
     react-native-fs: "npm:~2.20.0"
-  checksum: 10c0/6faa40ad1589a7a46b30fadacf9c2ef8833a2d502f7adf2d9dab51b01a45fdeade2af7b748d60e31077c9b3f49b7b8f2b205c294dd796f658094a3c594225a01
+  checksum: 10c0/e1492c510eecbc50340cca9362c84346a464e92fcaa79aff8aa86eccad66d479daa63ca2aeb5272c774c4222448cf5a8f531fb0c0139f9e8a5805b946393adbc
   languageName: node
   linkType: hard
 
-"@bifold/react-hooks@npm:3.1.5":
-  version: 3.1.5
-  resolution: "@bifold/react-hooks@npm:3.1.5"
+"@bifold/react-hooks@npm:3.1.6":
+  version: 3.1.6
+  resolution: "@bifold/react-hooks@npm:3.1.6"
   dependencies:
     rxjs: "npm:^7.2.0"
   peerDependencies:
@@ -1864,25 +1864,25 @@ __metadata:
     react: 19.2.3
   bin:
     bifold: bin/bifold
-  checksum: 10c0/68c19914b2342cde876622d7a4b3ccb530a1bc43dd523339a5fc3bd3da6c63e435d1b8403f53f81b5d491172493f37b86cd816cc1409217ba4da6e63e4038c55
+  checksum: 10c0/4534f2cc4cabda3e64bf110941b22eba45646dc2309f4eceac9c33787a35acd6ed3111d46bf4611360e7604f87ddcf68730254a296957523774821606cea1d88
   languageName: node
   linkType: hard
 
-"@bifold/react-native-attestation@npm:3.1.5":
-  version: 3.1.5
-  resolution: "@bifold/react-native-attestation@npm:3.1.5"
+"@bifold/react-native-attestation@npm:3.1.6":
+  version: 3.1.6
+  resolution: "@bifold/react-native-attestation@npm:3.1.6"
   peerDependencies:
     react: "*"
     react-native: "*"
-  checksum: 10c0/2901e96cd96ffdec9a902874ebb9876a9d30a478a22ecff7643bd4da8c4bde5559fae92a1d4e05e2118970e3a3b79bc016fc18107c5ce61dbf3579e9842295d2
+  checksum: 10c0/b92b9e09fac139703bbc0a64a0262fb5e340a272231ef3879bc3bba536cc7096a29a3bfbd5c9d226ad4c6d02e2d06aadd0f40fdd6b8ebe678efa74bd1887cc8f
   languageName: node
   linkType: hard
 
-"@bifold/remote-logs@npm:3.1.5":
-  version: 3.1.5
-  resolution: "@bifold/remote-logs@npm:3.1.5"
+"@bifold/remote-logs@npm:3.1.6":
+  version: 3.1.6
+  resolution: "@bifold/remote-logs@npm:3.1.6"
   dependencies:
-    "@bifold/core": "npm:3.1.5"
+    "@bifold/core": "npm:3.1.6"
     "@credo-ts/core": "npm:0.7.0"
     axios: "npm:~1.15.0"
     buffer: "npm:~6.0.3"
@@ -1896,15 +1896,15 @@ __metadata:
     react: 19.2.3
     react-native: 0.86.3
     react-native-logs: ~5.1.0
-  checksum: 10c0/b61565d0e7f23a4b1cab8b74bb76d8dd8f1f0ac7672700f80132d2ccd84b7130417478310c360dfd4dd519fbd65dd3edccec03ac2d0ba91051f7c67659feb0c3
+  checksum: 10c0/71324f3e56b66d32d61c3619090bc268b0458c43493065860cd2ad25ae750f94eca5f0e196f9d917c439e44adf80d719aac939fccdf0479b3bc94ce87830a503
   languageName: node
   linkType: hard
 
-"@bifold/remote-logs@patch:@bifold/remote-logs@npm%3A3.1.5#~/.yarn/patches/@bifold-remote-logs-npm-3.1.5-63beed47fa.patch":
-  version: 3.1.5
-  resolution: "@bifold/remote-logs@patch:@bifold/remote-logs@npm%3A3.1.5#~/.yarn/patches/@bifold-remote-logs-npm-3.1.5-63beed47fa.patch::version=3.1.5&hash=d66630"
+"@bifold/remote-logs@patch:@bifold/remote-logs@npm%3A3.1.6#~/.yarn/patches/@bifold-remote-logs-npm-3.1.6-790034594e.patch":
+  version: 3.1.6
+  resolution: "@bifold/remote-logs@patch:@bifold/remote-logs@npm%3A3.1.6#~/.yarn/patches/@bifold-remote-logs-npm-3.1.6-790034594e.patch::version=3.1.6&hash=d66630"
   dependencies:
-    "@bifold/core": "npm:3.1.5"
+    "@bifold/core": "npm:3.1.6"
     "@credo-ts/core": "npm:0.7.0"
     axios: "npm:~1.15.0"
     buffer: "npm:~6.0.3"
@@ -1918,20 +1918,20 @@ __metadata:
     react: 19.2.3
     react-native: 0.86.3
     react-native-logs: ~5.1.0
-  checksum: 10c0/ea09f14580a6d33cc3b8efcbdf7525bcbc8f8c254aacfc56602873647e78e6042a69e07699ed9750c715f9c13a609b85348c7bb2d7a60c55b51b059583c5bc94
+  checksum: 10c0/81bf4c417cba86e8fdefd73ad6121c67507a43bd2e9d97e1e9b30674ded925061f45e5cdf0c3a20cd3a8e6a19f9a5474f985d576f58fa163a21a1bf168f49738
   languageName: node
   linkType: hard
 
-"@bifold/verifier@npm:3.1.5":
-  version: 3.1.5
-  resolution: "@bifold/verifier@npm:3.1.5"
+"@bifold/verifier@npm:3.1.6":
+  version: 3.1.6
+  resolution: "@bifold/verifier@npm:3.1.6"
   peerDependencies:
     "@bifold/react-hooks": ^3.0.22
     "@credo-ts/anoncreds": 0.7.0
     "@credo-ts/core": 0.7.0
     "@hyperledger/anoncreds-shared": 0.4.1-alpha-20260609124337
     react: 19.2.3
-  checksum: 10c0/c17452ab3971253099aae4809dad095d4e39dadaaf7315b9e6c79d794db8156db24f22b2a9035e34fcad807e21c8b6b6590654bc48dd4d472494e2c9e23e8d06
+  checksum: 10c0/cc26dd76fd2f048c7b99cefee94fe8f01bb7b0156e8120aa93ec3db5501d4aba2cb1905c679704c191de8ec9bc3f97748d196b8724ad7f047b9ea3a2b5e535cd
   languageName: node
   linkType: hard
 
@@ -7704,12 +7704,12 @@ __metadata:
     "@babel/core": "npm:~7.28.6"
     "@babel/preset-env": "npm:~7.28.6"
     "@babel/runtime": "npm:~7.28.6"
-    "@bifold/core": "npm:3.1.5"
-    "@bifold/oca": "npm:3.1.5"
-    "@bifold/react-hooks": "npm:3.1.5"
-    "@bifold/react-native-attestation": "npm:3.1.5"
-    "@bifold/remote-logs": "patch:@bifold/remote-logs@npm%3A3.1.5#~/.yarn/patches/@bifold-remote-logs-npm-3.1.5-63beed47fa.patch"
-    "@bifold/verifier": "npm:3.1.5"
+    "@bifold/core": "npm:3.1.6"
+    "@bifold/oca": "npm:3.1.6"
+    "@bifold/react-hooks": "npm:3.1.6"
+    "@bifold/react-native-attestation": "npm:3.1.6"
+    "@bifold/remote-logs": "patch:@bifold/remote-logs@npm%3A3.1.6#~/.yarn/patches/@bifold-remote-logs-npm-3.1.6-790034594e.patch"
+    "@bifold/verifier": "npm:3.1.6"
     "@credo-ts/anoncreds": "npm:0.7.0"
     "@credo-ts/askar": "npm:0.7.0"
     "@credo-ts/core": "npm:0.7.0"
