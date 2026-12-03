@@ -3,8 +3,11 @@ import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardScanner } from '@/bcsc-theme/hooks/useCardScanner'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
+import { CardBarcodeFailure } from '@/bcsc-theme/utils/bc-card-barcode'
 import { decodeCardBarcode, ScanableCode, toDriversLicenseMetadata } from '@/bcsc-theme/utils/card-barcode-decoder'
 import { CardScan, combineCardBarcodes, EMPTY_CARD_SCAN } from '@/bcsc-theme/utils/card-scan'
+import { parseDcn } from '@/bcsc-theme/utils/card-serial'
+import { isHandledAppError } from '@/errors/appError'
 import { useAutoRequestPermission } from '@/hooks/useAutoRequestPermission'
 import { TestIds } from '@/test-ids/registry'
 import {
@@ -28,6 +31,12 @@ import { useCameraDevice, useCameraPermission } from 'react-native-vision-camera
 import CodeScanningCamera from '../../components/CodeScanningCamera'
 import TorchButton from '../../components/TorchButton'
 import { BCSC_SN_SCAN_ZONES, ScanState } from '../../components/utils/camera'
+import {
+  FailedScanAttempts,
+  NO_FAILED_SCAN_ATTEMPTS,
+  recordFailedScanAttempt,
+  shouldAskAboutCard,
+} from './failed-scan-attempts'
 
 /**
  * How long the initial "Scan your card" guidance shows before falling back to
@@ -208,6 +217,9 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   // steady-hold help text.
   const [showHelp, setShowHelp] = useState(false)
   const [cameraFailed, setCameraFailed] = useState(false)
+  // A scanned card failed and the failure was already shown (an alert, say) without leaving this
+  // screen. The camera stays locked on the card, so Try Again is the way to scan again.
+  const [scanFailed, setScanFailed] = useState(false)
   const [cameraKey, setCameraKey] = useState(0)
   // Reported by CodeScanningCamera once it has picked a device. Non-Pro iPads have no
   // torch, and turning one on there makes VisionCamera throw `device/flash-unavailable`.
@@ -220,6 +232,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   // Whether the screen has already had focus once — see the focus effect below.
   const hasFocusedRef = useRef(false)
   const cardScanRef = useRef<CardScan>(EMPTY_CARD_SCAN)
+  const failedAttempts = useRef<FailedScanAttempts>(NO_FAILED_SCAN_ATTEMPTS)
 
   useEffect(() => {
     const timer = setTimeout(() => setShowHelp(true), SCAN_HELP_TIMEOUT_MS)
@@ -242,10 +255,12 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
 
   const retryCamera = useCallback(() => {
     setCameraFailed(false)
+    setScanFailed(false)
     setScanState('scanning')
     setCameraKey((prev) => prev + 1)
     isProcessingScan.current = false
     cardScanRef.current = EMPTY_CARD_SCAN
+    failedAttempts.current = NO_FAILED_SCAN_ATTEMPTS
   }, [])
 
   // Reset the scanner on re-entry (e.g. backing out of the next step) so a previous scan's
@@ -268,6 +283,8 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
       return true
     }
 
+    const failureReasons: CardBarcodeFailure['reason'][] = []
+
     for (const code of barcodes) {
       if (code.type === 'unknown') {
         logger.debug('[DecodeBarcodes] Skipping unknown barcode')
@@ -278,13 +295,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
 
       if (decoded.source === 'failure') {
         logger.debug('[DecodeBarcodes] Failed to decode barcode', { type: code.type, reason: decoded.reason })
-
-        if (!cardScanRef.current.serial && !cardScanRef.current.card) {
-          isProcessingScan.current = true
-          setScanState('locked')
-          await scanner.handleScanNonBcsc()
-          return true
-        }
+        failureReasons.push(decoded.reason)
         continue
       }
 
@@ -294,10 +305,60 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
     }
 
     const { serial, card } = cardScanRef.current
+
     if (serial && card) {
+      // Both barcodes are read — lock the camera so this card is handled once.
       isProcessingScan.current = true
       setScanState('locked')
-      await scanner.handleScanComboCard(serial, { birthDate: toDriversLicenseMetadata(card).birthDate })
+
+      // Decoded to spec, so a card with no DCN on either barcode isn't one the backend can match;
+      // treat it as a scanning problem rather than asking.
+      if (!parseDcn(serial) && !card.dcn) {
+        logger.info('[DecodeBarcodes] Scanned card has no DCN, routing to the card scanning error')
+        navigation.navigate(BCSCScreens.CardScanningError)
+        return true
+      }
+
+      try {
+        // The backend decides whether this is a BC Services Card; the app holds no card-type rules.
+        const result = await scanner.handleScanCardBarcodes(serial, toDriversLicenseMetadata(card))
+        if (result.kind === 'unknownCardType') {
+          // Stays locked: unlocking would send the same card again every frame.
+          navigation.navigate(BCSCScreens.UnknownCardType)
+        }
+        return true
+      } catch (error) {
+        // Stay locked: the camera is still on the same card, so unlocking would decode it and fail
+        // again every frame. A handled error has already been shown: a card-status error routes the
+        // user away (coming back resets the scanner on focus), while an alert leaves them here, so
+        // offer Try Again. Anything else gets the error screen, which offers a way on.
+        if (isHandledAppError(error)) {
+          setScanFailed(true)
+          return true
+        }
+        logger.error('[DecodeBarcodes] Failed to handle the scanned card', error as Error)
+        navigation.navigate(BCSCScreens.CardScanningError)
+        return true
+      }
+    }
+
+    // This attempt ended without a complete card, so it counts as a failed attempt whether or not
+    // anything in it failed to decode. Otherwise a card whose other barcode the camera never reports
+    // (glare, damage, outside the scan zone) would keep scanning forever. A single failure never
+    // changes the path: only after repeated ones does the scanner ask about the card.
+    failedAttempts.current = recordFailedScanAttempt(failedAttempts.current, failureReasons)
+
+    if (shouldAskAboutCard(failedAttempts.current)) {
+      isProcessingScan.current = true
+      setScanState('locked')
+      // Counts and reasons only, never card data, so we can measure how often this happens.
+      logger.info('[DecodeBarcodes] Repeated failed scans, asking whether the citizen has a BC Services Card', {
+        failedAttempts: failedAttempts.current.count,
+        failureReasons: failedAttempts.current.reasons,
+        hasSerial: Boolean(serial),
+        hasCard: Boolean(card),
+      })
+      navigation.navigate(BCSCScreens.CardScanningError)
       return true
     }
 
@@ -377,20 +438,20 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
     )
   }
 
+  // Restarts the camera and scanner, for a failed camera or a scan whose failure was already shown
+  const tryAgainButton = (
+    <Button
+      title={t('BCSC.Scan.TryAgain')}
+      accessibilityLabel={t('BCSC.Scan.TryAgain')}
+      testID={testIdWithKey(TestIds.verify.scanSerial.retryCamera)}
+      onPress={retryCamera}
+      buttonType={ButtonType.Secondary}
+    />
+  )
+
   if (cameraFailed) {
     return (
-      <ScanSerialScreenWrapper
-        onEnterManually={goToManualEntry}
-        secondaryAction={
-          <Button
-            title={t('BCSC.Scan.TryAgain')}
-            accessibilityLabel={t('BCSC.Scan.TryAgain')}
-            testID={testIdWithKey(TestIds.verify.scanSerial.retryCamera)}
-            onPress={retryCamera}
-            buttonType={ButtonType.Secondary}
-          />
-        }
-      >
+      <ScanSerialScreenWrapper onEnterManually={goToManualEntry} secondaryAction={tryAgainButton}>
         <CameraIssue title={t('BCSC.CameraDisclosure.Error')} description={t('BCSC.CameraDisclosure.ErrorMessage')} />
       </ScanSerialScreenWrapper>
     )
@@ -408,6 +469,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
     <ScanSerialScreenWrapper
       onEnterManually={goToManualEntry}
       accessory={hasTorch ? <TorchButton active={torchOn} onPress={toggleTorch} /> : null}
+      secondaryAction={scanFailed ? tryAgainButton : null}
     >
       <>
         {/* Instruction text — initial guidance until the timeout, then steady-hold help */}
