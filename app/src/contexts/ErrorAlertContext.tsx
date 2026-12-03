@@ -1,5 +1,10 @@
 import { AppError } from '@/errors'
-import { BCSCErrorModal, ErrorModalAction, ErrorModalPayload } from '@/errors/components/ErrorModal'
+import {
+  BCSCErrorModal,
+  ErrorModalAction,
+  ErrorModalDescriptionLink,
+  ErrorModalPayload,
+} from '@/errors/components/ErrorModal'
 import { AppEventCode } from '@/events/appEventCode'
 import { BCState } from '@/store'
 import { AlertAction, showAlert } from '@/utils/alert'
@@ -16,6 +21,11 @@ interface ErrorModalOptions {
    * Whether to enable the "Report" button in the error modal. Defaults to true.
    */
   enableReport?: boolean
+  /**
+   * Whether to show the "Show details" toggle with the error code and message. Defaults to true.
+   */
+  enableDetails?: boolean
+  descriptionLink?: ErrorModalDescriptionLink
   // dismissible?: boolean TODO (MD): Future enhancement to make error modals blocking/non-dismissible
 }
 
@@ -137,6 +147,8 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
         onDismiss={dismissErrorModal}
         enableReport={reportEnabled}
         action={errorModalOptions?.action}
+        enableDetails={errorModalOptions?.enableDetails !== false}
+        descriptionLink={errorModalOptions?.descriptionLink}
       />
     </ErrorAlertContext.Provider>
   )

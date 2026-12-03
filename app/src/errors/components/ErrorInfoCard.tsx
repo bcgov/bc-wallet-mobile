@@ -9,7 +9,7 @@ import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, useWindowDimen
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import CommunityIcon from 'react-native-vector-icons/MaterialCommunityIcons'
 import Icon from 'react-native-vector-icons/MaterialIcons'
-import { ErrorModalAction } from './ErrorModal'
+import { ErrorModalAction, ErrorModalDescriptionLink } from './ErrorModal'
 
 // This component is used outside the theme provider in many cases and has style requirements
 // that the current theme doesn't support well, so we define the colours here
@@ -48,6 +48,8 @@ export interface ErrorInfoCardProps {
    */
   onReport?: () => string | void
   enableReport?: boolean
+  enableDetails?: boolean
+  descriptionLink?: ErrorModalDescriptionLink
   action?: ErrorModalAction
 }
 
@@ -60,6 +62,8 @@ export const ErrorInfoCard: React.FC<ErrorInfoCardProps> = ({
   onReport,
   action,
   enableReport = false,
+  enableDetails = true,
+  descriptionLink,
 }) => {
   const { t } = useTranslation()
   const { width, height } = useWindowDimensions()
@@ -133,9 +137,25 @@ export const ErrorInfoCard: React.FC<ErrorInfoCardProps> = ({
         <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
           <Text style={styles.bodyText} testID={testIdWithKey(TestIds.errorModal.body)}>
             {description}
+            {descriptionLink && (
+              <>
+                {' '}
+                <Text
+                  style={styles.bodyLink}
+                  accessibilityRole="link"
+                  testID={testIdWithKey(TestIds.errorModal.descriptionLink)}
+                  onPress={() => {
+                    onDismiss()
+                    descriptionLink.onPress()
+                  }}
+                >
+                  {descriptionLink.text}
+                </Text>
+              </>
+            )}
           </Text>
 
-          {message && (
+          {enableDetails && message && (
             <TouchableOpacity
               accessibilityLabel={showDetails ? t('Global.HideDetails') : t('Global.ShowDetails')}
               accessibilityRole="button"
@@ -154,7 +174,7 @@ export const ErrorInfoCard: React.FC<ErrorInfoCardProps> = ({
             </TouchableOpacity>
           )}
 
-          {message && showDetails && (
+          {enableDetails && message && showDetails && (
             <Text style={styles.detailsText} testID={testIdWithKey(TestIds.errorModal.details)}>
               {formattedDetails}
             </Text>
@@ -301,6 +321,10 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginVertical: 8,
     lineHeight: 24,
+  },
+  bodyLink: {
+    color: colors.link,
+    textDecorationLine: 'underline',
   },
   detailsText: {
     fontSize: 14,

@@ -283,4 +283,27 @@ describe('BCSCErrorModal', () => {
       expect(getByTestId('com.aries.bifold:id/ReportThisProblem').props.accessibilityState?.disabled).toBeFalsy()
     })
   })
+
+  describe('details and description link options', () => {
+    it('should hide the show details toggle when enableDetails is false', () => {
+      const { queryByTestId } = renderModal({ payload: validPayload, enableDetails: false })
+
+      expect(queryByTestId('com.aries.bifold:id/ShowDetails')).toBeNull()
+    })
+
+    it('should dismiss the modal and call the description link handler when the link is pressed', () => {
+      const onDismiss = jest.fn()
+      const onLinkPress = jest.fn()
+      const { getByTestId } = renderModal({
+        payload: validPayload,
+        onDismiss,
+        descriptionLink: { text: 'contact us.', onPress: onLinkPress },
+      })
+
+      fireEvent.press(getByTestId('com.aries.bifold:id/DescriptionLink'))
+
+      expect(onDismiss).toHaveBeenCalledTimes(1)
+      expect(onLinkPress).toHaveBeenCalledTimes(1)
+    })
+  })
 })
