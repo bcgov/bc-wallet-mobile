@@ -563,7 +563,8 @@ through it. Register the screen in the stack that offers the control, under that
 
 A reset the app itself requires skips the confirmation, because the account is already unusable and there is
 nothing left to keep: device authentication turned off, a session that cannot be recovered, an invalidated
-device, an expired setup.
+device, an expired setup, a setup missing from the phone (no signing key and no registration to register a new
+one with, as after a move to a new phone, #5189).
 
 **Why:** Remove account is the PIN lockout screen's only button and it removed the account on the first tap,
 although the same account would have been usable again as soon as the lock ended.
