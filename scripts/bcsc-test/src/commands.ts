@@ -204,12 +204,29 @@ are how you force the expired state.`,
       },
       {
         name: 'set-status',
-        summary: 'Change the status of a mobile app registration',
-        description: 'Change the status of a mobile app registration.',
+        summary: 'Suspend or unsuspend a mobile app registration',
+        description: `Suspend or unsuspend a mobile app registration.
+
+IAS picks the new status; you do not send one. An Activated mobile app becomes
+Suspended and a Suspended one becomes Activated, so running the command again
+reverses it.
+
+--reason is a ticket reference of 1 to 25 letters or digits, with no spaces or
+punctuation. IAS stores it in the status comment; it does not choose the status.`,
         args: [usercode],
-        flags: [{ name: 'reason', value: 'string', description: 'Why the status changed (required)' }, dryRun],
+        flags: [
+          {
+            name: 'reason',
+            value: 'string',
+            description: 'A ticket reference stored with the change: 1 to 25 letters or digits (required)',
+          },
+          dryRun,
+        ],
         examples: [
-          { comment: 'Change the status', command: 'bcsc-test mobile-app set-status NCNF-ZNTB --reason "Test"' },
+          {
+            comment: 'Suspend an Activated mobile app, or unsuspend a Suspended one',
+            command: 'bcsc-test mobile-app set-status NCNF-ZNTB --reason E2E1',
+          },
         ],
       },
     ],
