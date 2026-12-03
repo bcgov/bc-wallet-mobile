@@ -1,7 +1,7 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { BCState } from '@/store'
 import { useStore } from '@bifold/core'
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useMemo } from 'react'
 
 /**
  * Single source of truth for the user's saved (bookmarked) services.
@@ -13,8 +13,6 @@ export const useSavedServices = () => {
   const [store] = useStore<BCState>()
   const { updateSavedService } = useSecureActions()
   const savedServices = store.bcscSecure.savedServices
-
-  const toggleRef = useRef(false)
 
   /**
    * Check if a service is bookmarked based on its ID.
@@ -30,16 +28,7 @@ export const useSavedServices = () => {
    */
   const toggleBookmark = useCallback(
     (clientRefId: string) => {
-      if (toggleRef.current) {
-        // Prevent multiple concurrent toggles to avoid race conditions and inconsistent state.
-        return
-      }
-
-      toggleRef.current = true
-
-      void updateSavedService(clientRefId, !savedServices.includes(clientRefId)).finally(
-        () => (toggleRef.current = false)
-      )
+      void updateSavedService(clientRefId, !savedServices.includes(clientRefId))
     },
     [savedServices, updateSavedService]
   )
