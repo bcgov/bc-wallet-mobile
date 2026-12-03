@@ -1,5 +1,5 @@
 jest.mock('../services/device-registration', () => ({
-  readDeviceRegistration: jest.fn(),
+  readDeviceRegistrationStrict: jest.fn(),
 }))
 
 jest.mock('./key-recovery', () => ({
@@ -14,7 +14,7 @@ jest.mock('./key-rotation', () => ({
 import { AppError, isAppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
-import { readDeviceRegistration } from '../services/device-registration'
+import { readDeviceRegistrationStrict } from '../services/device-registration'
 import { fetchRegistrationView } from './key-recovery'
 import { rotateSigningKey } from './key-rotation'
 import { findMissingSetupError, resetSigningKeyRecoveryForTests, withSigningKeyRecovery } from './signing-key-recovery'
@@ -50,6 +50,15 @@ const recoveryOutcome = (error: unknown) => {
   return error.getChainedContext().signing_key_recovery
 }
 
+/** A promise the test settles itself, to hold one step until another has started. */
+const deferred = () => {
+  let resolve!: () => void
+  const promise = new Promise<void>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
+}
+
 describe('withSigningKeyRecovery', () => {
   const saveRegistration = jest.fn()
   let apiClient: ReturnType<typeof makeApiClient>
@@ -61,7 +70,7 @@ describe('withSigningKeyRecovery', () => {
     resetSigningKeyRecoveryForTests()
     apiClient = makeApiClient()
     saveRegistration.mockResolvedValue(undefined)
-    jest.mocked(readDeviceRegistration).mockResolvedValue(REGISTRATION)
+    jest.mocked(readDeviceRegistrationStrict).mockResolvedValue(REGISTRATION)
     jest.mocked(fetchRegistrationView).mockResolvedValue({ data: {} } as any)
     jest.mocked(rotateSigningKey).mockResolvedValue({ status: 'rotated', confirmed: true })
   })
@@ -72,7 +81,7 @@ describe('withSigningKeyRecovery', () => {
     await expect(run(sign)).resolves.toBe('jwt')
 
     expect(sign).toHaveBeenCalledTimes(1)
-    expect(readDeviceRegistration).not.toHaveBeenCalled()
+    expect(readDeviceRegistrationStrict).not.toHaveBeenCalled()
   })
 
   it('passes other signing failures through untouched', async () => {
@@ -80,7 +89,7 @@ describe('withSigningKeyRecovery', () => {
 
     await expect(run(jest.fn().mockRejectedValue(keychainLocked))).rejects.toBe(keychainLocked)
 
-    expect(readDeviceRegistration).not.toHaveBeenCalled()
+    expect(readDeviceRegistrationStrict).not.toHaveBeenCalled()
   })
 
   it('replaces a missing key with one IAS has accepted, then signs again', async () => {
@@ -88,7 +97,7 @@ describe('withSigningKeyRecovery', () => {
 
     await expect(run(sign)).resolves.toBe('jwt')
 
-    expect(readDeviceRegistration).toHaveBeenCalledWith(ACCOUNT)
+    expect(readDeviceRegistrationStrict).toHaveBeenCalledWith(ACCOUNT)
     expect(fetchRegistrationView).toHaveBeenCalledWith(apiClient, 'client-abc', 'rat-1', expect.any(Number))
     expect(rotateSigningKey).toHaveBeenCalledWith(apiClient, REGISTRATION, apiClient.logger)
     expect(sign).toHaveBeenCalledTimes(2)
@@ -120,7 +129,7 @@ describe('withSigningKeyRecovery', () => {
   })
 
   it('does not recover a device with no stored registration', async () => {
-    jest.mocked(readDeviceRegistration).mockResolvedValueOnce(null)
+    jest.mocked(readDeviceRegistrationStrict).mockResolvedValueOnce(null)
 
     const error = await run(jest.fn().mockRejectedValue(noKeysError())).catch((e: unknown) => e)
 
@@ -130,7 +139,7 @@ describe('withSigningKeyRecovery', () => {
   })
 
   it('does not recover when the stored registration cannot be read', async () => {
-    jest.mocked(readDeviceRegistration).mockRejectedValueOnce(new Error('E_120_KEYCHAIN_UNAVAILABLE_ERROR'))
+    jest.mocked(readDeviceRegistrationStrict).mockRejectedValueOnce(new Error('E_120_KEYCHAIN_UNAVAILABLE_ERROR'))
 
     const error = await run(jest.fn().mockRejectedValue(noKeysError())).catch((e: unknown) => e)
 
@@ -188,9 +197,64 @@ describe('withSigningKeyRecovery', () => {
     expect(rotateSigningKey).toHaveBeenCalledTimes(1)
   })
 
+  describe('a signer that starts while the new key is being registered', () => {
+    let keyGenerated: ReturnType<typeof deferred>
+    let registrationDone: ReturnType<typeof deferred>
+    let events: string[]
+    let signNow: jest.Mock<Promise<string>, []>
+
+    beforeEach(() => {
+      keyGenerated = deferred()
+      registrationDone = deferred()
+      events = []
+      // Signs as soon as it is called: the new key is there to sign with, whether IAS has it or not
+      signNow = jest.fn(async () => {
+        events.push('signed')
+        return 'jwt-2'
+      })
+    })
+
+    /** The first signer finds the key missing; its recovery holds the update until the test lets IAS answer. */
+    const startRecovery = (rotation: { status: 'rotated' | 'failed'; confirmed: boolean }) => {
+      jest.mocked(rotateSigningKey).mockImplementationOnce(async () => {
+        // From here on the new key is in the keychain, and IAS does not know it yet
+        keyGenerated.resolve()
+        await registrationDone.promise
+        events.push('registration done')
+        return rotation
+      })
+
+      return run(jest.fn().mockRejectedValueOnce(noKeysError()).mockResolvedValueOnce('jwt-1'))
+    }
+
+    it('waits until IAS has taken the key before signing', async () => {
+      const first = startRecovery({ status: 'rotated', confirmed: true })
+      await keyGenerated.promise
+
+      const second = run(signNow)
+      registrationDone.resolve()
+
+      await expect(Promise.all([first, second])).resolves.toEqual(['jwt-1', 'jwt-2'])
+      expect(events).toEqual(['registration done', 'signed'])
+      expect(rotateSigningKey).toHaveBeenCalledTimes(1)
+    })
+
+    it('fails with the recovery outcome, without signing, when IAS did not take the key', async () => {
+      const first = startRecovery({ status: 'failed', confirmed: false }).catch((e: unknown) => e)
+      await keyGenerated.promise
+
+      const second = run(signNow).catch((e: unknown) => e)
+      registrationDone.resolve()
+
+      expect(recoveryOutcome(await first)).toBe('update_failed')
+      expect(recoveryOutcome(await second)).toBe('update_failed')
+      expect(signNow).not.toHaveBeenCalled()
+    })
+  })
+
   describe('findMissingSetupError', () => {
     it('finds the missing-key error of a phone with no registration, under the 2412 that wraps it', async () => {
-      jest.mocked(readDeviceRegistration).mockResolvedValueOnce(null)
+      jest.mocked(readDeviceRegistrationStrict).mockResolvedValueOnce(null)
       const error = await run(jest.fn().mockRejectedValue(noKeysError())).catch((e: unknown) => e)
       const prompts2412 = AppError.fromErrorDefinition(ErrorRegistry.VIDEO_PROMPTS_MISSING, { cause: error })
 

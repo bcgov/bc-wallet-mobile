@@ -18,7 +18,7 @@ import { createReportProblemLokiPayload } from '@/utils/report-problem'
 import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
 import { AxiosError, AxiosHeaders, InternalAxiosRequestConfig } from 'axios'
-import { createPreVerificationJWT, getAccount, getToken } from 'react-native-bcsc-core'
+import { createPreVerificationJWT, getAccount, getTokenWithDiagnostics } from 'react-native-bcsc-core'
 
 jest.mock('@/bcsc-theme/api/hooks/useApi')
 jest.mock('@/bcsc-theme/utils/key-rotation', () => ({ rotateSigningKey: jest.fn() }))
@@ -112,7 +112,7 @@ describe('useVideoPrompts with a missing signing key (#5189)', () => {
     resetSigningKeyRecoveryForTests()
     mockSaveRegistration.mockResolvedValue(undefined)
     jest.mocked(getAccount).mockResolvedValue({ clientID: 'client-id', issuer: IAS } as any)
-    jest.mocked(getToken).mockResolvedValue({ token: 'registration-token' } as any)
+    jest.mocked(getTokenWithDiagnostics).mockResolvedValue({ token: { token: 'registration-token' } as any })
     jest.mocked(rotateSigningKey).mockResolvedValue({ status: 'rotated', confirmed: true })
     // The key is missing for the first signature only: the replacement signs the retry
     jest.mocked(createPreVerificationJWT).mockRejectedValueOnce(noKeysError())
@@ -164,7 +164,10 @@ describe('useVideoPrompts with a missing signing key (#5189)', () => {
 
   it('leads to setting up again when the phone has no registration to replace the key with', async () => {
     // As after a move to a new phone: the registration token is stored for this device only, so it stays behind
-    jest.mocked(getToken).mockResolvedValue(null as any)
+    jest.mocked(getTokenWithDiagnostics).mockResolvedValue({
+      token: null,
+      diagnostic: '-25300 (The specified item could not be found in the keychain.)',
+    })
     const { startVideo, calls } = setup({ registrationCheck: 'ok' })
 
     const outcome = await startVideo()
@@ -173,6 +176,26 @@ describe('useVideoPrompts with a missing signing key (#5189)', () => {
       throw new Error('expected the prompts to fail')
     }
     expect(findMissingSetupError(outcome.error)).toMatchObject({ appEvent: AppEventCode.NO_SIGNING_KEYS })
+    expect(calls).toEqual([])
+    expect(rotateSigningKey).not.toHaveBeenCalled()
+  })
+
+  it('keeps 2412, rather than offering to set up again, when the keychain could not be read', async () => {
+    // iOS resolves a failed keychain read without a token, as it does a token it does not hold
+    jest.mocked(getTokenWithDiagnostics).mockResolvedValue({
+      token: null,
+      diagnostic: '-25308 (User interaction is not allowed.)',
+    })
+    const { startVideo, calls } = setup({ registrationCheck: 'ok' })
+
+    const outcome = await startVideo()
+
+    if (outcome.ready || outcome.discarded) {
+      throw new Error('expected the prompts to fail')
+    }
+    expect(outcome.error.appEvent).toBe(AppEventCode.VIDEO_PROMPTS_MISSING)
+    expect(outcome.error.getChainedContext()).toMatchObject({ signing_key_recovery: 'registration_unreadable' })
+    expect(findMissingSetupError(outcome.error)).toBeUndefined()
     expect(calls).toEqual([])
     expect(rotateSigningKey).not.toHaveBeenCalled()
   })

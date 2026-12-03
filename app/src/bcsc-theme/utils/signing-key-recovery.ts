@@ -3,7 +3,7 @@ import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
 import { BcscNativeError, isBcscNativeError, RegisteredNativeAccount } from 'react-native-bcsc-core'
 import BCSCApiClient from '../api/client'
-import { DeviceRegistration, readDeviceRegistration } from '../services/device-registration'
+import { DeviceRegistration, readDeviceRegistrationStrict } from '../services/device-registration'
 import { describeError, fetchRegistrationView } from './key-recovery'
 import { rotateSigningKey } from './key-rotation'
 
@@ -22,10 +22,10 @@ export type SigningKeyRecoveryOutcome =
   /**
    * No client ID, issuer or registration token is stored, so there is nothing to register a key with. Expected after
    * a move to a new phone: the token is stored for this device only. The user is offered to set the app up again
-   * (`findMissingSetupError`).
+   * (`findMissingSetupError`), so this is only reported when the reads confirmed it.
    */
   | 'no_registration'
-  /** The stored registration could not be read, e.g. the keychain was unavailable. */
+  /** The stored registration could not be read, e.g. the keychain was locked or unavailable. */
   | 'registration_unreadable'
   /** IAS was unreachable or refused the registration token. No key was created, so the next attempt starts clean. */
   | 'registration_check_failed'
@@ -67,7 +67,8 @@ const recover = async ({
 
   let registration: DeviceRegistration | null
   try {
-    registration = await readDeviceRegistration(account)
+    // Strict: a token iOS could not read must not count as none, which offers setting up again
+    registration = await readDeviceRegistrationStrict(account)
   } catch (error) {
     logger.error(`[SigningKeyRecovery] event=registration_unreadable ${describeError(error)}`)
     return 'registration_unreadable'
@@ -141,11 +142,22 @@ const recoverOnce = (deps: SigningKeyRecoveryDeps): Promise<SigningKeyRecoveryOu
  * The client ID and device code stay the same, so a verification in progress carries on. Android never reports a
  * missing key here, because it generates one when it signs.
  *
+ * A `sign` that starts while a recovery is under way waits for it to end first: signing would otherwise pick up the
+ * new key before IAS has taken it, and the request would fail with a 401.
+ *
  * @throws The `sign` failure unchanged when it is not a missing key. Otherwise a NO_SIGNING_KEYS AppError whose
  *   `signing_key_recovery` context says why the key was not replaced, with the native rejection, and the keychain
- *   census it carries, as the cause.
+ *   census it carries, as the cause. A `sign` that waited for another caller's recovery has no rejection of its own.
  */
 export const withSigningKeyRecovery = async <T>(sign: () => Promise<T>, deps: SigningKeyRecoveryDeps): Promise<T> => {
+  if (inFlightRecovery) {
+    const outcome = await inFlightRecovery
+
+    if (outcome !== 'recovered') {
+      throw noSigningKeysError(undefined, outcome)
+    }
+  }
+
   try {
     return await sign()
   } catch (error) {
