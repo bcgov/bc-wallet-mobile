@@ -303,16 +303,18 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
               }
             } catch (resetError) {
               logger.error('[SetupMissingAlert] Error factory resetting app', resetError as Error)
+              // This modal closed before the reset ran: show the failure, with the reset to try again
+              factoryResetErrorModal(resetError)
             }
           },
         },
       })
     },
-    [emitErrorModal, t, factoryReset, logger]
+    [emitErrorModal, t, factoryReset, factoryResetErrorModal, logger]
   )
 
   const videoPromptsMissingAlert = useCallback(
-    (error?: AppError | unknown) => {
+    (error?: unknown) => {
       const setupMissing = findMissingSetupError(error)
 
       if (setupMissing) {

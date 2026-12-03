@@ -811,6 +811,32 @@ describe('useAlerts', () => {
       expect(mockFactoryReset).toHaveBeenCalledTimes(1)
     })
 
+    it('shows a reset that failed, with the reset to try again', async () => {
+      const mockEmitErrorModal = jest.fn()
+      const resetError = new Error('FactoryResetError: could not remove the account')
+      const mockFactoryReset = jest.fn().mockResolvedValue({ success: false, error: resetError })
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: jest.fn(), emitErrorModal: mockEmitErrorModal } as any)
+      jest.spyOn(useFactoryResetModule, 'useFactoryReset').mockReturnValue(mockFactoryReset as any)
+
+      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
+      result.current.videoPromptsMissingAlert(prompts2412(noSigningKeys('no_registration')))
+      await mockEmitErrorModal.mock.calls[0][3].action.onPress()
+
+      expect(mockEmitErrorModal).toHaveBeenCalledTimes(2)
+      expect(mockEmitErrorModal).toHaveBeenLastCalledWith(
+        'Alerts.FactoryReset.Title',
+        'Alerts.FactoryReset.Description',
+        expect.objectContaining({ appEvent: AppEventCode.FATAL_UNRECOVERABLE_ERROR, cause: resetError }),
+        { action: expect.objectContaining({ text: 'Alerts.FactoryReset.Action1', style: 'destructive' }) }
+      )
+
+      await mockEmitErrorModal.mock.calls[1][3].action.onPress()
+
+      expect(mockFactoryReset).toHaveBeenCalledTimes(2)
+    })
+
     it('asks to try again when the key could not be replaced for another reason', () => {
       const mockEmitErrorModal = jest.fn()
       jest
