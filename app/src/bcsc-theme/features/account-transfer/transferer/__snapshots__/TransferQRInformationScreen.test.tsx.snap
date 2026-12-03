@@ -1,6 +1,6 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`TransferQRInformationScreen Render tests render matches snapshot 1`] = `
+exports[`TransferQRInformationScreen render matches snapshot 1`] = `
 <RNCSafeAreaView
   edges={
     {

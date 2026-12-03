@@ -1430,7 +1430,7 @@ describe('useAlerts', () => {
       expect(mockEmitErrorModal).toHaveBeenCalledWith(
         'Alerts.AccountTransferUnavailable.Title',
         'Alerts.AccountTransferUnavailable.Description',
-        expect.objectContaining({ appEvent: AppEventCode.ACCOUNT_TRANSFER_ERROR }),
+        expect.objectContaining({ appEvent: AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE }),
         expect.objectContaining({
           enableReport: false,
           enableDetails: false,

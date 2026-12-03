@@ -395,7 +395,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       emitErrorModal(
         t('Alerts.AccountTransferUnavailable.Title'),
         t('Alerts.AccountTransferUnavailable.Description'),
-        ensureAppError(error, AppEventCode.ACCOUNT_TRANSFER_ERROR),
+        ensureAppError(error, AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE),
         {
           enableReport: false,
           enableDetails: false,

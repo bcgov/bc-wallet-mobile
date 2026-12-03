@@ -93,6 +93,7 @@ const useDeviceAttestationApi = (apiClient: BCSCApiClient | null) => {
    * Checks whether this device's mobile card is active (not suspended or deactivated) and so can approve
    * an account transfer. Polls the status endpoint with an unused JTI: IAS answers 400 when the
    * device credential is not ACTIVATED and 404 otherwise. Has no side effects on the server.
+   * Skips the global error handler: the caller treats this as advisory and owns every failure.
    *
    * @returns {Promise<boolean>} false when IAS reports the mobile card is not active
    * @throws {AppError} for any response other than 400 or 404
@@ -105,6 +106,7 @@ const useDeviceAttestationApi = (apiClient: BCSCApiClient | null) => {
     try {
       await apiClient.get(`${apiClient.endpoints.attestation}/${uuid.v4().toString()}`, {
         suppressStatusCodeLogs: [400, 404],
+        skipOnErrorHandler: true,
       })
       return true
     } catch (error) {

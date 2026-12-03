@@ -195,6 +195,7 @@ describe('useDeviceAttestationApi', () => {
       await expect(result.current.isDeviceActive()).resolves.toBe(true)
       expect(mockApiClient.get).toHaveBeenCalledWith(expect.stringMatching(/^\/attestation\/.+/), {
         suppressStatusCodeLogs: [400, 404],
+        skipOnErrorHandler: true,
       })
     })
 

@@ -262,8 +262,8 @@ describe('ErrorAlertContext', () => {
 
   describe('emitErrorModal() options', () => {
     const appError = new AppError(
-      'Account transfer failed',
-      { category: ErrorCategory.VERIFICATION, appEvent: AppEventCode.ACCOUNT_TRANSFER_ERROR, statusCode: 2413 },
+      'Account transfer unavailable',
+      { category: ErrorCategory.VERIFICATION, appEvent: AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE, statusCode: 2415 },
       { track: false }
     )
 
