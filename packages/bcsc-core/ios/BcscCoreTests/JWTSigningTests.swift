@@ -42,6 +42,14 @@ final class JWTSigningTests: XCTestCase {
     func keyPairExists(with _: String) throws -> Bool {
       false
     }
+
+    var census: [String: Any] = ["signingQuery": ["status": Int(errSecItemNotFound), "count": 0]]
+    var censusTaken = false
+
+    func keychainCensus() -> [String: Any] {
+      censusTaken = true
+      return census
+    }
   }
 
   private var keyPairManager = MockKeyPairManager()
@@ -139,6 +147,28 @@ final class JWTSigningTests: XCTestCase {
     XCTAssertEqual(rejection.diagnostics["keyCount"] as? Int, 0)
     XCTAssertNil(rejection.error)
     XCTAssertNil(keyPairManager.requestedTag, "must not try to load a key")
+  }
+
+  func testNoKeysRejectionCarriesTheKeychainCensus() throws {
+    keyPairManager.keys = []
+
+    let rejection = try rejection(sign())
+
+    let census = try XCTUnwrap(rejection.diagnostics["census"] as? [String: Any])
+    let signingQuery = try XCTUnwrap(census["signingQuery"] as? [String: Any])
+    XCTAssertEqual(signingQuery["count"] as? Int, 0)
+    // Reaches JS as error.userInfo.census, which problem reports carry
+    let userInfoCensus = try XCTUnwrap(rejection.nsError.userInfo["census"] as? [String: Any])
+    XCTAssertNotNil(userInfoCensus["signingQuery"])
+  }
+
+  func testCensusIsOnlyTakenWhenNoKeyIsFound() throws {
+    keyPairManager.keys = [keyInfo(tag: "key/1", created: Date())]
+    keyPairManager.getKeyPairResult = .failure(KeychainError.keyNotExists)
+
+    _ = try rejection(sign())
+
+    XCTAssertFalse(keyPairManager.censusTaken, "the census runs extra keychain queries; only the no-keys path needs it")
   }
 
   func testKeyRetrievalFailureRejectsAtGetKeyWithCountAndCappedCreationDates() throws {
