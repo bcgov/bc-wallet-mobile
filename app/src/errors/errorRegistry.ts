@@ -585,6 +585,13 @@ export const ErrorRegistry = {
     category: ErrorCategory.VERIFICATION,
     message: 'Account transfer failed — error during transfer process',
   },
+  ACCOUNT_TRANSFER_UNAVAILABLE: {
+    statusCode: 2415,
+    appEvent: AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE,
+    severity: ErrorSeverity.WARNING,
+    category: ErrorCategory.VERIFICATION,
+    message: 'Account transfer unavailable — this device is not active (e.g. suspended)',
+  },
   EVIDENCE_SUBMIT_ALREADY_RECORDED: {
     statusCode: 2414,
     appEvent: AppEventCode.EVIDENCE_SUBMIT_ALREADY_RECORDED,

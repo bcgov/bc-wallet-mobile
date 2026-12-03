@@ -1,19 +1,26 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
-import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { TestIds } from '@/test-ids/registry'
 import AddDeviceScanQr from '@assets/img/add-device-scan-qr.svg'
-import { Button, ButtonType, ScreenWrapper, testIdWithKey, ThemedText, useTheme } from '@bifold/core'
-import { useNavigation } from '@react-navigation/native'
-import { StackNavigationProp } from '@react-navigation/stack'
+import {
+  Button,
+  ButtonType,
+  ScreenWrapper,
+  testIdWithKey,
+  ThemedText,
+  useAnimatedComponents,
+  useTheme,
+} from '@bifold/core'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet } from 'react-native'
+import { useTransferQRInformationViewModel } from './useTransferQRInformationViewModel'
 
 const TransferQRInformationScreen: React.FC = () => {
   const { Spacing } = useTheme()
   const { t } = useTranslation()
+  const { ButtonLoading } = useAnimatedComponents()
+  const { isLoading, handleGetQRCode } = useTransferQRInformationViewModel()
 
-  const navigation = useNavigation<StackNavigationProp<BCSCMainStackParams>>()
   const styles = StyleSheet.create({
     contentContainer: {
       padding: Spacing.lg,
@@ -26,11 +33,12 @@ const TransferQRInformationScreen: React.FC = () => {
       <Button
         buttonType={ButtonType.Primary}
         title={t('BCSC.TransferQRInformation.GetQRCode')}
-        onPress={() => {
-          navigation.navigate(BCSCScreens.TransferAccountQRDisplay)
-        }}
+        onPress={handleGetQRCode}
         testID={testIdWithKey(TestIds.main.transfer.getQrCode)}
-      />
+        disabled={isLoading}
+      >
+        {isLoading && <ButtonLoading />}
+      </Button>
     </ControlContainer>
   )
   return (

@@ -259,4 +259,37 @@ describe('ErrorAlertContext', () => {
       )
     })
   })
+
+  describe('emitErrorModal() options', () => {
+    const appError = new AppError(
+      'Account transfer unavailable',
+      { category: ErrorCategory.VERIFICATION, appEvent: AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE, statusCode: 2415 },
+      { track: false }
+    )
+
+    it('should enable details by default', () => {
+      const { result } = renderHook(() => useErrorAlert(), { wrapper })
+
+      act(() => {
+        result.current.emitErrorModal('Title', 'Description', appError)
+      })
+
+      expect(mockBCSCErrorModal).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enableDetails: true, descriptionLink: undefined })
+      )
+    })
+
+    it('should pass enableDetails and descriptionLink through to the modal', () => {
+      const { result } = renderHook(() => useErrorAlert(), { wrapper })
+      const descriptionLink = { text: 'contact us.', onPress: jest.fn() }
+
+      act(() => {
+        result.current.emitErrorModal('Title', 'Description', appError, { enableDetails: false, descriptionLink })
+      })
+
+      expect(mockBCSCErrorModal).toHaveBeenLastCalledWith(
+        expect.objectContaining({ enableDetails: false, descriptionLink })
+      )
+    })
+  })
 })
