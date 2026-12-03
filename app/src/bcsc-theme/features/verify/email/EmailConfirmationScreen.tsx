@@ -138,6 +138,44 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
     }
   }
 
+  const renderResendSlot = () => {
+    if (isWaiting) {
+      return (
+        <ThemedText
+          style={{ textAlign: 'center', color: ColorPalette.semantic.error }}
+          accessibilityLiveRegion={'polite'}
+          testID={testIdWithKey(TestIds.verify.emailConfirmation.rateLimited)}
+        >
+          {rateLimitMessage}
+        </ThemedText>
+      )
+    }
+
+    if (codeResent) {
+      return (
+        <ThemedText
+          style={{ textAlign: 'center' }}
+          accessibilityLiveRegion={'polite'}
+          testID={testIdWithKey(TestIds.verify.emailConfirmation.codeResent)}
+        >
+          {codeResentMessage}
+        </ThemedText>
+      )
+    }
+
+    return (
+      <ThemedText
+        style={{ textAlign: 'center', color: ColorPalette.brand.link }}
+        onPress={loading ? undefined : preventDoublePress(handleResendCode)}
+        accessibilityRole={'link'}
+        accessibilityLabel={t('BCSC.EmailConfirmation.SendNewCode')}
+        testID={testIdWithKey(TestIds.verify.emailConfirmation.resendCode)}
+      >
+        {t('BCSC.EmailConfirmation.SendNewCode')}
+      </ThemedText>
+    )
+  }
+
   const controls = (
     <ControlContainer>
       <Button
@@ -202,33 +240,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
       <View>
         <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.CantFindCode')}</ThemedText>
         <ReservedSpace reserveFor={resendSlotReserve} textStyle={{ textAlign: 'center' }}>
-          {isWaiting ? (
-            <ThemedText
-              style={{ textAlign: 'center', color: ColorPalette.semantic.error }}
-              accessibilityLiveRegion={'polite'}
-              testID={testIdWithKey(TestIds.verify.emailConfirmation.rateLimited)}
-            >
-              {rateLimitMessage}
-            </ThemedText>
-          ) : codeResent ? (
-            <ThemedText
-              style={{ textAlign: 'center' }}
-              accessibilityLiveRegion={'polite'}
-              testID={testIdWithKey(TestIds.verify.emailConfirmation.codeResent)}
-            >
-              {codeResentMessage}
-            </ThemedText>
-          ) : (
-            <ThemedText
-              style={{ textAlign: 'center', color: ColorPalette.brand.link }}
-              onPress={loading ? undefined : preventDoublePress(handleResendCode)}
-              accessibilityRole={'link'}
-              accessibilityLabel={t('BCSC.EmailConfirmation.SendNewCode')}
-              testID={testIdWithKey(TestIds.verify.emailConfirmation.resendCode)}
-            >
-              {t('BCSC.EmailConfirmation.SendNewCode')}
-            </ThemedText>
-          )}
+          {renderResendSlot()}
         </ReservedSpace>
       </View>
       <ThemedText
