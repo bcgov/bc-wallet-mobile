@@ -311,7 +311,7 @@ export const TestIds = {
       enterManually: 'EnterManually',
       openSettings: 'OpenSettings',
       scanTorch: 'ScanTorch',
-      // Rendered only in the camera-failed body, alongside `enterManually`.
+      // Try Again: shown when the camera failed, or after a scanned card failed with an alert.
       retryCamera: 'RetryCamera',
     },
     /** Manual serial form (`InputWithValidation id='serial'` → derived ids). `serialSubtext` is the
@@ -337,9 +337,24 @@ export const TestIds = {
       close: 'Close',
       message: 'Message',
     },
-    /** `VerificationCardError` — the authorize-failure screen at the EnterBirthdate submit. The
-     *  `MismatchedSerial` variant (CSN/birthdate mismatch or card-not-found — the unhandled-error path)
-     *  shows `tryAnother` → IdentitySelection; the `CardExpired` variant shows `getBcsc` (opens a browser). */
+    /** `UnknownCardType` — the backend says the scanned card is not a BC Services Card.
+     *  `scanBcsc` retries with a BCSC; `continueWithoutBcsc` enters the non-BCSC (dual ID) flow. */
+    unknownCardType: {
+      continueWithoutBcsc: 'ContinueWithoutBCSC',
+      scanBcsc: 'ScanBCSC',
+    },
+    /** `CardScanningError` — the scanner failed to read a card after repeated attempts, or the
+     *  EnterBirthdate submit got `card_not_found`. `scanAgain` / `enterManually` return to ScanSerial
+     *  (the latter with ManualSerial on top); `useAnotherId` enters the non-BCSC (dual ID) flow.
+     *  `enterManually` is distinct from `scanSerial.enterManually` so the two screens' anchors differ. */
+    cardScanningError: {
+      enterManually: 'CardScanningErrorEnterManually',
+      scanAgain: 'ScanAgain',
+      useAnotherId: 'UseAnotherID',
+    },
+    /** `VerificationCardError` — a card-status authorize failure. The `MismatchedSerial` variant shows
+     *  `tryAnother` → IdentitySelection; the `CardExpired` variant shows `getBcsc` (opens a browser).
+     *  A `card_not_found` at the EnterBirthdate submit goes to `CardScanningError` instead. */
     verificationCardError: {
       tryAnother: 'TryAnother',
       getBcsc: 'GetBCSC',
@@ -961,7 +976,7 @@ export const TestIds = {
       done: 'Done',
       backToHome: 'BackToHome',
     },
-    /** A wallet-list credential card (`Card11Pure`). NOT unique per credential — with >1 stored
+    /** A wallet-list credential card (`Card11Pure`). NOT unique per credential — with more than one stored
      *  credential, disambiguate by `name` text. `revoked` renders only on a revoked card. */
     card: {
       card: 'CredentialCard',

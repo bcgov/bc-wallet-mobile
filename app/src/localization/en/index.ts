@@ -1164,6 +1164,21 @@ const translation = {
       "Birthdate": "Birthdate: {{birthdate}}",
       "TryAnotherCard": "Try another card",
     },
+    "CardScanningError": {
+      "Heading": "Problems with the card",
+      "Description": "Make sure you're using a BC Services Card and that the barcodes are not obstructed. ",
+      "CheckCardLink": "Check if you have a BC Services Card",
+      "ScanAgain": "Scan again",
+      "EnterManually": "Enter serial number manually",
+      "ProblemsContinue": "If problems scanning the card continue:",
+      "UseAnotherID": "Use another ID",
+    },
+    "UnknownCardType": {
+      "Heading": "ID scanned is not a BC Services Card",
+      "Description": "Did you mean to use a BC Services Card? Using a BC Services Card is a faster way to verify your account.",
+      "Continue": "Continue with this ID",
+      "ScanBCSC": "Scan your BC Services Card",
+    },
     "VerificationCardError": {
       "CardExpired": {
         "Heading": "Sorry, you can't add this card",

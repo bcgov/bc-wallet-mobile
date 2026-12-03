@@ -595,6 +595,32 @@ describe('clientErrorPolicies', () => {
         expect(birthdateLockoutErrorPolicy.matches(error, context as any)).toBeTruthy()
       })
 
+      it('should match 503 status on barcodes endpoint', () => {
+        const error = newError('unknown_server_error')
+        error.cause = new AxiosError('unknown server error', undefined, undefined, undefined, { status: 503 } as any)
+        const context = {
+          endpoint: '/api/barcodes/client-id',
+          apiEndpoints: {
+            deviceAuthorization: '/api/devicecode',
+            barcodes: '/api/barcodes',
+          },
+        }
+        expect(birthdateLockoutErrorPolicy.matches(error, context as any)).toBeTruthy()
+      })
+
+      it('should NOT match 500 status on barcodes endpoint', () => {
+        const error = newError('unknown_server_error')
+        error.cause = new AxiosError('unknown server error', undefined, undefined, undefined, { status: 500 } as any)
+        const context = {
+          endpoint: '/api/barcodes/client-id',
+          apiEndpoints: {
+            deviceAuthorization: '/api/devicecode',
+            barcodes: '/api/barcodes',
+          },
+        }
+        expect(birthdateLockoutErrorPolicy.matches(error, context as any)).toBeFalsy()
+      })
+
       it('should NOT match 503 status on different endpoint', () => {
         const error = newError('unknown_server_error')
         error.cause = new AxiosError('unknown server error', undefined, undefined, undefined, { status: 503 } as any)

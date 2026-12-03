@@ -19,6 +19,8 @@ import com.bcsccore.keypair.core.interfaces.KeyPairInfoSource;
 import com.bcsccore.keypair.core.interfaces.BcscKeyPairSource;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSObject;
+import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -70,10 +72,6 @@ public class BcscKeyPairRepo implements BcscKeyPairSource {
   @NonNull
   private final KeyPairInfoSource keyPairInfoSource;
 
-  /**
-   * Create a new BcscKeyPairRepo.
-   * @param keyPairInfoSource the source for storing key pair metadata
-   */
   public BcscKeyPairRepo(@NonNull KeyPairInfoSource keyPairInfoSource) {
     this.keyPairInfoSource = keyPairInfoSource;
   }
@@ -457,7 +455,6 @@ public class BcscKeyPairRepo implements BcscKeyPairSource {
    * Generate a new RSA key pair in Android KeyStore.
    * Creates a 4096-bit RSA key with SHA-512 digest for signing.
    * 
-   * @param alias the alias to store the key pair under
    * @throws KeypairGenerationException if key generation fails
    */
   protected void generateKeyPair(String alias) throws KeypairGenerationException {
@@ -547,8 +544,6 @@ public class BcscKeyPairRepo implements BcscKeyPairSource {
    * Signs a JWT claims set using the current key pair's private key.
    * Uses RS512 algorithm (RSA signature with SHA-512 hash).
    * 
-   * @param claimsSet the JWT claims to sign
-   * @return the signed JWT
    * @throws BcscException if signing fails
    */
   @Override
@@ -574,20 +569,38 @@ public class BcscKeyPairRepo implements BcscKeyPairSource {
     }
   }
 
+  @Override
+  @NonNull
+  public String signAndSerializePayload(@NonNull String payload, @NonNull BcscKeyPair keyPair)
+      throws BcscException {
+    try {
+      JWSObject jws = new JWSObject(signingHeader(keyPair), new Payload(payload));
+      jws.sign(new RSASSASigner(keyPair.getKeyPair().getPrivate()));
+      return jws.serialize();
+    } catch (Exception e) {
+      throw new BcscException(AlertKey.ERR_207_UNABLE_TO_SIGN_CLAIMS_SET, e.getMessage());
+    }
+  }
+
   /** Signs with the given key pair, without reloading it from the keystore. */
   @NonNull
   private SignedJWT signClaimsSet(@NonNull JWTClaimsSet claimsSet, @NonNull BcscKeyPair keyPair)
       throws BcscException {
     try {
-      JWSHeader header = new JWSHeader.Builder(JWSAlgorithm.RS512)
-          .keyID(keyPair.getKeyInfo().getAlias())
-          .build();
-      SignedJWT signedJWT = new SignedJWT(header, claimsSet);
+      SignedJWT signedJWT = new SignedJWT(signingHeader(keyPair), claimsSet);
       signedJWT.sign(new RSASSASigner(keyPair.getKeyPair().getPrivate()));
       return signedJWT;
     } catch (Exception e) {
       throw new BcscException(AlertKey.ERR_207_UNABLE_TO_SIGN_CLAIMS_SET, e.getMessage());
     }
+  }
+
+  /** RS512, with the key's alias as `kid`. */
+  @NonNull
+  private static JWSHeader signingHeader(@NonNull BcscKeyPair keyPair) {
+    return new JWSHeader.Builder(JWSAlgorithm.RS512)
+        .keyID(keyPair.getKeyInfo().getAlias())
+        .build();
   }
 
   @NonNull

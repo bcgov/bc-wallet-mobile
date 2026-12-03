@@ -14,8 +14,6 @@ import { BCSCScreens } from '../types/navigators'
  *
  * Kept out of `stack-utils`, which logging and navigation-trail code import: the help menu button
  * pulls in the store.
- *
- * @returns {*} {StackNavigationOptions} The header options.
  */
 export function getMainStackHeaderOptions(): StackNavigationOptions {
   return {

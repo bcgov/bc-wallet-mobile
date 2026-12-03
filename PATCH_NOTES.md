@@ -16,6 +16,16 @@ Prevent error on agent restart when same IndyVDR pool is reused
 
 Patches by Ontario team for various issues with openid4vc
 
+#### @credo-ts-didcomm-npm-0.7.0-e7c274e2fd.patch
+
+Three independent changes; drop each on its own once upstream ships an equivalent.
+
+**Unfinished mediation setup resumes (`build/modules/routing/DidCommMediationRecipientApi.mjs`).** `provision()` runs on every agent start for the configured mediator, and in a BCSC developer-mode mediator switch. Credo saves the mediation record as `requested` before it sends the request, and `provision()` returned any record it found as is. When the request could not be sent or the 60 s wait for the grant timed out, the default mediator was never set, and every later start stopped at that record, so message pickup never started again ("There is no mediator to pickup messages from") until a reinstall. A grant that arrived after the wait left a `granted` record that was never made the default. The patch makes a granted mediation the default when it is not already, and deletes a `requested` or `denied` record and requests mediation again. A start with a granted default runs as before, with no writes. Not covered: a request the mediator received whose grant never arrived. ACA-Py answers a repeat request on the same connection with a problem report, so that case recovers only if the mediator delivers its queued grant over the new request's session. Upstream `main` still returns early. #5144
+
+**Padded signature decorator fields (`build/decorators/signature/SignatureDecoratorUtils.mjs`).** Decodes `sig_data` and `signature` as base64url with the `=` padding ACA-Py adds stripped, falling back to standard base64. Released upstream in Credo 0.7.5 (openwallet-foundation/credo-ts#3185). #5007
+
+**Short-URL invitation timeout (`build/util/parseInvitation.mjs`).** Passes the abort signal to the fetch, so the timeout cancels a request that hangs, and clears the timer when the fetch fails too. #4864
+
 #### @hyperledger-indy-vdr-react-native-npm-0.2.3-d7ed0b15da.patch
 
 One patch to fix an edge with signed integers
