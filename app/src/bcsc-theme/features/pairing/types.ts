@@ -1,4 +1,3 @@
-import { MAX_CLOCK_SKEW_MS } from '@/constants'
 import { BCSCScreens } from '../../types/navigators'
 
 export type PairingPayload = {
@@ -12,9 +11,9 @@ export type PairingPayload = {
   expiresAt?: number
 }
 
-// `expiresAt` is server time, and the app already accepts a device clock up to MAX_CLOCK_SKEW_MS off it, so a
-// live request must not be dropped early by that much. Fixed: the API client's measured skew is cleared in the background.
-export const PAIRING_EXPIRY_LEEWAY_MS = MAX_CLOCK_SKEW_MS
+// `expiresAt` is server time, so a small device clock drift must not drop a live request. Fixed rather than the
+// API client's measured skew, which is cleared in the background and re-read only after the return-to-foreground check.
+export const PAIRING_EXPIRY_LEEWAY_MS = 60_000
 
 export const isPairingExpired = (expiresAt: number | undefined): boolean =>
   expiresAt !== undefined && Date.now() >= expiresAt + PAIRING_EXPIRY_LEEWAY_MS

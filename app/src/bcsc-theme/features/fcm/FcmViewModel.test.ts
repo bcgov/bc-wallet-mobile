@@ -1296,7 +1296,7 @@ describe('FcmViewModel', () => {
       })
 
       it('is still kept within the expiry leeway', async () => {
-        await keepWithoutKey('background', Date.now() / 1000 - 180)
+        await keepWithoutKey('background', Date.now() / 1000 - 30)
         mockDecode.mockResolvedValue(verified())
 
         await viewModel.processPendingChallenges()
