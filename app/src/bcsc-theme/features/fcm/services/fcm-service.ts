@@ -121,8 +121,10 @@ export class FcmService {
 
       // Runs while the app process is alive in the background. A login challenge is captured here and
       // acted on once the app is next active; no other work happens in this callback.
-      setBackgroundMessageHandler(messagingInstance, async (remoteMessage) => {
+      // The library requires a Promise back, hence not `async` without an await
+      setBackgroundMessageHandler(messagingInstance, (remoteMessage) => {
         this.emit(remoteMessage, { source: FcmDeliverySource.Background })
+        return Promise.resolve()
       })
     }
 
