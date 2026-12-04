@@ -7,6 +7,7 @@ import { BasicAppContext } from '@mocks/helpers/app'
 import { CommonActions } from '@react-navigation/native'
 import { act, render } from '@testing-library/react-native'
 import React from 'react'
+import * as accountTransferStrategyModule from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import * as pairingCodeStrategyModule from '../../qr-core/qr-code-strategies/usePairingCodeQRCodeStrategy'
 import TransferQRScannerScreen from './TransferQRScannerScreen'
 
@@ -52,6 +53,20 @@ describe('TransferQRScanner', () => {
     )
 
     expect(tree).toMatchSnapshot()
+  })
+
+  it('returns to the transfer instructions when the server makes this device wait', () => {
+    const accountTransferStrategySpy = jest.spyOn(accountTransferStrategyModule, 'useAccountTransferQRCodeStrategy')
+
+    render(
+      <BasicAppContext>
+        <TransferQRScannerScreen navigation={mockNavigation} />
+      </BasicAppContext>
+    )
+    const onRateLimited = accountTransferStrategySpy.mock.calls.at(-1)![2]!
+    act(() => onRateLimited())
+
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.TransferAccountInstructions)
   })
 
   it('shows the invalid QR code alert without navigating when a pairing code is scanned', () => {

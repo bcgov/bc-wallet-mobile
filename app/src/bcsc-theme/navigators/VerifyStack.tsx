@@ -36,6 +36,7 @@ import { ProofRequestExpirationScreen } from '../features/settings/ProofRequestE
 import { VerifyPrivacyPolicyScreen } from '../features/settings/VerifyPrivacyPolicyScreen'
 import { VerifySettingsScreen } from '../features/settings/VerifySettingsScreen'
 import BirthdateLockoutScreen from '../features/verify/BirthdateLockoutScreen'
+import CardScanningErrorScreen from '../features/verify/CardScanningErrorScreen'
 import DeviceAuthorizationErrorScreen from '../features/verify/DeviceAuthorizationErrorScreen'
 import EnterBirthdateScreen from '../features/verify/EnterBirthdate/EnterBirthdateScreen'
 import IdentitySelectionScreen from '../features/verify/IdentitySelectionScreen'
@@ -46,6 +47,7 @@ import { ResidentialAddressScreen } from '../features/verify/ResidentialAddressS
 import ScanSerialScreen from '../features/verify/ScanSerialScreen'
 import SerialInstructionsScreen from '../features/verify/SerialInstructionsScreen'
 import TakePhotoScreen from '../features/verify/TakePhotoScreen'
+import UnknownCardTypeScreen from '../features/verify/UnknownCardTypeScreen'
 import VerificationCardErrorScreen from '../features/verify/VerificationCardErrorScreen'
 import VerificationMethodSelectionScreen from '../features/verify/VerificationMethodSelectionScreen'
 import VerificationSuccessScreen from '../features/verify/VerificationSuccessScreen'
@@ -233,6 +235,16 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
       <Stack.Screen
         name={BCSCScreens.VerificationCardError}
         component={VerificationCardErrorScreen}
+        options={{ header: createProgressHeader(1, 40) }}
+      />
+      <Stack.Screen
+        name={BCSCScreens.CardScanningError}
+        component={CardScanningErrorScreen}
+        options={{ header: createProgressHeader(1, 40) }}
+      />
+      <Stack.Screen
+        name={BCSCScreens.UnknownCardType}
+        component={UnknownCardTypeScreen}
         options={{ header: createProgressHeader(1, 40) }}
       />
       <Stack.Screen

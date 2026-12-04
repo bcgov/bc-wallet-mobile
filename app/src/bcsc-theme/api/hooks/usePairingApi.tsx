@@ -1,11 +1,12 @@
-import { throwAppError, throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
+import { createPairingAssertion } from '@/bcsc-theme/utils/device-assertions'
+import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
 import { getNotificationTokens, getPushTokenStatus } from '@/bcsc-theme/utils/push-notification-tokens'
 import { VERIFY_DEVICE_ASSERTION_PATH } from '@/constants'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { trackFailureSteps } from '@/errors/failureContext'
 import { TOKENS, useServices } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
-import { ChallengeSource, signPairingCode } from 'react-native-bcsc-core'
+import { ChallengeSource } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
 import { AccountNotFoundError, withAccount } from './withAccountGuard'
 
@@ -45,19 +46,13 @@ const usePairingApi = (apiClient: BCSCApiClient) => {
         const { issuer, clientID } = account
 
         const tokens = await steps.run('notification_tokens', () => getNotificationTokens(logger))
-        const { fcmDeviceToken, deviceToken } = tokens
 
         const signedCode = await steps.run('sign_pairing_code', async () => {
-          let signed: string | null
           try {
-            signed = await signPairingCode(code, issuer, clientID, fcmDeviceToken, deviceToken, challengeSource)
+            return await createPairingAssertion({ code, issuer, clientId: clientID, challengeSource, tokens })
           } catch (error) {
             return throwNativeBcscError(error)
           }
-          if (!signed) {
-            return throwAppError(new Error('signPairingCode returned null'), ErrorRegistry.SIGN_CLAIMS_ERROR)
-          }
-          return signed
         })
 
         const response = await steps.run(

@@ -446,6 +446,22 @@ startup and cleared by hand, so a failed account load or a missed reset left a s
 
 How to apply this to other state: [`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md).
 
+## Rate limits: pause for exactly what the server sends
+
+When the server rate-limits an action, the app waits for the `Retry-After` it sent, never a duration of its own
+(`bcsc-theme/state/rate-limit/`, card add first):
+
+- `useRateLimit().recordRateLimit` is the only writer. It stores one absolute ISO time per action in
+  `bcsc.rateLimitRetryAt`, and only when `Retry-After` is delay-seconds. With no usable header it stores nothing
+  and the action is not paused; the screen shows the untimed copy.
+- "Waiting" is derived, never stored: `getRateLimitWait` is the only definition. Check `useRateLimit().getWait`
+  immediately before the request, so a stale render cannot let one through.
+- Show the wait rounded up to whole minutes ("Try again in N minutes"), never a second-by-second countdown.
+  The display hook (`useRateLimitWait`) refreshes once a minute, at the retry time and on app foreground, and the
+  screen then says "You can try again now." without navigating. This is deliberate and differs from the card
+  expiry phase above, which does not refresh on a timer.
+- The wait is persisted best effort, like other `bcsc` fields.
+
 ## Server keys: build them in memory, never in the keychain
 
 A server public key (the JWKS entry that verifies the ID token, user info and login challenge, and
@@ -464,6 +480,24 @@ rejection takes the caller's, so the FCM, user-info and ID-token paths all surfa
 before every signature check; any failure of that round trip returned `false`, which the app reported as
 error 2509 "signature does not match payload" with nothing to investigate. Verifying a signature needs no
 keychain, and the rejection codes let the next problem report explain itself.
+
+## Device assertions: claims in TypeScript, keys in native code
+
+The quick login token and the pairing code assertion are built by `device-assertions.ts` (`bcsc-theme/utils/`).
+TypeScript assembles the claims; native code reads the device values and does the key work, nothing else.
+
+- `getDeviceInfo` returns the device and app values exactly as each platform reads them. `buildDeviceClaims`
+  turns them and the push tokens into the device claims, which both tokens carry.
+- `signJWT` signs the JSON text it is given, byte for byte, with the newest device key (RS512, the key's ID as
+  `kid`). Native code never re-serializes the claims, so the payload is what TypeScript wrote.
+- `encryptJWE` encrypts to the server key with each platform's existing algorithms: iOS RSA1_5 +
+  A128CBC-HS256, Android RSA-OAEP-256 + A256GCM.
+- New device-signed tokens follow the same split. Native `createQuickLoginJWT` and `signPairingCode` stay only
+  until the two versions have been compared on a real device; ESLint blocks their import.
+
+**Why:** Swift and Kotlin each assembled the same tokens, and the copies drifted: Android quick login sent a new
+random `device_id` every time and no `device_name`, Android pairing left out `app_set_id`, and iOS quick login
+left out `has_other_accounts`. One builder gives both tokens the same claims on both platforms.
 
 ## Device clock: no token request while it is off
 

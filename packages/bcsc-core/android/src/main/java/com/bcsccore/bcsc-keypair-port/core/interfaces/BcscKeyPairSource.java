@@ -103,6 +103,15 @@ public interface BcscKeyPairSource {
       throws BcscException;
 
   /**
+   * Sign a payload byte for byte with an already-loaded key pair and return the compact JWS.
+   * The caller controls how the payload is serialized, e.g. JWT claims built in TypeScript.
+   * @param keyPair the key pair to sign with, from {@link #getCurrentBcscKeyPair()}
+   * @throws BcscException if signing fails
+   */
+  @NonNull
+  String signAndSerializePayload(@NonNull String payload, @NonNull BcscKeyPair keyPair) throws BcscException;
+
+  /**
    * Sign a JWT claims set and return the SignedJWT object.
    * @throws BcscException if signing fails
    */
