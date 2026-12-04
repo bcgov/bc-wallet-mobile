@@ -276,6 +276,8 @@ abstract class BcscCoreSpec internal constructor(
 
     abstract fun createNewKeyPair(promise: Promise)
 
+    abstract fun getRegistrationKey(promise: Promise)
+
     abstract fun getNativeFilesScan(promise: Promise)
 
     abstract fun getAccountReadStatus(promise: Promise)

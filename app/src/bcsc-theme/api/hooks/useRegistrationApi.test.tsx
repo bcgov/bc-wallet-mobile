@@ -1,12 +1,13 @@
 import { AppError } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
 import { renderHook } from '@testing-library/react-native'
+import { Buffer } from 'buffer'
 import {
   AccountSecurityMethod,
   BcscNativeError,
   BcscNativeErrorCodes,
   getAccount,
-  getDynamicClientRegistrationBody,
+  getRegistrationKey,
   getToken,
   isBcscNativeError,
   setAccount,
@@ -104,6 +105,12 @@ const toBase64UrlUnpadded = (bytes: number[]) =>
 const SENT_N_IOS_SHAPE = toStdBase64([0x00, ...REAL_MODULUS_BYTES])
 const SERVER_N_ANDROID_SHAPE = toBase64UrlUnpadded(REAL_MODULUS_BYTES)
 
+const deviceKey = { id: 'device-key', n: SENT_N_IOS_SHAPE, e: 'AQAB' }
+
+/** The device claims a request body carries, decoded from its unsigned device_info JWT */
+const sentDeviceClaims = (body: { device_info: string }) =>
+  JSON.parse(Buffer.from(body.device_info.split('.')[1], 'base64').toString('utf8'))
+
 /** Asserts a promise rejects with an AppError carrying `appEvent`. Fails if it resolves. */
 const expectAppErrorRejection = async (promise: Promise<unknown>, appEvent: AppEventCode) => {
   // The resolve path has to fail loudly: `.catch((e) => e)` passes the resolved value
@@ -129,7 +136,7 @@ const unregisteredAccount = {
 describe('useRegistrationApi', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    jest.mocked(getDynamicClientRegistrationBody).mockResolvedValue(JSON.stringify({ software_statement: 'mock-jwt' }))
+    jest.mocked(getRegistrationKey).mockResolvedValue(deviceKey)
     jest.mocked(isBcscNativeError).mockReturnValue(false)
     mockApiClient.post.mockResolvedValue({ data: mockRegistrationResponse })
     mockApiClient.put.mockResolvedValue({ data: mockRegistrationResponse })
@@ -148,13 +155,19 @@ describe('useRegistrationApi', () => {
 
       const data = await result.current.createRegistration()
 
-      expect(getDynamicClientRegistrationBody).toHaveBeenCalledWith(
-        'mock-fcm-token',
-        'mock-device-token',
-        'mock-ios-receipt'
+      expect(mockApiClient.post).toHaveBeenCalledWith(
+        mockApiClient.endpoints.registration,
+        expect.objectContaining({
+          // A first registration has no nickname yet: the client is named after the device
+          client_name: 'Mock iPhone',
+          jwks: { keys: [{ kty: 'RSA', e: 'AQAB', n: SENT_N_IOS_SHAPE, kid: 'device-key', alg: 'RS512' }] },
+        }),
+        { skipBearerAuth: true }
       )
-      expect(mockApiClient.post).toHaveBeenCalledWith(mockApiClient.endpoints.registration, expect.any(String), {
-        skipBearerAuth: true,
+      expect(sentDeviceClaims(mockApiClient.post.mock.calls[0][1])).toMatchObject({
+        fcm_device_token: 'mock-fcm-token',
+        device_token: 'mock-device-token',
+        attestation: 'mock-ios-receipt',
       })
       // The client ID, issuer and registration access token are saved together, in one step
       expect(mockSaveRegistration).toHaveBeenCalledTimes(1)
@@ -181,7 +194,7 @@ describe('useRegistrationApi', () => {
 
       await expectAppErrorRejection(result.current.createRegistration(), AppEventCode.ACCOUNT_NOT_FOUND)
 
-      expect(getDynamicClientRegistrationBody).not.toHaveBeenCalled()
+      expect(getRegistrationKey).not.toHaveBeenCalled()
       expect(mockApiClient.post).not.toHaveBeenCalled()
       expect(mockSaveRegistration).not.toHaveBeenCalled()
     })
@@ -196,27 +209,16 @@ describe('useRegistrationApi', () => {
       expect(setAccount).not.toHaveBeenCalled()
     })
 
-    it('should throw CLIENT_REGISTRATION_NULL when DCR body is null', async () => {
-      jest.mocked(getDynamicClientRegistrationBody).mockResolvedValue(null)
-
-      const { result } = renderHook(() => useRegistrationApi(mockApiClient as any))
-
-      const promise = result.current.createRegistration()
-
-      await expectAppErrorRejection(promise, AppEventCode.ERR_102_CLIENT_REGISTRATION_UNEXPECTEDLY_NULL)
-    })
-
     it.each([
       [BcscNativeErrorCodes.KEYCHAIN_KEY_GENERATION_ERROR, AppEventCode.ERR_120_KEYCHAIN_KEY_GENERATION_ERROR],
-      [BcscNativeErrorCodes.TOJSON_METHOD_FAILURE, AppEventCode.ERR_120_TOJSON_METHOD_FAILURE],
-      [BcscNativeErrorCodes.TOJSONSTRING_METHOD_FAILURE, AppEventCode.ERR_120_TOJSONSTRING_METHOD_FAILURE],
       [BcscNativeErrorCodes.KEYCHAIN_KEY_EXISTS, AppEventCode.ERR_120_KEYCHAIN_KEY_EXISTS_ERROR],
       [BcscNativeErrorCodes.KEYCHAIN_KEY_DOESNT_EXIST, AppEventCode.ERR_120_KEYCHAIN_KEY_DOESNT_EXIST_ERROR],
       [BcscNativeErrorCodes.KEYCHAIN_UNAVAILABLE, AppEventCode.ERR_120_KEYCHAIN_UNAVAILABLE_ERROR],
-      [BcscNativeErrorCodes.JWT_DEVICE_INFO_ERROR, AppEventCode.ERR_120_JWT_DEVICE_INFO_ERROR],
-    ])('should map native error code %s to AppError with appEvent %s', async (nativeCode, expectedAppEvent) => {
+      ['E_KEY_DATA_EXTRACTION_FAILED', AppEventCode.KEY_EXPORT_FAILED],
+      ['E_DCR_ERROR', AppEventCode.DCR_BODY_BUILD_FAILED],
+    ])('maps a device key rejection %s to AppError with appEvent %s', async (nativeCode, expectedAppEvent) => {
       const nativeError = { code: nativeCode, message: 'native error' } as unknown as BcscNativeError
-      jest.mocked(getDynamicClientRegistrationBody).mockRejectedValue(nativeError)
+      jest.mocked(getRegistrationKey).mockRejectedValue(nativeError)
       jest.mocked(isBcscNativeError).mockReturnValue(true)
 
       const { result } = renderHook(() => useRegistrationApi(mockApiClient as any))
@@ -224,11 +226,12 @@ describe('useRegistrationApi', () => {
       const promise = result.current.createRegistration()
 
       await expectAppErrorRejection(promise, expectedAppEvent)
+      expect(mockApiClient.post).not.toHaveBeenCalled()
     })
 
     it('maps an unmapped native error code to UNMAPPED_NATIVE_ERROR', async () => {
       const unknownError = { code: 'E_UNKNOWN', message: 'unknown native error' }
-      jest.mocked(getDynamicClientRegistrationBody).mockRejectedValue(unknownError)
+      jest.mocked(getRegistrationKey).mockRejectedValue(unknownError)
       jest.mocked(isBcscNativeError).mockReturnValue(true)
 
       const { result } = renderHook(() => useRegistrationApi(mockApiClient as any))
@@ -239,7 +242,7 @@ describe('useRegistrationApi', () => {
     })
 
     it('maps a non-native error to UNMAPPED_NATIVE_ERROR', async () => {
-      jest.mocked(getDynamicClientRegistrationBody).mockRejectedValue(new Error('generic JS error'))
+      jest.mocked(getRegistrationKey).mockRejectedValue(new Error('generic JS error'))
       jest.mocked(isBcscNativeError).mockReturnValue(false)
 
       const { result } = renderHook(() => useRegistrationApi(mockApiClient as any))
@@ -254,9 +257,6 @@ describe('useRegistrationApi', () => {
     // -------------------------------------------------------------------------
     describe('signing-key confirmation', () => {
       it('resolves and completes setup when the sent modulus is echoed among multiple server keys in a different encoding', async () => {
-        jest
-          .mocked(getDynamicClientRegistrationBody)
-          .mockResolvedValue(JSON.stringify({ jwks: { keys: [{ n: SENT_N_IOS_SHAPE, kid: 'device-key' }] } }))
         mockApiClient.post.mockResolvedValue({
           data: {
             ...mockRegistrationResponse,
@@ -281,9 +281,6 @@ describe('useRegistrationApi', () => {
       })
 
       it('throws ERR_121_REGISTRATION_KEY_NOT_CONFIRMED when the server jwks omits the sent modulus', async () => {
-        jest
-          .mocked(getDynamicClientRegistrationBody)
-          .mockResolvedValue(JSON.stringify({ jwks: { keys: [{ n: SENT_N_IOS_SHAPE, kid: 'device-key' }] } }))
         mockApiClient.post.mockResolvedValue({
           data: {
             ...mockRegistrationResponse,
@@ -302,22 +299,8 @@ describe('useRegistrationApi', () => {
         expect(mockSaveRegistration).not.toHaveBeenCalled()
       })
 
-      it('proceeds (warns only) when the sent registration body cannot be parsed as JSON', async () => {
-        jest.mocked(getDynamicClientRegistrationBody).mockResolvedValue('not valid json {{{')
-
-        const { result } = renderHook(() => useRegistrationApi(mockApiClient as any))
-
-        const data = await result.current.createRegistration()
-
-        expect(data).toEqual(mockRegistrationResponse)
-        expect(mockSaveRegistration).toHaveBeenCalled()
-        expect(mockLogger.warn).toHaveBeenCalledWith(
-          expect.stringContaining('Could not parse sent registration body to confirm signing key')
-        )
-      })
-
-      it('proceeds (warns only) when neither the sent nor server jwks contain a decodable modulus', async () => {
-        // Default mocks: DCR body has no jwks at all, and mockRegistrationResponse.jwks.keys is empty.
+      it('proceeds (warns only) when the server jwks has no decodable modulus', async () => {
+        // Default mocks: mockRegistrationResponse.jwks.keys is empty
         const { result } = renderHook(() => useRegistrationApi(mockApiClient as any))
 
         const data = await result.current.createRegistration()
@@ -341,7 +324,7 @@ describe('useRegistrationApi', () => {
       const data = await result.current.register()
 
       expect(data).toBeUndefined()
-      expect(getDynamicClientRegistrationBody).not.toHaveBeenCalled()
+      expect(getRegistrationKey).not.toHaveBeenCalled()
       expect(mockApiClient.post).not.toHaveBeenCalled()
     })
 
@@ -352,7 +335,7 @@ describe('useRegistrationApi', () => {
 
       const data = await result.current.register()
 
-      expect(getDynamicClientRegistrationBody).toHaveBeenCalled()
+      expect(getRegistrationKey).toHaveBeenCalled()
       expect(mockApiClient.post).toHaveBeenCalled()
       expect(mockSaveRegistration).toHaveBeenCalledWith(expect.objectContaining({ clientId: 'test-client-id' }))
       expect(data).toEqual(mockRegistrationResponse)
@@ -391,15 +374,11 @@ describe('useRegistrationApi', () => {
 
       expect(getToken).toHaveBeenCalledWith(TokenType.Registration)
 
-      expect(getDynamicClientRegistrationBody).toHaveBeenCalledWith(
-        'mock-fcm-token',
-        'mock-device-token',
-        'mock-ios-receipt',
-        'NewNickname'
-      )
       expect(mockApiClient.put).toHaveBeenCalledWith(
         `${mockApiClient.endpoints.registration}/${existingAccount.clientID}`,
         expect.objectContaining({
+          client_name: 'NewNickname',
+          jwks: { keys: [expect.objectContaining({ n: SENT_N_IOS_SHAPE, kid: 'device-key' })] },
           client_id: existingAccount.clientID,
           scope: 'openid profile email address offline_access',
         }),
@@ -514,26 +493,14 @@ describe('useRegistrationApi', () => {
       )
     })
 
-    it('should throw CLIENT_REGISTRATION_NULL when DCR body is null', async () => {
-      jest.mocked(getDynamicClientRegistrationBody).mockResolvedValue(null)
-
-      const { result } = renderHook(() => useRegistrationApi(mockApiClient as any))
-
-      const promise = result.current.updateRegistration('nickname')
-
-      await expectAppErrorRejection(promise, AppEventCode.ERR_102_CLIENT_REGISTRATION_UNEXPECTEDLY_NULL)
-    })
-
     it.each([
-      [BcscNativeErrorCodes.TOJSON_METHOD_FAILURE, AppEventCode.ERR_120_TOJSON_METHOD_FAILURE],
-      [BcscNativeErrorCodes.TOJSONSTRING_METHOD_FAILURE, AppEventCode.ERR_120_TOJSONSTRING_METHOD_FAILURE],
       [BcscNativeErrorCodes.KEYCHAIN_KEY_EXISTS, AppEventCode.ERR_120_KEYCHAIN_KEY_EXISTS_ERROR],
       [BcscNativeErrorCodes.KEYCHAIN_KEY_DOESNT_EXIST, AppEventCode.ERR_120_KEYCHAIN_KEY_DOESNT_EXIST_ERROR],
       [BcscNativeErrorCodes.KEYCHAIN_KEY_GENERATION_ERROR, AppEventCode.ERR_120_KEYCHAIN_KEY_GENERATION_ERROR],
-      [BcscNativeErrorCodes.JWT_DEVICE_INFO_ERROR, AppEventCode.ERR_120_JWT_DEVICE_INFO_ERROR],
-    ])('should map native error code %s to AppError with appEvent %s', async (nativeCode, expectedAppEvent) => {
+      [BcscNativeErrorCodes.KEYCHAIN_UNAVAILABLE, AppEventCode.ERR_120_KEYCHAIN_UNAVAILABLE_ERROR],
+    ])('maps a device key rejection %s to AppError with appEvent %s', async (nativeCode, expectedAppEvent) => {
       const nativeError = { code: nativeCode, message: 'native error' }
-      jest.mocked(getDynamicClientRegistrationBody).mockRejectedValue(nativeError)
+      jest.mocked(getRegistrationKey).mockRejectedValue(nativeError)
       jest.mocked(isBcscNativeError).mockReturnValue(true)
 
       const { result } = renderHook(() => useRegistrationApi(mockApiClient as any))
@@ -541,16 +508,7 @@ describe('useRegistrationApi', () => {
       const promise = result.current.updateRegistration('nickname')
 
       await expectAppErrorRejection(promise, expectedAppEvent)
-    })
-
-    it('should throw DESERIALIZE_JSON_ERROR when body cannot be parsed as JSON', async () => {
-      jest.mocked(getDynamicClientRegistrationBody).mockResolvedValue('not valid json {{{')
-
-      const { result } = renderHook(() => useRegistrationApi(mockApiClient as any))
-
-      const promise = result.current.updateRegistration('nickname')
-
-      await expectAppErrorRejection(promise, AppEventCode.ERR_109_FAILED_TO_DESERIALIZE_JSON)
+      expect(mockApiClient.put).not.toHaveBeenCalled()
     })
 
     it('should propagate API errors from the PUT request', async () => {

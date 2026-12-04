@@ -44,6 +44,7 @@ let package = Package(
                 "PINService.swift",
                 "PINServiceProtocol.swift",
                 "Provider.swift",
+                "RegistrationKey.swift",
                 "RegistrationStore.swift",
                 "RSAUtil.swift",
                 "SPMCompat.swift",

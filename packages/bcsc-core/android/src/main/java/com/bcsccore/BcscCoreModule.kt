@@ -2346,6 +2346,62 @@ class BcscCoreModule internal constructor(
         )
     }
 
+    /**
+     * The key a registration carries: the newest key, the one [signJWT] signs with, generated when there is none.
+     * `n` and `e` are Nimbus's unpadded base64url, as Android has always sent them. Sites are
+     * `getRegistrationKey.<stage>`, as on iOS.
+     */
+    @ReactMethod
+    override fun getRegistrationKey(promise: Promise) {
+        val method = "getRegistrationKey"
+        val keyPair =
+            try {
+                keyPairSource.getCurrentBcscKeyPair()
+            } catch (e: Exception) {
+                rejectWithDiagnostics(
+                    promise,
+                    code = registrationKeyErrorCode(e),
+                    message = "Failed to get or generate the registration key.",
+                    site = "$method.get_key",
+                    error = e,
+                    diagnostics = signingErrorDiagnostics(e),
+                )
+                return
+            }
+
+        val jwk =
+            try {
+                keyPairSource.convertBcscKeyPairToJWK(keyPair).toRSAKey()
+            } catch (e: Exception) {
+                rejectWithDiagnostics(
+                    promise,
+                    code = "E_DCR_ERROR",
+                    message = "Failed to read the registration key's RSA components.",
+                    site = "$method.export_key",
+                    error = e,
+                )
+                return
+            }
+
+        promise.resolve(
+            Arguments.createMap().apply {
+                putString("id", keyPair.getKeyInfo().getAlias())
+                putString("n", jwk.modulus.toString())
+                putString("e", jwk.publicExponent.toString())
+            },
+        )
+    }
+
+    /** The codes registration has always rejected with for each key failure */
+    private fun registrationKeyErrorCode(error: Exception): String =
+        when (error) {
+            is KeyAlreadyExistsException -> "E_120_KEYCHAIN_KEY_EXISTS_ERROR"
+            is KeyNotFoundException -> "E_120_KEYCHAIN_KEY_DOESNT_EXIST_ERROR"
+            is KeypairGenerationException -> "E_120_KEYCHAIN_KEY_GENERATION_ERROR"
+            is BcscException -> "E_BCSC_DCR_ERROR"
+            else -> "E_DCR_ERROR"
+        }
+
     /** Signs [payload] (JSON text) with the newest device key, byte for byte. Sites are `signJWT.<stage>`, as on iOS. */
     @ReactMethod
     override fun signJWT(

@@ -28,7 +28,8 @@ jest.mock('react-native-bcsc-core', () => ({
   setActiveKeyAlias: jest.fn(),
   deleteKey: jest.fn(),
   getAccount: jest.fn(),
-  getDynamicClientRegistrationBody: jest.fn(),
+  getDeviceInfo: jest.fn(),
+  getRegistrationKey: jest.fn(),
 }))
 
 jest.mock('./push-notification-tokens', () => ({
@@ -40,7 +41,8 @@ import {
   getAccount,
   getAllKeys,
   getAllKeysWithPublicInfo,
-  getDynamicClientRegistrationBody,
+  getDeviceInfo,
+  getRegistrationKey,
   setActiveKeyAlias,
 } from 'react-native-bcsc-core'
 import { performKeyRecovery, reRegisterNewestKey } from './key-recovery'
@@ -50,9 +52,7 @@ const mockedGetAllKeysWithPublicInfo = getAllKeysWithPublicInfo as jest.MockedFu
 const mockedSetActive = setActiveKeyAlias as jest.MockedFunction<typeof setActiveKeyAlias>
 const mockedDeleteKey = deleteKey as jest.MockedFunction<typeof deleteKey>
 const mockedGetAccount = getAccount as jest.MockedFunction<typeof getAccount>
-const mockedGetDCRBody = getDynamicClientRegistrationBody as jest.MockedFunction<
-  typeof getDynamicClientRegistrationBody
->
+const mockedGetRegistrationKey = getRegistrationKey as jest.MockedFunction<typeof getRegistrationKey>
 
 const makeLogger = () =>
   ({
@@ -357,11 +357,21 @@ describe('performKeyRecovery', () => {
 describe('reRegisterNewestKey', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    jest.mocked(getDeviceInfo).mockResolvedValue({
+      systemName: 'iOS',
+      systemVersion: '18.1',
+      deviceName: 'Device Name',
+      deviceId: 'device-id',
+      deviceModel: 'iPhone',
+      appVersion: '4.3.0',
+      appBuild: '1234',
+      appSetId: 'vendor-id',
+    })
+    mockedGetRegistrationKey.mockResolvedValue({ id: 'newest', n: n(1), e: 'AQAB' })
   })
 
-  it('PUTs client_id + scope with the Bearer reg token and returns a rotated token; never deletes a key', async () => {
+  it('PUTs the newest key with client_id + scope and the Bearer reg token, returns a rotated token; never deletes a key', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone', jwks: { keys: [{ n: n(1) }] } }))
     const apiClient = makeApiClient(undefined, { registrationAccessToken: 'rotated-put-token' })
 
     const result = await reRegisterNewestKey(apiClient, CLIENT_ID, REG_TOKEN, makeLogger())
@@ -370,6 +380,8 @@ describe('reRegisterNewestKey', () => {
     expect(apiClient.put).toHaveBeenCalledWith(
       `${apiClient.endpoints.registration}/${CLIENT_ID}`,
       expect.objectContaining({
+        client_name: 'My Phone',
+        jwks: { keys: [{ kty: 'RSA', e: 'AQAB', n: n(1), kid: 'newest', alg: 'RS512' }] },
         client_id: CLIENT_ID,
         scope: 'openid profile email address offline_access',
       }),
@@ -383,21 +395,35 @@ describe('reRegisterNewestKey', () => {
     expect(mockedDeleteKey).not.toHaveBeenCalled()
   })
 
-  it('returns failed (without throwing) when the native DCR body is null', async () => {
+  it('names the client after the device when the account has no nickname', async () => {
     mockedGetAccount.mockResolvedValue(null)
-    mockedGetDCRBody.mockResolvedValue(null)
     const apiClient = makeApiClient(undefined)
 
-    const result = await reRegisterNewestKey(apiClient, CLIENT_ID, REG_TOKEN, makeLogger())
+    await reRegisterNewestKey(apiClient, CLIENT_ID, REG_TOKEN, makeLogger())
+
+    expect(apiClient.put).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ client_name: 'Device Name' }),
+      expect.any(Object)
+    )
+  })
+
+  it('returns failed (without throwing) when the device key cannot be read', async () => {
+    mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
+    mockedGetRegistrationKey.mockRejectedValue({ code: 'E_120_KEYCHAIN_UNAVAILABLE_ERROR', message: 'locked' })
+    const apiClient = makeApiClient(undefined)
+    const logger = makeLogger()
+
+    const result = await reRegisterNewestKey(apiClient, CLIENT_ID, REG_TOKEN, logger)
 
     expect(result).toEqual({ success: false })
     expect(apiClient.put).not.toHaveBeenCalled()
     expect(mockedDeleteKey).not.toHaveBeenCalled()
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('E_120_KEYCHAIN_UNAVAILABLE_ERROR'))
   })
 
   it('returns failed (without throwing) when the PUT request fails', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone' }))
     const apiClient = makeApiClient(undefined)
     apiClient.put.mockRejectedValue(new Error('server unavailable'))
 
@@ -407,21 +433,8 @@ describe('reRegisterNewestKey', () => {
     expect(mockedDeleteKey).not.toHaveBeenCalled()
   })
 
-  it('returns failed (without throwing) when the DCR body cannot be parsed as JSON', async () => {
-    mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue('not valid json {{{')
-    const apiClient = makeApiClient(undefined)
-
-    const result = await reRegisterNewestKey(apiClient, CLIENT_ID, REG_TOKEN, makeLogger())
-
-    expect(result).toEqual({ success: false })
-    expect(apiClient.put).not.toHaveBeenCalled()
-    expect(mockedDeleteKey).not.toHaveBeenCalled()
-  })
-
   it('surfaces serverKeyNs from the PUT response jwks (used by key-rotation to confirm registration)', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone' }))
     const apiClient = makeApiClient(undefined)
     apiClient.put.mockResolvedValue({
       data: { registration_access_token: undefined, jwks: { keys: [{ n: n(1) }, { n: n(2) }] } },
@@ -436,7 +449,6 @@ describe('reRegisterNewestKey', () => {
 
   it('omits serverKeyNs entirely (not merely undefined) when the PUT response carries no jwks — the result shape for existing callers is unchanged', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone' }))
     const apiClient = makeApiClient(undefined, { registrationAccessToken: 'rotated-put-token' })
 
     const result = await reRegisterNewestKey(apiClient, CLIENT_ID, REG_TOKEN, makeLogger())
@@ -449,7 +461,6 @@ describe('reRegisterNewestKey', () => {
 
   it('tolerates a truthy non-array jwks.keys: preserves success, omits serverKeyNs, logs a malformed-echo warning (not an error)', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone' }))
     const apiClient = makeApiClient(undefined)
     apiClient.put.mockResolvedValue({
       data: { registration_access_token: undefined, jwks: { keys: { kid: 'x', n: n(1) } } },
@@ -467,7 +478,6 @@ describe('reRegisterNewestKey', () => {
 
   it('reports serverKeyNs as [] (not omitted) when jwks.keys is an empty array', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone' }))
     const apiClient = makeApiClient(undefined)
     apiClient.put.mockResolvedValue({ data: { registration_access_token: undefined, jwks: { keys: [] } } })
 
@@ -478,7 +488,6 @@ describe('reRegisterNewestKey', () => {
 
   it('omits serverKeyNs when jwks is present but keys is absent', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone' }))
     const apiClient = makeApiClient(undefined)
     apiClient.put.mockResolvedValue({ data: { registration_access_token: undefined, jwks: {} } })
 
@@ -490,7 +499,6 @@ describe('reRegisterNewestKey', () => {
 
   it('preserves array position (undefined) for echoed keys missing n, without throwing', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone' }))
     const apiClient = makeApiClient(undefined)
     apiClient.put.mockResolvedValue({
       data: { registration_access_token: undefined, jwks: { keys: [{ kid: 'no-n' }, { n: n(2) }] } },
@@ -504,7 +512,6 @@ describe('reRegisterNewestKey', () => {
 
   it('logs an echoed_jwks line with fingerprints only — never a middle substring of the raw modulus', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone' }))
     const LONG_N = Buffer.from(Array.from({ length: 64 }, (_, i) => i)).toString('base64')
     const apiClient = makeApiClient(undefined)
     apiClient.put.mockResolvedValue({
@@ -525,7 +532,6 @@ describe('reRegisterNewestKey', () => {
 
   it('coerces a non-string echoed n to undefined instead of throwing into the failure path', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetDCRBody.mockResolvedValue(JSON.stringify({ client_name: 'My Phone' }))
     const apiClient = makeApiClient(undefined)
     apiClient.put.mockResolvedValue({
       data: { registration_access_token: undefined, jwks: { keys: [{ kid: 'x', n: 123 }, { n: n(2) }] } },

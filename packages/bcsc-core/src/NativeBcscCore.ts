@@ -317,6 +317,8 @@ export interface Spec extends TurboModule {
   deleteKey(alias: string): Promise<void>;
   /** Generates a new signing keypair; see the {@link createNewKeyPair} wrapper for the activation side effect. */
   createNewKeyPair(): Promise<KeyPublicInfo>;
+  /** The newest device key, generated when needed; see the {@link getRegistrationKey} wrapper. */
+  getRegistrationKey(): Promise<KeyPublicInfo>;
   getKeyPair(label: string): Promise<KeyPair>;
   getToken(tokenType: number): Promise<NativeToken | null>;
 
