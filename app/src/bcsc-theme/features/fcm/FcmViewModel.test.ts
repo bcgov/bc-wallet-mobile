@@ -1156,8 +1156,11 @@ describe('FcmViewModel', () => {
     it('does not put an older retry back once a newer capture is waiting', async () => {
       await initializeWithoutKey()
       let releaseOlder: () => void = () => undefined
+      let olderAttempts = 0
+      // The first attempt for "older" is held open and fails for want of a key; a put-back would retry it
+      // with the key available, where it verifies
       mockDecode.mockImplementation((jwt: string) =>
-        jwt === 'older'
+        jwt === 'older' && olderAttempts++ === 0
           ? new Promise((resolve) => (releaseOlder = () => resolve({ ...verified(jwt), verified: false })))
           : Promise.resolve(verified(jwt))
       )
@@ -1174,6 +1177,26 @@ describe('FcmViewModel', () => {
 
       expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
       expect(mockPairingService.handlePairing).toHaveBeenCalledWith(expect.objectContaining({ pairingCode: 'newer' }))
+    })
+
+    it('keeps a newer capture when an older background challenge is handed off', async () => {
+      let releaseOlder: () => void = () => undefined
+      mockDecode.mockImplementation((jwt: string) =>
+        jwt === 'older'
+          ? new Promise((resolve) => (releaseOlder = () => resolve(verified(jwt))))
+          : Promise.resolve(verified(jwt))
+      )
+
+      await capturedMessageHandler?.(challenge('older'), background)
+      const flush = viewModel.processPendingChallenges()
+      await flushMicrotasks()
+      await capturedMessageHandler?.(challenge('newer'), background)
+      releaseOlder()
+      await flush
+      await viewModel.processPendingChallenges()
+
+      const handedOff = mockPairingService.handlePairing.mock.calls.map(([payload]) => payload.pairingCode)
+      expect(handedOff).toEqual(['older', 'newer'])
     })
 
     it('hands off once a challenge already queued from a tap is then captured in the background', async () => {
@@ -1210,6 +1233,26 @@ describe('FcmViewModel', () => {
 
         expect(onError).toHaveBeenCalledTimes(1)
         expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
+      })
+
+      it('leaves a later background redelivery of the same challenge with background handling', async () => {
+        const onError = await initializeWithoutKey()
+        await startFlushThenTap({ ...verified(), verified: false })
+        expect(onError).toHaveBeenCalledTimes(1)
+
+        await capturedMessageHandler?.(challenge('jwt-1'), background)
+        mockDecode.mockResolvedValue({ ...verified(), verified: false })
+        await viewModel.processPendingChallenges()
+
+        expect(onError).toHaveBeenCalledTimes(1)
+
+        mockFetchJwk.mockResolvedValue({ kty: 'RSA', n: 'test', e: 'AQAB' })
+        mockDecode.mockResolvedValue(verified())
+        await viewModel.processPendingChallenges()
+
+        expect(mockPairingService.handlePairing).toHaveBeenCalledWith(
+          expect.objectContaining({ expiresAt: EXP_SECONDS * 1000 })
+        )
       })
 
       it('hands off without an expiry', async () => {
@@ -1253,7 +1296,7 @@ describe('FcmViewModel', () => {
       })
 
       it('is still kept within the expiry leeway', async () => {
-        await keepWithoutKey('background', Date.now() / 1000 - 10)
+        await keepWithoutKey('background', Date.now() / 1000 - 180)
         mockDecode.mockResolvedValue(verified())
 
         await viewModel.processPendingChallenges()
