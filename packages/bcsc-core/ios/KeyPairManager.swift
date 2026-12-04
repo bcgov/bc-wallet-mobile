@@ -65,6 +65,8 @@ protocol KeyPairManagerProtocol {
     -> (public: SecKey, private: SecKey)
   func getKeyPair(with label: String) throws -> (public: SecKey, private: SecKey)
   func keyPairExists(with label: String) throws -> Bool
+  /// What the keychain holds, for a rejection when signing finds no usable key. See `KeychainCensus`.
+  func keychainCensus() -> [String: Any]
 }
 
 /**
@@ -147,10 +149,11 @@ class KeyPairManager: KeyPairManagerProtocol {
       return nil
     }
 
-    return makePrivateKeyInfo(dictionary: result as! [String: Any])
+    return Self.makePrivateKeyInfo(dictionary: result as! [String: Any])
   }
 
-  private func makePrivateKeyInfo(dictionary: [String: Any]) -> PrivateKeyInfo? {
+  /// Decodes an enumerated item, or returns nil to skip it. `KeychainCensus.decodeFailures` names what it rejects.
+  static func makePrivateKeyInfo(dictionary: [String: Any]) -> PrivateKeyInfo? {
     guard let tagData = dictionary[kSecAttrApplicationTag as String] as? Data,
           let tag = String(data: tagData, encoding: .utf8),
           let keySize = dictionary[kSecAttrKeySizeInBits as String] as? Int,
@@ -177,18 +180,8 @@ class KeyPairManager: KeyPairManagerProtocol {
 
    */
   func findAllPrivateKeys() throws -> [PrivateKeyInfo] {
-    let attributes: NSDictionary = [
-      kSecClass: kSecClassKey,
-      kSecAttrKeyClass: kSecAttrKeyClassPrivate,
-      kSecAttrIsPermanent: kCFBooleanTrue,
-      kSecMatchLimit: kSecMatchLimitAll,
-      kSecReturnRef: kCFBooleanFalse,
-      kSecReturnData: kCFBooleanFalse,
-      kSecReturnAttributes: kCFBooleanTrue,
-      kSecReturnPersistentRef: kCFBooleanFalse,
-    ]
     var result: CFTypeRef?
-    let status = SecItemCopyMatching(attributes, &result)
+    let status = SecItemCopyMatching(Self.privateKeyEnumerationQuery, &result)
     do {
       guard try KeyPairManager.shouldDecodeEnumerationResult(status: status) else {
         return []
@@ -206,7 +199,7 @@ class KeyPairManager: KeyPairManagerProtocol {
     }
     var keys = [PrivateKeyInfo]()
     for dict in list {
-      guard let pk = makePrivateKeyInfo(dictionary: dict) else {
+      guard let pk = Self.makePrivateKeyInfo(dictionary: dict) else {
         log.warning("findAllPrivateKeys: skipping keychain item with missing or undecodable key attributes")
         continue
       }
@@ -360,5 +353,167 @@ class KeyPairManager: KeyPairManagerProtocol {
       log.error("findKey: lookup for '\(label)' failed with OSStatus \(status)")
       throw KeychainError.unexpectedStatus(status)
     }
+  }
+}
+
+// MARK: - Keychain census
+
+extension KeyPairManager {
+  /// The query `findAllPrivateKeys` runs: every permanent private key, with its attributes.
+  static var privateKeyEnumerationQuery: NSDictionary {
+    [
+      kSecClass: kSecClassKey,
+      kSecAttrKeyClass: kSecAttrKeyClassPrivate,
+      kSecAttrIsPermanent: kCFBooleanTrue,
+      kSecMatchLimit: kSecMatchLimitAll,
+      kSecReturnRef: kCFBooleanFalse,
+      kSecReturnData: kCFBooleanFalse,
+      kSecReturnAttributes: kCFBooleanTrue,
+      kSecReturnPersistentRef: kCFBooleanFalse,
+    ]
+  }
+
+  /// Runs the signing query, then a wider one over every key-class item. The wider query includes
+  /// iCloud-synchronizable items, which the signing query never returns.
+  func keychainCensus() -> [String: Any] {
+    KeychainCensus.summary(
+      signing: Self.copyAllAttributes(Self.privateKeyEnumerationQuery),
+      keyItems: Self.copyAllAttributes([
+        kSecClass: kSecClassKey,
+        kSecAttrSynchronizable: kSecAttrSynchronizableAny,
+        kSecMatchLimit: kSecMatchLimitAll,
+        kSecReturnAttributes: kCFBooleanTrue,
+      ])
+    )
+  }
+
+  private static func copyAllAttributes(_ query: NSDictionary) -> KeychainCensus.QueryResult {
+    var result: CFTypeRef?
+    let status = SecItemCopyMatching(query, &result)
+    return KeychainCensus.QueryResult(status: status, items: result as? [[String: Any]] ?? [])
+  }
+}
+
+/// Describes the keychain for a rejection when signing finds no usable key, so a problem report can tell
+/// "no key at all" from "a key the signing query skips or can't see". Attributes only: a tag holds a key ID
+/// or a client ID, so it is reduced to its kind, and labels and key data are never read.
+enum KeychainCensus {
+  struct QueryResult {
+    let status: OSStatus
+    let items: [[String: Any]]
+  }
+
+  /// Caps the listed items so the bridge payload stays small. Items are newest first, so the cap drops the oldest.
+  static let maxItems = 10
+
+  static func summary(signing: QueryResult, keyItems: QueryResult) -> [String: Any] {
+    let newestFirst = keyItems.items.sorted { (created($0) ?? .distantPast) > (created($1) ?? .distantPast) }
+    return [
+      "signingQuery": ["status": Int(signing.status), "count": signing.items.count],
+      "keyItems": [
+        "status": Int(keyItems.status),
+        "count": keyItems.items.count,
+        "items": newestFirst.prefix(maxItems).map(entry),
+      ],
+    ]
+  }
+
+  /// One item's attributes, and what makes `findAllPrivateKeys` skip it (`skipped` is empty when it decodes).
+  static func entry(_ attributes: [String: Any]) -> [String: Any] {
+    var entry: [String: Any] = [
+      "class": keyClassName(attributes[kSecAttrKeyClass as String]),
+      "type": keyTypeName(attributes[kSecAttrKeyType as String]),
+      "tagKind": tagKind(attributes[kSecAttrApplicationTag as String]),
+      "skipped": decodeFailures(attributes),
+    ]
+    entry["permanent"] = attributes[kSecAttrIsPermanent as String] as? Bool
+    entry["size"] = attributes[kSecAttrKeySizeInBits as String] as? Int
+    entry["created"] = created(attributes).map { ISO8601DateFormatter().string(from: $0) }
+    entry["accessible"] = attributes[kSecAttrAccessible as String] as? String
+    entry["accessGroup"] = attributes[kSecAttrAccessGroup as String] as? String
+    entry["synchronizable"] = attributes[kSecAttrSynchronizable as String] as? Bool
+    entry["tokenID"] = attributes[kSecAttrTokenID as String] as? String
+    return entry
+  }
+
+  /// Each attribute that stops `KeyPairManager.makePrivateKeyInfo` decoding the item; empty when it decodes.
+  static func decodeFailures(_ attributes: [String: Any]) -> [String] {
+    var failures: [String] = []
+    let tag = attributes[kSecAttrApplicationTag as String]
+    if tag == nil {
+      failures.append("tag-missing")
+    } else if let tagData = tag as? Data {
+      if String(data: tagData, encoding: .utf8) == nil {
+        failures.append("tag-not-utf8")
+      }
+    } else {
+      failures.append("tag-not-data")
+    }
+    if attributes[kSecAttrKeySizeInBits as String] as? Int == nil {
+      failures.append("size-not-int")
+    }
+    if attributes[kSecAttrCreationDate as String] as? Date == nil {
+      failures.append("created-not-date")
+    }
+    if let type = attributes[kSecAttrKeyType as String] as? Int {
+      let supported = [kSecAttrKeyTypeRSA, kSecAttrKeyTypeEC, kSecAttrKeyTypeECSECPrimeRandom]
+      if !supported.contains(where: { ($0 as String) == String(type) }) {
+        failures.append("type-unsupported")
+      }
+    } else {
+      failures.append("type-not-int")
+    }
+    return failures
+  }
+
+  /// What a tag looks like, never the tag: `key` (`<provider><UUID>/N`), `token` (`{clientID}/tokens/{type}/1`),
+  /// `token-v3` (`{clientID}/{type}/1`), or `other`, `none`, `not-data`, `not-utf8`.
+  static func tagKind(_ value: Any?) -> String {
+    guard let value else {
+      return "none"
+    }
+    guard let data = value as? Data else {
+      return "not-data"
+    }
+    guard let tag = String(data: data, encoding: .utf8) else {
+      return "not-utf8"
+    }
+    if tag.contains("/tokens/") {
+      return "token"
+    }
+    if tag.range(of: #"/\d+/\d+$"#, options: .regularExpression) != nil {
+      return "token-v3"
+    }
+    let uuidThenVersion = #"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/\d+$"#
+    if tag.range(of: uuidThenVersion, options: .regularExpression) != nil {
+      return "key"
+    }
+    return "other"
+  }
+
+  private static func created(_ attributes: [String: Any]) -> Date? {
+    attributes[kSecAttrCreationDate as String] as? Date
+  }
+
+  /// `kSecAttrKeyClass` and `kSecAttrKeyType` come back as numbers; the constants are their string form.
+  private static func keyClassName(_ value: Any?) -> String {
+    guard let value else {
+      return "missing"
+    }
+    let names = [
+      kSecAttrKeyClassPrivate as String: "private",
+      kSecAttrKeyClassPublic as String: "public",
+      kSecAttrKeyClassSymmetric as String: "symmetric",
+    ]
+    return names["\(value)"] ?? "other(\(value))"
+  }
+
+  private static func keyTypeName(_ value: Any?) -> String {
+    guard let value else {
+      return "missing"
+    }
+    // kSecAttrKeyTypeEC is the same value as kSecAttrKeyTypeECSECPrimeRandom; a repeated literal key would trap
+    let names = [kSecAttrKeyTypeRSA as String: "RSA", kSecAttrKeyTypeECSECPrimeRandom as String: "EC"]
+    return names["\(value)"] ?? "other(\(value))"
   }
 }
