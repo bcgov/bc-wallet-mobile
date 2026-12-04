@@ -2,6 +2,7 @@ import { getGlobalAlertMap } from '@/bcsc-theme/api/clientErrorPolicies'
 import { useFactoryReset } from '@/bcsc-theme/api/hooks/useFactoryReset'
 import { useBCSCStack } from '@/bcsc-theme/contexts/BCSCStackContext'
 import { BCSCScreens, BCSCStacks } from '@/bcsc-theme/types/navigators'
+import { HelpCentreUrl } from '@/constants'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { AppError } from '@/errors'
 import { isAppError } from '@/errors/appError'
@@ -432,6 +433,30 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
     [emitAlert, t]
   )
 
+  const accountTransferUnavailableAlert = useCallback(
+    (error?: AppError | unknown) => {
+      emitErrorModal(
+        t('Alerts.AccountTransferUnavailable.Title'),
+        t('Alerts.AccountTransferUnavailable.Description'),
+        ensureAppError(error, AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE),
+        {
+          enableReport: false,
+          enableDetails: false,
+          action: { text: t('Global.Okay'), onPress: () => {} },
+          descriptionLink: {
+            text: t('Alerts.AccountTransferUnavailable.ContactUsLink'),
+            onPress: () =>
+              navigation.navigate(BCSCScreens.MainWebView, {
+                url: HelpCentreUrl.CONTACT_US,
+                title: t('BCSC.Screens.ContactUs'),
+              }),
+          },
+        }
+      )
+    },
+    [emitErrorModal, navigation, t]
+  )
+
   return useMemo(
     () =>
       // prettier-ignore
@@ -446,6 +471,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       loginRequestExpiredAlert,
       forgetPairingsAlert: _createBasicAlert(AppEventCode.FORGET_ALL_PAIRINGS, 'ForgetPairings'), // Informative success alert
       pairingCodeScannedDuringTransferAlert,
+      accountTransferUnavailableAlert,
 
       unknownErrorModal,
       factoryResetAlert: factoryResetErrorModal,
@@ -537,6 +563,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       cancelVerificationRequestAlert,
       loginRequestExpiredAlert,
       pairingCodeScannedDuringTransferAlert,
+      accountTransferUnavailableAlert,
       _createBasicAlert,
       unknownErrorModal,
       factoryResetErrorModal,

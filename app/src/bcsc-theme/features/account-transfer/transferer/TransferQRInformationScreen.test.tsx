@@ -1,47 +1,48 @@
+import { TestIds } from '@/test-ids/registry'
 import { testIdWithKey } from '@bifold/core'
-import { useNavigation } from '@mocks/@react-navigation/native'
 import { BasicAppContext } from '@mocks/helpers/app'
-import { act, fireEvent, render } from '@testing-library/react-native'
+import { fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
-import { BCSCScreens } from '../../../types/navigators'
 import TransferQRInformationScreen from './TransferQRInformationScreen'
+import { useTransferQRInformationViewModel } from './useTransferQRInformationViewModel'
+
+jest.mock('./useTransferQRInformationViewModel', () => ({ useTransferQRInformationViewModel: jest.fn() }))
+
+const mockHandleGetQRCode = jest.fn()
+
+const renderScreen = (isLoading = false) => {
+  jest.mocked(useTransferQRInformationViewModel).mockReturnValue({ isLoading, handleGetQRCode: mockHandleGetQRCode })
+  return render(
+    <BasicAppContext>
+      <TransferQRInformationScreen />
+    </BasicAppContext>
+  )
+}
 
 describe('TransferQRInformationScreen', () => {
-  let mockNavigation: any
-
   beforeEach(() => {
-    mockNavigation = useNavigation()
     jest.clearAllMocks()
-    jest.useFakeTimers()
   })
 
-  afterEach(() => {
-    jest.useRealTimers()
+  it('render matches snapshot', () => {
+    const tree = renderScreen()
+
+    expect(tree).toMatchSnapshot()
   })
 
-  describe('Render tests', () => {
-    it('render matches snapshot', () => {
-      const tree = render(
-        <BasicAppContext>
-          <TransferQRInformationScreen />
-        </BasicAppContext>
-      )
-      expect(tree).toMatchSnapshot()
-    })
+  it('calls handleGetQRCode when Get QR Code is pressed', () => {
+    const { getByTestId } = renderScreen()
+
+    fireEvent.press(getByTestId(testIdWithKey(TestIds.main.transfer.getQrCode)))
+
+    expect(mockHandleGetQRCode).toHaveBeenCalledTimes(1)
   })
 
-  describe('Navigation tests', () => {
-    it('Get QR Code navigates', () => {
-      const { getByTestId } = render(
-        <BasicAppContext>
-          <TransferQRInformationScreen />
-        </BasicAppContext>
-      )
-      const getQRCodeButton = getByTestId(testIdWithKey('GetQRCodeButton'))
-      act(() => {
-        fireEvent.press(getQRCodeButton)
-      })
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.TransferAccountQRDisplay)
-    })
+  it('disables Get QR Code while loading', () => {
+    const { getByTestId } = renderScreen(true)
+
+    fireEvent.press(getByTestId(testIdWithKey(TestIds.main.transfer.getQrCode)))
+
+    expect(mockHandleGetQRCode).not.toHaveBeenCalled()
   })
 })

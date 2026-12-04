@@ -1603,6 +1603,11 @@ const translation = {
       "Title": "Something went wrong",
       "Description": "We couldn't complete your request at this time. Please try again later.\n\nIf the issue persists, close and re-open the app to try again."
     },
+    "AccountTransferUnavailable": {
+      "Title": "Something went wrong",
+      "Description": "Unable to add a new device. Please try again. If the problem continues,",
+      "ContactUsLink": "contact us."
+    },
     "SomethingWentWrong": {
       "Title": "Something went wrong",
       "Description": "We're having trouble with the app. Please try again later.\n\nIf the issue persists, close and re-open the app, then try again."

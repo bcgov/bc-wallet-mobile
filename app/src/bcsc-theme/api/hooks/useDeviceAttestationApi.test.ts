@@ -1,6 +1,19 @@
+import { AppError, ErrorCategory } from '@/errors'
+import { AppEventCode } from '@/events/appEventCode'
 import { renderHook } from '@testing-library/react-native'
+import { AxiosError } from 'axios'
 import BCSCApiClient from '../client'
 import useDeviceAttestationApi, { VerifyAttestationPayload } from './useDeviceAttestationApi'
+
+const axiosAppError = (status: number) =>
+  new AppError(
+    'Request failed',
+    { category: ErrorCategory.GENERAL, appEvent: AppEventCode.GENERAL, statusCode: 2000 },
+    {
+      cause: new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, undefined, { status } as any),
+      track: false,
+    }
+  )
 
 describe('useDeviceAttestationApi', () => {
   let mockApiClient: jest.Mocked<BCSCApiClient>
@@ -170,6 +183,43 @@ describe('useDeviceAttestationApi', () => {
       await expect(result.current.checkAttestationStatus(mockJwtID)).rejects.toThrow(
         'BCSC client not ready for Device Attestation!'
       )
+    })
+  })
+
+  describe('isDeviceActive', () => {
+    it('should return true when IAS answers 404 for an unused JTI', async () => {
+      mockApiClient.get.mockRejectedValue(axiosAppError(404))
+
+      const { result } = renderHook(() => useDeviceAttestationApi(mockApiClient))
+
+      await expect(result.current.isDeviceActive()).resolves.toBe(true)
+      expect(mockApiClient.get).toHaveBeenCalledWith(expect.stringMatching(/^\/attestation\/.+/), {
+        suppressStatusCodeLogs: [400, 404],
+        skipOnErrorHandler: true,
+      })
+    })
+
+    it('should return false when IAS answers 400 (mobile card not active)', async () => {
+      mockApiClient.get.mockRejectedValue(axiosAppError(400))
+
+      const { result } = renderHook(() => useDeviceAttestationApi(mockApiClient))
+
+      await expect(result.current.isDeviceActive()).resolves.toBe(false)
+    })
+
+    it('should rethrow any other error', async () => {
+      const error = axiosAppError(500)
+      mockApiClient.get.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useDeviceAttestationApi(mockApiClient))
+
+      await expect(result.current.isDeviceActive()).rejects.toBe(error)
+    })
+
+    it('should throw error when BCSC client is not ready', async () => {
+      const { result } = renderHook(() => useDeviceAttestationApi(null))
+
+      await expect(result.current.isDeviceActive()).rejects.toThrow('BCSC client not ready for Device Attestation!')
     })
   })
 })

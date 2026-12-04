@@ -87,6 +87,7 @@ const validError = new AppError(
 const validPayload: Extract<ModalPayload, { kind: 'error' }> = {
   kind: 'error',
   enableReport: true,
+  enableDetails: true,
   title: 'Test Error Title',
   description: 'Something went wrong.',
   error: validError,
@@ -299,6 +300,28 @@ describe('BCSCAlertModal with an error', () => {
       expect(queryByTestId('com.aries.bifold:id/DetailsText')).toBeNull()
       expect(getByTestId('com.aries.bifold:id/ShowDetails')).toBeTruthy()
       expect(getByTestId('com.aries.bifold:id/ReportThisProblem').props.accessibilityState?.disabled).toBeFalsy()
+    })
+  })
+
+  describe('details and description link options', () => {
+    it('should hide the show details toggle when enableDetails is false', () => {
+      const { queryByTestId } = renderModal({ payload: { ...validPayload, enableDetails: false } })
+
+      expect(queryByTestId('com.aries.bifold:id/ShowDetails')).toBeNull()
+    })
+
+    it('should dismiss the modal and call the description link handler when the link is pressed', () => {
+      const onDismiss = jest.fn()
+      const onLinkPress = jest.fn()
+      const { getByTestId } = renderModal({
+        payload: { ...validPayload, descriptionLink: { text: 'contact us.', onPress: onLinkPress } },
+        onDismiss,
+      })
+
+      fireEvent.press(getByTestId('com.aries.bifold:id/DescriptionLink'))
+
+      expect(onDismiss).toHaveBeenCalledTimes(1)
+      expect(onLinkPress).toHaveBeenCalledTimes(1)
     })
   })
 })
