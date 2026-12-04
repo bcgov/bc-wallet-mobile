@@ -1,19 +1,19 @@
 # Store Hooks
 
-Store hooks put each kind of stored data behind one hook, so the storage underneath (`bcscSecure`, `bcsc`, native, MMKV) can be swapped by changing only that hook. Read before adding a hook to `app/src/bcsc-theme/hooks/store/`. Reference: `useSavedServices` (PR #5255).
+Each kind of stored data has one hook that owns reading and writing it, so the storage underneath (`bcscSecure`, `bcsc`, native, MMKV) can be swapped by changing only that domain. It is the hook layer of the derived-state pattern: read `derived-state-refactor.md` first for the rule, selector and hook layers. This guide covers owning the data, the hook's API and moving data off native storage. Reference: `useSavedServices` in `bcsc-theme/state/saved-services/` (PR #5255).
 
 ## Rules
 
-- **Storage is private.** Only the hook knows where its data lives and how it is read or written. Callers, the hook's API and its tests stay (mostly) the same when the storage changes.
-- **One hook per kind of data.** Split by meaning (tokens, device codes, card info), not by where it is stored today. Its `use<Name>` hook is the only code that reads or writes those fields, so a swap has one place to change.
+- **Storage is private.** Only the domain's selector and write path know where its data lives. Callers, the hook's API and its tests stay (mostly) the same when the storage changes.
+- **One hook per kind of data.** Split by meaning (tokens, device codes, card info), not by where it is stored today. The hook lives in `bcsc-theme/state/<domain>/` with its rule and selector, and is the only code that reads or writes those fields.
 - **Shared records stay shared.** When several hooks' fields are saved in one native record (such as the authorization request), each hook writes through the existing shared write path rather than its own copy.
-- **Facts from a device record are read-only.** Fields set only when a record is written or loaded (`hasCredentialRecord`, `credentialDeactivated`) are exposed for reading, never written by the hook.
+- **Facts from a device record change only with the record.** Fields such as `hasCredentialRecord` and `credentialDeactivated` are set when the hook writes or deletes that record and when the record is loaded; no setter changes them on their own.
 
 ## API
 
 - Design the API around what callers need, not the current storage, so it survives a swap with few or no caller changes.
 - Reads and writes are synchronous when possible.
-- Writes update what callers read first; any background persistence catches its own errors.
+- Writes update what callers read first; any background persistence catches its own errors. The exception is a write where a stale read is unsafe, which writes native storage first and throws (the credential record).
 - Member names say what data they act on, so they read clearly once destructured and match the functions they replace (`updateDeviceCodes`, `truncateEvidence`, `isBookmarked`; not `update` or `clear`).
 - No storage types (bcsc-core, store slices) in parameters or return values.
 - Expose only what callers use. Memoize callbacks and the return value.
@@ -26,10 +26,10 @@ Store hooks put each kind of stored data behind one hook, so the storage underne
 
 ## Migrating
 
-1. **PR 1:** Add the hook, delegating to the existing functions (`useSecureActions`, utils) rather than copying them, and mark those functions `@deprecated`, pointing at the hook.
+1. **PR 1:** Add the rule, selector and hook in `bcsc-theme/state/<domain>/`. The hook's writes delegate to the existing functions (`useSecureActions`, utils) rather than copying them; mark those functions `@deprecated`, pointing at the hook.
 2. **PR 2:** Move every caller to the hook, and mark the old store fields `@deprecated`.
-3. **Later:** When the storage moves, follow `native-to-app-storage-migration.md`: the import and reset rules there apply, and callers of the hook don't change. A write that changes several fields then becomes a single dispatch.
+3. **Later:** When the storage moves, follow `native-to-app-storage-migration.md`: the import and reset rules there apply, and callers of the hook don't change. The hook's writes then dispatch directly, and a write that changes several fields becomes a single dispatch.
 
 ## Testing
 
-Render with `BasicAppContext` (real reducer) and seed via `initialStateOverride`. Tests cover the hook's behaviour, not its implementation details: assert the values it returns, not dispatches or native calls. A storage swap then only changes the seed.
+Follow the testing section of `derived-state-refactor.md`. Seed the store, not native mocks, so a storage swap only changes the seed.
