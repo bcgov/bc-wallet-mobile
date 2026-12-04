@@ -192,6 +192,13 @@ export default [
               message:
                 'Use createQuickLoginToken or createPairingAssertion (bcsc-theme/utils/device-assertions); native code only signs and encrypts.',
             },
+            // The registration body is built in TypeScript; the native builder remains only for a device comparison.
+            {
+              name: 'react-native-bcsc-core',
+              importNames: ['getDynamicClientRegistrationBody'],
+              message:
+                'Use createRegistrationBody or createRegistrationUpdateBody (bcsc-theme/utils/registration-body); native code only provides the device key.',
+            },
           ],
         },
       ],

@@ -1729,6 +1729,24 @@ class BcscCore: NSObject {
     resolve(DeviceInfo.values(deviceId: getDeviceIdSync()))
   }
 
+  /// The key a registration carries, generated when there is none or the newest can't be read. Sites are
+  /// `getRegistrationKey.<stage>`, as on Android.
+  func getRegistrationKey(
+    _ resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock
+  ) {
+    do {
+      try resolve(RegistrationKey(keyPairManager: KeyPairManager(), generateKey: generateKeyPair).publicInfo())
+    } catch let rejection as DiagnosticRejection {
+      rejectWithDiagnostics(reject, rejection)
+    } catch {
+      // RegistrationKey only throws DiagnosticRejection; kept so a future change still rejects.
+      rejectWithDiagnostics(reject, DiagnosticRejection(
+        code: "E_120_KEYCHAIN_KEY_GENERATION_ERROR", message: "Failed to get the registration key.",
+        site: "\(RegistrationKey.method).unknown", error: error, diagnostics: SigningDiagnostics.errorDiagnostics(error)
+      ))
+    }
+  }
+
   /// Signs `payload` (JSON text) with the newest device key, byte for byte. Sites are `signJWT.<stage>`, as on Android.
   func signJWT(
     _ payload: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock

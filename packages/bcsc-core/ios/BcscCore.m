@@ -102,6 +102,8 @@ RCT_EXTERN_METHOD(createSignedJWT : (NSDictionary *)claims resolve : (RCTPromise
 
 RCT_EXTERN_METHOD(getDeviceInfo : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(getRegistrationKey : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(signJWT : (NSString *)payload resolve : (RCTPromiseResolveBlock)
                       resolve reject : (RCTPromiseRejectBlock)reject)
 
