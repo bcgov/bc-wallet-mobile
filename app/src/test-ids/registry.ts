@@ -64,6 +64,8 @@ export const TestIds = {
     details: 'DetailsText', // "Error code N - message", rendered only once ShowDetails is pressed
     title: 'HeaderText',
     body: 'BodyText',
+    /** Inline link at the end of the body text, when the raising code supplies one. */
+    descriptionLink: 'DescriptionLink',
     /** Optional recovery CTA the raising screen supplies (retry, go back, …). */
     action: 'ActionButton',
     /** Report-a-problem controls ON THE CARD — distinct ids from the help-menu `reportProblem` modal.
