@@ -1,6 +1,6 @@
 # Store Hook Groups
 
-Candidate groupings of store fields for authoritative store hooks (see `authoritative-store-hooks.md`). Grouped by what is written together: multi-field reducer cases, `useSecureActions` functions that dispatch several actions, and actions other files dispatch together.
+Candidate groupings of store fields for authoritative store hooks (see [`store-hooks.md`](store-hooks.md)). Grouped by what is written together: multi-field reducer cases, `useSecureActions` functions that dispatch several actions, and actions other files dispatch together.
 
 ## Secure state (`bcscSecure`)
 
