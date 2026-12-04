@@ -1,7 +1,7 @@
 import { JWK } from '@/bcsc-theme/types/jwk'
 import type { UploadLogContext } from '@/bcsc-theme/utils/media-format'
 import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
-import { BCSC_API_TIMEOUT_MS, FIVE_MINUTES_IN_SECONDS, JWK_CACHE_TTL_MS } from '@/constants'
+import { BCSC_API_TIMEOUT_MS, JWK_CACHE_TTL_MS, MAX_CLOCK_SKEW_MS } from '@/constants'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
@@ -45,9 +45,6 @@ const JWK_FETCH_TIMEOUT_MS = 15 * 1000
 // across dashboards. A deterministic 4xx is a single, non-retried attempt and is left to log/track
 // normally, since it may indicate a real configuration problem worth surfacing distinctly.
 const JWK_FETCH_RETRYABLE_STATUS_CODES = [0, ...Array.from({ length: 100 }, (_, index) => 500 + index)]
-
-// IAS rejects a client assertion stamped five minutes or more off its own clock
-const MAX_CLOCK_SKEW_MS = FIVE_MINUTES_IN_SECONDS * 1000
 
 type JWKResponseData = {
   keys: JWK[]
