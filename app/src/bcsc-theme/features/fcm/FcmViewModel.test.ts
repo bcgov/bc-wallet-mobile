@@ -944,8 +944,7 @@ describe('FcmViewModel', () => {
   describe('background challenges', () => {
     const mockGetBCSCApiClient = getBCSCApiClient as jest.Mock
     const mockDecode = decodeLoginChallenge as jest.Mock
-    const NOW = 1_700_000_000_000
-    const EXP_SECONDS = NOW / 1000 + 120
+    const EXP_SECONDS = Math.floor(Date.now() / 1000) + 3600
     const originalAppState = AppState.currentState
     const setAppState = (state: AppStateStatus) => {
       Object.assign(AppState, { currentState: state })
@@ -967,6 +966,12 @@ describe('FcmViewModel', () => {
     afterEach(() => {
       setAppState(originalAppState)
     })
+
+    const flushMicrotasks = async () => {
+      for (let i = 0; i < 5; i++) {
+        await Promise.resolve()
+      }
+    }
 
     // The outer view model has already cached a key, so these tests start over with the fetch failing
     const initializeWithoutKey = async () => {
@@ -1146,6 +1151,113 @@ describe('FcmViewModel', () => {
       await viewModel.processPendingChallenges()
 
       expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not put an older retry back once a newer capture is waiting', async () => {
+      await initializeWithoutKey()
+      let releaseOlder: () => void = () => undefined
+      mockDecode.mockImplementation((jwt: string) =>
+        jwt === 'older'
+          ? new Promise((resolve) => (releaseOlder = () => resolve({ ...verified(jwt), verified: false })))
+          : Promise.resolve(verified(jwt))
+      )
+
+      await capturedMessageHandler?.(challenge('older'), background)
+      const retry = viewModel.processPendingChallenges()
+      await flushMicrotasks()
+      await capturedMessageHandler?.(challenge('newer'), background)
+      releaseOlder()
+      await retry
+
+      mockFetchJwk.mockResolvedValue({ kty: 'RSA', n: 'test', e: 'AQAB' })
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+      expect(mockPairingService.handlePairing).toHaveBeenCalledWith(expect.objectContaining({ pairingCode: 'newer' }))
+    })
+
+    it('hands off once a challenge already queued from a tap is then captured in the background', async () => {
+      mockGetBCSCApiClient.mockReturnValue(null)
+      await capturedMessageHandler?.(challenge('jwt-1'))
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+
+      mockGetBCSCApiClient.mockReturnValue(mockApiClient)
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+      expect(mockPairingService.handlePairing.mock.calls[0][0].expiresAt).toBeUndefined()
+    })
+
+    describe('a tap that arrives while the capture is being processed', () => {
+      const startFlushThenTap = async (releaseWith: object) => {
+        let release: () => void = () => undefined
+        mockDecode.mockImplementation(() => new Promise((resolve) => (release = () => resolve(releaseWith))))
+        await capturedMessageHandler?.(challenge('jwt-1'), background)
+        const flush = viewModel.processPendingChallenges()
+        await flushMicrotasks()
+        const tap = capturedMessageHandler?.(challenge('jwt-1'))
+        release()
+        await Promise.all([flush, tap])
+      }
+
+      it('alerts for a missing key, as a tap does, and does not retry', async () => {
+        const onError = await initializeWithoutKey()
+
+        await startFlushThenTap({ ...verified(), verified: false })
+        mockFetchJwk.mockResolvedValue({ kty: 'RSA', n: 'test', e: 'AQAB' })
+        mockDecode.mockResolvedValue(verified())
+        await viewModel.processPendingChallenges()
+
+        expect(onError).toHaveBeenCalledTimes(1)
+        expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
+      })
+
+      it('hands off without an expiry', async () => {
+        await startFlushThenTap(verified())
+
+        expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+        expect(mockPairingService.handlePairing.mock.calls[0][0].expiresAt).toBeUndefined()
+      })
+    })
+
+    describe('a challenge kept for a missing key', () => {
+      const keepWithoutKey = async (jwt: string, exp: number) => {
+        const onError = await initializeWithoutKey()
+        mockDecode.mockResolvedValue({ ...verified(jwt), verified: false, claims: { ...verified(jwt).claims, exp } })
+        await capturedMessageHandler?.(challenge(jwt), background)
+        await viewModel.processPendingChallenges()
+        mockFetchJwk.mockResolvedValue({ kty: 'RSA', n: 'test', e: 'AQAB' })
+        return onError
+      }
+
+      it('is dropped when a tapped challenge is handed off meanwhile', async () => {
+        await keepWithoutKey('background', Date.now() / 1000 + 120)
+        mockDecode.mockImplementation(async (jwt: string) => verified(jwt))
+
+        await capturedMessageHandler?.(challenge('tapped'))
+        await viewModel.processPendingChallenges()
+
+        expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+        expect(mockPairingService.handlePairing).toHaveBeenCalledWith(expect.objectContaining({ pairingCode: 'tapped' }))
+      })
+
+      it('is not kept once it has expired', async () => {
+        await keepWithoutKey('background', Date.now() / 1000 - 3600)
+        mockDecode.mockResolvedValue(verified())
+
+        await viewModel.processPendingChallenges()
+
+        expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
+      })
+
+      it('is still kept within the expiry leeway', async () => {
+        await keepWithoutKey('background', Date.now() / 1000 - 10)
+        mockDecode.mockResolvedValue(verified())
+
+        await viewModel.processPendingChallenges()
+
+        expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+      })
     })
 
     it('still alerts for a tapped challenge while no server key is available', async () => {

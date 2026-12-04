@@ -11,7 +11,7 @@ import { AppState, DeviceEventEmitter, Platform } from 'react-native'
 import { decodeLoginChallenge, JWK } from 'react-native-bcsc-core'
 import { getBCSCApiClient } from '../../contexts/BCSCApiClientContext'
 import { isVerificationRequestReviewed } from '../../utils/id-token'
-import { PairingService } from '../pairing'
+import { isPairingExpired, PairingService } from '../pairing'
 import { VerificationResponseService } from '../verification-response'
 import {
   BasicNotification,
@@ -45,6 +45,8 @@ export class FcmViewModel {
   // JWTs between entering handleChallengeRequest and handing off or failing, so a second arrival of the
   // same challenge (tap and background capture) does not hand it off twice
   private readonly challengesInFlight = new Set<string>()
+  // In-flight JWTs a tap or foreground push arrived for: the run in progress then follows tap semantics
+  private readonly challengesTapped = new Set<string>()
   private isCardExpired = false
 
   /**
@@ -175,6 +177,9 @@ export class FcmViewModel {
   private async handleChallengeRequest(data: QueuedChallenge) {
     if (this.challengesInFlight.has(data.jwt)) {
       this.logger.info('[FcmViewModel] Challenge already being processed, skipping duplicate')
+      if (!data.capturedInBackground) {
+        this.challengesTapped.add(data.jwt)
+      }
       return
     }
 
@@ -183,7 +188,13 @@ export class FcmViewModel {
       await this.verifyAndPairChallenge(data)
     } finally {
       this.challengesInFlight.delete(data.jwt)
+      this.challengesTapped.delete(data.jwt)
     }
+  }
+
+  // Read after each await, as a tap can arrive while a background capture is being processed
+  private isBackgroundCapture(data: QueuedChallenge): boolean {
+    return data.capturedInBackground === true && !this.challengesTapped.has(data.jwt)
   }
 
   private async verifyAndPairChallenge(data: QueuedChallenge) {
@@ -223,8 +234,10 @@ export class FcmViewModel {
         `[FcmViewModel] Challenge decoded: verified=${result.verified}, client=${result.claims.bcsc_client_name}`
       )
 
+      const expiresAt = this.getExpiry(data, result.claims)
+
       if (!result.verified) {
-        this.handleUnverifiedChallenge(data)
+        this.handleUnverifiedChallenge(data, expiresAt)
         return
       }
 
@@ -241,8 +254,9 @@ export class FcmViewModel {
         serviceTitle,
         pairingCode,
         source: 'fcm',
-        expiresAt: this.getExpiry(data, result.claims),
+        expiresAt,
       })
+      this.supersedeBackgroundCaptures(data)
     } catch (error) {
       // An unusable server key or a verifier that could not run keeps its own code (ERR_111 /
       // ERR_113) and reaches the user through the handler, as a signature mismatch does above.
@@ -256,8 +270,13 @@ export class FcmViewModel {
 
   // Missing key and failed signature are different errors. A background capture without a key is
   // retried silently, as an alert would repeat on every foreground.
-  private handleUnverifiedChallenge(data: QueuedChallenge) {
-    if (!this.serverJwk && data.capturedInBackground) {
+  private handleUnverifiedChallenge(data: QueuedChallenge, expiresAt: number | undefined) {
+    if (!this.serverJwk && this.isBackgroundCapture(data)) {
+      if (isPairingExpired(expiresAt)) {
+        this.logger.info('[FcmViewModel] Background challenge expired before it could be verified, dropping')
+        return
+      }
+
       this.requeueBackgroundChallenge(data)
       this.logger.warn('[FcmViewModel] JWK unavailable, keeping background challenge for the next attempt')
       return
@@ -277,7 +296,17 @@ export class FcmViewModel {
 
   // Only a challenge captured in the background expires. Native decode reports a missing `exp` as 0.
   private getExpiry(data: QueuedChallenge, claims: BCSCChallengeClaims): number | undefined {
-    return data.capturedInBackground && Number.isFinite(claims.exp) && claims.exp > 0 ? claims.exp * 1000 : undefined
+    return this.isBackgroundCapture(data) && Number.isFinite(claims.exp) && claims.exp > 0
+      ? claims.exp * 1000
+      : undefined
+  }
+
+  // A tapped or foreground challenge is the newest the user has acted on, so a background one still
+  // waiting for a key must not open over it later
+  private supersedeBackgroundCaptures(handedOff: QueuedChallenge) {
+    if (!this.isBackgroundCapture(handedOff)) {
+      this.pendingChallenges = this.pendingChallenges.filter((queued) => !queued.capturedInBackground)
+    }
   }
 
   private async handleStatusNotification(data: StatusNotification, delivery?: FcmDeliveryContext) {

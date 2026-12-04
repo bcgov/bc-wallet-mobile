@@ -5,6 +5,7 @@ import {
   PairingNavigationListener,
   PairingPayload,
   PendingPairingListener,
+  isPairingExpired,
   pairingPayloadToServiceLoginParams,
 } from './types'
 
@@ -52,7 +53,7 @@ export class PairingService {
     this.pendingPairing = null
     this.notifyPendingStateChange()
 
-    if (this.isExpired(payload)) {
+    if (isPairingExpired(payload.expiresAt)) {
       this.logger.info('[PairingService] Dropping expired pending pairing')
       return null
     }
@@ -65,17 +66,10 @@ export class PairingService {
    * Used when the app becomes ready to handle navigation.
    */
   public processPendingPairing() {
-    if (this.pendingPairing) {
-      this.logger.info(`[PairingService] Processing pending pairing: ${this.pendingPairing.serviceTitle}`)
-      const payload = this.pendingPairing
-      this.pendingPairing = null
-      this.notifyPendingStateChange()
+    const payload = this.consumePendingPairing()
 
-      if (this.isExpired(payload)) {
-        this.logger.info('[PairingService] Dropping expired pending pairing')
-        return
-      }
-
+    if (payload) {
+      this.logger.info(`[PairingService] Processing pending pairing: ${payload.serviceTitle}`)
       this.emitNavigation(payload)
     }
   }
@@ -100,7 +94,7 @@ export class PairingService {
 
     this.logger.info(`[PairingService] Pairing request from ${source}: ${serviceTitle}`)
 
-    if (this.isExpired(payload)) {
+    if (isPairingExpired(payload.expiresAt)) {
       this.logger.info(`[PairingService] Dropping expired pairing request from ${source}`)
       return
     }
@@ -113,10 +107,6 @@ export class PairingService {
       this.pendingPairing = payload
       this.notifyPendingStateChange()
     }
-  }
-
-  private isExpired({ expiresAt }: PairingPayload): boolean {
-    return expiresAt !== undefined && Date.now() >= expiresAt
   }
 
   private emitNavigation(payload: PairingPayload) {

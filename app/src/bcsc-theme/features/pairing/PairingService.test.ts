@@ -1,6 +1,6 @@
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { PairingService } from './PairingService'
-import { PairingNavigationEvent, PairingPayload } from './types'
+import { PAIRING_EXPIRY_LEEWAY_MS, PairingNavigationEvent, PairingPayload } from './types'
 
 describe('PairingService', () => {
   let logger: { info: jest.Mock; debug: jest.Mock }
@@ -186,15 +186,17 @@ describe('PairingService', () => {
       expiresAt,
     })
 
+    // `NOW` is the expiry reference. The device clock reads it plus the leeway, the moment a request whose
+    // `expiresAt` is `NOW` stops being accepted
     beforeEach(() => {
-      jest.useFakeTimers().setSystemTime(NOW)
+      jest.useFakeTimers().setSystemTime(NOW + PAIRING_EXPIRY_LEEWAY_MS)
     })
 
     afterEach(() => {
       jest.useRealTimers()
     })
 
-    it('accepts a request one millisecond before it expires', () => {
+    it('accepts a request one millisecond before its leeway runs out', () => {
       const service = new PairingService(logger as any)
       const listener = jest.fn()
       service.onNavigationRequest(listener)
@@ -204,7 +206,7 @@ describe('PairingService', () => {
       expect(listener).toHaveBeenCalledTimes(1)
     })
 
-    it('drops a request at the moment it expires', () => {
+    it('drops a request once its leeway has run out', () => {
       const service = new PairingService(logger as any)
       const listener = jest.fn()
       service.onNavigationRequest(listener)
@@ -226,7 +228,7 @@ describe('PairingService', () => {
       const service = new PairingService(logger as any)
       service.handlePairing(request(NOW + 1000))
 
-      jest.setSystemTime(NOW + 1000)
+      jest.setSystemTime(NOW + 1000 + PAIRING_EXPIRY_LEEWAY_MS)
 
       expect(service.consumePendingPairing()).toBeNull()
       expect(service.hasPendingPairing).toBe(false)
@@ -238,7 +240,7 @@ describe('PairingService', () => {
       const listener = jest.fn()
       service.onNavigationRequest(listener)
 
-      jest.setSystemTime(NOW + 1000)
+      jest.setSystemTime(NOW + 1000 + PAIRING_EXPIRY_LEEWAY_MS)
       service.processPendingPairing()
 
       expect(listener).not.toHaveBeenCalled()
