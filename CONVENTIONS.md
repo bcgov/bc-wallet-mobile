@@ -517,6 +517,24 @@ unlock recovers as for any other 401. With no usable `Date` header the clock is 
 **Why:** with the clock an hour ahead, every token refresh failed with a generic 2111, and unlock took it for
 a key problem and ran key recovery. Fixing the clock is the only fix.
 
+## Verification deadlines: confirm a lapsed copy with IAS
+
+The app keeps a copy of the device code's deadline (`deviceCodeExpiresAt`, and the authorization request's
+`expiry`), but IAS can move its own without telling the app: approving a request gives the device a new window
+to collect its tokens. The copy schedules reminders and says when to ask IAS; it ends a session only when there
+is no way to ask.
+
+- A device IAS has issued tokens to has only setup left: the expired-session check does not run for it
+  (`isDeviceVerifiedByIas`).
+- Once the copy lapses, `VerificationSessionExpiredSystemCheck` asks IAS with a request that authenticates with
+  the device code, the send-video request's status. Only a 401 ends the session. A 401 blamed on the device
+  clock, or no answer, lets the user carry on; the next mount asks again.
+- With no send-video request (before one is made, in person, live call), the lapsed copy stands: the token
+  endpoint would exchange the code rather than just check it.
+
+**Why:** users whose send-video request was approved after the copy lapsed were sent to "Verification session
+expired", whose only button resets the app, though IAS would still have issued their tokens.
+
 ## PIN lockout: one schedule, counted before the PIN is checked
 
 Wrong PINs are counted, and lockouts enforced, in TypeScript, the same on iOS and Android. Native `verifyPIN`
