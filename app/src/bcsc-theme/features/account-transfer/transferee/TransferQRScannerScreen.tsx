@@ -49,8 +49,13 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
     )
   }, [cleanUpAbandonedTransfer, dispatch, navigation, pairingCodeScannedDuringTransferAlert])
 
+  // The instructions screen shows the wait and keeps scanning off until it ends
+  const onRateLimited = useCallback(() => {
+    navigation.navigate(BCSCScreens.TransferAccountInstructions)
+  }, [navigation])
+
   const pairingCodeStrategy = usePairingCodeQRCodeStrategy(onPairingCodeScanned)
-  const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(verificationSuccess)
+  const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(verificationSuccess, undefined, onRateLimited)
 
   const strategies = useMemo(
     () => [accountTransferQRCodeStrategy, pairingCodeStrategy],

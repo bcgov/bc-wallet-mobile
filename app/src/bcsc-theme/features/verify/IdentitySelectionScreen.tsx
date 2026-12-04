@@ -2,6 +2,8 @@ import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
+import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
 import { BCState } from '@/store'
@@ -39,6 +41,7 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
   const { updateCardProcess, deleteScannedCardData: deleteCardInfo } = useSecureActions()
   const verificationReset = useVerificationReset()
   const loadingScreen = useLoadingScreen()
+  const { getWait } = useRateLimit()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { failedToWriteToLocalStorageAlert } = useAlerts()
 
@@ -87,7 +90,14 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
     [hasScannedCardData, deleteCardInfo, updateCardProcess, navigation, logger, failedToWriteToLocalStorageAlert]
   )
 
-  const onPressScan = useCallback(() => startCardProcess(null, BCSCScreens.ScanSerial), [startCardProcess])
+  const onPressScan = useCallback(async () => {
+    if (getWait(RateLimitedAction.CardAdd).type === RateLimitWaitType.Waiting) {
+      navigation.navigate(BCSCScreens.BirthdateLockout)
+      return
+    }
+
+    await startCardProcess(null, BCSCScreens.ScanSerial)
+  }, [getWait, navigation, startCardProcess])
 
   const onPressOtherID = useCallback(
     () => startCardProcess(BCSCCardProcess.NonBCSC, BCSCScreens.DualIdentificationRequired),

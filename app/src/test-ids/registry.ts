@@ -291,6 +291,10 @@ export const TestIds = {
      *  "Transfer Instructions" is only the nav-bar title (a `Screens:` key, not findByText-matchable). */
     transferInstructions: {
       scanQrCode: 'ScanQRCode',
+      /** Replaces the image and steps, and `scanQrCode` is disabled, while the server makes this device wait. */
+      rateLimited: 'TransferRateLimitedMessage',
+      computerLoginHelp: 'TransferRateLimitedComputerLoginHelp',
+      contactUs: 'TransferRateLimitedContactUs',
     },
     /** `IdentitySelection` — Scan (BCSC path) or use another ID (non-BCSC path). */
     identitySelection: {
@@ -335,6 +339,7 @@ export const TestIds = {
     /** `BirthdateLockout` — too many wrong birthdates. `close` just goes back; there is no header. */
     birthdateLockout: {
       close: 'Close',
+      message: 'Message',
     },
     /** `UnknownCardType` — the backend says the scanned card is not a BC Services Card.
      *  `scanBcsc` retries with a BCSC; `continueWithoutBcsc` enters the non-BCSC (dual ID) flow. */
@@ -517,9 +522,9 @@ export const TestIds = {
       trouble: 'Trouble',
     },
     /** Email confirmation (`'Email Verification'`) — the 6-digit code emailed to the entered address.
-     *  A correct `continue` RESETS the stack to EmailVerified. `resendCode` sits on a ThemedText nested
-     *  inside another, which RN flattens into the parent paragraph on iOS — see the label fallback in
-     *  `flows/verify.ts`. */
+     *  A correct `continue` RESETS the stack to EmailVerified. While the server rate limits email,
+     *  `rateLimited` replaces `resendCode`; a code can still be entered. After a resend, `codeResent`
+     *  replaces `resendCode` until a submitted code is rejected. */
     emailConfirmation: {
       codeInput: 'EmailConfirmationCodeInput',
       // `CodeInput` appends `-subtext` to the input's already-prefixed testID, which puts the suffix at
@@ -527,6 +532,8 @@ export const TestIds = {
       codeError: 'EmailConfirmationCodeInput-subtext',
       continue: 'Continue',
       resendCode: 'ResendCodeLink',
+      rateLimited: 'EmailRateLimitedMessage',
+      codeResent: 'EmailCodeResentMessage',
       goToMyEmail: 'GoToMyEmailLink',
     },
     /** Email verified (`'Email Verified'`, no header) — success interstitial. Its only testID is the

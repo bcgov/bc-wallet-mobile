@@ -38,4 +38,29 @@ describe('CodeInput', () => {
 
     expect(fixedSizeTexts).toHaveLength(PAIRING_CODE_LENGTH + 1)
   })
+
+  it('keeps the reserved text laid out, hidden from screen readers, whether or not an error shows', () => {
+    const renderWith = (error: string | null) => (
+      <BasicAppContext>
+        <CodeInput
+          value=""
+          onChange={mockOnChange}
+          error={error}
+          reserveErrorSpaceFor="Longest message"
+          textInputProps={{ testID: testIdWithKey('CodeInput') }}
+        />
+      </BasicAppContext>
+    )
+    const { getByText, queryByTestId, rerender } = render(renderWith(null))
+
+    const reserved = getByText('Longest message', { includeHiddenElements: true })
+    expect(reserved).toHaveStyle({ opacity: 0 })
+    expect(reserved.props.importantForAccessibility).toBe('no-hide-descendants')
+    expect(queryByTestId(`${testIdWithKey('CodeInput')}-subtext`)).toBeNull()
+
+    rerender(renderWith('Wrong code'))
+
+    expect(getByText('Longest message', { includeHiddenElements: true })).toBeTruthy()
+    expect(queryByTestId(`${testIdWithKey('CodeInput')}-subtext`)).toHaveTextContent('Wrong code')
+  })
 })
