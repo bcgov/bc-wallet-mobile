@@ -284,6 +284,8 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
               Authorization: `Bearer ${token}`,
             },
             skipBearerAuth: true,
+            // IAS writes replacement prompts on this GET, so it behaves like a submit
+            holdBackgroundTime: true,
           }
         )
         return data

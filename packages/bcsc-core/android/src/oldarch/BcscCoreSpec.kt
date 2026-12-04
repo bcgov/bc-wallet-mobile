@@ -114,6 +114,16 @@ abstract class BcscCoreSpec internal constructor(
 
     abstract fun activateAudioSessionForRecording(promise: Promise)
 
+    abstract fun beginBackgroundTask(
+        name: String,
+        promise: Promise,
+    )
+
+    abstract fun endBackgroundTask(
+        taskId: Double,
+        promise: Promise,
+    )
+
     abstract fun decodePayload(
         jweString: String,
         key: com.facebook.react.bridge.ReadableMap?,

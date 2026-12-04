@@ -80,6 +80,12 @@ RCT_EXTERN_METHOD(remuxVideoToMp4 : (NSString *)path resolve : (RCTPromiseResolv
 RCT_EXTERN_METHOD(activateAudioSessionForRecording : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)
                       reject)
 
+RCT_EXTERN_METHOD(beginBackgroundTask : (NSString *)name resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(endBackgroundTask : (nonnull NSNumber *)taskId resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(createQuickLoginJWT : (NSString *)accessToken clientId : (NSString *)clientId issuer : (
     NSString *)issuer clientRefId : (NSString *)clientRefId key : (NSDictionary *)key fcmDeviceToken : (NSString *)
                       fcmDeviceToken deviceToken : (NSString *_Nullable)deviceToken resolve : (RCTPromiseResolveBlock)
