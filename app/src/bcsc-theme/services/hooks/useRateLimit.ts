@@ -29,24 +29,28 @@ export const useRateLimit = () => {
     []
   )
 
-  /** Stores the retry time when `error` is this action's rate-limit response with a usable Retry-After. Never throws. */
+  /**
+   * Stores the retry time when `error` is this action's rate-limit response with a usable Retry-After.
+   * Returns whether it did, since the stored wait only reaches `getWait` after a re-render. Never throws.
+   */
   const recordRateLimit = useCallback(
-    (action: RateLimitedAction, error: unknown) => {
+    (action: RateLimitedAction, error: unknown): boolean => {
       if (!isAxiosAppError(error, RATE_LIMIT_STATUS[action])) {
-        return
+        return false
       }
 
       const retryAt = parseRetryAfter(error.cause.response?.headers?.['retry-after'], new Date())
       if (!retryAt) {
         // Action only: the request behind this error carries personal data
         logger.warn(`[RateLimit] ${action} limited without a usable Retry-After, not pausing`)
-        return
+        return false
       }
 
       dispatch({
         type: BCDispatchAction.RATE_LIMIT_RECEIVED,
         payload: [{ action, retryAt: retryAt.toISOString() }],
       })
+      return true
     },
     [dispatch, logger]
   )

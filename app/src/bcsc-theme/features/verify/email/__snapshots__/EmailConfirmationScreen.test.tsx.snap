@@ -52,84 +52,78 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
               false,
               {
                 "flexGrow": 1,
-                "gap": 4,
-                "padding": 32,
+                "gap": 16,
+                "padding": 24,
               },
             ]
           }
         >
-          <Text
-            maxFontSizeMultiplier={2}
+          <View
             style={
-              [
-                {
-                  "color": "#313132",
-                  "fontFamily": "BCSans-Regular",
-                  "fontSize": 32,
-                  "fontWeight": "bold",
-                },
-                {
-                  "color": "#000000",
-                  "textAlign": "center",
-                },
-              ]
+              {
+                "gap": 8,
+              }
             }
           >
-            BCSC.EmailConfirmation.EnterVerificationCode
-          </Text>
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "color": "#313132",
-                  "fontFamily": "BCSans-Regular",
-                  "fontSize": 18,
-                  "fontWeight": "normal",
-                },
-                {
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            BCSC.EmailConfirmation.CodeSentTo
-             
-          </Text>
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "color": "#313132",
-                  "fontFamily": "BCSans-Regular",
-                  "fontSize": 18,
-                  "fontWeight": "bold",
-                },
-                {
-                  "textAlign": "center",
-                },
-              ]
-            }
-          />
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "color": "#313132",
-                  "fontFamily": "BCSans-Regular",
-                  "fontSize": 18,
-                  "fontWeight": "normal",
-                },
-                {
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            BCSC.EmailConfirmation.EnterCodeWithin
-          </Text>
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                [
+                  {
+                    "color": "#313132",
+                    "fontFamily": "BCSans-Regular",
+                    "fontSize": 26,
+                    "fontWeight": "bold",
+                  },
+                  {
+                    "textAlign": "center",
+                  },
+                ]
+              }
+            >
+              BCSC.EmailConfirmation.EnterVerificationCode
+            </Text>
+            <View>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "color": "#313132",
+                      "fontFamily": "BCSans-Regular",
+                      "fontSize": 18,
+                      "fontWeight": "normal",
+                    },
+                    {
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                <span>
+                  BCSC.EmailConfirmation.CodeSentTo
+                </span>
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "color": "#313132",
+                      "fontFamily": "BCSans-Regular",
+                      "fontSize": 18,
+                      "fontWeight": "normal",
+                    },
+                    {
+                      "textAlign": "center",
+                    },
+                  ]
+                }
+              >
+                BCSC.EmailConfirmation.ArrivalTime
+              </Text>
+            </View>
+          </View>
           <View>
             <View
               style={
@@ -141,7 +135,7 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                   {
                     "alignItems": "center",
                     "flexDirection": "row",
-                    "gap": 4,
+                    "gap": 10,
                     "justifyContent": "center",
                   },
                 ]
@@ -169,13 +163,14 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                         "borderTopWidth": 0,
                         "borderWidth": 2,
                         "color": "#313132",
-                        "fontSize": 32,
+                        "fontFamily": "BCSans-Regular",
+                        "fontSize": 24,
                         "height": 56,
                         "includeFontPadding": false,
                         "lineHeight": 52,
                         "textAlign": "center",
                         "textAlignVertical": "center",
-                        "width": 52,
+                        "width": 34,
                       },
                       false,
                       null,
@@ -205,13 +200,14 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                         "borderTopWidth": 0,
                         "borderWidth": 2,
                         "color": "#313132",
-                        "fontSize": 32,
+                        "fontFamily": "BCSans-Regular",
+                        "fontSize": 24,
                         "height": 56,
                         "includeFontPadding": false,
                         "lineHeight": 52,
                         "textAlign": "center",
                         "textAlignVertical": "center",
-                        "width": 52,
+                        "width": 34,
                       },
                       false,
                       null,
@@ -241,13 +237,14 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                         "borderTopWidth": 0,
                         "borderWidth": 2,
                         "color": "#313132",
-                        "fontSize": 32,
+                        "fontFamily": "BCSans-Regular",
+                        "fontSize": 24,
                         "height": 56,
                         "includeFontPadding": false,
                         "lineHeight": 52,
                         "textAlign": "center",
                         "textAlignVertical": "center",
-                        "width": 52,
+                        "width": 34,
                       },
                       false,
                       null,
@@ -266,8 +263,9 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                       "fontWeight": "normal",
                     },
                     {
-                      "color": "#003366",
-                      "fontSize": 32,
+                      "color": "#313132",
+                      "fontFamily": "BCSans-Regular",
+                      "fontSize": 16,
                       "lineHeight": 56,
                       "textAlign": "center",
                     },
@@ -298,13 +296,14 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                         "borderTopWidth": 0,
                         "borderWidth": 2,
                         "color": "#313132",
-                        "fontSize": 32,
+                        "fontFamily": "BCSans-Regular",
+                        "fontSize": 24,
                         "height": 56,
                         "includeFontPadding": false,
                         "lineHeight": 52,
                         "textAlign": "center",
                         "textAlignVertical": "center",
-                        "width": 52,
+                        "width": 34,
                       },
                       false,
                       null,
@@ -334,13 +333,14 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                         "borderTopWidth": 0,
                         "borderWidth": 2,
                         "color": "#313132",
-                        "fontSize": 32,
+                        "fontFamily": "BCSans-Regular",
+                        "fontSize": 24,
                         "height": 56,
                         "includeFontPadding": false,
                         "lineHeight": 52,
                         "textAlign": "center",
                         "textAlignVertical": "center",
-                        "width": 52,
+                        "width": 34,
                       },
                       false,
                       null,
@@ -370,13 +370,14 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                         "borderTopWidth": 0,
                         "borderWidth": 2,
                         "color": "#313132",
-                        "fontSize": 32,
+                        "fontFamily": "BCSans-Regular",
+                        "fontSize": 24,
                         "height": 56,
                         "includeFontPadding": false,
                         "lineHeight": 52,
                         "textAlign": "center",
                         "textAlignVertical": "center",
-                        "width": 52,
+                        "width": 34,
                       },
                       false,
                       null,
@@ -417,6 +418,51 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                 value=""
               />
             </View>
+            <View
+              style={
+                {
+                  "marginTop": 4,
+                }
+              }
+            >
+              <Text
+                accessibilityElementsHidden={true}
+                importantForAccessibility="no-hide-descendants"
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "color": "#313132",
+                      "fontFamily": "BCSans-Regular",
+                      "fontSize": 14,
+                      "fontWeight": "normal",
+                    },
+                    [
+                      {
+                        "color": "#D8292F",
+                        "textAlign": "center",
+                      },
+                      {
+                        "opacity": 0,
+                      },
+                    ],
+                  ]
+                }
+              >
+                BCSC.EmailConfirmation.CodeDoesNotMatch
+              </Text>
+              <View
+                style={
+                  {
+                    "bottom": 0,
+                    "left": 0,
+                    "position": "absolute",
+                    "right": 0,
+                    "top": 0,
+                  }
+                }
+              />
+            </View>
           </View>
           <View
             style={
@@ -425,52 +471,92 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                   "backgroundColor": "#FCBA19",
                   "height": 2,
                 },
-                {
-                  "marginVertical": 16,
-                },
+                undefined,
               ]
             }
           />
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              [
-                {
-                  "color": "#313132",
-                  "fontFamily": "BCSans-Regular",
-                  "fontSize": 14,
-                  "fontWeight": "normal",
-                },
-                {
-                  "textAlign": "center",
-                },
-              ]
-            }
-          >
-            BCSC.EmailConfirmation.CantFindCode
+          <View>
             <Text
-              accessibilityLabel="BCSC.EmailConfirmation.SendNewCode"
-              accessibilityRole="link"
               maxFontSizeMultiplier={2}
-              onPress={[Function]}
               style={
                 [
                   {
                     "color": "#313132",
                     "fontFamily": "BCSans-Regular",
-                    "fontSize": 14,
+                    "fontSize": 18,
                     "fontWeight": "normal",
                   },
                   {
-                    "color": "#1A5A96",
+                    "textAlign": "center",
                   },
                 ]
               }
-              testID="com.ariesbifold:id/ResendCodeLink"
             >
-              BCSC.EmailConfirmation.SendNewCode
+              BCSC.EmailConfirmation.CantFindCode
             </Text>
-          </Text>
+            <View>
+              <Text
+                accessibilityElementsHidden={true}
+                importantForAccessibility="no-hide-descendants"
+                maxFontSizeMultiplier={2}
+                style={
+                  [
+                    {
+                      "color": "#313132",
+                      "fontFamily": "BCSans-Regular",
+                      "fontSize": 18,
+                      "fontWeight": "normal",
+                    },
+                    [
+                      {
+                        "textAlign": "center",
+                      },
+                      {
+                        "opacity": 0,
+                      },
+                    ],
+                  ]
+                }
+              >
+                BCSC.EmailConfirmation.RateLimited
+              </Text>
+              <View
+                style={
+                  {
+                    "bottom": 0,
+                    "left": 0,
+                    "position": "absolute",
+                    "right": 0,
+                    "top": 0,
+                  }
+                }
+              >
+                <Text
+                  accessibilityLabel="BCSC.EmailConfirmation.SendNewCode"
+                  accessibilityRole="link"
+                  maxFontSizeMultiplier={2}
+                  onPress={[Function]}
+                  style={
+                    [
+                      {
+                        "color": "#313132",
+                        "fontFamily": "BCSans-Regular",
+                        "fontSize": 18,
+                        "fontWeight": "normal",
+                      },
+                      {
+                        "color": "#1A5A96",
+                        "textAlign": "center",
+                      },
+                    ]
+                  }
+                  testID="com.ariesbifold:id/ResendCodeLink"
+                >
+                  BCSC.EmailConfirmation.SendNewCode
+                </Text>
+              </View>
+            </View>
+          </View>
           <Text
             accessibilityLabel="BCSC.EmailConfirmation.GoToMyEmail"
             accessibilityRole="link"
@@ -481,12 +567,11 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                 {
                   "color": "#313132",
                   "fontFamily": "BCSans-Regular",
-                  "fontSize": 14,
+                  "fontSize": 18,
                   "fontWeight": "normal",
                 },
                 {
                   "color": "#1A5A96",
-                  "marginTop": 16,
                   "textAlign": "center",
                 },
               ]
@@ -564,7 +649,7 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                   {
                     "busy": undefined,
                     "checked": undefined,
-                    "disabled": false,
+                    "disabled": true,
                     "expanded": undefined,
                     "selected": undefined,
                   }
@@ -579,7 +664,7 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                 }
                 accessible={true}
                 collapsable={false}
-                focusable={true}
+                focusable={false}
                 onClick={[Function]}
                 onResponderGrant={[Function]}
                 onResponderMove={[Function]}
@@ -589,7 +674,7 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                 onStartShouldSetResponder={[Function]}
                 style={
                   {
-                    "backgroundColor": "#003366",
+                    "backgroundColor": "#757575",
                     "borderRadius": 4,
                     "opacity": 1,
                     "padding": 16,
@@ -624,7 +709,13 @@ exports[`EmailConfirmation Rendering renders correctly 1`] = `
                             "fontWeight": "bold",
                             "textAlign": "center",
                           },
-                          false,
+                          {
+                            "color": "#FFFFFF",
+                            "fontFamily": "BCSans-Regular",
+                            "fontSize": 18,
+                            "fontWeight": "bold",
+                            "textAlign": "center",
+                          },
                           false,
                         ],
                       ]
