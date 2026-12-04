@@ -1,42 +1,43 @@
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
+import { isAppError, isAxiosAppError } from '@/errors/appError'
+import { AppEventCode } from '@/events/appEventCode'
 import { getAuthorizationRequest } from 'react-native-bcsc-core'
 import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './system-checks'
 
 /**
- * Checks whether an in-progress identity verification session has expired.
+ * Checks whether IAS has ended an in-progress identity verification session.
  *
- * During verification the app holds a short-lived `device_code` (the "verification-in-progress"
- * credential issued before the long-lived tokens) with a server-set TTL of ~7 days. If the user
- * pauses partway through and returns after that window lapses, the code is dead and every evidence
- * call 401s — historically dead-ending on the generic error modal. This check detects the lapse and
- * routes the user to a blocking screen that resets the app so they can start again.
- *
- * It runs in the VERIFY scope (the verification flow / VerifyStack), which is only mounted for an
- * unverified, authenticated user once secure state is hydrated — so it never fires on the auth/main
- * stacks and needs no verified-status gating. The check passes (no action) when there is no pending
- * `device_code`, and fails (→ onFail) when the pending code's expiry is in the past. See issue #4050.
+ * During verification the app holds a short-lived `device_code`, and keeps a copy of its deadline. IAS can move
+ * its own deadline later without telling the app: approving the request gives the device a new window to
+ * collect its tokens. So a lapsed copy is confirmed with IAS through a request that authenticates with the
+ * device code, and only IAS's refusal fails the check. The modal it routes to resets the app.
  *
  * @see `VerificationSessionExpired.tsx` for the modal displayed on failure.
  */
 export class VerificationSessionExpiredSystemCheck implements SystemCheckStrategy {
   private readonly getDeviceCodeExpiry: () => Promise<Date | null>
+  private readonly requestWithDeviceCode: (() => Promise<unknown>) | undefined
   private readonly navigation: SystemCheckNavigation
   private readonly utils: SystemCheckUtils
   private readonly now: Date
 
   /**
    * @param getDeviceCodeExpiry - Resolves the pending device_code's expiry, or null when there is no pending code.
+   * @param requestWithDeviceCode - A request that authenticates with the device_code, which IAS answers with a 401
+   * once it no longer accepts the code; undefined when there is none, so a lapsed copy of the deadline stands.
    * @param navigation - Navigation used to route to the expired-session modal on failure.
    * @param utils - Shared system-check utilities (logger, dispatch, translation).
    * @param now - Current time (injectable for testing).
    */
   constructor(
     getDeviceCodeExpiry: () => Promise<Date | null>,
+    requestWithDeviceCode: (() => Promise<unknown>) | undefined,
     navigation: SystemCheckNavigation,
     utils: SystemCheckUtils,
     now: Date = new Date()
   ) {
     this.getDeviceCodeExpiry = getDeviceCodeExpiry
+    this.requestWithDeviceCode = requestWithDeviceCode
     this.navigation = navigation
     this.utils = utils
     this.now = now
@@ -56,11 +57,13 @@ export class VerificationSessionExpiredSystemCheck implements SystemCheckStrateg
         return true
       }
 
-      const expired = expiry.getTime() <= this.now.getTime()
+      const lapsed = expiry.getTime() <= this.now.getTime()
+      const expired = lapsed && (await this.isRefusedByIas())
 
       this.utils.logger.info('VerificationSessionExpiredSystemCheck', {
         deviceCodeExpiresAt: expiry.toISOString(),
         now: this.now.toISOString(),
+        lapsed,
         expired,
       })
 
@@ -73,6 +76,23 @@ export class VerificationSessionExpiredSystemCheck implements SystemCheckStrateg
         { error }
       )
       return true
+    }
+  }
+
+  /**
+   * Whether IAS refuses the device_code. With no request to ask with, the lapsed copy stands. A 401 blamed on the
+   * device clock is not a refusal, and neither is no answer: the next mount asks again.
+   */
+  private async isRefusedByIas(): Promise<boolean> {
+    if (!this.requestWithDeviceCode) {
+      return true
+    }
+
+    try {
+      await this.requestWithDeviceCode()
+      return false
+    } catch (error) {
+      return isAxiosAppError(error, 401) && !isAppError(error, AppEventCode.CLOCK_SKEW_ERROR)
     }
   }
 
