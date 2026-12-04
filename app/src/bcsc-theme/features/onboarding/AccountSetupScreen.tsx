@@ -1,6 +1,6 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { AccountSetupType, BCDispatchAction, BCState } from '@/store'
@@ -34,22 +34,19 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
   const { Spacing, ColorPalette } = useTheme()
   const { ButtonLoading } = useAnimatedComponents()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { clearDeviceCodes } = useSecureActions()
-  const [isAddingAccount, setIsAddingAccount] = useState(false)
+  const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
   const registrationService = useRegistrationService()
   const loadingScreen = useLoadingScreen()
+  /** The setup choice whose device registration is in flight, if any. */
+  const [registeringFor, setRegisteringFor] = useState<AccountSetupType | null>(null)
   const storeRef = useRef(store)
-  const registrationServiceRef = useRef(registrationService)
   const loadingScreenRef = useRef(loadingScreen)
 
   storeRef.current = store
-  registrationServiceRef.current = registrationService
   loadingScreenRef.current = loadingScreen
 
-  // Arriving (back) at the setup question abandons a previous device registration. Clearing locally isn't enough
-  // IAS still considers the client registered from the abandoned transfer's device
-  // authorization, so a later verification attempt (BCSC, Non BCSC) would run into an 'invald_registration_request' error.
-  // Cycle the registration so that conflict never has a chance to occur.
+  // Arriving (back) at the setup question abandons a previous transfer: clear the choice and undo any device
+  // authorization it left (see useAbandonedTransferCleanup)
   useFocusEffect(
     useCallback(() => {
       const { bcsc, bcscSecure } = storeRef.current
@@ -61,22 +58,9 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
 
       if (bcscSecure.deviceCode && !bcscSecure.serial && !bcscSecure.additionalEvidenceData.length) {
         const stopLoading = loadingScreenRef.current.startLoading()
-        const cleanUpAbandonedTransfer = async () => {
-          try {
-            await registrationServiceRef.current.cycleRegistration()
-          } catch (error) {
-            logger.error('[AccountSetupScreen] Failed to cycle registration after abandoned transfer', error as Error)
-          }
-
-          try {
-            await clearDeviceCodes()
-          } catch (error) {
-            logger.error('[AccountSetupScreen] Failed to clear transfer device authorization', error as Error)
-          }
-        }
         void cleanUpAbandonedTransfer().finally(stopLoading)
       }
-    }, [dispatch, clearDeviceCodes, logger])
+    }, [dispatch, cleanUpAbandonedTransfer])
   )
 
   const styles = StyleSheet.create({
@@ -90,59 +74,52 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
     },
   })
 
-  useFocusEffect(
-    useCallback(() => {
-      // set loading state to false on unmount
-      // so the user isn't stuck if they come back to this screen
-      return () => {
-        setIsAddingAccount(false)
+  // Registering the device is a network round trip. It waits on the pressed button, inside the card,
+  // rather than under the global overlay: the overlay hides this screen, and released as the push to
+  // the next step started it left the slide beginning from a screen that had just been hidden. A device
+  // that is already registered (back from the identity step, a restart, a resumed journey) has nothing
+  // to wait for and moves on at once.
+  const chooseSetupType = useCallback(
+    async (setupType: AccountSetupType, goToNextStep: () => void) => {
+      if (!registrationService.isRegistered) {
+        setRegisteringFor(setupType)
+        try {
+          await registrationService.ensureRegistered()
+        } catch (error) {
+          logger.error(`[AccountSetupScreen] Failed to register the device for ${setupType}`, error as Error)
+          return
+        } finally {
+          setRegisteringFor(null)
+        }
+
+        // Back stays live during an in-card wait: a user who left has abandoned the choice
+        if (!navigation.isFocused()) {
+          return
+        }
       }
-    }, [])
+
+      // Saved only once registered: a saved choice makes resume skip this screen
+      dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [setupType] })
+      goToNextStep()
+    },
+    [dispatch, logger, navigation, registrationService]
   )
 
-  // "No, continue setup" — verify a new account on this device via the identity steps.
-  const handleAddAccount = useCallback(async () => {
-    setIsAddingAccount(true)
+  // "Verify my identity" — verify a new account on this device via the identity steps.
+  const handleAddAccount = useCallback(
+    () => chooseSetupType(AccountSetupType.AddAccount, () => navigation.navigate(BCSCScreens.IdentitySelection)),
+    [chooseSetupType, navigation]
+  )
 
-    const stopLoading = loadingScreen.startLoading()
-
-    try {
-      await registrationService.ensureRegistered()
-
-      // Saved only once registered: a saved choice makes resume skip this screen
-      dispatch({
-        type: BCDispatchAction.ACCOUNT_SETUP_TYPE,
-        payload: [AccountSetupType.AddAccount],
-      })
-      navigation.navigate(BCSCScreens.IdentitySelection)
-    } catch (error) {
-      setIsAddingAccount(false)
-      logger.error('[AccountSetupScreen] Failed to ensure registration for add account', error as Error)
-    } finally {
-      stopLoading()
-    }
-  }, [dispatch, loadingScreen, logger, navigation, registrationService])
-
-  // "Yes, connect this device" — transfer an already-verified account by scanning the QR
+  // "Add from my other device" — transfer an already-verified account by scanning the QR
   // shown on the other device, skipping the identity verification steps.
-  const handleTransferAccount = useCallback(async () => {
-    const stopLoading = loadingScreen.startLoading()
-
-    try {
-      await registrationService.ensureRegistered()
-
-      // Saved only once registered: a saved choice makes resume skip this screen
-      dispatch({
-        type: BCDispatchAction.ACCOUNT_SETUP_TYPE,
-        payload: [AccountSetupType.TransferAccount],
-      })
-      navigation.navigate(BCSCScreens.TransferAccountInstructions)
-    } catch (error) {
-      logger.error('[AccountSetupScreen] Failed to ensure registration for transfer', error as Error)
-    } finally {
-      stopLoading()
-    }
-  }, [dispatch, loadingScreen, logger, navigation, registrationService])
+  const handleTransferAccount = useCallback(
+    () =>
+      chooseSetupType(AccountSetupType.TransferAccount, () =>
+        navigation.navigate(BCSCScreens.TransferAccountInstructions)
+      ),
+    [chooseSetupType, navigation]
+  )
 
   const controls = (
     <ControlContainer>
@@ -152,9 +129,9 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
         onPress={handleAddAccount}
         accessibilityLabel={t('BCSC.AccountSetup.AddAccount')}
         testID={testIdWithKey(TestIds.verify.accountSetup.addAccount)}
-        disabled={isAddingAccount}
+        disabled={registeringFor !== null}
       >
-        {isAddingAccount && <ButtonLoading />}
+        {registeringFor === AccountSetupType.AddAccount && <ButtonLoading />}
       </Button>
       <Button
         buttonType={ButtonType.Secondary}
@@ -162,7 +139,10 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
         onPress={handleTransferAccount}
         accessibilityLabel={t('BCSC.AccountSetup.TransferAccount')}
         testID={testIdWithKey(TestIds.verify.accountSetup.transferAccount)}
-      />
+        disabled={registeringFor !== null}
+      >
+        {registeringFor === AccountSetupType.TransferAccount && <ButtonLoading />}
+      </Button>
     </ControlContainer>
   )
 

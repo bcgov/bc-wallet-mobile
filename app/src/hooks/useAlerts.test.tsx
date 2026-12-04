@@ -408,6 +408,35 @@ describe('useAlerts', () => {
     })
   })
 
+  describe('pairingCodeScannedDuringTransferAlert', () => {
+    it('should show an alert offering to try again or verify instead, rather than an error modal', () => {
+      const mockEmitAlert = jest.fn()
+      const mockEmitErrorModal = jest.fn()
+      const onTryAgain = jest.fn()
+      const onVerifyInstead = jest.fn()
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: mockEmitAlert, emitErrorModal: mockEmitErrorModal } as any)
+
+      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
+
+      result.current.pairingCodeScannedDuringTransferAlert(onTryAgain, onVerifyInstead)
+
+      expect(mockEmitAlert).toHaveBeenCalledWith(
+        'Alerts.PairingCodeScannedDuringTransfer.Title',
+        'Alerts.PairingCodeScannedDuringTransfer.Description',
+        {
+          event: AppEventCode.PAIRING_CODE_SCANNED_DURING_TRANSFER,
+          actions: [
+            { text: 'Alerts.PairingCodeScannedDuringTransfer.Action1', style: 'default', onPress: onTryAgain },
+            { text: 'Alerts.PairingCodeScannedDuringTransfer.Action2', style: 'cancel', onPress: onVerifyInstead },
+          ],
+        }
+      )
+      expect(mockEmitErrorModal).not.toHaveBeenCalled()
+    })
+  })
+
   describe('loginRejected401Alert', () => {
     it('should show an alert with the correct title and message', () => {
       const mockNavigation = { navigate: jest.fn() }

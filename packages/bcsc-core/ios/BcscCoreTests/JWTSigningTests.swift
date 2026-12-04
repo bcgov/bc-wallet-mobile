@@ -1,9 +1,9 @@
 @testable import BcscCoreTestable
 import XCTest
 
-/// `JWTSigning` holds the stages behind every BcscCore signer (signPairingCode, createQuickLoginJWT, …). Each failing
-/// stage must reject with its own code and `method.stage` site, matching Android, and carry only diagnostics that are
-/// safe for remote logs.
+/// `JWTSigning` holds the stages behind every BcscCore signer (signJWT, signPairingCode, createQuickLoginJWT, …).
+/// Each failing stage must reject with its own code and `method.stage` site, matching Android, and carry only
+/// diagnostics that are safe for remote logs.
 final class JWTSigningTests: XCTestCase {
   private let method = "signPairingCode"
 
@@ -41,6 +41,14 @@ final class JWTSigningTests: XCTestCase {
 
     func keyPairExists(with _: String) throws -> Bool {
       false
+    }
+
+    var census: [String: Any] = ["signingQuery": ["status": Int(errSecItemNotFound), "count": 0]]
+    var censusTaken = false
+
+    func keychainCensus() -> [String: Any] {
+      censusTaken = true
+      return census
     }
   }
 
@@ -87,12 +95,15 @@ final class JWTSigningTests: XCTestCase {
     return try XCTUnwrap(error as? DiagnosticRejection, "threw \(type(of: error))", file: file, line: line)
   }
 
-  private func headerJSON(_ jwt: String) throws -> [String: Any] {
-    let segment = try XCTUnwrap(jwt.components(separatedBy: ".").first)
+  private func decodeSegment(_ segment: String) throws -> Data {
     var base64 = segment.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
     base64 += String(repeating: "=", count: (4 - base64.count % 4) % 4)
-    let data = try XCTUnwrap(Data(base64Encoded: base64))
-    return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    return try XCTUnwrap(Data(base64Encoded: base64))
+  }
+
+  private func headerJSON(_ jwt: String) throws -> [String: Any] {
+    let segment = try XCTUnwrap(jwt.components(separatedBy: ".").first)
+    return try XCTUnwrap(JSONSerialization.jsonObject(with: decodeSegment(segment)) as? [String: Any])
   }
 
   // MARK: - Success
@@ -114,6 +125,34 @@ final class JWTSigningTests: XCTestCase {
     XCTAssertEqual(header["alg"] as? String, "RS512")
     XCTAssertEqual(header["kid"] as? String, "newest")
     XCTAssertTrue(try JWS.parse(s: jwt).verify(verifier: RSAVerifier(rsaKey: pair.public)))
+  }
+
+  func testSignsJSONTextByteForByte() throws {
+    let pair = try makeRSAKeyPair()
+    keyPairManager.keys = [keyInfo(tag: "k", created: Date())]
+    keyPairManager.getKeyPairResult = .success(pair)
+    // Key order, an unescaped slash and non-ASCII text all survive, because the text is never re-serialized
+    let json = #"{"iat":1764590123,"aud":"https://example.com/device/","device_name":"Alex’s iPhone"}"#
+
+    let jwt = try JWTSigning(keyPairManager: keyPairManager).sign(payloadJSON: json, method: "signJWT")
+
+    let segments = jwt.components(separatedBy: ".")
+    XCTAssertEqual(segments.count, 3)
+    XCTAssertEqual(try decodeSegment(segments[1]), Data(json.utf8))
+    let header = try headerJSON(jwt)
+    XCTAssertEqual(header["alg"] as? String, "RS512")
+    XCTAssertEqual(header["kid"] as? String, "k")
+    XCTAssertTrue(try JWS.parse(s: jwt).verify(verifier: RSAVerifier(rsaKey: pair.public)))
+  }
+
+  func testSigningJSONTextRejectsAtTheSameStages() throws {
+    keyPairManager.keys = []
+
+    let result = Result { try JWTSigning(keyPairManager: keyPairManager).sign(payloadJSON: "{}", method: "signJWT") }
+
+    let rejection = try rejection(result)
+    XCTAssertEqual(rejection.code, "E_NO_KEYS_FOUND")
+    XCTAssertEqual(rejection.site, "signJWT.select_key")
   }
 
   // MARK: - Stages
@@ -139,6 +178,28 @@ final class JWTSigningTests: XCTestCase {
     XCTAssertEqual(rejection.diagnostics["keyCount"] as? Int, 0)
     XCTAssertNil(rejection.error)
     XCTAssertNil(keyPairManager.requestedTag, "must not try to load a key")
+  }
+
+  func testNoKeysRejectionCarriesTheKeychainCensus() throws {
+    keyPairManager.keys = []
+
+    let rejection = try rejection(sign())
+
+    let census = try XCTUnwrap(rejection.diagnostics["census"] as? [String: Any])
+    let signingQuery = try XCTUnwrap(census["signingQuery"] as? [String: Any])
+    XCTAssertEqual(signingQuery["count"] as? Int, 0)
+    // Reaches JS as error.userInfo.census, which problem reports carry
+    let userInfoCensus = try XCTUnwrap(rejection.nsError.userInfo["census"] as? [String: Any])
+    XCTAssertNotNil(userInfoCensus["signingQuery"])
+  }
+
+  func testCensusIsOnlyTakenWhenNoKeyIsFound() throws {
+    keyPairManager.keys = [keyInfo(tag: "key/1", created: Date())]
+    keyPairManager.getKeyPairResult = .failure(KeychainError.keyNotExists)
+
+    _ = try rejection(sign())
+
+    XCTAssertFalse(keyPairManager.censusTaken, "the census runs extra keychain queries; only the no-keys path needs it")
   }
 
   func testKeyRetrievalFailureRejectsAtGetKeyWithCountAndCappedCreationDates() throws {

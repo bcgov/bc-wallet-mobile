@@ -1,8 +1,14 @@
 import QRScanner from '@/bcsc-theme/features/qr-core/QRScanner'
+import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
+import { useAlerts } from '@/hooks/useAlerts'
+import { AccountSetupType, BCDispatchAction, BCState } from '@/store'
+import { useStore } from '@bifold/core'
+import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { default as React, useCallback, useMemo } from 'react'
 import { useAccountTransferQRCodeStrategy } from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
+import { usePairingCodeQRCodeStrategy } from '../../qr-core/qr-code-strategies/usePairingCodeQRCodeStrategy'
 import { useQRScanner } from '../../qr-core/useQRScanner'
 
 type TransferQRScannerScreenProps = {
@@ -10,19 +16,51 @@ type TransferQRScannerScreenProps = {
 }
 
 /**
- * TransferQRScannerScreen is a React component that renders a QR scanner for account transfer.
  * When a QR code is successfully scanned, it navigates to the VerificationSuccess screen.
  * @param props - The props for the TransferQRScannerScreen component.
  * @returns A React element that renders the QR scanner for account transfer.
  */
 const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) => {
+  const [, dispatch] = useStore<BCState>()
+  const { pairingCodeScannedDuringTransferAlert } = useAlerts()
+  const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
+
   const verificationSuccess = useCallback(() => {
     navigation.navigate(BCSCScreens.VerificationSuccess)
   }, [navigation])
 
-  const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(verificationSuccess)
+  const onPairingCodeScanned = useCallback(() => {
+    pairingCodeScannedDuringTransferAlert(
+      () => {
+        // action: "Try again" - back to the instructions to scan the right QR code (leaving unmounts the locked scanner)
+        navigation.navigate(BCSCScreens.TransferAccountInstructions)
+      },
+      async () => {
+        // action: "Verify instead" - a failed transfer may have authorized this device; undo it, then verify here
+        await cleanUpAbandonedTransfer()
+        dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [AccountSetupType.AddAccount] })
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 1,
+            routes: [{ name: BCSCScreens.AccountSetup }, { name: BCSCScreens.IdentitySelection }],
+          })
+        )
+      }
+    )
+  }, [cleanUpAbandonedTransfer, dispatch, navigation, pairingCodeScannedDuringTransferAlert])
 
-  const strategies = useMemo(() => [accountTransferQRCodeStrategy], [accountTransferQRCodeStrategy])
+  // The instructions screen shows the wait and keeps scanning off until it ends
+  const onRateLimited = useCallback(() => {
+    navigation.navigate(BCSCScreens.TransferAccountInstructions)
+  }, [navigation])
+
+  const pairingCodeStrategy = usePairingCodeQRCodeStrategy(onPairingCodeScanned)
+  const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(verificationSuccess, undefined, onRateLimited)
+
+  const strategies = useMemo(
+    () => [accountTransferQRCodeStrategy, pairingCodeStrategy],
+    [accountTransferQRCodeStrategy, pairingCodeStrategy]
+  )
 
   const { isProcessing, handleScan } = useQRScanner(strategies)
 

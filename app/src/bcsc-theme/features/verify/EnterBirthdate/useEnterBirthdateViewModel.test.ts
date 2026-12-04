@@ -144,6 +144,24 @@ describe('EnterBirthdateViewModel', () => {
       })
     })
 
+    it('asks the authorization service to send card_not_found to the card scanning error', async () => {
+      mockAuthorizeDevice.mockResolvedValue({
+        device_code: 'test-device-code',
+        user_code: 'ABCD1234',
+        expires_in: 3600,
+        verification_options: 'video_call',
+        process: BCSCCardProcess.BCSCPhoto,
+      })
+
+      const { result } = renderHook(() => useEnterBirthdateViewModel(mockNavigation))
+
+      await result.current.authorizeDevice(mockSerial, mockBirthdate)
+
+      expect(mockAuthorizeDevice).toHaveBeenCalledWith(mockSerial, mockBirthdate, {
+        cardNotFoundToScanningError: true,
+      })
+    })
+
     it('should handle verified email as undefined', async () => {
       const mockDeviceAuth = {
         device_code: 'test-device-code',
@@ -268,7 +286,7 @@ describe('EnterBirthdateViewModel', () => {
       await waitFor(() => {
         // updateUserInfo should be called first with birthdate
         expect(mockUpdateUserInfo.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
-        expect(mockAuthorizeDevice).toHaveBeenCalledWith(mockSerial, mockBirthdate)
+        expect(mockAuthorizeDevice).toHaveBeenCalledWith(mockSerial, mockBirthdate, expect.anything())
       })
     })
 

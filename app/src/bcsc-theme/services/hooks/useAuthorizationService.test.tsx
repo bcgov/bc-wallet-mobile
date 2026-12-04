@@ -1,9 +1,11 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { DeviceAuthorizationError } from '@/bcsc-theme/features/verify/deviceAuthorizationError'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { AppError, ErrorCategory } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
+import { CommonActions } from '@react-navigation/native'
 import { renderHook } from '@testing-library/react-native'
 
 jest.mock('@/bcsc-theme/api/hooks/useApi')
@@ -15,7 +17,8 @@ jest.mock('@bifold/core', () => ({
 }))
 
 const mockNavigate = jest.fn()
-const mockNavigation = { navigate: mockNavigate }
+const mockDispatch = jest.fn()
+const mockNavigation = { navigate: mockNavigate, dispatch: mockDispatch }
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => mockNavigation,
@@ -29,6 +32,12 @@ const mockAlerts = {
 }
 jest.mock('@/hooks/useAlerts', () => ({
   useAlerts: () => mockAlerts,
+}))
+
+const mockGetWait = jest.fn()
+const mockRecordRateLimit = jest.fn()
+jest.mock('./useRateLimit', () => ({
+  useRateLimit: () => ({ getWait: mockGetWait, recordRateLimit: mockRecordRateLimit }),
 }))
 
 jest.mock('@/contexts/NavigationContainerContext', () => ({
@@ -49,6 +58,7 @@ describe('useAuthorizationService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mockGetWait.mockReturnValue({ type: RateLimitWaitType.None })
     jest.mocked(useApi).mockReturnValue({
       authorization: {
         authorizeDevice: mockAuthorizeDevice,
@@ -69,6 +79,101 @@ describe('useAuthorizationService', () => {
       expect(response).toEqual(mockResponse)
       expect(mockAuthorizeDevice).toHaveBeenCalledWith('12345', new Date('1990-01-01'))
       expect(mockNavigate).not.toHaveBeenCalled()
+    })
+
+    describe('card add rate limit', () => {
+      const waiting = { type: RateLimitWaitType.Waiting, retryAt: new Date(), minutes: 5 }
+      const birthdate = new Date('1990-01-01')
+
+      it('sends no request, resets to the lockout screen and rejects with a handled RETRY_LATER while waiting', async () => {
+        mockGetWait.mockReturnValue(waiting)
+        const { result } = renderHook(() => useAuthorizationService())
+
+        const rejection = await result.current.authorizeDevice('12345', birthdate).catch((e) => e)
+
+        expect(rejection).toBeInstanceOf(AppError)
+        expect(rejection.appEvent).toBe(AppEventCode.ERR_212_RETRY_LATER)
+        expect(rejection.handled).toBe(true)
+        expect(mockGetWait).toHaveBeenCalledWith(RateLimitedAction.CardAdd)
+        expect(mockAuthorizeDevice).not.toHaveBeenCalled()
+        expect(mockDispatch).toHaveBeenCalledTimes(1)
+        expect(CommonActions.reset).toHaveBeenCalledWith({
+          index: 1,
+          routes: [{ name: BCSCScreens.IdentitySelection }, { name: BCSCScreens.BirthdateLockout }],
+        })
+      })
+
+      it('rejects without navigating or marking handled when skipErrorHandling is set', async () => {
+        mockGetWait.mockReturnValue(waiting)
+        const { result } = renderHook(() => useAuthorizationService())
+
+        const rejection = await result.current
+          .authorizeDevice('12345', birthdate, { skipErrorHandling: true })
+          .catch((e) => e)
+
+        expect(rejection.appEvent).toBe(AppEventCode.ERR_212_RETRY_LATER)
+        expect(rejection.handled).toBe(false)
+        expect(mockAuthorizeDevice).not.toHaveBeenCalled()
+        expect(mockDispatch).not.toHaveBeenCalled()
+      })
+
+      it.each([
+        ['no arguments (QR transfer)', [undefined, undefined]],
+        ['a serial without a birthdate', ['12345', undefined]],
+      ])('is never guarded or recorded for %s', async (_label, args) => {
+        mockGetWait.mockReturnValue(waiting)
+        mockAuthorizeDevice.mockResolvedValue({ device_code: 'abc' })
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await result.current.authorizeDevice(...(args as [string?, Date?]))
+
+        expect(mockAuthorizeDevice).toHaveBeenCalled()
+        expect(mockGetWait).not.toHaveBeenCalled()
+        expect(mockRecordRateLimit).not.toHaveBeenCalled()
+      })
+
+      it.each([
+        ['no arguments (QR transfer)', [undefined, undefined]],
+        ['a serial without a birthdate', ['12345', undefined]],
+      ])('does not record a rate-limit failure for %s', async (_label, args) => {
+        const error = buildError('rate limited')
+        mockAuthorizeDevice.mockRejectedValue(error)
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await expect(
+          result.current.authorizeDevice(...(args as [string?, Date?]), { skipErrorHandling: true })
+        ).rejects.toThrow(error)
+
+        expect(mockRecordRateLimit).not.toHaveBeenCalled()
+      })
+
+      it('records a failure from a card add on both the normal and skipErrorHandling paths', async () => {
+        const error = buildError('too many attempts')
+        mockAuthorizeDevice.mockRejectedValue(error)
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await expect(result.current.authorizeDevice('12345', birthdate)).rejects.toThrow(error)
+        await expect(result.current.authorizeDevice('12345', birthdate, { skipErrorHandling: true })).rejects.toThrow(
+          error
+        )
+
+        expect(mockRecordRateLimit).toHaveBeenCalledTimes(2)
+        expect(mockRecordRateLimit).toHaveBeenCalledWith(RateLimitedAction.CardAdd, error)
+      })
+
+      it('does not guard or record the unknown-BCSC and barcode calls', async () => {
+        mockGetWait.mockReturnValue(waiting)
+        mockAuthorizeDeviceWithUnknownBCSC.mockRejectedValue(buildError('x'))
+        mockAuthorizeDeviceWithBarcodes.mockRejectedValue(buildError('x'))
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await result.current.authorizeDeviceWithUnknownBCSC({} as never, { skipErrorHandling: true }).catch(() => {})
+        await result.current.authorizeDeviceWithBarcodes([], { skipErrorHandling: true }).catch(() => {})
+
+        expect(mockAuthorizeDeviceWithUnknownBCSC).toHaveBeenCalled()
+        expect(mockAuthorizeDeviceWithBarcodes).toHaveBeenCalled()
+        expect(mockRecordRateLimit).not.toHaveBeenCalled()
+      })
     })
 
     it('rethrows without navigating or marking handled when skipErrorHandling is set', async () => {
@@ -93,8 +198,51 @@ describe('useAuthorizationService', () => {
       await expect(result.current.authorizeDevice('12345', new Date('1990-01-01'))).rejects.toThrow(error)
       expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
         errorType: DeviceAuthorizationError.MismatchedSerial,
+        serial: '12345',
+        birthdate: new Date('1990-01-01').toISOString(),
       })
       expect(error.handled).toBe(true)
+    })
+
+    describe('with cardNotFoundToScanningError', () => {
+      const options = { cardNotFoundToScanningError: true }
+
+      it('routes card_not_found to CardScanningError instead of MismatchedSerial and marks it handled', async () => {
+        const error = buildError('card_not_found', AppEventCode.CARD_NOT_FOUND)
+        mockAuthorizeDevice.mockRejectedValue(error)
+
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await expect(result.current.authorizeDevice('12345', new Date('1990-01-01'), options)).rejects.toThrow(error)
+        expect(mockNavigate).toHaveBeenCalledTimes(1)
+        expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.CardScanningError)
+        expect(error.handled).toBe(true)
+      })
+
+      it('still routes other card errors as usual', async () => {
+        const error = buildError('card_expired', AppEventCode.CARD_EXPIRED)
+        mockAuthorizeDevice.mockRejectedValue(error)
+
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await expect(result.current.authorizeDevice('12345', new Date('1990-01-01'), options)).rejects.toThrow(error)
+        expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
+          errorType: DeviceAuthorizationError.CardExpired,
+          serial: '12345',
+          birthdate: new Date('1990-01-01').toISOString(),
+        })
+      })
+
+      it('leaves a card_not_found that a client error policy already handled alone', async () => {
+        const error = buildError('card_not_found', AppEventCode.CARD_NOT_FOUND)
+        error.handled = true
+        mockAuthorizeDevice.mockRejectedValue(error)
+
+        const { result } = renderHook(() => useAuthorizationService())
+
+        await expect(result.current.authorizeDevice('12345', new Date('1990-01-01'), options)).rejects.toThrow(error)
+        expect(mockNavigate).not.toHaveBeenCalled()
+      })
     })
 
     it('routes invalid_parameter to VerificationCardError as InvalidParameter', async () => {
@@ -238,6 +386,88 @@ describe('useAuthorizationService', () => {
       await expect(result.current.authorizeDeviceWithBarcodes([], { skipErrorHandling: true })).rejects.toThrow(error)
       expect(mockNavigate).not.toHaveBeenCalled()
       expect(error.handled).toBe(false)
+    })
+  })
+
+  describe('authorizeDeviceFromScannedCard', () => {
+    const barcodes = [{ type: 'CODE_128' as const, value: 'S00023254' }]
+    const card = { serial: 'S00023254', birthdate: new Date('1990-01-01') }
+
+    it('resolves authorized with the device authorization when the card is a BC Services Card', async () => {
+      const deviceAuth = { device_code: 'barcodes' }
+      mockAuthorizeDeviceWithBarcodes.mockResolvedValue(deviceAuth)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).resolves.toEqual({
+        kind: 'authorized',
+        deviceAuth,
+      })
+      expect(mockAuthorizeDeviceWithBarcodes).toHaveBeenCalledWith(barcodes)
+      expect(mockNavigate).not.toHaveBeenCalled()
+    })
+
+    it('resolves unknownCardType on card_not_found, without routing to MismatchedSerial or alerting', async () => {
+      const error = buildError('card_not_found', AppEventCode.CARD_NOT_FOUND)
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).resolves.toEqual({
+        kind: 'unknownCardType',
+      })
+      expect(mockNavigate).not.toHaveBeenCalled()
+      expect(mockServerErrorAlert).not.toHaveBeenCalled()
+    })
+
+    it('routes a card-status error like the other authorize calls and rethrows it handled', async () => {
+      const error = buildError('card_expired', AppEventCode.CARD_EXPIRED)
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).rejects.toThrow(error)
+      expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
+        errorType: DeviceAuthorizationError.CardExpired,
+        serial: 'S00023254',
+        birthdate: card.birthdate.toISOString(),
+      })
+      expect(error.handled).toBe(true)
+    })
+
+    it('passes the scanned card to the card error screen, since it is not saved until authorized', async () => {
+      const error = buildError('invalid_parameter', AppEventCode.INVALID_PARAMETER)
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).rejects.toThrow(error)
+      expect(mockNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationCardError, {
+        errorType: DeviceAuthorizationError.InvalidParameter,
+        serial: 'S00023254',
+        birthdate: card.birthdate.toISOString(),
+      })
+    })
+
+    it('rethrows a card_not_found that a client error policy already handled', async () => {
+      const error = buildError('card_not_found', AppEventCode.CARD_NOT_FOUND)
+      error.handled = true
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).rejects.toThrow(error)
+      expect(mockNavigate).not.toHaveBeenCalled()
+    })
+
+    it('rethrows a non-AppError untouched', async () => {
+      const error = new Error('network down')
+      mockAuthorizeDeviceWithBarcodes.mockRejectedValue(error)
+
+      const { result } = renderHook(() => useAuthorizationService())
+
+      await expect(result.current.authorizeDeviceFromScannedCard(barcodes, card)).rejects.toBe(error)
+      expect(mockNavigate).not.toHaveBeenCalled()
     })
   })
 

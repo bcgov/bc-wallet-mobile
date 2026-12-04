@@ -10,10 +10,10 @@ import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './
  * Checks token metadata and renders a modal or alert
  * Reasons:
  * Cancel
- *  - displays a modal instructing user to reset their app
+ *  - displays a modal instructing user to reset their app; the saved event also marks the card inactive
  *
  * Expire:
- *  - marks the credential deactivated; no alert (see IASP-12489)
+ *  - saved with the account details, which is what marks the card inactive; no alert (see IASP-12489)
  *
  * Renew:
  *  - emits an alert informing the user their information has been updated
@@ -21,9 +21,7 @@ import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './
  * Replace:
  *  - emits an alert informing the user their card type has changed
  *
- * @export
- * @class EventReasonAlertsSystemCheck
- * @implements {SystemCheckStrategy}
+ * Details saved before the event was kept, or whose event alone changed, are saved again without an alert.
  */
 export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
   private readonly navigation: SystemCheckNavigation
@@ -60,10 +58,7 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
       return false
     }
 
-    // Compare new and stored credential metadata
-    const isMetadataTheSame = compareCredentialMetadata(this.tokenMetadata, this.credentialMetadata)
-
-    return isMetadataTheSame
+    return compareCredentialMetadata(this.tokenMetadata, this.credentialMetadata)
   }
 
   onFail() {
@@ -71,8 +66,7 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
       return
     }
 
-    // update the credential metadata
-    this.utils.dispatch({ type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA, payload: [this.tokenMetadata] })
+    this.saveIfUnchanged()
 
     switch (this.event) {
       case BCSCEvent.Cancel:
@@ -80,10 +74,6 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
         break
       case BCSCEvent.Expire:
         // Login, pairing, and Services, will only be usable in emergency mode, but don't force reverification
-        this.utils.dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_CREDENTIAL_DEACTIVATED,
-          payload: [true],
-        })
         break
       case BCSCEvent.Renewal:
         this.alertBuilder(AppEventCode.CARD_STATUS_UPDATED)
@@ -97,10 +87,21 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
   }
 
   onSuccess() {
-    // nothing to alert
+    // No alert, but backfill a missing or changed saved event: isCardInactive reads it
+    if (this.tokenMetadata && this.credentialMetadata?.bcscEvent !== this.tokenMetadata.bcscEvent) {
+      this.saveIfUnchanged()
+    }
   }
 
-  // helper function for building the alert to emit
+  // The batch resolves after its slowest check, so a reset or a newer check can change the saved details
+  // first; the save then applies only if they are still the ones this check compared against
+  private saveIfUnchanged() {
+    this.utils.dispatch({
+      type: BCDispatchAction.REPLACE_CREDENTIAL_METADATA_IF_UNCHANGED,
+      payload: [this.credentialMetadata, this.tokenMetadata],
+    })
+  }
+
   alertBuilder(eventCode: AppEventCode) {
     this.emitAlert(
       this.utils.translation('Alerts.AccountUpdated.Title'),

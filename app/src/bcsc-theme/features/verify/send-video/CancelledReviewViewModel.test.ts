@@ -40,7 +40,8 @@ describe('useCancelledReviewViewModel', () => {
       isVerified: false,
       isDeviceVerifiedByIas: false,
       isVerificationInProgress: true,
-      isDeactivated: false,
+      isCardInactive: false,
+      needsFreshStart: false,
       needsVerification: false,
     })
   })
@@ -141,7 +142,8 @@ describe('useCancelledReviewViewModel', () => {
         isVerified: false,
         isDeviceVerifiedByIas: false,
         isVerificationInProgress: false,
-        isDeactivated: false,
+        isCardInactive: false,
+        needsFreshStart: false,
         needsVerification: true,
       })
 

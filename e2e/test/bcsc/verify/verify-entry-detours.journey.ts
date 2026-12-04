@@ -1,31 +1,27 @@
 import assert from 'node:assert/strict'
-import { TestUsers, Timeouts } from '../../../src/constants.js'
+import { Timeouts } from '../../../src/constants.js'
 import { completeOnboarding } from '../../../src/flows/onboarding.js'
 import { chooseAddAccount, enterSerialManually, startVerification } from '../../../src/flows/verify.js'
 import { dismissSystemAlert } from '../../../src/helpers/alerts.js'
 import { BaseScreen } from '../../../src/screens/core/BaseScreen.js'
 import {
   AccountSetupScreen,
+  CardScanningErrorScreen,
   DualIdentificationRequiredScreen,
   EnterBirthdateScreen,
   IdentitySelectionScreen,
   ManualSerialScreen,
   ScanSerialScreen,
   TransferAccountInstructionsScreen,
-  VerificationCardErrorScreen,
   VerifyWebViewScreen,
 } from '../../../src/screens/verify.js'
 import { getTestUser, setTestUser } from '../../../src/support/context.js'
+import { arrangeTestUser } from '../../../src/support/identity.js'
 
 /** Engine handle for the one screen anchored on visible copy (EvidenceTypeList has no container testID). */
 const engine = new BaseScreen()
 /** A valid-format birthdate that does NOT match the photo card, to force the CSN/birthdate mismatch. */
 const MISMATCH_DOB = '19800101'
-/**
- * MISMATCH_DOB as the error screen must echo it. Device-timezone formatting showed "December 31, 1979"
- * in BC's permanent UTC-7 zone; the configs pin every session to one (E2E_TIME_ZONE) so this catches it.
- */
-const MISMATCH_DOB_DISPLAYED = 'Birthdate: January 1, 1980'
 /** Shorter than the serial schema's 3-character minimum, so it trips the format rule rather than the empty one. */
 const TOO_SHORT_SERIAL = 'AB'
 /** ManualSerial's two reachable inline errors — asserted verbatim, as only the message tells them apart. */
@@ -38,7 +34,7 @@ const SERIAL_FORMAT_ERROR = 'Enter a valid card serial number'
  * One `it` per detour so a failure isolates to that detour (mocha bail skips the rest of THIS file; other
  * journeys still run). Backend traffic is limited to the terms fetch, the accepted-documents webview, and
  * ONE deliberate mismatched-serial authorize (a real CSN + a wrong birthdate) that fails fast into the
- * VerificationCardError screen — no verification is ever completed here.
+ * CardScanningError screen — no verification is ever completed here.
  *
  * Structure avoids ambiguous back-navigation: the AccountSetup detour is a self-contained round-trip;
  * the serial branch backs out through its push stack (ManualSerial → ScanSerial → IdentitySelection);
@@ -61,8 +57,8 @@ const SERIAL_FORMAT_ERROR = 'Enter a valid card serial number'
  * card journey).
  */
 describe('Verify journey: entry detours', () => {
-  before(() => {
-    setTestUser(TestUsers.photo)
+  before(async () => {
+    setTestUser(await arrangeTestUser('photo'))
   })
 
   it('onboards to the verify prompt', async () => {
@@ -77,8 +73,9 @@ describe('Verify journey: entry detours', () => {
   it('browses the transfer-account detour and backs out', async () => {
     await AccountSetupScreen.tap('secondary') // TransferAccount → TransferAccountInstructions
     await TransferAccountInstructionsScreen.expectVisible(Timeouts.SCREEN_TRANSITION) // ScanQRCode button
-    await TransferAccountInstructionsScreen.back.tap()
-    await AccountSetupScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
+    // tapToReach, not back.tap(): the header Back id survives the pop, and a tap the physical device
+    // swallows mid-transition would otherwise leave the journey on this screen.
+    await TransferAccountInstructionsScreen.tapToReach('back', AccountSetupScreen)
   })
 
   it('enters Add Account and reaches identity selection', async () => {
@@ -112,24 +109,31 @@ describe('Verify journey: entry detours', () => {
 
   it('backs out of the serial branch to identity selection', async () => {
     // Both hops were pushes, so back out twice: ManualSerial → ScanSerial → IdentitySelection.
-    await ManualSerialScreen.back.tap()
-    await ScanSerialScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
-    await ScanSerialScreen.back.tap()
-    await IdentitySelectionScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
+    await ManualSerialScreen.tapToReach('back', ScanSerialScreen)
+    await ScanSerialScreen.tapToReach('back', IdentitySelectionScreen)
   })
 
-  it('rejects a mismatched serial + birthdate, echoes the birthdate, and offers Try Another', async () => {
+  it('sends a mismatched serial + birthdate to Card Scanning Error, which offers manual entry', async () => {
     // The one backend authorize on this journey: a REAL card serial + a deliberately WRONG birthdate.
-    // authorizeDevice rejects the CSN/birthdate match; that error is unhandled (a handled AppError would
-    // stay on EnterBirthdate), so the submit navigates to VerificationCardError (MismatchedSerial).
-    await enterSerialManually(getTestUser()) // real serial → EnterBirthdate (camera alert already granted)
+    // The backend answers `card_not_found`, which EnterBirthdate routes to CardScanningError.
+    await enterSerialManually(getTestUser()) // real serial → EnterBirthdate (accepts the camera if re-prompted)
     await EnterBirthdateScreen.fill('birthdate', MISMATCH_DOB, { tapFirst: true })
     await engine.dismissKeyboard()
-    await EnterBirthdateScreen.tapWhenEnabled('primary') // authorizeDevice → rejects
-    await VerificationCardErrorScreen.expectVisible(Timeouts.SCREEN_TRANSITION) // TryAnother marker
-    assert.equal(await VerificationCardErrorScreen.read('birthdate'), MISMATCH_DOB_DISPLAYED)
-    await VerificationCardErrorScreen.tap('primary') // Try Another → back to IdentitySelection
-    await IdentitySelectionScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
+    await EnterBirthdateScreen.tapWhenEnabled('primary') // authorizeDevice → card_not_found
+    await CardScanningErrorScreen.expectVisible(Timeouts.SCREEN_TRANSITION) // ScanAgain marker
+
+    // Enter manually rebuilds the stack on the scanner already in it: ManualSerial sits on ScanSerial,
+    // with this screen and EnterBirthdate gone.
+    await CardScanningErrorScreen.linkToReach('enterManually', ManualSerialScreen)
+  })
+
+  it('backs out of manual entry to the scanner, then to identity selection', async () => {
+    // Back lands on ScanSerial, not CardScanningError or EnterBirthdate: both were dropped. Which body
+    // it shows depends on the camera answer — Android re-prompts after one refusal, and
+    // `enterSerialManually` accepts — so only the screen is asserted, never `openSettings`.
+    await ManualSerialScreen.tapToReach('back', ScanSerialScreen)
+    // One more back reaches IdentitySelection, so nothing else was left between the two.
+    await ScanSerialScreen.tapToReach('back', IdentitySelectionScreen)
   })
 
   it('opens the Other-ID accepted-documents webview and returns', async () => {

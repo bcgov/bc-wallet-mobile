@@ -26,6 +26,7 @@ import { VerifyChangeSecurityScreen } from '../features/auth/VerifyChangeSecurit
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
 import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { ServiceOutage } from '../features/modal/ServiceOutage'
+import { TermsOfUseUpdated } from '../features/modal/TermsOfUseUpdated'
 import { VerificationSessionExpired } from '../features/modal/VerificationSessionExpired'
 import AccountSetupScreen from '../features/onboarding/AccountSetupScreen'
 import { VerifyPromptScreen } from '../features/onboarding/VerifyPromptScreen'
@@ -35,6 +36,7 @@ import { ProofRequestExpirationScreen } from '../features/settings/ProofRequestE
 import { VerifyPrivacyPolicyScreen } from '../features/settings/VerifyPrivacyPolicyScreen'
 import { VerifySettingsScreen } from '../features/settings/VerifySettingsScreen'
 import BirthdateLockoutScreen from '../features/verify/BirthdateLockoutScreen'
+import CardScanningErrorScreen from '../features/verify/CardScanningErrorScreen'
 import DeviceAuthorizationErrorScreen from '../features/verify/DeviceAuthorizationErrorScreen'
 import EnterBirthdateScreen from '../features/verify/EnterBirthdate/EnterBirthdateScreen'
 import IdentitySelectionScreen from '../features/verify/IdentitySelectionScreen'
@@ -45,6 +47,7 @@ import { ResidentialAddressScreen } from '../features/verify/ResidentialAddressS
 import ScanSerialScreen from '../features/verify/ScanSerialScreen'
 import SerialInstructionsScreen from '../features/verify/SerialInstructionsScreen'
 import TakePhotoScreen from '../features/verify/TakePhotoScreen'
+import UnknownCardTypeScreen from '../features/verify/UnknownCardTypeScreen'
 import VerificationCardErrorScreen from '../features/verify/VerificationCardErrorScreen'
 import VerificationMethodSelectionScreen from '../features/verify/VerificationMethodSelectionScreen'
 import VerificationSuccessScreen from '../features/verify/VerificationSuccessScreen'
@@ -228,6 +231,16 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
       <Stack.Screen
         name={BCSCScreens.VerificationCardError}
         component={VerificationCardErrorScreen}
+        options={{ header: createProgressHeader(1, 40) }}
+      />
+      <Stack.Screen
+        name={BCSCScreens.CardScanningError}
+        component={CardScanningErrorScreen}
+        options={{ header: createProgressHeader(1, 40) }}
+      />
+      <Stack.Screen
+        name={BCSCScreens.UnknownCardType}
+        component={UnknownCardTypeScreen}
         options={{ header: createProgressHeader(1, 40) }}
       />
       <Stack.Screen
@@ -530,6 +543,18 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
       <Stack.Screen
         name={BCSCModals.VerificationSessionExpired}
         component={VerificationSessionExpired}
+        options={{
+          ...getDefaultModalOptions(t('BCSC.Title')),
+          gestureEnabled: false,
+        }}
+      />
+
+      {/* The main stack's Terms of Use check finishes after Home has painted, so a user who starts verifying
+          first is here when it asks for re-acceptance. Its navigate reaches this stack, and the prompt shows
+          over the verify step instead of being lost for the rest of the session. */}
+      <Stack.Screen
+        name={BCSCModals.TermsOfUseUpdated}
+        component={TermsOfUseUpdated}
         options={{
           ...getDefaultModalOptions(t('BCSC.Title')),
           gestureEnabled: false,

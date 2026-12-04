@@ -10,6 +10,7 @@ import { Linking } from 'react-native'
 import { BCSCModals, BCSCScreens } from '../types/navigators'
 import { getDigitalServiceCardAccountProblem } from '../utils/getDigitalServiceCardAccountProblem'
 import { ResumeStepRoute } from '../utils/resume-step-route'
+import { parseRetryAfter } from '../utils/retry-after'
 import { BCSCEndpoints } from './client'
 
 /**
@@ -30,7 +31,7 @@ import { BCSCEndpoints } from './client'
  * NOTE: Use `skipOnErrorHandler` API client option to disable injected error
  * handling for a specific call.
  *
- * @link useEvidenceService.tsx -> cancelVerificationRequest
+ * @see `cancelVerificationRequest` in `useEvidenceService.tsx`
  */
 
 const UNSUPPORTED_OS_TECHNICAL_MESSAGE = 'unsupported os version'
@@ -66,10 +67,6 @@ type ErrorHandlingPolicy = {
   matches: (error: AxiosAppError, context: ErrorMatcherContext) => boolean
   handle: (error: AxiosAppError, context: ErrorHandlerContext) => void
 }
-
-// ----------------------------------------
-// Helper Functions + Alert Maps
-// ----------------------------------------
 
 // HTTP alert map for network and server errors that can occur on multiple endpoints (client metadata fetch, device authorization, token, etc.)
 const _getHTTPAlertMap = (alerts?: AppAlerts) => {
@@ -137,10 +134,7 @@ export const getGlobalAlertMap = (alerts: AppAlerts) => {
   return new Map([...httpAlertMap, ...iasAlertMap])
 }
 
-// ----------------------------------------
-// Error Handling Policies
 // https://citz-cdt.atlassian.net/wiki/spaces/BMS/pages/301574122/Mobile+App+Alerts#MobileAppAlerts-Alertswithouterrorcodes
-// ----------------------------------------
 
 // IAS errors 201–300 — server configuration, registration, terms of use, provider, JSON, network, auth, etc.
 export const iasErrorPolicy: ErrorHandlingPolicy = {
@@ -317,6 +311,40 @@ export const emailVerificationCodeErrorPolicy: ErrorHandlingPolicy = {
   },
 }
 
+// Sending an email code answers 429 with Retry-After when rate limited; the email screens show the
+// wait inline. Code entry is matched too, should the server start limiting it. Without a usable
+// Retry-After there is no wait to show, so the global retry-later alert still fires.
+const EMAIL_PATH_PATTERN = /\/v1\/emails(?:\/[^/?#]+)?(?:[?#]|$)/
+export const emailRateLimitErrorPolicy: ErrorHandlingPolicy = {
+  matches: (error, context) => {
+    return (
+      context.statusCode === 429 &&
+      EMAIL_PATH_PATTERN.test(context.endpoint) &&
+      parseRetryAfter(error.cause?.response?.headers?.['retry-after'], new Date()) !== null
+    )
+  },
+  handle: (_error, context) => {
+    context.logger.info('[EmailRateLimitErrorPolicy] Suppressing global alert — email screen will show the wait')
+  },
+}
+
+// Submitting a scanned transfer code answers 429 with Retry-After once a client has tried too often;
+// the transfer instructions screen shows the wait. Polling (`{attestation}/{jwtID}`) is not matched.
+export const attestationRateLimitErrorPolicy: ErrorHandlingPolicy = {
+  matches: (error, context) => {
+    return (
+      context.statusCode === 429 &&
+      context.endpoint === context.apiEndpoints.attestation &&
+      parseRetryAfter(error.cause?.response?.headers?.['retry-after'], new Date()) !== null
+    )
+  },
+  handle: (_error, context) => {
+    context.logger.info(
+      '[AttestationRateLimitErrorPolicy] Suppressing global alert — transfer screen will show the wait'
+    )
+  },
+}
+
 // Error policy for the evidence uploads — backend answers 409 when the verification has already been approved,
 // so rather than show and error we should suppress and route to
 // VerificationSuccess
@@ -396,20 +424,27 @@ export const alreadyRegisteredErrorPolicy: ErrorHandlingPolicy = {
   },
 }
 
-// Error policy for device authorization endpoint (too many birthdate + serial attempts)
-// Handles 503 errors from deviceAuthorization endpoint, with or without retry-after header
+// Shared with useAuthorizationService, which lands a locally blocked card request on the same screens
+export const birthdateLockoutResetAction = () =>
+  CommonActions.reset({
+    index: 1,
+    routes: [{ name: BCSCScreens.IdentitySelection }, { name: BCSCScreens.BirthdateLockout }],
+  })
+
+// Error policy for the card-lookup endpoints (too many birthdate + serial attempts)
+// Handles 503 errors from deviceAuthorization and barcodes, with or without retry-after header.
+// IAS rate-limits both (`idimApiLimitFilter` covers `/device/barcodes/*`).
 export const birthdateLockoutErrorPolicy: ErrorHandlingPolicy = {
   matches: (error, context) => {
-    return error.cause.response?.status === 503 && context.endpoint.includes(context.apiEndpoints.deviceAuthorization)
+    if (error.cause.response?.status !== 503) {
+      return false
+    }
+    const { deviceAuthorization, barcodes } = context.apiEndpoints
+    return [deviceAuthorization, barcodes].some((endpoint) => Boolean(endpoint) && context.endpoint.includes(endpoint))
   },
   handle: (error, context) => {
     context.logger.info(`[BirthdateLockoutErrorPolicy] Lockout with error:`, { error })
-    context.navigation.dispatch(
-      CommonActions.reset({
-        index: 1,
-        routes: [{ name: BCSCScreens.IdentitySelection }, { name: BCSCScreens.BirthdateLockout }],
-      })
-    )
+    context.navigation.dispatch(birthdateLockoutResetAction())
   },
 }
 
@@ -457,8 +492,6 @@ export const verifyDeviceAssertionErrorPolicy: ErrorHandlingPolicy = {
 
 /**
  * Error policy for expired verify request during app setup (user input error)
- *
- * @returns ErrorHandlingPolicy
  */
 export const expiredAppSetupErrorPolicy: ErrorHandlingPolicy = {
   matches: (error, context) => {
@@ -488,8 +521,6 @@ export const alreadyVerifiedErrorPolicy: ErrorHandlingPolicy = {
  * account is suspended or deactivated. Show the generic
  * "Problem with Account" modal (Remove Account + Close) instead of failing silently. Suspended
  * and deactivated share the same modal copy but track as distinct analytics events.
- *
- * @returns ErrorHandlingPolicy
  */
 export const digitalServiceCardAccountUnavailableErrorPolicy: ErrorHandlingPolicy = {
   matches: (error, context) => {
@@ -520,8 +551,6 @@ export const digitalServiceCardAccountUnavailableErrorPolicy: ErrorHandlingPolic
  * means that code is expired or has been superseded server-side. Route the user to the verification
  * session expired modal (which resets the app) instead of the generic error modal, whose
  * "re-open the app" advice cannot renew the code. See issue #4050.
- *
- * @returns ErrorHandlingPolicy
  */
 export const verificationSessionExpiredErrorPolicy: ErrorHandlingPolicy = {
   matches: (_error, context) => {
@@ -565,10 +594,6 @@ export const invalidRegistrationRequestErrorPolicy: ErrorHandlingPolicy = {
   },
 }
 
-// ----------------------------------------
-// Error Handling Policy Factories
-// ----------------------------------------
-
 // Aggregate of all client error handling policies
 export const ClientErrorHandlingPolicies: ErrorHandlingPolicy[] = [
   alreadyRegisteredErrorPolicy,
@@ -590,7 +615,9 @@ export const ClientErrorHandlingPolicies: ErrorHandlingPolicy[] = [
   invalidRegistrationRequestErrorPolicy,
   videoSessionErrorPolicy,
   attestationPollingErrorPolicy,
+  attestationRateLimitErrorPolicy,
   emailVerificationCodeErrorPolicy,
+  emailRateLimitErrorPolicy,
   evidenceAlreadyApprovedErrorPolicy,
   pairingCodeErrorPolicy,
   invalidClientMetadataErrorPolicy,

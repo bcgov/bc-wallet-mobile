@@ -38,6 +38,12 @@ RCT_EXTERN_METHOD(getAccountReadStatus : (RCTPromiseResolveBlock)resolve reject 
 RCT_EXTERN_METHOD(setAccount : (NSDictionary *)account resolve : (RCTPromiseResolveBlock)
                       resolve reject : (RCTPromiseRejectBlock)reject)
 
+RCT_EXTERN_METHOD(
+    setRegistration : (NSString *)clientID issuer : (NSString *)issuer registrationAccessToken : (NSString *_Nullable)
+        registrationAccessToken resolve : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(clearRegistration : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(getAccount : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(getDeviceId : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
@@ -80,12 +86,26 @@ RCT_EXTERN_METHOD(remuxVideoToMp4 : (NSString *)path resolve : (RCTPromiseResolv
 RCT_EXTERN_METHOD(activateAudioSessionForRecording : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)
                       reject)
 
+RCT_EXTERN_METHOD(beginBackgroundTask : (NSString *)name resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(endBackgroundTask : (nonnull NSNumber *)taskId resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
 RCT_EXTERN_METHOD(createQuickLoginJWT : (NSString *)accessToken clientId : (NSString *)clientId issuer : (
     NSString *)issuer clientRefId : (NSString *)clientRefId key : (NSDictionary *)key fcmDeviceToken : (NSString *)
                       fcmDeviceToken deviceToken : (NSString *_Nullable)deviceToken resolve : (RCTPromiseResolveBlock)
                           resolve reject : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(createSignedJWT : (NSDictionary *)claims resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(getDeviceInfo : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(signJWT : (NSString *)payload resolve : (RCTPromiseResolveBlock)
+                      resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(encryptJWE : (NSString *)payload key : (NSDictionary *)key resolve : (RCTPromiseResolveBlock)
                       resolve reject : (RCTPromiseRejectBlock)reject)
 
 // PIN Authentication Methods

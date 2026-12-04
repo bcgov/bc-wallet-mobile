@@ -14,7 +14,7 @@ import Config from 'react-native-config'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import { DeviceVerificationOption } from './bcsc-theme/api/hooks/useAuthorizationApi'
 import { VerificationPrompt, VerificationStatusResponseData } from './bcsc-theme/api/hooks/useEvidenceApi'
-import { BCSCBannerMessage } from './bcsc-theme/components/AppBanner'
+import type { RateLimitedAction } from './bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCBanner } from './bcsc-theme/types/banners'
 import { ProvinceCode } from './bcsc-theme/utils/address-utils'
 import {
@@ -22,6 +22,7 @@ import {
   isDecidedVerificationStatus,
   UNKNOWN_VERIFICATION_STATUS,
 } from './bcsc-theme/utils/verification-status'
+import { AppBuild, isAppBuildEqual, toAppBuild } from './utils/app-build'
 import { appLogger } from './utils/logger'
 
 export type RemoteDebuggingState = {
@@ -34,7 +35,6 @@ export interface Developer {
   remoteDebugging: RemoteDebuggingState
   enableProxy: boolean
   enableAppToAppPersonFlow: boolean
-  enableAttestation: boolean
 }
 
 export interface DismissPersonCredentialOffer {
@@ -44,11 +44,23 @@ export interface DismissPersonCredentialOffer {
 // This is a misnomer, it's actually just account data that is used to determine if an account has been updated outside of the app (agent, websites, etc.)
 export interface CredentialMetadata {
   fullName: string
+  /** Absent in details saved before the field existed */
+  bcscEvent?: string
   bcscReason: string
   deviceCount: number
   deviceLimit: number
   cardType: string
   lastUpdated: number // THIS IS THE bcsc_status_date from the token response
+}
+
+// A key that is absent equals one set to undefined, as in details saved before bcscEvent existed
+const isSameCredentialMetadata = (a: CredentialMetadata | undefined, b: CredentialMetadata | undefined): boolean => {
+  if (!a || !b) {
+    return a === b
+  }
+
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof CredentialMetadata>
+  return [...keys].every((key) => a[key] === b[key])
 }
 
 export interface BCSCAlertEvent {
@@ -96,8 +108,9 @@ export interface ResidentialAddressDraft {
 }
 
 export interface BCSCState {
-  appVersion: string
-  appBuildNumber: string
+  appBuildHistory: AppBuild[]
+  // The build last registered with IAS, set after a successful registration PUT
+  registeredBuild?: AppBuild
   hasAccount: boolean
   selectedNickname?: string
   prompts?: VerificationPrompt[]
@@ -109,7 +122,6 @@ export interface BCSCState {
   photoPath?: string
   videoPath?: string
   videoThumbnailPath?: string
-  bannerMessages: BCSCBannerMessage[]
   analyticsOptIn: boolean
   accountSetupType?: AccountSetupType
   hasDismissedThirdPartyKeyboardAlert?: boolean
@@ -121,16 +133,8 @@ export interface BCSCState {
   /** ISO timestamp of the last automatic key-rotation attempt (success or failure), used to
    * throttle retries — see KeyRotationSystemCheck. Not PII. */
   lastKeyRotationAttemptAt?: string
-  /**
-   * App version/build seen the last time the main-stack system checks ran, stamped whenever it
-   * differs from the running app (see getMainSystemChecks) — deliberately distinct from
-   * `appVersion`/`appBuildNumber` above, which only advance on a SUCCESSFUL device-registration
-   * PUT. KeyRotationSystemCheck uses this pair (never `appVersion`/`appBuildNumber`) to detect
-   * "did the app version change since last launch", so a persistently failing registration PUT
-   * can never latch key rotation off forever. See the #3876 review.
-   */
-  lastSeenAppVersion?: string
-  lastSeenAppBuildNumber?: string
+  /** ISO time each rate-limited action may be retried, from the server's Retry-After. Not PII. */
+  rateLimitRetryAt?: Partial<Record<RateLimitedAction, string>>
   /**
    * The user's answer to the post-onboarding "verify your account now?" prompt, persisted so the
    * choice survives an app restart:
@@ -142,7 +146,7 @@ export interface BCSCState {
    *
    * Only the prompt answers it: starting verification later from Home leaves it alone, so it still tells
    * a first-time verifier from one who skipped. Whether a launch resumes verification is
-   * `verificationStarted`, not this. Set `true` when verification completes (see updateVerified) and
+   * `verificationStarted`, not this. Set `true` when verification completes (see completeVerification) and
    * reset to `undefined` by CLEAR_BCSC. Intentionally on plain (AsyncStorage) state, not secure state, so
    * an app uninstall clears it — iOS Keychain-backed secure state would survive a reinstall.
    */
@@ -151,7 +155,7 @@ export interface BCSCState {
    * Whether the user has entered identity verification (the prompt's Continue, a Home card, a renewal, a
    * restart) and not finished it, whether or not they skipped the prompt first. RootStack resumes a
    * started, unfinished verification at its last incomplete step on every launch. Cleared when
-   * verification completes (see updateVerified) and by CLEAR_BCSC. Plain state for the same reason as
+   * verification completes (see completeVerification) and by CLEAR_BCSC. Plain state for the same reason as
    * `verificationSkipped`.
    */
   verificationStarted?: boolean
@@ -175,14 +179,13 @@ export interface BCSCSecureState {
   /** Whether secure state has been loaded from native storage */
   isHydrated: boolean
 
-  /** A valid (not deactivated) credential record exists */
-  verified?: boolean
-  /** The credential was cancelled or expired */
+  /** The device holds a credential record, active or not */
+  hasCredentialRecord: boolean
+  /** The record read at unlock says cancelled or expired; later expiry is saved with the account details */
   credentialDeactivated: boolean
   /** The user is in the verify flow this session */
   inVerifyFlow: boolean
 
-  // === from Tokens ===
   /** OAuth refresh token for API authentication */
   refreshToken?: string
   /** Registration access token for DCR updates */
@@ -190,7 +193,6 @@ export interface BCSCSecureState {
   /** Access token (largely unused from storage or state) */
   accessToken?: string
 
-  // === from AuthorizationRequest ===
   /** Device code from authorization server */
   deviceCode?: string
   /** User code for device authorization */
@@ -216,13 +218,11 @@ export interface BCSCSecureState {
   /** Available verification options from authorization request */
   verificationOptions?: DeviceVerificationOption[]
 
-  // === Non-BCSC User Metadata ===
   /** Metadata for users verifying with non-BCSC cards (name, address) */
   userMetadata?: NonBCSCUserMetadata
   /** In memory only: the address form as the user left it this session (see ResidentialAddressDraft) */
   residentialAddressDraft?: ResidentialAddressDraft
 
-  // === Account Flags (flattened) ===
   /** Whether user chose to skip email verification */
   userSkippedEmailVerification?: boolean
   /** User's email address (if entered but not yet verified) */
@@ -234,15 +234,15 @@ export interface BCSCSecureState {
   /** Timestamp of when the verification video upload process completed successfully */
   verificationVideoSubmittedAt?: Date
 
-  // === from Evidence Data ===
   /** Additional evidence data for non-BCSC verification */
   additionalEvidenceData: EvidenceMetadata[] // initialized as an empty array to prevent ?.length usage
 
-  // === Saved Services ===
-  /** Array of bookmarked/saved service client_ref_id strings */
+  /**
+   * Array of bookmarked/saved service client_ref_id strings
+   * @deprecated Read through `useSavedServices` instead. Moves to `bcsc.savedServices` once saved services leave bcsc-core.
+   */
   savedServices: string[]
 
-  // === Security ===
   /** PBKDF2 hash of PIN used for Askar wallet encryption */
   walletKey?: string
   /**
@@ -262,7 +262,11 @@ export interface BCSCSecureState {
 export const initialBCSCSecureState: BCSCSecureState = {
   isHydrated: false,
   additionalEvidenceData: [], // initialized as an empty array to prevent ?.length usage
+  /**
+   * @deprecated Read through `useSavedServices` instead. Moves to `bcsc.savedServices` once saved services leave bcsc-core.
+   */
   savedServices: [],
+  hasCredentialRecord: false,
   credentialDeactivated: false,
   inVerifyFlow: false,
 }
@@ -284,7 +288,6 @@ enum DeveloperDispatchAction {
   UPDATE_ENVIRONMENT = 'developer/updateEnvironment',
   TOGGLE_PROXY = 'developer/toggleProxy',
   TOGGLE_APP_TO_APP_PERSON_FLOW = 'developer/toggleAppToAppPersonFlow',
-  TOGGLE_ATTESTATION = 'developer/toggleAttestation',
 }
 
 enum DismissPersonCredentialOfferDispatchAction {
@@ -296,7 +299,7 @@ enum RemoteDebuggingDispatchAction {
 }
 
 enum BCSCDispatchAction {
-  UPDATE_APP_VERSION = 'bcsc/updateAppVersion',
+  SET_REGISTERED_BUILD = 'bcsc/setRegisteredBuild',
   UPDATE_NICKNAME = 'bcsc/updateNickname',
   UPDATE_VIDEO_PROMPTS = 'bcsc/updateVideoPrompts',
   SAVE_PHOTO = 'bcsc/savePhoto',
@@ -306,13 +309,11 @@ enum BCSCDispatchAction {
   REMOVE_SAVED_SERVICE = 'bcsc/removeSavedService',
   CLEAR_BCSC = 'bcsc/clearBCSC',
   DISMISS_BANNER = 'bcsc/dismissBanner',
-  ADD_BANNER_MESSAGE = 'bcsc/addBannerMessage',
-  REMOVE_BANNER_MESSAGE = 'bcsc/removeBannerMessage',
   RESET_SEND_VIDEO = 'bcsc/clearPhotoAndVideo',
   UPDATE_ANALYTICS_OPT_IN = 'bcsc/updateAnalyticsOptIn',
   UPDATE_CREDENTIAL_METADATA = 'bcsc/updateCredentialMetadata',
+  REPLACE_CREDENTIAL_METADATA_IF_UNCHANGED = 'bcsc/replaceCredentialMetadataIfUnchanged',
   UPDATE_ACCEPTED_TERMS_OF_USE_VERSION = 'bcsc/updateAcceptedTermsOfUseVersion',
-  // Secure state actions
   HYDRATE_SECURE_STATE = 'bcsc/hydrateSecureState',
   CLEAR_SECURE_STATE = 'bcsc/clearSecureState',
   SUCCESSFUL_AUTH = 'bcsc/successfulAuth',
@@ -341,9 +342,8 @@ enum BCSCDispatchAction {
   UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE = 'bcsc/updateSecureVerificationRequestStatusMessage',
   VERIFICATION_STATUS_RECEIVED = 'bcsc/verificationStatusReceived',
   UPDATE_SECURE_VERIFICATION_OPTIONS = 'bcsc/updateSecureVerificationOptions',
-  UPDATE_SECURE_VERIFIED = 'bcsc/updateSecureVerified',
+  CREDENTIAL_RECORD_SAVED = 'bcsc/credentialRecordSaved',
   UPDATE_SECURE_IN_VERIFY_FLOW = 'bcsc/updateSecureInVerifyFlow', // controls whether the VerifyStack or the MainStack are displayed
-  UPDATE_SECURE_CREDENTIAL_DEACTIVATED = 'bcsc/updateSecureCredentialDeactivated',
   UPDATE_SECURE_WALLET_KEY = 'bcsc/updateSecureWalletKey',
   UPDATE_SECURE_SECURITY_METHOD = 'bcsc/updateSecureSecurityMethod',
   UPDATE_SECURE_EVIDENCE_METADATA = 'bcsc/updateAdditionalEvidenceMetadata',
@@ -352,7 +352,7 @@ enum BCSCDispatchAction {
   SEEN_ONBOARDING_INTRO = 'bcsc/seenOnboardingIntro',
   SET_INSTALL_ID = 'bcsc/setInstallId',
   KEY_ROTATION_ATTEMPTED = 'bcsc/keyRotationAttempted',
-  RECORD_APP_LAUNCH_VERSION = 'bcsc/recordAppLaunchVersion',
+  RATE_LIMIT_RECEIVED = 'bcsc/rateLimitReceived', // payload: [{ action, retryAt }]
   SET_VERIFICATION_SKIPPED = 'bcsc/setVerificationSkipped',
   SET_VERIFICATION_STARTED = 'bcsc/setVerificationStarted',
 }
@@ -399,7 +399,6 @@ const developerState: Developer = {
   environment: getInitialEnvironment(),
   remoteDebugging: remoteDebuggingState,
   enableAppToAppPersonFlow: false,
-  enableAttestation: false,
 }
 
 const dismissPersonCredentialOfferState: DismissPersonCredentialOffer = {
@@ -407,38 +406,53 @@ const dismissPersonCredentialOfferState: DismissPersonCredentialOffer = {
 }
 
 export const initialBCSCState: BCSCState = {
-  appVersion: '',
-  appBuildNumber: '',
+  appBuildHistory: [],
   hasAccount: false,
   selectedNickname: undefined,
-  bannerMessages: [],
   analyticsOptIn: false,
 }
 
 // The fields migrateBCSCState may add, kept in its return type even when T is inferred from a narrow
 // literal that never mentions them (e.g. `{ reportUUID: 'x' }` in tests)
-type MigratedBCSCFields = Pick<BCSCState, 'installId' | 'verificationSkipped' | 'verificationStarted'>
+type MigratedBCSCFields = Pick<BCSCState, 'installId' | 'verificationSkipped' | 'verificationStarted'> &
+  Partial<Pick<BCSCState, 'appBuildHistory' | 'registeredBuild'>>
 
-const currentBannerIds = new Set<string>(Object.values(BCSCBanner))
+interface BCSCDeprecatedFields {
+  reportUUID?: string
+  bannerMessages?: unknown[]
+  appVersion?: string
+  appBuildNumber?: string
+  lastSeenAppVersion?: string
+  lastSeenAppBuildNumber?: string
+}
 
 /**
  * Migrates a persisted BCSC state blob on load. Idempotent, read-side migrations:
  * - Legacy `reportUUID` (added bcsc-v4.0.2, #4060) → `installId`. Safe to remove once all installs
- *   have launched on >= v4.1.
+ *   have launched on v4.1 or later.
  * - Onboarded installs that predate `verificationSkipped`: a missing value is stamped "skipped" (`true`)
  *   so an upgrading install lands on Home rather than on the post-onboarding verify prompt. v3 upgrades
  *   have no persisted blob yet and are handled in useInitializeAccountStatus.
  * - Onboarded installs that predate `verificationStarted`: launches resumed whoever had stored
  *   `verificationSkipped: false` (Continue on the prompt, or Start on the Home card), so exactly those
  *   count as started.
- * - Stored banners whose id is not a current `BCSCBanner` (e.g. 4.0.x `CardExpiringSoonBanner`) are dropped,
- *   including ids from a newer build; a dropped banner returns only when its producer adds it again.
+ *  - `bannerMessages` is removed from the persisted blob (previously used to store a list of banners)
+ *  - `registeredBuild` is seeded from the deprecated `appVersion`/`appBuildNumber` pair, and `appBuildHistory` from the
+ *   deprecated `lastSeenApp*` pair (else the registered pair). The deprecated fields are dropped from the blob.
  */
-export const migrateBCSCState = <T extends Partial<BCSCState> & { reportUUID?: string }>(
+export const migrateBCSCState = <T extends Partial<BCSCState> & BCSCDeprecatedFields>(
   persisted: T
-): { bcsc: Omit<T, 'reportUUID'> & MigratedBCSCFields; migrated: boolean } => {
-  const { reportUUID, ...rest } = persisted
-  let bcsc: Omit<T, 'reportUUID'> & MigratedBCSCFields = rest
+): { bcsc: Omit<T, keyof BCSCDeprecatedFields> & MigratedBCSCFields; migrated: boolean } => {
+  const {
+    reportUUID,
+    bannerMessages,
+    appVersion,
+    appBuildNumber,
+    lastSeenAppVersion,
+    lastSeenAppBuildNumber,
+    ...rest
+  } = persisted
+  let bcsc: Omit<T, keyof BCSCDeprecatedFields> & MigratedBCSCFields = rest
   let migrated = false
 
   if (reportUUID !== undefined) {
@@ -456,10 +470,24 @@ export const migrateBCSCState = <T extends Partial<BCSCState> & { reportUUID?: s
     migrated = true
   }
 
-  if (Array.isArray(bcsc.bannerMessages)) {
-    const bannerMessages = bcsc.bannerMessages.filter((banner) => currentBannerIds.has(banner.id))
-    if (bannerMessages.length !== bcsc.bannerMessages.length) {
-      bcsc = { ...bcsc, bannerMessages }
+  if (bannerMessages !== undefined) {
+    // The persisted blob had a `bannerMessages` array, which is no longer used
+    migrated = true
+  }
+
+  // The registered pair is the build the server knows about, the last seen pair is the build last launched
+  const oldRegisteredBuild = toAppBuild(appVersion, appBuildNumber)
+
+  if (!bcsc.registeredBuild && oldRegisteredBuild) {
+    bcsc = { ...bcsc, registeredBuild: oldRegisteredBuild }
+    migrated = true
+  }
+
+  if (!bcsc.appBuildHistory?.length) {
+    const seedBuild = toAppBuild(lastSeenAppVersion, lastSeenAppBuildNumber) ?? oldRegisteredBuild
+
+    if (seedBuild) {
+      bcsc = { ...bcsc, appBuildHistory: [seedBuild] }
       migrated = true
     }
   }
@@ -474,7 +502,6 @@ export enum BCLocalStorageKeys {
   RemoteDebugging = 'RemoteDebugging',
   EnableProxy = 'EnableProxy',
   EnableAppToAppPersonFlow = 'EnableAppToAppPersonFlow',
-  EnableAttestation = 'EnableAttestation',
   UserDeniedPushNotifications = 'userDeniedPushNotifications',
   DeviceToken = 'deviceToken',
   BCSC = 'BCSC',
@@ -494,6 +521,21 @@ export const initialState: BCState = {
   bcsc: initialBCSCState,
   bcscSecure: initialBCSCSecureState,
   mode: Config.BUILD_TARGET === Mode.BCSC ? Mode.BCSC : Mode.BCWallet,
+}
+
+/** Applies `next` only while the saved details are still `expected`; otherwise the state is returned as it was. */
+const replaceCredentialMetadataIfUnchanged = (
+  state: BCState,
+  expected: CredentialMetadata | undefined,
+  next: CredentialMetadata | undefined
+): BCState => {
+  if (!isSameCredentialMetadata(state.bcsc.credentialMetadata, expected)) {
+    return state
+  }
+
+  const bcsc = { ...state.bcsc, credentialMetadata: next }
+  void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
+  return { ...state, bcsc }
 }
 
 const applyVerificationStatusReceived = (
@@ -561,7 +603,6 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
     case ModeDispatchAction.UPDATE_MODE: {
       const mode: Mode = (action?.payload || []).pop() || Mode.BCWallet
-      // If the mode isn't actually changing, do nothing
       if (state.mode === mode) {
         return state
       }
@@ -589,7 +630,6 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       const environment: IASEnvironment = isProductionBundle() ? IASEnvironment.PROD : (action?.payload || []).pop()
       const developer = { ...state.developer, environment }
 
-      // Persist IAS environment between app restarts
       void PersistentStorage.storeValueForKey<IASEnvironment>(BCLocalStorageKeys.Environment, developer.environment)
 
       return { ...state, developer }
@@ -609,17 +649,6 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       void PersistentStorage.storeValueForKey<boolean>(
         BCLocalStorageKeys.EnableAppToAppPersonFlow,
         developer.enableAppToAppPersonFlow
-      )
-
-      return { ...state, developer }
-    }
-    case DeveloperDispatchAction.TOGGLE_ATTESTATION: {
-      const enableAttestation: boolean = (action?.payload || []).pop() || false
-      const developer = { ...state.developer, enableAttestation }
-
-      void PersistentStorage.storeValueForKey<boolean>(
-        BCLocalStorageKeys.EnableAttestation,
-        developer.enableAttestation
       )
 
       return { ...state, developer }
@@ -644,8 +673,14 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
       return newState
     }
-    case BCSCDispatchAction.UPDATE_APP_VERSION: {
-      const bcsc = { ...state.bcsc, appVersion: getVersion(), appBuildNumber: getBuildNumber() }
+    case BCSCDispatchAction.SET_REGISTERED_BUILD: {
+      const registeredBuild = state.bcsc.registeredBuild
+      const currentBuild = { version: getVersion(), build: getBuildNumber() }
+      if (isAppBuildEqual(registeredBuild, currentBuild)) {
+        return state
+      }
+
+      const bcsc = { ...state.bcsc, registeredBuild: currentBuild }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
       return newState
@@ -841,26 +876,19 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       const bcscSecure = { ...state.bcscSecure, verificationOptions }
       return { ...state, bcscSecure }
     }
-    case BCSCDispatchAction.UPDATE_SECURE_VERIFIED: {
-      const verified = (action?.payload || []).pop() ?? false
+    case BCSCDispatchAction.CREDENTIAL_RECORD_SAVED: {
+      // The record just written is new and active, and writing it ends the verify flow
       const bcscSecure = {
         ...state.bcscSecure,
-        verified,
-        inVerifyFlow: false,
+        hasCredentialRecord: true,
         credentialDeactivated: false,
+        inVerifyFlow: false,
       }
       return { ...state, bcscSecure }
     }
-    // The two facts below used to share one saved status, so each write replaced the other; that is
-    // kept until deactivation is allowed to outlive the verify flow (#5008)
     case BCSCDispatchAction.UPDATE_SECURE_IN_VERIFY_FLOW: {
       const inVerifyFlow = (action?.payload || []).pop() ?? false
-      const bcscSecure = { ...state.bcscSecure, inVerifyFlow, credentialDeactivated: false }
-      return { ...state, bcscSecure }
-    }
-    case BCSCDispatchAction.UPDATE_SECURE_CREDENTIAL_DEACTIVATED: {
-      const credentialDeactivated = (action?.payload || []).pop() ?? false
-      const bcscSecure = { ...state.bcscSecure, credentialDeactivated, inVerifyFlow: false }
+      const bcscSecure = { ...state.bcscSecure, inVerifyFlow }
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_WALLET_KEY: {
@@ -888,6 +916,8 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
         ...initialBCSCState,
         ...partialBcscState,
         installId: state.bcsc.installId ?? partialBcscState.installId,
+        // Like installId, the build history belongs to the install, not the account; registeredBuild does not
+        appBuildHistory: state.bcsc.appBuildHistory,
       }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
@@ -902,33 +932,6 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       }
 
       const bcsc = { ...state.bcsc, dismissedBanners }
-      const newState = { ...state, bcsc }
-
-      void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
-      return newState
-    }
-
-    case BCSCDispatchAction.ADD_BANNER_MESSAGE: {
-      const bannerMessage: BCSCBannerMessage = (action?.payload || []).pop()
-
-      // Remove any existing banner with the same id before adding the new one
-      // This allows us to update existing banners and prevents duplicates
-      const bannerMessages = state.bcsc.bannerMessages.filter((banner) => banner.id !== bannerMessage.id)
-      bannerMessages.push(bannerMessage)
-
-      const bcsc = { ...state.bcsc, bannerMessages }
-      const newState = { ...state, bcsc }
-
-      void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
-      return newState
-    }
-    case BCSCDispatchAction.REMOVE_BANNER_MESSAGE: {
-      const bannerId = (action?.payload || []).pop()
-
-      // Filter out the banner with the specified id
-      const bannerMessages = state.bcsc.bannerMessages.filter((banner) => banner.id !== bannerId)
-
-      const bcsc = { ...state.bcsc, bannerMessages }
       const newState = { ...state, bcsc }
 
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
@@ -974,6 +977,11 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
 
+    case BCSCDispatchAction.REPLACE_CREDENTIAL_METADATA_IF_UNCHANGED: {
+      const [expected, next] = action?.payload ?? []
+      return replaceCredentialMetadataIfUnchanged(state, expected, next)
+    }
+
     case BCSCDispatchAction.UPDATE_ACCEPTED_TERMS_OF_USE_VERSION: {
       const acceptedTermsOfUseVersion = (action?.payload || []).pop() ?? undefined
       const bcsc = { ...state.bcsc, acceptedTermsOfUseVersion }
@@ -998,9 +1006,9 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
 
-    case BCSCDispatchAction.RECORD_APP_LAUNCH_VERSION: {
-      const { version: lastSeenAppVersion, buildNumber: lastSeenAppBuildNumber } = (action?.payload || []).pop() ?? {}
-      const bcsc = { ...state.bcsc, lastSeenAppVersion, lastSeenAppBuildNumber }
+    case BCSCDispatchAction.RATE_LIMIT_RECEIVED: {
+      const { action: limitedAction, retryAt } = (action?.payload || []).pop()
+      const bcsc = { ...state.bcsc, rateLimitRetryAt: { ...state.bcsc.rateLimitRetryAt, [limitedAction]: retryAt } }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
       return newState

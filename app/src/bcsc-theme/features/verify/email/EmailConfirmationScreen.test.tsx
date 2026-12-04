@@ -1,12 +1,14 @@
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
+import { AppError, ErrorCategory } from '@/errors'
+import { AppEventCode } from '@/events/appEventCode'
 import { testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { CommonActions } from '@react-navigation/native'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { AxiosError } from 'axios'
 import React from 'react'
 import { Alert, Linking, Platform } from 'react-native'
-import Toast from 'react-native-toast-message'
 import EmailConfirmationScreen from './EmailConfirmationScreen'
 
 const mockSendEmailVerificationCode = jest.fn()
@@ -31,9 +33,18 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   })),
 }))
 
-jest.mock('react-native-toast-message', () => ({
-  show: jest.fn(),
-}))
+const rateLimitedError = (retryAfterSeconds: string) =>
+  new AppError(
+    'rate limited',
+    { category: ErrorCategory.NETWORK, appEvent: AppEventCode.ERR_212_RETRY_LATER, statusCode: 2109 },
+    {
+      cause: new AxiosError('failed', 'ERR_BAD_RESPONSE', undefined, undefined, {
+        status: 429,
+        headers: { 'retry-after': retryAfterSeconds },
+      } as any),
+      track: false,
+    }
+  )
 
 describe('EmailConfirmation', () => {
   let mockNavigation: any
@@ -64,22 +75,16 @@ describe('EmailConfirmation', () => {
   })
 
   describe('Submission', () => {
-    test('shows error when submitting empty code', async () => {
-      renderScreen()
-      await act(async () => {
-        fireEvent.press(screen.getByTestId(testIdWithKey('Continue')))
-      })
-      expect(screen.getByText('BCSC.EmailConfirmation.CodeError')).toBeTruthy()
-    })
-
-    test('shows error when code is less than 6 digits', async () => {
+    test('keeps Continue disabled until all six digits are entered', () => {
       renderScreen()
       const codeInput = screen.getByTestId(testIdWithKey('EmailConfirmationCodeInput'))
-      fireEvent.changeText(codeInput, '123')
-      await act(async () => {
-        fireEvent.press(screen.getByTestId(testIdWithKey('Continue')))
-      })
-      expect(screen.getByText('BCSC.EmailConfirmation.CodeError')).toBeTruthy()
+      const continueButton = () => screen.getByTestId(testIdWithKey('Continue'))
+
+      expect(continueButton()).toBeDisabled()
+      fireEvent.changeText(codeInput, '12345')
+      expect(continueButton()).toBeDisabled()
+      fireEvent.changeText(codeInput, '123456')
+      expect(continueButton()).toBeEnabled()
     })
 
     test('submits valid 6-digit code', async () => {
@@ -130,7 +135,7 @@ describe('EmailConfirmation', () => {
       })
     })
 
-    test('shows native alert when submission fails', async () => {
+    test('shows the mismatch inline, without a popup, when the code does not match', async () => {
       const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
       mockSendEmailVerificationCode.mockRejectedValue(new Error('Not Found', { cause: { status: 404 } }))
       renderScreen()
@@ -140,35 +145,53 @@ describe('EmailConfirmation', () => {
       fireEvent.press(screen.getByTestId(testIdWithKey('Continue')))
 
       await waitFor(() => {
-        expect(screen.getByText('BCSC.EmailConfirmation.CodeDoesNotMatch')).toBeTruthy()
-        expect(alertSpy).toHaveBeenCalledWith(
-          'BCSC.EmailConfirmation.CouldNotVerifyTitle',
-          'BCSC.EmailConfirmation.CodeDoesNotMatch',
-          [{ text: 'Global.OK' }]
+        expect(screen.getByTestId(testIdWithKey('EmailConfirmationCodeInput-subtext'))).toHaveTextContent(
+          'BCSC.EmailConfirmation.CodeDoesNotMatch'
         )
       })
+      expect(alertSpy).not.toHaveBeenCalled()
+      expect(codeInput).toHaveProp('value', '')
+      expect(screen.getByTestId(testIdWithKey('Continue'))).toBeDisabled()
 
       alertSpy.mockRestore()
     })
   })
 
   describe('Resend Code', () => {
-    test('resends verification code and shows toast', async () => {
+    test('replaces the resend link with the code-sent message after a resend', async () => {
       mockCreateEmailVerification.mockResolvedValue({ email_address_id: 'new-email-id' })
       renderScreen({
         bcscSecure: { emailAddress: 'test@example.com' },
       })
 
-      fireEvent.press(screen.getByTestId(testIdWithKey('ResendCodeLink')))
-
-      await waitFor(() => {
-        expect(mockCreateEmailVerification).toHaveBeenCalledWith('test@example.com')
-        expect(Toast.show).toHaveBeenCalledWith(
-          expect.objectContaining({
-            text1: 'BCSC.EmailConfirmation.CodeResent',
-          })
-        )
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(testIdWithKey('ResendCodeLink')))
       })
+
+      expect(mockCreateEmailVerification).toHaveBeenCalledWith('test@example.com')
+      expect(screen.getByTestId(testIdWithKey('EmailCodeResentMessage'))).toHaveTextContent(
+        'BCSC.EmailConfirmation.NewCodeSent'
+      )
+      expect(screen.queryByTestId(testIdWithKey('ResendCodeLink'))).toBeNull()
+    })
+
+    test('brings the resend link back when the next code is rejected', async () => {
+      mockCreateEmailVerification.mockResolvedValue({ email_address_id: 'new-email-id' })
+      mockSendEmailVerificationCode.mockRejectedValue(new Error('Not Found', { cause: { status: 404 } }))
+      renderScreen({
+        bcscSecure: { emailAddress: 'test@example.com' },
+      })
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(testIdWithKey('ResendCodeLink')))
+      })
+      fireEvent.changeText(screen.getByTestId(testIdWithKey('EmailConfirmationCodeInput')), '123456')
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(testIdWithKey('Continue')))
+      })
+
+      expect(screen.queryByTestId(testIdWithKey('EmailCodeResentMessage'))).toBeNull()
+      expect(screen.getByTestId(testIdWithKey('ResendCodeLink'))).toBeTruthy()
     })
 
     test('shows error when resend fails', async () => {
@@ -204,6 +227,75 @@ describe('EmailConfirmation', () => {
       await waitFor(() => {
         expect(mockSendEmailVerificationCode).toHaveBeenCalledWith('654321', 'new-email-id')
       })
+    })
+  })
+
+  describe('Rate limited', () => {
+    const START = new Date('2026-01-01T00:00:00.000Z')
+
+    const submitCode = async () => {
+      fireEvent.changeText(screen.getByTestId(testIdWithKey('EmailConfirmationCodeInput')), '123456')
+      await act(async () => {
+        fireEvent.press(screen.getByTestId(testIdWithKey('Continue')))
+      })
+    }
+
+    beforeEach(() => {
+      jest.setSystemTime(START)
+    })
+
+    test.each([
+      ['submitting a code', submitCode],
+      [
+        'resending the code',
+        async () => {
+          await act(async () => {
+            fireEvent.press(screen.getByTestId(testIdWithKey('ResendCodeLink')))
+          })
+        },
+      ],
+    ])('replaces resend with the wait after %s but still accepts a code', async (_label, trigger) => {
+      mockSendEmailVerificationCode.mockRejectedValue(rateLimitedError('600'))
+      mockCreateEmailVerification.mockRejectedValue(rateLimitedError('600'))
+      renderScreen({ bcscSecure: { emailAddress: 'test@example.com' } })
+
+      await trigger()
+
+      expect(screen.getByTestId(testIdWithKey('EmailRateLimitedMessage'))).toHaveTextContent(
+        'BCSC.EmailConfirmation.RateLimited'
+      )
+      expect(screen.queryByTestId(testIdWithKey('ResendCodeLink'))).toBeNull()
+      expect(screen.queryByTestId(testIdWithKey('EmailConfirmationCodeInput-subtext'))).toBeNull()
+
+      const submitsBefore = mockSendEmailVerificationCode.mock.calls.length
+      mockSendEmailVerificationCode.mockResolvedValue(undefined)
+      await submitCode()
+      expect(mockSendEmailVerificationCode).toHaveBeenCalledTimes(submitsBefore + 1)
+    })
+
+    test('restores resend when the wait ends', async () => {
+      mockSendEmailVerificationCode.mockRejectedValueOnce(rateLimitedError('60')).mockResolvedValue(undefined)
+      renderScreen()
+
+      await submitCode()
+      expect(screen.getByTestId(testIdWithKey('EmailRateLimitedMessage'))).toBeTruthy()
+
+      act(() => {
+        jest.advanceTimersByTime(60_000)
+      })
+
+      expect(screen.queryByTestId(testIdWithKey('EmailRateLimitedMessage'))).toBeNull()
+      expect(screen.getByTestId(testIdWithKey('ResendCodeLink'))).toBeTruthy()
+    })
+
+    test('shows the generic error for a 429 without a usable Retry-After', async () => {
+      mockSendEmailVerificationCode.mockRejectedValue(rateLimitedError('soon'))
+      renderScreen()
+
+      await submitCode()
+
+      expect(screen.queryByTestId(testIdWithKey('EmailRateLimitedMessage'))).toBeNull()
+      expect(screen.getByText('BCSC.EmailConfirmation.ErrorTitle')).toBeTruthy()
     })
   })
 

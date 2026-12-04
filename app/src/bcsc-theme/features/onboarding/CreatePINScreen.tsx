@@ -4,19 +4,12 @@ import { BCSCOnboardingStackParams, BCSCScreens } from '@/bcsc-theme/types/navig
 import { TOKENS, useServices } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback } from 'react'
-import { useTranslation } from 'react-i18next'
 
 interface CreatePINScreenProps {
   navigation: StackNavigationProp<BCSCOnboardingStackParams, BCSCScreens.OnboardingCreatePIN>
 }
 
-/**
- * Create PIN screen for onboarding.
- * Used when setting up the app for the first time with PIN security.
- * Uses the shared PINEntryForm component.
- */
 export const CreatePINScreen: React.FC<CreatePINScreenProps> = () => {
-  const { t } = useTranslation()
   const { handleSuccessfulAuth } = useSecureActions()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
 
@@ -31,7 +24,8 @@ export const CreatePINScreen: React.FC<CreatePINScreenProps> = () => {
   return (
     <PINEntryForm
       onSuccess={handlePINSuccess}
-      loadingMessage={t('BCSC.PIN.SettingUpAccount')}
+      // Completing auth swaps the root, which slides this screen out with the button still spinning
+      keepLoadingOnSuccess
       translationPrefix="BCSC.PIN"
       creatingNewPIN={true}
     />

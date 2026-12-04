@@ -10,6 +10,7 @@ import {
   determineScanState,
   isCameraNotReadyCaptureError,
   isCodeAlignedWithZones,
+  isMicrophoneInUseError,
   isRecoverableCameraRuntimeError,
   mergeLockedCodesWithAccumulated,
   transformBarcodeCoordinates,
@@ -554,5 +555,45 @@ describe('isCameraNotReadyCaptureError', () => {
   it('does not match non-Error values', () => {
     expect(isCameraNotReadyCaptureError('Camera is closed.')).toBe(false)
     expect(isCameraNotReadyCaptureError(undefined)).toBe(false)
+  })
+})
+
+// ─── isMicrophoneInUseError ───────────────────────────────────────────────────
+
+describe('isMicrophoneInUseError', () => {
+  // As reported from the field when a call or another app held the microphone
+  const microphoneInUseMessage = `Error Domain=AVFoundationErrorDomain Code=-11800 "The operation could not be completed" UserInfo={NSLocalizedFailureReason=An unknown error occurred (561017449), NSLocalizedDescription=The operation could not be completed, NSUnderlyingError=0x153c94180 {Error Domain=NSOSStatusErrorDomain Code=561017449 "(null)" UserInfo={AVErrorFourCharCode='!pri'}}}`
+
+  it('matches the AVFoundation -11800 error caused by the microphone being in use', () => {
+    expect(isMicrophoneInUseError(new Error(microphoneInUseMessage))).toBe(true)
+  })
+
+  it.each([
+    [
+      'the status code',
+      'Error Domain=AVFoundationErrorDomain Code=-11800 "x" UserInfo={NSUnderlyingError=0x0 {Code=561017449}}',
+    ],
+    [
+      'the four character code',
+      `Error Domain=AVFoundationErrorDomain Code=-11800 "x" UserInfo={AVErrorFourCharCode='!pri'}`,
+    ],
+  ])('matches when the underlying error only has %s', (_, message) => {
+    expect(isMicrophoneInUseError(new Error(message))).toBe(true)
+  })
+
+  it.each([
+    // A generic -11800 has many other causes and must keep the generic camera error
+    new Error('Error Domain=AVFoundationErrorDomain Code=-11800 "The operation could not be completed" UserInfo={}'),
+    new Error(`Error Domain=AVFoundationErrorDomain Code=-11803 "Cannot Record" UserInfo={AVErrorFourCharCode='!pri'}`),
+    new Error(`Error Domain=AVFoundationErrorDomain Code=-118000 "x" UserInfo={AVErrorFourCharCode='!pri'}`),
+    // The cause has to come after the AVFoundation code, as iOS nests it in NSUnderlyingError
+    new Error(`'!pri' Error Domain=AVFoundationErrorDomain Code=-11800 "x" UserInfo={}`),
+  ])('does not match other camera errors: %s', (error) => {
+    expect(isMicrophoneInUseError(error)).toBe(false)
+  })
+
+  it('does not match non-Error values', () => {
+    expect(isMicrophoneInUseError(microphoneInUseMessage)).toBe(false)
+    expect(isMicrophoneInUseError(undefined)).toBe(false)
   })
 })
