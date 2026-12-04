@@ -311,9 +311,9 @@ export const emailVerificationCodeErrorPolicy: ErrorHandlingPolicy = {
   },
 }
 
-// Email submit, resend and code entry answer 429 with Retry-After when rate limited; the email
-// screens show the wait inline. Without a usable Retry-After there is no wait to show, so the
-// global retry-later alert still fires.
+// Sending an email code answers 429 with Retry-After when rate limited; the email screens show the
+// wait inline. Code entry is matched too, should the server start limiting it. Without a usable
+// Retry-After there is no wait to show, so the global retry-later alert still fires.
 const EMAIL_PATH_PATTERN = /\/v1\/emails(?:\/[^/?#]+)?(?:[?#]|$)/
 export const emailRateLimitErrorPolicy: ErrorHandlingPolicy = {
   matches: (error, context) => {
@@ -325,6 +325,23 @@ export const emailRateLimitErrorPolicy: ErrorHandlingPolicy = {
   },
   handle: (_error, context) => {
     context.logger.info('[EmailRateLimitErrorPolicy] Suppressing global alert — email screen will show the wait')
+  },
+}
+
+// Submitting a scanned transfer code answers 429 with Retry-After once a client has tried too often;
+// the transfer instructions screen shows the wait. Polling (`{attestation}/{jwtID}`) is not matched.
+export const attestationRateLimitErrorPolicy: ErrorHandlingPolicy = {
+  matches: (error, context) => {
+    return (
+      context.statusCode === 429 &&
+      context.endpoint === context.apiEndpoints.attestation &&
+      parseRetryAfter(error.cause?.response?.headers?.['retry-after'], new Date()) !== null
+    )
+  },
+  handle: (_error, context) => {
+    context.logger.info(
+      '[AttestationRateLimitErrorPolicy] Suppressing global alert — transfer screen will show the wait'
+    )
   },
 }
 
@@ -598,6 +615,7 @@ export const ClientErrorHandlingPolicies: ErrorHandlingPolicy[] = [
   invalidRegistrationRequestErrorPolicy,
   videoSessionErrorPolicy,
   attestationPollingErrorPolicy,
+  attestationRateLimitErrorPolicy,
   emailVerificationCodeErrorPolicy,
   emailRateLimitErrorPolicy,
   evidenceAlreadyApprovedErrorPolicy,

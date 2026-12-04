@@ -1288,6 +1288,13 @@ const translation = {
       "Step3": "Choose <b>‘Add device’</b> to get your QR code.",
       "Step4": "<b>Scan the QR code</b> that appears on your other device.",
       "ScanQRCode": "Scan QR code",
+      "RateLimitedTitle": "Scanning is temporarily blocked",
+      "RateLimited": "You've tried scanning too many times. For security reasons, scanning is temporarily blocked.",
+      "RateLimitedTryAgainIn": "You can try again in:",
+      "RateLimitedMinutes_one": "{{count}} minute",
+      "RateLimitedMinutes_other": "{{count}} minutes",
+      "RateLimitedCheckQRCode": "Check that the QR code is intended for the BC Services Card app or hasn't expired.",
+      "RateLimitedHelp": "For help, please read our support guides on how to <computerLogin>log in from a computer using the app</computerLogin> or <contactUs>contact us</contactUs>.",
     },
     "QRDisplay": {
       "SharingDescription": "Sharing this QR code with someone will add them as a Contact.",

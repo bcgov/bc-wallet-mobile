@@ -291,6 +291,10 @@ export const TestIds = {
      *  "Transfer Instructions" is only the nav-bar title (a `Screens:` key, not findByText-matchable). */
     transferInstructions: {
       scanQrCode: 'ScanQRCode',
+      /** Replaces the image and steps, and `scanQrCode` is disabled, while the server makes this device wait. */
+      rateLimited: 'TransferRateLimitedMessage',
+      computerLoginHelp: 'TransferRateLimitedComputerLoginHelp',
+      contactUs: 'TransferRateLimitedContactUs',
     },
     /** `IdentitySelection` — Scan (BCSC path) or use another ID (non-BCSC path). */
     identitySelection: {
