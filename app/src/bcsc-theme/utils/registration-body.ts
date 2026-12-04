@@ -47,7 +47,7 @@ export type RegistrationBodyParams = {
 
 /** Unpadded base64url of the UTF-8 text. The on-device Buffer polyfill has no 'base64url' encoding. */
 const base64UrlEncode = (text: string): string =>
-  Buffer.from(text, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  Buffer.from(text, 'utf8').toString('base64').replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 
 /** An `alg: none` JWT, with the header each platform has always sent: Android's adds `typ` */
 const createUnsignedJWT = (claims: object): string => {
