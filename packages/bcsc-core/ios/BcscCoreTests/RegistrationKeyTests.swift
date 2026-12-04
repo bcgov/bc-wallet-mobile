@@ -44,6 +44,10 @@ final class RegistrationKeyTests: XCTestCase {
     func keyPairExists(with _: String) throws -> Bool {
       false
     }
+
+    func keychainCensus() -> [String: Any] {
+      [:]
+    }
   }
 
   private var keyPairManager = MockKeyPairManager()
