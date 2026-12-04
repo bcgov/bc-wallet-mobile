@@ -207,6 +207,7 @@ const translation = {
     "IntroductionToTheApp": "Introduction to the app",
   },
   "Developer": {
+    "Title": "Developer options",
     "Environment": "Environment",
     "DeveloperMode": "Developer mode",
     "Toggle": "Toggle Developer Mode",
@@ -458,6 +459,12 @@ const translation = {
       "AccountLocked": "Your account is locked. Please try again later.",
       "FailedToSetPIN": "Failed to change PIN",
       "ErrorChangingPIN": "An error occurred while changing the PIN"
+    },
+    "DevConfirmationGate": {
+      "Title": "Enter current build number",
+      "Description": "Changing these settings may cause the app to misbehave or have stability issues.",
+      "InputLabel": "Build number",
+      "Error": "That build number doesn't match."
     },
     "Settings": {
       "HeaderA": "App Settings",

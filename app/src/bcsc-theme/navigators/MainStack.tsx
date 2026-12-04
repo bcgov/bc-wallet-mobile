@@ -577,7 +577,7 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.MainDeveloper}
             component={Developer}
             options={() => ({
-              title: t('Developer.DeveloperMode'),
+              title: t('Developer.Title'),
               headerShown: true,
             })}
           />
