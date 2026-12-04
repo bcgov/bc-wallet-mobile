@@ -7,6 +7,8 @@ export type PairingPayload = {
   pairingCode: string
   /** Source of the pairing request for debugging */
   source: 'deep-link' | 'fcm' | 'manual' | 'qr'
+  /** Epoch ms at which the request stops being valid. Absent for sources that do not expire. */
+  expiresAt?: number
 }
 
 export type PairingNavigationEvent = {

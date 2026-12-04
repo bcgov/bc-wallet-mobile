@@ -51,6 +51,12 @@ export class PairingService {
     const payload = this.pendingPairing
     this.pendingPairing = null
     this.notifyPendingStateChange()
+
+    if (this.isExpired(payload)) {
+      this.logger.info('[PairingService] Dropping expired pending pairing')
+      return null
+    }
+
     return payload
   }
 
@@ -64,6 +70,12 @@ export class PairingService {
       const payload = this.pendingPairing
       this.pendingPairing = null
       this.notifyPendingStateChange()
+
+      if (this.isExpired(payload)) {
+        this.logger.info('[PairingService] Dropping expired pending pairing')
+        return
+      }
+
       this.emitNavigation(payload)
     }
   }
@@ -88,6 +100,11 @@ export class PairingService {
 
     this.logger.info(`[PairingService] Pairing request from ${source}: ${serviceTitle}`)
 
+    if (this.isExpired(payload)) {
+      this.logger.info(`[PairingService] Dropping expired pairing request from ${source}`)
+      return
+    }
+
     if (this.navigationListeners.size > 0) {
       this.logger.info(`[PairingService] Emitting navigation to ${BCSCScreens.ServiceLogin}`)
       this.emitNavigation(payload)
@@ -96,6 +113,10 @@ export class PairingService {
       this.pendingPairing = payload
       this.notifyPendingStateChange()
     }
+  }
+
+  private isExpired({ expiresAt }: PairingPayload): boolean {
+    return expiresAt !== undefined && Date.now() >= expiresAt
   }
 
   private emitNavigation(payload: PairingPayload) {

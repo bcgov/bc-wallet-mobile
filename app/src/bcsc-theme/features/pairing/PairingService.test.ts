@@ -176,4 +176,95 @@ describe('PairingService', () => {
     // Should only have initial state, no update after unsubscribe
     expect(pendingStates).toEqual([false])
   })
+
+  describe('expiry', () => {
+    const NOW = 1_700_000_000_000
+    const request = (expiresAt?: number): PairingPayload => ({
+      serviceTitle: 'Test Service',
+      pairingCode: 'CODE123',
+      source: 'fcm',
+      expiresAt,
+    })
+
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(NOW)
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    it('accepts a request one millisecond before it expires', () => {
+      const service = new PairingService(logger as any)
+      const listener = jest.fn()
+      service.onNavigationRequest(listener)
+
+      service.handlePairing(request(NOW + 1))
+
+      expect(listener).toHaveBeenCalledTimes(1)
+    })
+
+    it('drops a request at the moment it expires', () => {
+      const service = new PairingService(logger as any)
+      const listener = jest.fn()
+      service.onNavigationRequest(listener)
+
+      service.handlePairing(request(NOW))
+
+      expect(listener).not.toHaveBeenCalled()
+      expect(service.hasPendingPairing).toBe(false)
+    })
+
+    it('consumes a buffered request that is still valid', () => {
+      const service = new PairingService(logger as any)
+      service.handlePairing(request(NOW + 1))
+
+      expect(service.consumePendingPairing()).toEqual(request(NOW + 1))
+    })
+
+    it('returns null and clears a buffered request that expired while buffered', () => {
+      const service = new PairingService(logger as any)
+      service.handlePairing(request(NOW + 1000))
+
+      jest.setSystemTime(NOW + 1000)
+
+      expect(service.consumePendingPairing()).toBeNull()
+      expect(service.hasPendingPairing).toBe(false)
+    })
+
+    it('does not emit a buffered request that expired while buffered', () => {
+      const service = new PairingService(logger as any)
+      service.handlePairing(request(NOW + 1000))
+      const listener = jest.fn()
+      service.onNavigationRequest(listener)
+
+      jest.setSystemTime(NOW + 1000)
+      service.processPendingPairing()
+
+      expect(listener).not.toHaveBeenCalled()
+      expect(service.hasPendingPairing).toBe(false)
+    })
+
+    it('emits a buffered request that is still valid', () => {
+      const service = new PairingService(logger as any)
+      service.handlePairing(request(NOW + 1000))
+      const listener = jest.fn()
+      service.onNavigationRequest(listener)
+
+      service.processPendingPairing()
+
+      expect(listener).toHaveBeenCalledTimes(1)
+    })
+
+    it('never expires a request without expiresAt', () => {
+      const service = new PairingService(logger as any)
+      const listener = jest.fn()
+      service.onNavigationRequest(listener)
+
+      jest.setSystemTime(NOW + 365 * 24 * 60 * 60 * 1000)
+      service.handlePairing(request())
+
+      expect(listener).toHaveBeenCalledTimes(1)
+    })
+  })
 })
