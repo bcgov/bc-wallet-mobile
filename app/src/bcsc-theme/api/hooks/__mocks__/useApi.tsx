@@ -15,6 +15,7 @@ const useApi = jest.fn(() => ({
   },
   deviceAttestation: {
     verifyAttestation: jest.fn().mockResolvedValue({ success: true }),
+    isDeviceActive: jest.fn().mockResolvedValue(true),
   },
   token: {
     deviceToken: jest.fn().mockResolvedValue({

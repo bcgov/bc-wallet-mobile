@@ -328,4 +328,32 @@ describe('ErrorInfoCard', () => {
       expect(tree.toJSON()).toMatchSnapshot()
     })
   })
+
+  describe('details and description link options', () => {
+    it('should hide the show details toggle when enableDetails is false', () => {
+      const { queryByTestId } = render(
+        <ErrorInfoCard {...defaultProps} message="Some error" code={2413} enableDetails={false} />
+      )
+
+      expect(queryByTestId('com.aries.bifold:id/ShowDetails')).toBeNull()
+      expect(queryByTestId('com.aries.bifold:id/DetailsText')).toBeNull()
+    })
+
+    it('should render the description link and dismiss before calling its handler', () => {
+      const calls: string[] = []
+      mockOnDismiss.mockImplementation(() => calls.push('dismiss'))
+      const onLinkPress = jest.fn(() => calls.push('link'))
+
+      const { getByTestId } = render(
+        <ErrorInfoCard {...defaultProps} descriptionLink={{ text: 'contact us.', onPress: onLinkPress }} />
+      )
+
+      const link = getByTestId('com.aries.bifold:id/DescriptionLink')
+      expect(link).toHaveTextContent('contact us.')
+
+      fireEvent.press(link)
+
+      expect(calls).toEqual(['dismiss', 'link'])
+    })
+  })
 })

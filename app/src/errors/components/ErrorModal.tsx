@@ -15,6 +15,12 @@ export interface ErrorModalAction {
   style?: 'default' | 'destructive'
 }
 
+/** Inline link appended to the end of the modal description. Pressing it dismisses the modal first. */
+export interface ErrorModalDescriptionLink {
+  text: string
+  onPress: () => void
+}
+
 export interface ErrorModalPayload {
   title: string
   description: string
@@ -29,6 +35,8 @@ export interface BCSCErrorModalProps {
   onDismiss: () => void
   action?: ErrorModalAction
   enableReport?: boolean
+  enableDetails?: boolean
+  descriptionLink?: ErrorModalDescriptionLink
 }
 
 /**
@@ -44,6 +52,8 @@ export const BCSCErrorModal: React.FC<BCSCErrorModalProps> = ({
   onDismiss,
   action,
   enableReport = true,
+  enableDetails = true,
+  descriptionLink,
 }) => {
   const { ColorPalette } = useTheme()
 
@@ -103,6 +113,8 @@ export const BCSCErrorModal: React.FC<BCSCErrorModalProps> = ({
             onReport={handleReport}
             action={action}
             enableReport={enableReport}
+            enableDetails={enableDetails}
+            descriptionLink={descriptionLink}
           />
         </Pressable>
       </Pressable>
