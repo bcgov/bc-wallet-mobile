@@ -1,5 +1,5 @@
 import * as useAlertsModule from '@/hooks/useAlerts'
-import { VerificationStatus } from '@/store'
+import { BCDispatchAction, VerificationStatus } from '@/store'
 import * as Bifold from '@bifold/core'
 import { useNavigation } from '@react-navigation/core'
 import { act, renderHook } from '@testing-library/react-native'
@@ -47,6 +47,9 @@ const mockClearSecureState = jest.fn()
 const mockDeleteVerificationData = jest.fn().mockResolvedValue(undefined)
 const mockDeleteRegistration = jest.fn().mockResolvedValue({ success: true })
 const mockCreateRegistration = jest.fn().mockResolvedValue({})
+const mockDispatch = jest.fn()
+
+const clearAccountSetupType = { type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [] }
 
 describe('useVerificationReset', () => {
   beforeEach(() => {
@@ -61,7 +64,7 @@ describe('useVerificationReset', () => {
           savedServices: ['service-a', 'service-b'],
         },
       } as any,
-      jest.fn(),
+      mockDispatch,
     ])
     jest.mocked(Bifold.useServices).mockReturnValue([mockLogger] as any)
     jest.mocked(useNavigation).mockReturnValue(mockNavigation as any)
@@ -121,6 +124,34 @@ describe('useVerificationReset', () => {
     expect(mockCreateRegistration).toHaveBeenCalledWith('device_authentication')
   })
 
+  it('clears the saved setup choice with the secure state, so the verify flow restarts at the setup question', async () => {
+    const { result } = renderHook(() => useVerificationReset())
+
+    await act(async () => {
+      await result.current()
+    })
+
+    // An account first set up by transfer must be offered card/ID setup again, not sent back to the QR scan
+    expect(mockDispatch).toHaveBeenCalledWith(clearAccountSetupType)
+    const [clearOrder] = mockDispatch.mock.invocationCallOrder
+    expect(clearOrder).toBeGreaterThan(mockClearSecureState.mock.invocationCallOrder[0])
+    expect(clearOrder).toBeLessThan(mockDeleteRegistration.mock.invocationCallOrder[0])
+  })
+
+  it('has already cleared the saved setup choice when a native delete fails', async () => {
+    mockDeleteVerificationData.mockRejectedValueOnce(new Error('delete failed'))
+
+    const { result } = renderHook(() => useVerificationReset())
+
+    await act(async () => {
+      await result.current()
+    })
+
+    // The device is already unverified in memory, so the setup question is where it resumes
+    expect(mockDispatch).toHaveBeenCalledWith(clearAccountSetupType)
+    expect(mockFactoryResetAlert).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the factory reset alert when no account exists', async () => {
     jest.mocked(getAccount).mockResolvedValue(null)
 
@@ -131,6 +162,7 @@ describe('useVerificationReset', () => {
     })
 
     expect(mockClearSecureState).not.toHaveBeenCalled()
+    expect(mockDispatch).not.toHaveBeenCalled()
     expect(mockDeleteRegistration).not.toHaveBeenCalled()
     expect(mockCreateRegistration).not.toHaveBeenCalled()
     expect(mockFactoryResetAlert).toHaveBeenCalledTimes(1)
