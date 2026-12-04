@@ -10,6 +10,7 @@ import {
   birthdateLockoutErrorPolicy,
   ClientErrorHandlingPolicies,
   digitalServiceCardAccountUnavailableErrorPolicy,
+  emailRateLimitErrorPolicy,
   emailVerificationCodeErrorPolicy,
   evidenceAlreadyApprovedErrorPolicy,
   failedToRetrieveStringResourceErrorPolicy,
@@ -1103,6 +1104,38 @@ describe('clientErrorPolicies', () => {
           '[EmailVerificationCodeErrorPolicy] Suppressing global alert — confirmation screen will show inline error for invalid code'
         )
       })
+    })
+  })
+
+  describe('emailRateLimitErrorPolicy', () => {
+    const evidenceBase = 'https://idsit.gov.bc.ca/evidence'
+    const rateLimited = (headers: Record<string, string> = { 'retry-after': '600' }) => {
+      const error = newError('err_212_retry_later')
+      error.cause = { response: { status: 429, headers } } as AxiosError
+      return error
+    }
+    const context = (endpoint: string, statusCode = 429) => ({
+      statusCode,
+      endpoint,
+      apiEndpoints: { evidence: evidenceBase },
+    })
+
+    it.each([
+      ['email submit and resend (POST)', `${evidenceBase}/v1/emails`],
+      ['code entry (PUT)', `${evidenceBase}/v1/emails/349802`],
+    ])('is the first policy to match a 429 with Retry-After on %s', (_label, endpoint) => {
+      const policy = ClientErrorHandlingPolicies.find((p) => p.matches(rateLimited(), context(endpoint) as any))
+
+      expect(policy).toBe(emailRateLimitErrorPolicy)
+    })
+
+    it.each([
+      ['no Retry-After', rateLimited({}), context(`${evidenceBase}/v1/emails`)],
+      ['an unusable Retry-After', rateLimited({ 'retry-after': 'soon' }), context(`${evidenceBase}/v1/emails`)],
+      ['another status', rateLimited(), context(`${evidenceBase}/v1/emails`, 503)],
+      ['another endpoint', rateLimited(), context(`${evidenceBase}/v1/emailsettings`)],
+    ])('does not match with %s, leaving the global alert', (_label, error, ctx) => {
+      expect(emailRateLimitErrorPolicy.matches(error, ctx as any)).toBe(false)
     })
   })
 

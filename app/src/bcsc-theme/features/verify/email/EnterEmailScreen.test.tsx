@@ -1,9 +1,11 @@
 import { ErrorAlertProvider } from '@/contexts/ErrorAlertContext'
-import { AppError, ErrorRegistry } from '@/errors'
+import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
+import { AppEventCode } from '@/events/appEventCode'
 import { testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
+import { AxiosError } from 'axios'
 import React from 'react'
 import { Alert, ScrollView, TextInput } from 'react-native'
 import { BCSCCardProcess } from 'react-native-bcsc-core'
@@ -554,6 +556,49 @@ describe('EnterEmailScreen', () => {
 
       expect(mockCreateEmailVerification).toHaveBeenCalled()
       expect(focusSpy).not.toHaveBeenCalled()
+    })
+
+    it('shows the wait under the email field and disables Continue until it ends when rate limited', async () => {
+      jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+      const rateLimited = new AppError(
+        'rate limited',
+        { category: ErrorCategory.NETWORK, appEvent: AppEventCode.ERR_212_RETRY_LATER, statusCode: 2109 },
+        {
+          cause: new AxiosError('failed', 'ERR_BAD_RESPONSE', undefined, undefined, {
+            status: 429,
+            headers: { 'retry-after': '60' },
+          } as any),
+          track: false,
+        }
+      )
+      rateLimited.handled = true
+      mockCreateEmailVerification.mockRejectedValue(rateLimited)
+      const tree = render(
+        <BasicAppContext>
+          <ErrorAlertProvider>
+            <EnterEmailScreen
+              navigation={mockNavigation}
+              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
+            />
+          </ErrorAlertProvider>
+        </BasicAppContext>
+      )
+
+      fireEvent.changeText(tree.getByTestId('com.ariesbifold:id/email-input'), 'test@example.com')
+      await act(async () => {
+        fireEvent.press(tree.getByTestId(testIdWithKey('Continue')))
+      })
+
+      expect(tree.getByText('BCSC.EmailConfirmation.RateLimited')).toBeTruthy()
+      expect(tree.queryByText('BCSC.EmailConfirmation.ErrorTitle')).toBeNull()
+      expect(tree.getByTestId(testIdWithKey('Continue'))).toBeDisabled()
+
+      act(() => {
+        jest.advanceTimersByTime(60_000)
+      })
+
+      expect(tree.queryByText('BCSC.EmailConfirmation.RateLimited')).toBeNull()
+      expect(tree.getByTestId(testIdWithKey('Continue'))).toBeEnabled()
     })
   })
 })

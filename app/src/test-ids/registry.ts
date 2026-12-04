@@ -518,9 +518,9 @@ export const TestIds = {
       trouble: 'Trouble',
     },
     /** Email confirmation (`'Email Verification'`) — the 6-digit code emailed to the entered address.
-     *  A correct `continue` RESETS the stack to EmailVerified. `resendCode` sits on a ThemedText nested
-     *  inside another, which RN flattens into the parent paragraph on iOS — see the label fallback in
-     *  `flows/verify.ts`. */
+     *  A correct `continue` RESETS the stack to EmailVerified. While the server rate limits email,
+     *  `rateLimited` replaces `resendCode`; a code can still be entered. After a resend, `codeResent`
+     *  replaces `resendCode` until a submitted code is rejected. */
     emailConfirmation: {
       codeInput: 'EmailConfirmationCodeInput',
       // `CodeInput` appends `-subtext` to the input's already-prefixed testID, which puts the suffix at
@@ -528,6 +528,8 @@ export const TestIds = {
       codeError: 'EmailConfirmationCodeInput-subtext',
       continue: 'Continue',
       resendCode: 'ResendCodeLink',
+      rateLimited: 'EmailRateLimitedMessage',
+      codeResent: 'EmailCodeResentMessage',
       goToMyEmail: 'GoToMyEmailLink',
     },
     /** Email verified (`'Email Verified'`, no header) — success interstitial. Its only testID is the
