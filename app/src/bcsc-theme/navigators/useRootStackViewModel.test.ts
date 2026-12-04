@@ -5,7 +5,7 @@ import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
 import { useEffect } from 'react'
 import * as useInitializeAccountStatusModule from '../api/hooks/useInitializeAccountStatus'
-import { useFcmService } from '../features/fcm'
+import { useProcessPendingChallenges } from '../features/fcm'
 import { RootPhase } from '../state/root/root-phase'
 import { toAppError } from '../utils/native-error-map'
 import { getRootRouteKey, IDLE_ROOT_TRANSITION, RootTransition } from './root-transition'
@@ -15,7 +15,6 @@ const mockIsClientReady = jest.fn()
 const mockEmitErrorModal = jest.fn()
 const mockIsLoading = jest.fn()
 const mockUseServerStatus = jest.fn()
-const mockProcessPendingChallenges = jest.fn()
 
 jest.mock('@bifold/core')
 jest.mock('@/contexts/ErrorAlertContext', () => ({
@@ -30,7 +29,7 @@ jest.mock('../hooks/useBCSCApiClient', () => ({
   useBCSCApiClientState: () => ({ isClientReady: mockIsClientReady() }),
 }))
 jest.mock('../features/fcm', () => ({
-  useFcmService: jest.fn(),
+  useProcessPendingChallenges: jest.fn(),
 }))
 jest.mock('../hooks/useSystemChecks', () => ({
   SystemCheckScope: { STARTUP: 'STARTUP' },
@@ -111,10 +110,6 @@ describe('useRootStackViewModel', () => {
     jest.mocked(useInitializeAccountStatusModule.useInitializeAccountStatus).mockReturnValue({
       initializingAccount: false,
     })
-    jest.mocked(useFcmService).mockReturnValue({
-      service: {},
-      viewModel: { processPendingChallenges: mockProcessPendingChallenges },
-    } as any)
   })
 
   describe('the phase', () => {
@@ -946,21 +941,13 @@ describe('useRootStackViewModel', () => {
       )
     })
 
-    it('processes pending FCM challenges once the API client is ready', () => {
+    it.each([true, false])('hands the API client readiness (%s) to the pending challenge flush', (isClientReady) => {
       useStoreWith(mockStore())
+      mockIsClientReady.mockReturnValue(isClientReady)
 
       renderViewModel()
 
-      expect(mockProcessPendingChallenges).toHaveBeenCalledTimes(1)
-    })
-
-    it('does not process pending FCM challenges before the API client is ready', () => {
-      useStoreWith(mockStore())
-      mockIsClientReady.mockReturnValue(false)
-
-      renderViewModel()
-
-      expect(mockProcessPendingChallenges).not.toHaveBeenCalled()
+      expect(useProcessPendingChallenges).toHaveBeenCalledWith(isClientReady)
     })
   })
 })

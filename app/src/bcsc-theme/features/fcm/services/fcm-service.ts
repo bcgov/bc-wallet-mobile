@@ -42,34 +42,46 @@ export type ChallengeResult = {
   verified: boolean
 }
 
+export enum FcmMessageType {
+  Challenge = 'challenge',
+  Status = 'status',
+  Notification = 'notification',
+  Unknown = 'unknown',
+}
+
+export enum FcmDeliverySource {
+  Foreground = 'foreground',
+  Background = 'background',
+}
+
 type FcmMessageBase = {
   rawMessage: FirebaseMessagingTypes.RemoteMessage
 }
 
 export type FcmChallengeMessage = FcmMessageBase & {
-  type: 'challenge'
+  type: FcmMessageType.Challenge
   data: ChallengeNotification
 }
 
 export type FcmStatusMessage = FcmMessageBase & {
-  type: 'status'
+  type: FcmMessageType.Status
   data: StatusNotification
 }
 
 export type FcmNotificationMessage = FcmMessageBase & {
-  type: 'notification'
+  type: FcmMessageType.Notification
   data: BasicNotification
 }
 
 export type FcmUnknownMessage = FcmMessageBase & {
-  type: 'unknown'
+  type: FcmMessageType.Unknown
 }
 
 export type FcmMessage = FcmChallengeMessage | FcmStatusMessage | FcmNotificationMessage | FcmUnknownMessage
 
 export type FcmMessageHandler = (message: FcmMessage, delivery?: FcmDeliveryContext) => void
 
-export type FcmDeliveryContext = { source: 'foreground' } | { source: 'background' }
+export type FcmDeliveryContext = { source: FcmDeliverySource.Foreground } | { source: FcmDeliverySource.Background }
 
 /**
  * Lightweight pub-sub wrapper around Firebase Cloud Messaging so screens/view models
@@ -99,7 +111,7 @@ export class FcmService {
       this.initialized = true
 
       this.foregroundSubscription = onMessage(messagingInstance, (remoteMessage) => {
-        this.emit(remoteMessage, { source: 'foreground' })
+        this.emit(remoteMessage, { source: FcmDeliverySource.Foreground })
       })
 
       this.notificationOpenedSubscription = onNotificationOpenedApp(messagingInstance, (remoteMessage) => {
@@ -107,13 +119,12 @@ export class FcmService {
         this.emit(remoteMessage)
       })
 
-      // Note: background messages (including potential challenge data) are intentionally
-      // not processed here. The OS notification system delivers them to the user and
-      // any challenge/status handling is performed only when the app is brought to the
-      // foreground and messages are received via the foreground listener above.
-      setBackgroundMessageHandler(messagingInstance, async () => {
-        // Intentionally left as a no-op: do not process challenge/status data while the
-        // app is in the background; rely on the foreground flow for handling.
+      // Runs while the app process is alive in the background. A login challenge is captured here and
+      // acted on once the app is next active; no other work happens in this callback.
+      // The library requires a Promise back, hence not `async` without an await
+      setBackgroundMessageHandler(messagingInstance, (remoteMessage) => {
+        this.emit(remoteMessage, { source: FcmDeliverySource.Background })
+        return Promise.resolve()
       })
     }
 
@@ -191,7 +202,7 @@ export class FcmService {
     if (data?.[FcmService.BCSC_CHALLENGE_REQUEST]) {
       return {
         rawMessage: remoteMessage,
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: {
           jwt: data[FcmService.BCSC_CHALLENGE_REQUEST] as string,
         },
@@ -201,7 +212,7 @@ export class FcmService {
     if (data?.[FcmService.BCSC_STATUS_NOTIFICATION]) {
       return {
         rawMessage: remoteMessage,
-        type: 'status',
+        type: FcmMessageType.Status,
         data: {
           bcsc_status_notification: data[FcmService.BCSC_STATUS_NOTIFICATION] as string,
           message: (data.message as string) || '',
@@ -214,7 +225,7 @@ export class FcmService {
     if (notification?.title && notification?.body) {
       return {
         rawMessage: remoteMessage,
-        type: 'notification',
+        type: FcmMessageType.Notification,
         data: {
           title: notification.title,
           body: notification.body,
@@ -224,7 +235,7 @@ export class FcmService {
 
     return {
       rawMessage: remoteMessage,
-      type: 'unknown',
+      type: FcmMessageType.Unknown,
     }
   }
 }
