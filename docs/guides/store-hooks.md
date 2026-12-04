@@ -5,7 +5,7 @@ Each kind of stored data has one hook that owns reading and writing it, so the s
 ## Rules
 
 - **Storage is private.** Only the domain's selector and write path know where its data lives. Callers, the hook's API and its tests stay (mostly) the same when the storage changes.
-- **One hook per kind of data.** Split by meaning (tokens, device codes, card info), not by where it is stored today. The hook lives in `bcsc-theme/state/<domain>/` with its rule and selector, and is the only code that reads or writes those fields.
+- **One hook per kind of data.** Split by meaning (tokens, device codes, card info), not by where it is stored today. The hook lives in `bcsc-theme/state/<domain>/` with its rule and selector; only they read or write those fields.
 - **Shared records stay shared.** When several hooks' fields are saved in one native record (such as the authorization request), each hook writes through the existing shared write path rather than its own copy.
 - **Facts from a device record change only with the record.** Fields such as `hasCredentialRecord` and `credentialDeactivated` are set when the hook writes or deletes that record and when the record is loaded; no setter changes them on their own.
 
