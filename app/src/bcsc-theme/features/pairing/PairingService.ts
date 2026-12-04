@@ -42,7 +42,7 @@ export class PairingService {
 
   /**
    * Consume and return the pending pairing payload.
-   * After calling this, hasPendingPairing will return false.
+   * After calling this, hasPendingPairing will return false. Returns null if the payload has expired.
    */
   public consumePendingPairing(): PairingPayload | null {
     if (!this.pendingPairing) {
