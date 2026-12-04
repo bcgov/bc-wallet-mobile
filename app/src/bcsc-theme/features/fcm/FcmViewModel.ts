@@ -15,6 +15,7 @@ import { PairingService } from '../pairing'
 import { VerificationResponseService } from '../verification-response'
 import {
   BasicNotification,
+  BCSCChallengeClaims,
   ChallengeNotification,
   FcmDeliveryContext,
   FcmMessage,
@@ -223,21 +224,7 @@ export class FcmViewModel {
       )
 
       if (!result.verified) {
-        if (!this.serverJwk) {
-          if (data.capturedInBackground) {
-            // No alert: the next time the app is active retries it, which would repeat the alert
-            this.requeueBackgroundChallenge(data)
-            this.logger.warn('[FcmViewModel] JWK unavailable, keeping background challenge for the next attempt')
-            return
-          }
-          const appError = AppError.fromErrorDefinition(ErrorRegistry.MISSING_JWK_ERROR)
-          this.logger.warn(`[FcmViewModel] [${appError.appEvent}] JWK unavailable, cannot verify JWS`)
-          this.onError?.(appError)
-          return
-        }
-        const appError = AppError.fromErrorDefinition(ErrorRegistry.JWS_VERIFICATION_FAILED)
-        this.logger.warn(`[FcmViewModel] [${appError.appEvent}] JWS verification failed`)
-        this.onError?.(appError)
+        this.handleUnverifiedChallenge(data)
         return
       }
 
@@ -254,8 +241,7 @@ export class FcmViewModel {
         serviceTitle,
         pairingCode,
         source: 'fcm',
-        expiresAt:
-          data.capturedInBackground && Number.isFinite(result.claims.exp) ? result.claims.exp * 1000 : undefined,
+        expiresAt: this.getExpiry(data, result.claims),
       })
     } catch (error) {
       // An unusable server key or a verifier that could not run keeps its own code (ERR_111 /
@@ -266,6 +252,32 @@ export class FcmViewModel {
       this.logger.error(`[FcmViewModel] [${appError.appEvent}] Failed to decode challenge: ${causeMessage}`, appError)
       this.onError?.(appError)
     }
+  }
+
+  // Missing key and failed signature are different errors. A background capture without a key is
+  // retried silently, as an alert would repeat on every foreground.
+  private handleUnverifiedChallenge(data: QueuedChallenge) {
+    if (!this.serverJwk && data.capturedInBackground) {
+      this.requeueBackgroundChallenge(data)
+      this.logger.warn('[FcmViewModel] JWK unavailable, keeping background challenge for the next attempt')
+      return
+    }
+
+    if (!this.serverJwk) {
+      const appError = AppError.fromErrorDefinition(ErrorRegistry.MISSING_JWK_ERROR)
+      this.logger.warn(`[FcmViewModel] [${appError.appEvent}] JWK unavailable, cannot verify JWS`)
+      this.onError?.(appError)
+      return
+    }
+
+    const appError = AppError.fromErrorDefinition(ErrorRegistry.JWS_VERIFICATION_FAILED)
+    this.logger.warn(`[FcmViewModel] [${appError.appEvent}] JWS verification failed`)
+    this.onError?.(appError)
+  }
+
+  // Only a challenge captured in the background expires; a tapped one is acted on as before
+  private getExpiry(data: QueuedChallenge, claims: BCSCChallengeClaims): number | undefined {
+    return data.capturedInBackground && Number.isFinite(claims.exp) ? claims.exp * 1000 : undefined
   }
 
   private async handleStatusNotification(data: StatusNotification, delivery?: FcmDeliveryContext) {
