@@ -18,7 +18,9 @@ import {
   BCSCChallengeClaims,
   ChallengeNotification,
   FcmDeliveryContext,
+  FcmDeliverySource,
   FcmMessage,
+  FcmMessageType,
   FcmService,
   StatusNotification,
 } from './services/fcm-service'
@@ -129,24 +131,24 @@ export class FcmViewModel {
       `[FcmViewModel] Received FCM message: type=${message.type}, delivery=${delivery?.source ?? 'unknown'}`
     )
 
-    if (delivery?.source === 'background') {
+    if (delivery?.source === FcmDeliverySource.Background) {
       // Nothing else runs in the background: no key fetch, token refresh or error alert
-      if (message.type === 'challenge') {
+      if (message.type === FcmMessageType.Challenge) {
         this.captureBackgroundChallenge(message.data)
       }
       return
     }
 
     switch (message.type) {
-      case 'challenge':
+      case FcmMessageType.Challenge:
         this.pendingChallenges = this.pendingChallenges.filter((queued) => queued.jwt !== message.data.jwt)
         await this.handleChallengeRequest(message.data)
         break
-      case 'status':
+      case FcmMessageType.Status:
         this.logger.info(`[FcmViewModel] Message: ${JSON.stringify(message)}`)
         await this.handleStatusNotification(message.data, delivery)
         break
-      case 'notification':
+      case FcmMessageType.Notification:
         this.logger.info(`[FcmViewModel] Handling generic notification`)
         this.handleGenericNotification(message.data)
         break
@@ -312,7 +314,7 @@ export class FcmViewModel {
   private async handleStatusNotification(data: StatusNotification, delivery?: FcmDeliveryContext) {
     this.logger.info(`[FcmViewModel] Status notification received: ${JSON.stringify(data)}`)
 
-    if (delivery?.source === 'foreground' && data.title && data.message) {
+    if (delivery?.source === FcmDeliverySource.Foreground && data.title && data.message) {
       await this.showForegroundNotification(data.title, data.message)
     }
 

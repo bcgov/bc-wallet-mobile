@@ -10,7 +10,7 @@ import { BCSCEvent, BCSCReason } from '../../utils/id-token'
 import { PairingService } from '../pairing'
 import { VerificationResponseService } from '../verification-response'
 import { FcmViewModel } from './FcmViewModel'
-import { FcmDeliveryContext, FcmMessage, FcmService } from './services/fcm-service'
+import { FcmDeliveryContext, FcmDeliverySource, FcmMessage, FcmMessageType, FcmService } from './services/fcm-service'
 
 jest.mock('@notifee/react-native')
 
@@ -203,7 +203,7 @@ describe('FcmViewModel', () => {
       mockDecode.mockResolvedValue(mockResult)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'test-jwt' },
       } as FcmMessage
 
@@ -214,7 +214,7 @@ describe('FcmViewModel', () => {
 
     it('routes status messages to handleStatusNotification', async () => {
       const message = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: { bcsc_status_notification: 'approved', title: 'Status Update', message: 'Approved!' },
         rawMessage: { data: {}, notification: undefined },
       } as FcmMessage
@@ -228,7 +228,7 @@ describe('FcmViewModel', () => {
     // Tray taps and cold starts arrive with no delivery context: the OS has already shown the notification.
     it('does not re-show a status notification opened from the tray (no delivery context)', async () => {
       const message = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: {
           bcsc_status_notification: 'approved',
           title: 'App Setup Complete',
@@ -248,7 +248,7 @@ describe('FcmViewModel', () => {
 
     it('routes notification messages to handleGenericNotification', async () => {
       const message = {
-        type: 'notification',
+        type: FcmMessageType.Notification,
         data: { title: 'Test Title', body: 'Test Body' },
       } as FcmMessage
 
@@ -259,7 +259,7 @@ describe('FcmViewModel', () => {
 
     it('logs warning for unknown message types', async () => {
       const message = {
-        type: 'unknown',
+        type: FcmMessageType.Unknown,
       } as FcmMessage
 
       await capturedMessageHandler?.(message)
@@ -284,7 +284,7 @@ describe('FcmViewModel', () => {
       ;(decodeLoginChallenge as jest.Mock).mockResolvedValue(mockResult)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'valid-jwt' },
       } as FcmMessage
 
@@ -308,7 +308,7 @@ describe('FcmViewModel', () => {
       ;(decodeLoginChallenge as jest.Mock).mockResolvedValue(mockResult)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'jwt-with-missing-claims' },
       } as FcmMessage
 
@@ -323,7 +323,7 @@ describe('FcmViewModel', () => {
       mockDecode.mockRejectedValue(new Error('Invalid JWT'))
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'invalid-jwt' },
       } as FcmMessage
 
@@ -373,7 +373,7 @@ describe('FcmViewModel', () => {
       ;(decodeLoginChallenge as jest.Mock).mockResolvedValue(mockResult)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'unverified-jwt' },
       } as FcmMessage
 
@@ -401,7 +401,7 @@ describe('FcmViewModel', () => {
       ;(decodeLoginChallenge as jest.Mock).mockResolvedValue(mockResult)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'unverified-jwt' },
       } as FcmMessage
 
@@ -429,7 +429,7 @@ describe('FcmViewModel', () => {
       ;(decodeLoginChallenge as jest.Mock).mockResolvedValue(mockResult)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'verified-jwt' },
       } as FcmMessage
 
@@ -449,7 +449,7 @@ describe('FcmViewModel', () => {
       viewModel.setCardExpired(true)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'valid-jwt' },
       } as FcmMessage
 
@@ -472,7 +472,7 @@ describe('FcmViewModel', () => {
       ;(decodeLoginChallenge as jest.Mock).mockRejectedValue(nativeError)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'malformed-jwt' },
       } as FcmMessage
 
@@ -494,7 +494,7 @@ describe('FcmViewModel', () => {
       const nativeError = Object.assign(new Error('verifier failure'), { code })
       ;(decodeLoginChallenge as jest.Mock).mockRejectedValue(nativeError)
 
-      await capturedMessageHandler?.({ type: 'challenge', data: { jwt: 'challenge-jwt' } } as FcmMessage)
+      await capturedMessageHandler?.({ type: FcmMessageType.Challenge, data: { jwt: 'challenge-jwt' } } as FcmMessage)
 
       expect(mockErrorHandler).toHaveBeenCalledTimes(1)
       const error = mockErrorHandler.mock.calls[0][0]
@@ -511,7 +511,7 @@ describe('FcmViewModel', () => {
       viewModel.setErrorHandler(mockErrorHandler)
       ;(decodeLoginChallenge as jest.Mock).mockRejectedValue(new Error('Invalid JWT'))
 
-      await capturedMessageHandler?.({ type: 'challenge', data: { jwt: 'invalid-jwt' } } as FcmMessage)
+      await capturedMessageHandler?.({ type: FcmMessageType.Challenge, data: { jwt: 'invalid-jwt' } } as FcmMessage)
 
       expect(mockErrorHandler).toHaveBeenCalledTimes(1)
       expect(mockErrorHandler.mock.calls[0][0].appEvent).toBe(
@@ -529,11 +529,11 @@ describe('FcmViewModel', () => {
     // while backgrounded and we never re-present them in the foreground.
     it('never displays a foreground notification', async () => {
       const message = {
-        type: 'notification',
+        type: FcmMessageType.Notification,
         data: { title: 'Hello', body: 'World' },
       } as FcmMessage
 
-      await capturedMessageHandler?.(message, { source: 'foreground' })
+      await capturedMessageHandler?.(message, { source: FcmDeliverySource.Foreground })
 
       expect(notifee.displayNotification).not.toHaveBeenCalled()
       expect(mockLogger.info).toHaveBeenCalledWith(expect.stringContaining('Notification not owned by BCSC'))
@@ -542,7 +542,7 @@ describe('FcmViewModel', () => {
 
   describe('foreground display of status notifications', () => {
     const message = {
-      type: 'status',
+      type: FcmMessageType.Status,
       data: { bcsc_status_notification: 'approved', title: 'Status Update', message: 'Approved!' },
       rawMessage: { data: {}, notification: undefined },
     } as FcmMessage
@@ -558,7 +558,7 @@ describe('FcmViewModel', () => {
     it('displays via notifee on iOS, which is unaffected by the empty foreground presentation options', async () => {
       Platform.OS = 'ios'
 
-      await capturedMessageHandler?.(message, { source: 'foreground' })
+      await capturedMessageHandler?.(message, { source: FcmDeliverySource.Foreground })
 
       expect(notifee.createChannel).not.toHaveBeenCalled()
       expect(notifee.displayNotification).toHaveBeenCalledWith({
@@ -572,7 +572,7 @@ describe('FcmViewModel', () => {
     it('displays via notifee on Android with the existing channel, icon and sound', async () => {
       Platform.OS = 'android'
 
-      await capturedMessageHandler?.(message, { source: 'foreground' })
+      await capturedMessageHandler?.(message, { source: FcmDeliverySource.Foreground })
 
       expect(notifee.createChannel).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -603,7 +603,7 @@ describe('FcmViewModel', () => {
     })
 
     it('leaves background delivery to the OS', async () => {
-      await capturedMessageHandler?.(message, { source: 'background' })
+      await capturedMessageHandler?.(message, { source: FcmDeliverySource.Background })
 
       expect(notifee.createChannel).not.toHaveBeenCalled()
       expect(notifee.displayNotification).not.toHaveBeenCalled()
@@ -613,7 +613,7 @@ describe('FcmViewModel', () => {
       const mockDisplayNotification = notifee.displayNotification as jest.Mock
       mockDisplayNotification.mockRejectedValueOnce(new Error('Notification failed'))
 
-      await capturedMessageHandler?.(message, { source: 'foreground' })
+      await capturedMessageHandler?.(message, { source: FcmDeliverySource.Foreground })
 
       expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('Failed to show local notification'))
     })
@@ -625,7 +625,7 @@ describe('FcmViewModel', () => {
         mockGetTokensForRefreshToken.mockResolvedValue({})
         ;(notifee[method] as jest.Mock).mockRejectedValueOnce(new Error('Notification failed'))
 
-        await capturedMessageHandler?.(message, { source: 'foreground' })
+        await capturedMessageHandler?.(message, { source: FcmDeliverySource.Foreground })
 
         expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('Failed to show local notification'))
         expect(mockGetTokensForRefreshToken).toHaveBeenCalled()
@@ -685,7 +685,7 @@ describe('FcmViewModel', () => {
       mockDecode.mockResolvedValue(mockResult)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'test-jwt' },
       } as FcmMessage
 
@@ -720,7 +720,7 @@ describe('FcmViewModel', () => {
       }
 
       const message = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: {
           bcsc_status_notification: JSON.stringify(statusClaims),
           title: 'Renewal',
@@ -745,7 +745,7 @@ describe('FcmViewModel', () => {
       }
 
       const message = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: {
           bcsc_status_notification: JSON.stringify(statusClaims),
           title: 'Status Update',
@@ -760,7 +760,7 @@ describe('FcmViewModel', () => {
 
     it('handles missing bcsc_status_notification gracefully', async () => {
       const message = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: {
           bcsc_status_notification: '',
           title: 'Status Update',
@@ -777,7 +777,7 @@ describe('FcmViewModel', () => {
 
     it('handles JSON parse failure gracefully', async () => {
       const message = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: {
           bcsc_status_notification: 'invalid-json{',
           title: 'Status Update',
@@ -808,7 +808,7 @@ describe('FcmViewModel', () => {
 
     it('calls handleRequestReviewed when title is "Verification Request Reviewed"', async () => {
       const message = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: {
           bcsc_status_notification: '',
           title: 'Verification Request Reviewed',
@@ -823,7 +823,7 @@ describe('FcmViewModel', () => {
 
     it('does not refresh tokens when verification request reviewed is detected', async () => {
       const message = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: {
           bcsc_status_notification: '',
           title: 'Verification Request Reviewed',
@@ -839,7 +839,7 @@ describe('FcmViewModel', () => {
 
     it('does not call handleRequestReviewed for other titles', async () => {
       const message = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: {
           bcsc_status_notification: '',
           title: 'Some Other Title',
@@ -864,7 +864,7 @@ describe('FcmViewModel', () => {
       mockGetBCSCApiClient.mockReturnValue(null)
 
       const message = {
-        type: 'challenge',
+        type: FcmMessageType.Challenge,
         data: { jwt: 'test-jwt' },
       } as FcmMessage
 
@@ -883,7 +883,7 @@ describe('FcmViewModel', () => {
       }
       ;(decodeLoginChallenge as jest.Mock).mockResolvedValue(mockResult)
 
-      await capturedMessageHandler?.({ type: 'challenge', data: { jwt: 'test-jwt' } } as FcmMessage)
+      await capturedMessageHandler?.({ type: FcmMessageType.Challenge, data: { jwt: 'test-jwt' } } as FcmMessage)
       expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
 
       mockGetBCSCApiClient.mockReturnValue(mockApiClient)
@@ -903,8 +903,8 @@ describe('FcmViewModel', () => {
         claims: { bcsc_client_name: 'Test Service', bcsc_challenge: 'code' },
       })
 
-      await capturedMessageHandler?.({ type: 'challenge', data: { jwt: 'jwt-1' } } as FcmMessage)
-      await capturedMessageHandler?.({ type: 'challenge', data: { jwt: 'jwt-2' } } as FcmMessage)
+      await capturedMessageHandler?.({ type: FcmMessageType.Challenge, data: { jwt: 'jwt-1' } } as FcmMessage)
+      await capturedMessageHandler?.({ type: FcmMessageType.Challenge, data: { jwt: 'jwt-2' } } as FcmMessage)
 
       expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
 
@@ -929,7 +929,7 @@ describe('FcmViewModel', () => {
         claims: { bcsc_client_name: 'Test Service', bcsc_challenge: 'code' },
       })
 
-      await capturedMessageHandler?.({ type: 'challenge', data: { jwt: 'test-jwt' } } as FcmMessage)
+      await capturedMessageHandler?.({ type: FcmMessageType.Challenge, data: { jwt: 'test-jwt' } } as FcmMessage)
 
       mockGetBCSCApiClient.mockReturnValue(mockApiClient)
       await viewModel.processPendingChallenges()
@@ -950,8 +950,8 @@ describe('FcmViewModel', () => {
       Object.assign(AppState, { currentState: state })
     }
 
-    const challenge = (jwt: string) => ({ type: 'challenge', data: { jwt } }) as FcmMessage
-    const background = { source: 'background' } as const
+    const challenge = (jwt: string) => ({ type: FcmMessageType.Challenge, data: { jwt } }) as FcmMessage
+    const background = { source: FcmDeliverySource.Background } as const
     const verified = (code = 'code') => ({
       verified: true,
       claims: { bcsc_client_name: 'Service', bcsc_challenge: code, exp: EXP_SECONDS },
@@ -1013,7 +1013,7 @@ describe('FcmViewModel', () => {
 
     it('does no token refresh, review handling or display for a background status message', async () => {
       const status = {
-        type: 'status',
+        type: FcmMessageType.Status,
         data: { bcsc_status_notification: '{}', title: 'Title', message: 'Message' },
       } as FcmMessage
 
@@ -1025,7 +1025,7 @@ describe('FcmViewModel', () => {
     })
 
     it('ignores a background generic notification', async () => {
-      const notification = { type: 'notification', data: { title: 'T', body: 'B' } } as FcmMessage
+      const notification = { type: FcmMessageType.Notification, data: { title: 'T', body: 'B' } } as FcmMessage
 
       await capturedMessageHandler?.(notification, background)
 
@@ -1238,7 +1238,9 @@ describe('FcmViewModel', () => {
         await viewModel.processPendingChallenges()
 
         expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
-        expect(mockPairingService.handlePairing).toHaveBeenCalledWith(expect.objectContaining({ pairingCode: 'tapped' }))
+        expect(mockPairingService.handlePairing).toHaveBeenCalledWith(
+          expect.objectContaining({ pairingCode: 'tapped' })
+        )
       })
 
       it('is not kept once it has expired', async () => {
