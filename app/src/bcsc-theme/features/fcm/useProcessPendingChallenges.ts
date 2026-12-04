@@ -3,11 +3,8 @@ import { AppState } from 'react-native'
 import { useFcmService } from './FcmServiceContext'
 
 /**
- * Hands over the login challenges held until the API client is ready or the app is active again, such
- * as one that arrived while the app was backgrounded. Runs at the root so that on an auto-lock the
- * main stack has already unsubscribed from pairing requests, and the request waits for sign-in.
- *
- * @param isClientReady - Whether the BCSC API client is ready.
+ * Flushes held login challenges once the API client is ready and the app is active. Runs at the root so
+ * that after an auto-lock the main stack has already unsubscribed and the request waits for sign-in.
  */
 export const useProcessPendingChallenges = (isClientReady: boolean): void => {
   const fcmService = useFcmService()

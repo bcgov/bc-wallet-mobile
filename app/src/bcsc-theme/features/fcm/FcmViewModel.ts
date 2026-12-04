@@ -275,9 +275,9 @@ export class FcmViewModel {
     this.onError?.(appError)
   }
 
-  // Only a challenge captured in the background expires; a tapped one is acted on as before
+  // Only a challenge captured in the background expires. Native decode reports a missing `exp` as 0.
   private getExpiry(data: QueuedChallenge, claims: BCSCChallengeClaims): number | undefined {
-    return data.capturedInBackground && Number.isFinite(claims.exp) ? claims.exp * 1000 : undefined
+    return data.capturedInBackground && Number.isFinite(claims.exp) && claims.exp > 0 ? claims.exp * 1000 : undefined
   }
 
   private async handleStatusNotification(data: StatusNotification, delivery?: FcmDeliveryContext) {

@@ -1040,6 +1040,16 @@ describe('FcmViewModel', () => {
       })
     })
 
+    it('hands a captured challenge off without an expiry when the challenge has no exp', async () => {
+      mockDecode.mockResolvedValue({ ...verified(), claims: { ...verified().claims, exp: 0 } })
+
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+      expect(mockPairingService.handlePairing.mock.calls[0][0].expiresAt).toBeUndefined()
+    })
+
     it('hands a tapped challenge off without an expiry', async () => {
       await capturedMessageHandler?.(challenge('jwt-1'))
 
