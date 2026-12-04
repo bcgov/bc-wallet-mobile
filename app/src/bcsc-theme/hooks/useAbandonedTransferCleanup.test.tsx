@@ -1,0 +1,100 @@
+import * as useRegistrationServiceModule from '@/bcsc-theme/services/hooks/useRegistrationService'
+import { BCState, initialState } from '@/store'
+import { BasicAppContext } from '@mocks/helpers/app'
+import { renderHook } from '@testing-library/react-native'
+import React from 'react'
+import { useAbandonedTransferCleanup } from './useAbandonedTransferCleanup'
+import * as useSecureActionsModule from './useSecureActions'
+
+jest.mock('@/bcsc-theme/hooks/useBCSCApiClient')
+
+const renderCleanup = (bcscSecure: Partial<BCState['bcscSecure']>) =>
+  renderHook(() => useAbandonedTransferCleanup(), {
+    wrapper: ({ children }: { children: React.ReactNode }) => (
+      <BasicAppContext initialStateOverride={{ bcscSecure: { ...initialState.bcscSecure, ...bcscSecure } }}>
+        {children}
+      </BasicAppContext>
+    ),
+  })
+
+describe('useAbandonedTransferCleanup', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('cycles the registration, then clears the device code, when a transfer left its authorization', async () => {
+    const cycleRegistration = jest.fn().mockResolvedValue(undefined)
+    const clearDeviceCodes = jest.fn().mockResolvedValue(undefined)
+    jest
+      .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+      .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+        typeof useRegistrationServiceModule.useRegistrationService
+      >)
+    jest
+      .spyOn(useSecureActionsModule, 'default')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useSecureActionsModule.default>)
+
+    const { result } = renderCleanup({ deviceCode: 'transfer-device-code' })
+    await result.current()
+
+    expect(cycleRegistration).toHaveBeenCalledTimes(1)
+    expect(clearDeviceCodes).toHaveBeenCalledTimes(1)
+    expect(cycleRegistration.mock.invocationCallOrder[0]).toBeLessThan(clearDeviceCodes.mock.invocationCallOrder[0])
+  })
+
+  it('does nothing when there is no device code', async () => {
+    const cycleRegistration = jest.fn().mockResolvedValue(undefined)
+    const clearDeviceCodes = jest.fn().mockResolvedValue(undefined)
+    jest
+      .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+      .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+        typeof useRegistrationServiceModule.useRegistrationService
+      >)
+    jest
+      .spyOn(useSecureActionsModule, 'default')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useSecureActionsModule.default>)
+
+    const { result } = renderCleanup({ deviceCode: undefined })
+    await result.current()
+
+    expect(cycleRegistration).not.toHaveBeenCalled()
+    expect(clearDeviceCodes).not.toHaveBeenCalled()
+  })
+
+  it('keeps the authorization of a verification already underway', async () => {
+    const cycleRegistration = jest.fn().mockResolvedValue(undefined)
+    const clearDeviceCodes = jest.fn().mockResolvedValue(undefined)
+    jest
+      .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+      .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+        typeof useRegistrationServiceModule.useRegistrationService
+      >)
+    jest
+      .spyOn(useSecureActionsModule, 'default')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useSecureActionsModule.default>)
+
+    const { result } = renderCleanup({ deviceCode: 'verification-device-code', serial: 'S12345678' })
+    await result.current()
+
+    expect(cycleRegistration).not.toHaveBeenCalled()
+    expect(clearDeviceCodes).not.toHaveBeenCalled()
+  })
+
+  it('still clears the device code when cycling the registration fails', async () => {
+    const cycleRegistration = jest.fn().mockRejectedValue(new Error('network'))
+    const clearDeviceCodes = jest.fn().mockResolvedValue(undefined)
+    jest
+      .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+      .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+        typeof useRegistrationServiceModule.useRegistrationService
+      >)
+    jest
+      .spyOn(useSecureActionsModule, 'default')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useSecureActionsModule.default>)
+
+    const { result } = renderCleanup({ deviceCode: 'transfer-device-code' })
+    await result.current()
+
+    expect(clearDeviceCodes).toHaveBeenCalledTimes(1)
+  })
+})

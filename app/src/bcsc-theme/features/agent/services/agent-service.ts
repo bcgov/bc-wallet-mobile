@@ -51,9 +51,16 @@ interface CachedGenesisTransactions {
  */
 let walletLifecycle: Promise<unknown> = Promise.resolve()
 
-const enqueueWalletOp = <T>(op: () => Promise<T>): Promise<T> => {
+/**
+ * Runs `op` once every wallet operation queued before it has settled.
+ *
+ * Exported for wallet work that lives outside this module. Key rotation (`useWalletService`) queues
+ * here too: Askar takes the store out of service for the length of a rekey, so a close or a second
+ * rekey that overlaps one fails.
+ */
+export const enqueueWalletOp = <T>(op: () => Promise<T>): Promise<T> => {
   // Chain onto the tail whether or not the previous op resolved, so a single
-  // failed open/close can't wedge the queue for every later one.
+  // failed operation can't wedge the queue for every later one.
   const result = walletLifecycle.then(op, op)
   walletLifecycle = result.then(
     () => undefined,
@@ -101,7 +108,7 @@ export const loadCachedLedgers = async (): Promise<IndyVdrPoolConfig[] | undefin
  *
  * @param opts - Agent build options including ledgers, wallet secret, mediator URL,
  *   wallet label, proxy settings, and a logger.
- * @throws {AppError} `AGENT_INITIALIZATION_ERROR` (2901) when `mediatorUrl` is empty.
+ * @throws {@link AppError} `AGENT_INITIALIZATION_ERROR` (2901) when `mediatorUrl` is empty.
  * @returns The configured (but uninitialized) `Agent` instance.
  */
 export const buildAgent = (opts: BuildAgentOptions): Agent => {
@@ -309,26 +316,48 @@ const refreshLedgerCache = async (poolService: IndyVdrPoolService, logger: Bifol
 /**
  * Best-effort agent shutdown.
  *
+ * Also closes an agent whose `initialize()` failed after its store opened: Credo sets
+ * `isInitialized` only as the last step of `initialize()`.
+ *
  * Errors are logged but never thrown — shutdown failures must not block logout
  * or app teardown, and the wallet is closed in the underlying Askar handle even
  * if Credo's cleanup throws.
  *
  * @param agent - The agent to shut down.
  * @param logger - Logger used to record shutdown errors.
+ * @param beforeClose - Optional step to finish before the wallet closes, e.g. draining
+ *   background work that still reads it. It runs inside the queued close, so the close
+ *   takes its place in line straight away and a later open on the same wallet waits for
+ *   both. It must not queue a wallet operation itself, or it would wait on its own slot.
  */
-export const shutdownAgent = async (agent: Agent, logger: BifoldLogger): Promise<void> => {
+export const shutdownAgent = async (
+  agent: Agent,
+  logger: BifoldLogger,
+  beforeClose?: () => Promise<unknown>
+): Promise<void> => {
   try {
     await enqueueWalletOp(async () => {
-      // Idempotent shutdown. A reset path (wallet reset / factory reset) may have
-      // already shut this agent down before the provider unmounts and calls here
-      // again on the same instance. Re-check inside the serialized op so we observe
-      // any prior queued shutdown's result: a second agent.shutdown() runs askar's
-      // onCloseContext against an already-closed store, which throws
-      // ("There is no open store" → CredoError on the 'askar' module).
-      if (!agent.isInitialized) {
+      try {
+        await beforeClose?.()
+      } catch (error) {
+        // The step is a courtesy to in-flight work; its failure must not leave the wallet open
+        logger.warn(`Agent pre-close step failed (closing anyway): ${error}`)
+      }
+      const { askar } = agent.modules
+      // Checked inside the queued op so an earlier queued shutdown's close is seen: closing
+      // a closed store throws "There is no open store".
+      if (!agent.isInitialized && !askar.isStoreOpen) {
         return
       }
-      await agent.shutdown()
+      try {
+        await agent.shutdown()
+      } catch (error) {
+        logger.error(`Error shutting down agent: ${error}`)
+      }
+      // shutdown() can throw before it reaches the store close; a failure here is logged by the outer catch
+      if (askar.isStoreOpen) {
+        await askar.closeStore()
+      }
     })
   } catch (error) {
     logger.error(`Error shutting down agent: ${error}`)
@@ -355,11 +384,10 @@ export const deleteWalletStore = async (agent: Agent): Promise<void> => {
 }
 
 /**
- * Deletes the shared BCSC wallet store when no live agent is held (e.g. a reset
- * interrupted mid-shutdown, or a factory reset fired while the provider is
- * rebuilding and its `agent` is transiently null). Builds a throwaway agent
- * purely to reach the Askar store manager; deletion is by file URI, so it needs
- * neither an open store nor a matching key. Rethrows like {@link deleteWalletStore}.
+ * Deletes the shared BCSC wallet store by file URI through a throwaway agent, for when no
+ * live agent holds it; needs neither an open store nor the key. Rethrows like {@link deleteWalletStore}.
+ *
+ * Stop any agent that is starting up first: the delete does not close another instance's handle.
  *
  * @param opts - Agent build options identifying the wallet store to delete.
  */

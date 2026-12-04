@@ -1,6 +1,5 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { PINInput } from '@/bcsc-theme/components/PINInput'
-import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { PinVerificationType, verifyPinWithLockout } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
 import { TestIds } from '@/test-ids/registry'
 import { a11yLabel } from '@/utils/accessibility'
@@ -24,28 +23,19 @@ import { PINEntryResult } from './PINEntryForm'
 
 interface ChangePINFormProps {
   /**
-   * Called when PIN is successfully changed.
+   * Called when PIN is successfully changed. The form stays busy until it returns.
    */
   onSuccess: (result: PINEntryResult) => Promise<void>
-  /**
-   * Optional loading message to show during PIN change
-   */
-  loadingMessage?: string
 }
 
 /**
- * Change PIN form component that handles:
- * - Current PIN verification
- * - New PIN input fields (create + confirm)
- * - Validation (6 digits, matching)
- * - Setting the new PIN via native module
- *
- * Used when user already has a PIN and wants to change it.
+ * The wait, through `onSuccess`, stays on the button with the inputs locked rather than under the global
+ * loading overlay: `onSuccess` navigates within the stack, and the slide away must start from this screen,
+ * not from behind the overlay.
  */
-export const ChangePINForm: React.FC<ChangePINFormProps> = ({ onSuccess, loadingMessage }: ChangePINFormProps) => {
+export const ChangePINForm: React.FC<ChangePINFormProps> = ({ onSuccess }: ChangePINFormProps) => {
   const { t } = useTranslation()
   const { ButtonLoading } = useAnimatedComponents()
-  const { startLoading } = useLoadingScreen()
   const [loading, setLoading] = useState(false)
   const [checked, setChecked] = useState(false)
   const [checkboxError, setCheckboxError] = useState(false)
@@ -64,50 +54,41 @@ export const ChangePINForm: React.FC<ChangePINFormProps> = ({ onSuccess, loading
 
   const validateAndChangePIN = useCallback(
     async (current: string, newPin: string, confirm: string) => {
-      let stopLoading: (() => void) | undefined
       try {
         setLoading(true)
         setCurrentPINError(undefined)
         setNewPINError(undefined)
         setConfirmPINError(undefined)
 
-        // Validate current PIN length
         if (current.length < 6) {
           setCurrentPINError(t('BCSC.ChangePIN.PINTooShort'))
           setLoading(false)
           return
         }
 
-        // Validate new PIN length
         if (newPin.length < 6) {
           setNewPINError(t('BCSC.ChangePIN.PINTooShort'))
           setLoading(false)
           return
         }
 
-        // Validate confirm PIN length
         if (confirm.length < 6) {
           setConfirmPINError(t('BCSC.ChangePIN.PINTooShort'))
           setLoading(false)
           return
         }
 
-        // Check if new PINs match
         if (newPin !== confirm) {
           setConfirmPINError(t('BCSC.ChangePIN.PINsDoNotMatch'))
           setLoading(false)
           return
         }
 
-        // Check if checkbox is checked
         if (!checked) {
           setLoading(false)
           setCheckboxError(true)
           return
         }
-
-        // Show loading indicator
-        stopLoading = startLoading(loadingMessage ?? t('BCSC.ChangePIN.ChangingPIN'))
 
         // Verify current PIN first. A wrong one counts towards the same lock as the unlock screen.
         const verification = await verifyPinWithLockout(current, logger)
@@ -120,11 +101,9 @@ export const ChangePINForm: React.FC<ChangePINFormProps> = ({ onSuccess, loading
             )
           )
           setLoading(false)
-          stopLoading()
           return
         }
 
-        // Current PIN verified, now set the new PIN
         const { success, walletKey } = await setNativePIN(newPin)
 
         if (success) {
@@ -138,10 +117,9 @@ export const ChangePINForm: React.FC<ChangePINFormProps> = ({ onSuccess, loading
         logger.error(`PIN change error: ${error}`)
       } finally {
         setLoading(false)
-        stopLoading?.()
       }
     },
-    [checked, logger, onSuccess, startLoading, loadingMessage, t]
+    [checked, logger, onSuccess, t]
   )
 
   const onPressChangePIN = useCallback(async () => {
@@ -208,6 +186,7 @@ export const ChangePINForm: React.FC<ChangePINFormProps> = ({ onSuccess, loading
         title={t('BCSC.ChangePIN.ButtonTitle')}
         accessibilityLabel={t('BCSC.ChangePIN.ButtonTitle')}
         testID={testIdWithKey(TestIds.main.changePin.submit)}
+        disabled={loading}
         onPress={onPressChangePIN}
       >
         {loading && <ButtonLoading />}
@@ -222,6 +201,7 @@ export const ChangePINForm: React.FC<ChangePINFormProps> = ({ onSuccess, loading
           <ThemedText variant={'bold'}>{t('BCSC.ChangePIN.EnterCurrentPIN')}</ThemedText>
           <PINInput
             testIDKey={TestIds.main.changePin.current}
+            editable={!loading}
             onPINChange={handleCurrentPINChange}
             onPINComplete={handleCurrentPINComplete}
             errorMessage={currentPINError}
@@ -234,6 +214,7 @@ export const ChangePINForm: React.FC<ChangePINFormProps> = ({ onSuccess, loading
           <PINInput
             testIDKey={TestIds.main.changePin.newPin}
             ref={newPINRef}
+            editable={!loading}
             onPINChange={handleNewPINChange}
             onPINComplete={handleNewPINComplete}
             errorMessage={newPINError}
@@ -246,6 +227,7 @@ export const ChangePINForm: React.FC<ChangePINFormProps> = ({ onSuccess, loading
           <PINInput
             testIDKey={TestIds.main.changePin.confirm}
             ref={confirmPINRef}
+            editable={!loading}
             onPINChange={handleConfirmPINChange}
             onPINComplete={handleConfirmPINComplete}
             errorMessage={confirmPINError}

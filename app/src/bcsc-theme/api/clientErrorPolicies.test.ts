@@ -6,10 +6,12 @@ import {
   alreadyRegisteredErrorPolicy,
   alreadyVerifiedErrorPolicy,
   attestationPollingErrorPolicy,
+  attestationRateLimitErrorPolicy,
   AxiosAppError,
   birthdateLockoutErrorPolicy,
   ClientErrorHandlingPolicies,
   digitalServiceCardAccountUnavailableErrorPolicy,
+  emailRateLimitErrorPolicy,
   emailVerificationCodeErrorPolicy,
   evidenceAlreadyApprovedErrorPolicy,
   failedToRetrieveStringResourceErrorPolicy,
@@ -595,6 +597,32 @@ describe('clientErrorPolicies', () => {
         expect(birthdateLockoutErrorPolicy.matches(error, context as any)).toBeTruthy()
       })
 
+      it('should match 503 status on barcodes endpoint', () => {
+        const error = newError('unknown_server_error')
+        error.cause = new AxiosError('unknown server error', undefined, undefined, undefined, { status: 503 } as any)
+        const context = {
+          endpoint: '/api/barcodes/client-id',
+          apiEndpoints: {
+            deviceAuthorization: '/api/devicecode',
+            barcodes: '/api/barcodes',
+          },
+        }
+        expect(birthdateLockoutErrorPolicy.matches(error, context as any)).toBeTruthy()
+      })
+
+      it('should NOT match 500 status on barcodes endpoint', () => {
+        const error = newError('unknown_server_error')
+        error.cause = new AxiosError('unknown server error', undefined, undefined, undefined, { status: 500 } as any)
+        const context = {
+          endpoint: '/api/barcodes/client-id',
+          apiEndpoints: {
+            deviceAuthorization: '/api/devicecode',
+            barcodes: '/api/barcodes',
+          },
+        }
+        expect(birthdateLockoutErrorPolicy.matches(error, context as any)).toBeFalsy()
+      })
+
       it('should NOT match 503 status on different endpoint', () => {
         const error = newError('unknown_server_error')
         error.cause = new AxiosError('unknown server error', undefined, undefined, undefined, { status: 503 } as any)
@@ -1077,6 +1105,67 @@ describe('clientErrorPolicies', () => {
           '[EmailVerificationCodeErrorPolicy] Suppressing global alert — confirmation screen will show inline error for invalid code'
         )
       })
+    })
+  })
+
+  describe('emailRateLimitErrorPolicy', () => {
+    const evidenceBase = 'https://idsit.gov.bc.ca/evidence'
+    const rateLimited = (headers: Record<string, string> = { 'retry-after': '600' }) => {
+      const error = newError('err_212_retry_later')
+      error.cause = { response: { status: 429, headers } } as AxiosError
+      return error
+    }
+    const context = (endpoint: string, statusCode = 429) => ({
+      statusCode,
+      endpoint,
+      apiEndpoints: { evidence: evidenceBase },
+    })
+
+    it.each([
+      ['email submit and resend (POST)', `${evidenceBase}/v1/emails`],
+      ['code entry (PUT)', `${evidenceBase}/v1/emails/349802`],
+    ])('is the first policy to match a 429 with Retry-After on %s', (_label, endpoint) => {
+      const policy = ClientErrorHandlingPolicies.find((p) => p.matches(rateLimited(), context(endpoint) as any))
+
+      expect(policy).toBe(emailRateLimitErrorPolicy)
+    })
+
+    it.each([
+      ['no Retry-After', rateLimited({}), context(`${evidenceBase}/v1/emails`)],
+      ['an unusable Retry-After', rateLimited({ 'retry-after': 'soon' }), context(`${evidenceBase}/v1/emails`)],
+      ['another status', rateLimited(), context(`${evidenceBase}/v1/emails`, 503)],
+      ['another endpoint', rateLimited(), context(`${evidenceBase}/v1/emailsettings`)],
+    ])('does not match with %s, leaving the global alert', (_label, error, ctx) => {
+      expect(emailRateLimitErrorPolicy.matches(error, ctx as any)).toBe(false)
+    })
+  })
+
+  describe('attestationRateLimitErrorPolicy', () => {
+    const attestation = 'https://idsit.gov.bc.ca/device/attestations'
+    const rateLimited = (headers: Record<string, string> = { 'retry-after': '1200' }) => {
+      const error = newError('err_212_retry_later')
+      error.cause = { response: { status: 429, headers } } as AxiosError
+      return error
+    }
+    const context = (endpoint: string, statusCode = 429) => ({
+      statusCode,
+      endpoint,
+      apiEndpoints: { attestation },
+    })
+
+    it('is the first policy to match a 429 with Retry-After on the transfer submission', () => {
+      const policy = ClientErrorHandlingPolicies.find((p) => p.matches(rateLimited(), context(attestation) as any))
+
+      expect(policy).toBe(attestationRateLimitErrorPolicy)
+    })
+
+    it.each([
+      ['no Retry-After', rateLimited({}), context(attestation)],
+      ['an unusable Retry-After', rateLimited({ 'retry-after': 'soon' }), context(attestation)],
+      ['another status', rateLimited(), context(attestation, 503)],
+      ['the polling endpoint', rateLimited(), context(`${attestation}/some-jwt-id`)],
+    ])('does not match with %s, leaving the global alert', (_label, error, ctx) => {
+      expect(attestationRateLimitErrorPolicy.matches(error, ctx as any)).toBe(false)
     })
   })
 

@@ -2,8 +2,13 @@ import useApi from '@/bcsc-theme/api/hooks/useApi'
 import CodeInput from '@/bcsc-theme/components/CodeInput'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { HighlightDivider } from '@/bcsc-theme/components/HighlightDivider'
+import ReservedSpace from '@/bcsc-theme/components/ReservedSpace'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
+import { useRateLimitWait } from '@/bcsc-theme/state/rate-limit/useRateLimitWait'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
+import { PAIRING_CODE_LENGTH } from '@/constants'
 import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import {
@@ -12,7 +17,6 @@ import {
   ScreenWrapper,
   testIdWithKey,
   ThemedText,
-  ToastType,
   TOKENS,
   useAnimatedComponents,
   usePreventDoublePress,
@@ -23,9 +27,8 @@ import {
 import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { Alert, Linking, Platform } from 'react-native'
-import Toast from 'react-native-toast-message'
+import { Trans, useTranslation } from 'react-i18next'
+import { Linking, Platform, View } from 'react-native'
 
 type EmailConfirmationScreenProps = {
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.EmailConfirmation>
@@ -45,19 +48,22 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
   const [loading, setLoading] = useState(false)
   const [resendLoading, setResendLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [codeResent, setCodeResent] = useState(false)
   const { ButtonLoading } = useAnimatedComponents()
   const { emailAddressId } = route.params
   const [id, setId] = useState(emailAddressId)
   const { t } = useTranslation()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { preventDoublePress } = usePreventDoublePress()
+  const { recordRateLimit } = useRateLimit()
+  const wait = useRateLimitWait(RateLimitedAction.Email)
+  const isWaiting = wait.type === RateLimitWaitType.Waiting
+  const rateLimitMessage = t('BCSC.EmailConfirmation.RateLimited', { count: isWaiting ? wait.minutes : 10 })
+  const codeResentMessage = t('BCSC.EmailConfirmation.NewCodeSent')
+  // Sized for the longest message, with a two-digit wait, so the slot keeps one height whatever it shows
+  const resendSlotReserve = rateLimitMessage.length >= codeResentMessage.length ? rateLimitMessage : codeResentMessage
 
   const handleSubmit = async () => {
-    if (!code || code.length !== 6) {
-      setError(t('BCSC.EmailConfirmation.CodeError'))
-      return
-    }
-
     setError(null)
 
     try {
@@ -74,11 +80,15 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
         })
       )
     } catch (error) {
+      setCodeResent(false)
+
+      if (recordRateLimit(RateLimitedAction.Email, error)) {
+        return
+      }
+
       if ((error as any)?.cause?.status === 404) {
+        setCode('')
         setError(t('BCSC.EmailConfirmation.CodeDoesNotMatch'))
-        Alert.alert(t('BCSC.EmailConfirmation.CouldNotVerifyTitle'), t('BCSC.EmailConfirmation.CodeDoesNotMatch'), [
-          { text: t('Global.OK') },
-        ])
       } else {
         setError(t('BCSC.EmailConfirmation.ErrorTitle'))
       }
@@ -104,14 +114,12 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
 
       const { email_address_id } = await evidence.createEmailVerification(store.bcscSecure.emailAddress)
       setId(email_address_id)
-      Toast.show({
-        type: ToastType.Success,
-        text1: t('BCSC.EmailConfirmation.CodeResent'),
-        bottomOffset: Spacing.lg,
-        autoHide: true,
-        visibilityTime: 1500,
-      })
-    } catch {
+      setCodeResent(true)
+    } catch (error) {
+      if (recordRateLimit(RateLimitedAction.Email, error)) {
+        return
+      }
+
       setError(t('BCSC.EmailConfirmation.ErrorResendingCode'))
     } finally {
       setResendLoading(false)
@@ -130,11 +138,50 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
     }
   }
 
+  const renderResendSlot = () => {
+    if (isWaiting) {
+      return (
+        <ThemedText
+          style={{ textAlign: 'center', color: ColorPalette.semantic.error }}
+          accessibilityLiveRegion={'polite'}
+          testID={testIdWithKey(TestIds.verify.emailConfirmation.rateLimited)}
+        >
+          {rateLimitMessage}
+        </ThemedText>
+      )
+    }
+
+    if (codeResent) {
+      return (
+        <ThemedText
+          style={{ textAlign: 'center' }}
+          accessibilityLiveRegion={'polite'}
+          testID={testIdWithKey(TestIds.verify.emailConfirmation.codeResent)}
+        >
+          {codeResentMessage}
+        </ThemedText>
+      )
+    }
+
+    return (
+      <ThemedText
+        style={{ textAlign: 'center', color: ColorPalette.brand.link }}
+        onPress={loading ? undefined : preventDoublePress(handleResendCode)}
+        accessibilityRole={'link'}
+        accessibilityLabel={t('BCSC.EmailConfirmation.SendNewCode')}
+        testID={testIdWithKey(TestIds.verify.emailConfirmation.resendCode)}
+      >
+        {t('BCSC.EmailConfirmation.SendNewCode')}
+      </ThemedText>
+    )
+  }
+
   const controls = (
     <ControlContainer>
       <Button
         buttonType={ButtonType.Primary}
         onPress={preventDoublePress(handleSubmit)}
+        disabled={code.length !== PAIRING_CODE_LENGTH}
         title={t('Global.Continue')}
         accessibilityLabel={t('Global.Continue')}
         testID={testIdWithKey(TestIds.verify.emailConfirmation.continue)}
@@ -151,18 +198,28 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
       controls={controls}
       scrollViewContainerStyle={{
         flexGrow: 1,
-        gap: Spacing.xs,
-        padding: Spacing.xl,
+        gap: Spacing.md,
+        padding: Spacing.lg,
       }}
     >
-      <ThemedText variant={'headingTwo'} style={{ textAlign: 'center', color: ColorPalette.grayscale.black }}>
-        {t('BCSC.EmailConfirmation.EnterVerificationCode')}
-      </ThemedText>
-      <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.CodeSentTo')} </ThemedText>
-      <ThemedText style={{ textAlign: 'center' }} variant={'bold'}>
-        {store.bcscSecure.emailAddress}
-      </ThemedText>
-      <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.EnterCodeWithin')}</ThemedText>
+      <View style={{ gap: Spacing.sm }}>
+        <ThemedText variant={'headingThree'} style={{ textAlign: 'center' }}>
+          {t('BCSC.EmailConfirmation.EnterVerificationCode')}
+        </ThemedText>
+        <View>
+          <ThemedText style={{ textAlign: 'center' }}>
+            <Trans
+              i18nKey={'BCSC.EmailConfirmation.CodeSentTo'}
+              values={{ email: store.bcscSecure.emailAddress }}
+              // An email address is plain text; escaping would show `&` as `&amp;`
+              tOptions={{ interpolation: { escapeValue: false } }}
+              components={{ b: <ThemedText variant={'bold'} /> }}
+              t={t}
+            />
+          </ThemedText>
+          <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.ArrivalTime')}</ThemedText>
+        </View>
+      </View>
       <CodeInput
         value={code}
         onChange={setCode}
@@ -170,6 +227,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
         separator
         variant={'underline'}
         onErrorClear={() => setError(null)}
+        reserveErrorSpaceFor={t('BCSC.EmailConfirmation.CodeDoesNotMatch')}
         textInputProps={{
           keyboardType: 'number-pad',
           textContentType: 'oneTimeCode',
@@ -178,23 +236,15 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
           accessibilityLabel: 'Confirmation-Code-Input',
         }}
       />
-      <HighlightDivider style={{ marginVertical: Spacing.md }} />
-      <ThemedText style={{ textAlign: 'center' }} variant={'caption'}>
-        {t('BCSC.EmailConfirmation.CantFindCode')}
-        <ThemedText
-          variant={'caption'}
-          style={{ color: ColorPalette.brand.link }}
-          onPress={loading ? undefined : preventDoublePress(handleResendCode)}
-          accessibilityRole={'link'}
-          accessibilityLabel={t('BCSC.EmailConfirmation.SendNewCode')}
-          testID={testIdWithKey(TestIds.verify.emailConfirmation.resendCode)}
-        >
-          {t('BCSC.EmailConfirmation.SendNewCode')}
-        </ThemedText>
-      </ThemedText>
+      <HighlightDivider />
+      <View>
+        <ThemedText style={{ textAlign: 'center' }}>{t('BCSC.EmailConfirmation.CantFindCode')}</ThemedText>
+        <ReservedSpace reserveFor={resendSlotReserve} textStyle={{ textAlign: 'center' }}>
+          {renderResendSlot()}
+        </ReservedSpace>
+      </View>
       <ThemedText
-        variant={'caption'}
-        style={{ textAlign: 'center', color: ColorPalette.brand.link, marginTop: Spacing.md }}
+        style={{ textAlign: 'center', color: ColorPalette.brand.link }}
         onPress={handleGoToEmail}
         accessibilityRole={'link'}
         accessibilityLabel={t('BCSC.EmailConfirmation.GoToMyEmail')}

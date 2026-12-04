@@ -195,7 +195,6 @@ const Developer: React.FC = () => {
   const [enableShareableLink, setEnableShareableLink] = useState(!!store.preferences.enableShareableLink)
   const [enableProxy, setEnableProxy] = useState(!!store.developer.enableProxy)
   const [enableAppToAppPersonFlow, setEnableAppToAppPersonFlow] = useState(!!store.developer.enableAppToAppPersonFlow)
-  const [enableAttestation, setEnableAttestation] = useState(!!store.developer.enableAttestation)
   const [tokensDeleted, setTokensDeleted] = useState<boolean>(false)
   const [personCredentialFetchStatus, setPersonCredentialFetchStatus] = useState<string>('idle')
   const remoteConfig = useRemoteConfig()
@@ -383,14 +382,6 @@ const Developer: React.FC = () => {
     setEnableAppToAppPersonFlow((previousState) => !previousState)
   }
 
-  const toggleEnableAttestationSwitch = () => {
-    dispatch({
-      type: BCDispatchAction.TOGGLE_ATTESTATION,
-      payload: [!enableAttestation],
-    })
-    setEnableAttestation((previousState) => !previousState)
-  }
-
   const toggleTheme = () => {
     if (themeName === BCThemeNames.Dark) {
       setTheme(BCThemeNames.Light)
@@ -418,16 +409,13 @@ const Developer: React.FC = () => {
   }
 
   const deleteTokens = async () => {
-    // Deletes tokens from native keychain storage and clears the in-memory cache
+    // Deletes the refresh and access tokens from native keychain storage and clears the in-memory cache
     // Testing getTokenWithDiagnostics() will show correct error message
+    // The registration access token stays: it is only ever removed together with its client ID
     try {
-      await Promise.all([
-        deleteToken(TokenType.Refresh),
-        deleteToken(TokenType.Registration),
-        deleteToken(TokenType.Access),
-      ])
+      await Promise.all([deleteToken(TokenType.Refresh), deleteToken(TokenType.Access)])
       apiClient?.clearTokens()
-      logger.info('Developer: Deleted all tokens from native storage and cleared in-memory cache')
+      logger.info('Developer: Deleted the refresh and access tokens from native storage and cleared in-memory cache')
       setTokensDeleted(true)
     } catch (error) {
       logger.error('Developer: Failed to delete tokens', error as Error)
@@ -629,13 +617,6 @@ const Developer: React.FC = () => {
                 <RowDetail label={t('RemoteLogging.SessionID')} value={logger.sessionId.toString()} />
               ) : null
             }
-          />
-          <ToggleRow
-            title={t('Developer.EnableAttestation')}
-            value={enableAttestation}
-            onToggle={toggleEnableAttestationSwitch}
-            accessibilityLabel={t('Developer.EnableAttestation')}
-            testID={testIdWithKey(TestIds.developer.toggleEnableAttestation)}
           />
           <ToggleRow
             title={t('Developer.EnableProxy')}

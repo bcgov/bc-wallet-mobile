@@ -4,6 +4,7 @@ import { purgeWalletStore } from '@/bcsc-theme/features/agent/services/agent-ser
 import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
 import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
 import { DispatchAction } from '@bifold/core'
@@ -19,6 +20,9 @@ jest.unmock('@/bcsc-theme/api/hooks/useFactoryReset')
 
 jest.mock('@bifold/core')
 jest.mock('@/bcsc-theme/hooks/useSecureActions')
+jest.mock('@/bcsc-theme/hooks/useVideoPrompts', () => ({
+  discardInFlightVerificationRequests: jest.fn(),
+}))
 jest.mock('./useRegistrationApi')
 jest.mock('@/bcsc-theme/features/agent/BCSCAgentProvider', () => ({
   useBCSCAgentSafe: jest.fn(),
@@ -39,6 +43,8 @@ type MockLogger = { info: jest.Mock; warn: jest.Mock; error: jest.Mock }
 
 type FactoryResetSetup = {
   account?: any
+  /** The registration access token storage holds for the account; null for none */
+  storedRegistrationToken?: string | null
   store?: any
   client?: any
   deleteRegistration?: jest.Mock
@@ -50,8 +56,10 @@ type FactoryResetSetup = {
 const setupFactoryReset = (overrides: FactoryResetSetup = {}) => {
   const logger: MockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() }
   const {
-    account = { clientID: 'test-client-id' },
-    store = { bcscSecure: { registrationAccessToken: 'token', additionalEvidenceData: [] } },
+    account = { clientID: 'test-client-id', issuer: 'https://idsit.gov.bc.ca/device/' },
+    storedRegistrationToken = 'token',
+    // The token in app state is deliberately not the stored one: the reset must use what storage holds
+    store = { bcscSecure: { registrationAccessToken: 'state-token', additionalEvidenceData: [] } },
     client = { clearTokens: jest.fn() },
     deleteRegistration = jest.fn().mockResolvedValue({ success: true }),
     dispatch = jest.fn(),
@@ -66,6 +74,7 @@ const setupFactoryReset = (overrides: FactoryResetSetup = {}) => {
   jest.mocked(useRegistrationApi).mockReturnValue({ deleteRegistration, register: jest.fn() } as any)
   jest.mocked(useSecureActions).mockReturnValue({ clearSecureState, deleteSecureData } as any)
   bcscCore.getAccount.mockResolvedValue(account)
+  bcscCore.getToken.mockResolvedValue(storedRegistrationToken ? ({ token: storedRegistrationToken } as any) : null)
   bcscCore.removeAccount.mockResolvedValue(undefined)
   bifold.useStore.mockReturnValue([store, dispatch])
   bifold.useServices.mockReturnValue([logger] as any)
@@ -106,6 +115,22 @@ describe('useFactoryReset', () => {
     expect(clearSecureState).toHaveBeenCalledWith()
     expect(dispatch.mock.calls[0]).toStrictEqual([{ type: BCDispatchAction.CLEAR_BCSC, payload: undefined }])
     expect(dispatch.mock.calls[1]).toStrictEqual([{ type: DispatchAction.DID_AUTHENTICATE, payload: [false] }])
+    expect(purgeWalletStore).not.toHaveBeenCalled()
+  })
+
+  it('discards in-flight verification requests before removing anything, so a late response saves nothing', async () => {
+    const { bcscCore, deleteRegistration } = setupFactoryReset()
+
+    const hook = renderHook(() => useFactoryReset())
+
+    await act(async () => {
+      await hook.result.current()
+    })
+
+    expect(discardInFlightVerificationRequests).toHaveBeenCalledTimes(1)
+    const discardedAt = jest.mocked(discardInFlightVerificationRequests).mock.invocationCallOrder[0]
+    expect(discardedAt).toBeLessThan(deleteRegistration.mock.invocationCallOrder[0])
+    expect(discardedAt).toBeLessThan(bcscCore.removeAccount.mock.invocationCallOrder[0])
   })
 
   it('forgets the wrong PIN attempts once the account is removed, before the state is cleared', async () => {
@@ -125,11 +150,11 @@ describe('useFactoryReset', () => {
     expect(clearedAt).toBeLessThan(dispatch.mock.invocationCallOrder[0])
   })
 
-  it('should call getToken when registrationAccessToken is missing from store', async () => {
+  it('reads the registration from storage, so it works before secure state has been hydrated', async () => {
     const { bcscCore, deleteRegistration } = setupFactoryReset({
+      storedRegistrationToken: 'native-token',
       store: { bcscSecure: { registrationAccessToken: undefined, additionalEvidenceData: [] } },
     })
-    bcscCore.getToken.mockResolvedValue({ token: 'native-token' } as any)
 
     const hook = renderHook(() => useFactoryReset())
 
@@ -140,6 +165,31 @@ describe('useFactoryReset', () => {
 
     expect(bcscCore.getToken).toHaveBeenCalledWith(BcscCore.TokenType.Registration)
     expect(deleteRegistration).toHaveBeenCalledWith('native-token', 'test-client-id')
+  })
+
+  it.each([
+    ['no client ID', { issuer: 'https://idsit.gov.bc.ca/device/' }, 'token'],
+    ['no registration token', { clientID: 'test-client-id', issuer: 'https://idsit.gov.bc.ca/device/' }, null],
+  ])('skips the server delete but still removes the account when the device holds %s', async (...args) => {
+    const [, account, storedRegistrationToken] = args
+    const { bcscCore, logger, deleteRegistration, deleteSecureData } = setupFactoryReset({
+      account,
+      storedRegistrationToken,
+    })
+
+    const hook = renderHook(() => useFactoryReset())
+
+    await act(async () => {
+      const result = await hook.result.current()
+      expect(result.success).toBe(true)
+    })
+
+    expect(deleteRegistration).not.toHaveBeenCalled()
+    expect(logger.info).toHaveBeenCalledWith(
+      'FactoryReset: No registration found on the device, skipping IAS account deletion'
+    )
+    expect(deleteSecureData).toHaveBeenCalledWith()
+    expect(bcscCore.removeAccount).toHaveBeenCalledWith()
   })
 
   it('awaits agentCtx.teardownAgent before clearing state when a live agent exists', async () => {
@@ -154,8 +204,8 @@ describe('useFactoryReset', () => {
     // distinguish "awaited" from "dropped await". Holding teardownAgent open until we
     // explicitly resolve it, and asserting nothing past it has run in the meantime,
     // proves the call site actually blocks on it regardless of scheduling.
-    let resolveTeardown: () => void = () => undefined
-    const teardownPromise = new Promise<void>((resolve) => {
+    let resolveTeardown: (deleted: boolean) => void = () => undefined
+    const teardownPromise = new Promise<boolean>((resolve) => {
       resolveTeardown = resolve
     })
     const teardownAgentMock = jest.fn().mockReturnValue(teardownPromise)
@@ -193,7 +243,7 @@ describe('useFactoryReset', () => {
     expect(bcscCore.getAccount).not.toHaveBeenCalled()
     expect(clearSecureState).not.toHaveBeenCalled()
 
-    resolveTeardown()
+    resolveTeardown(true)
 
     const result = await act(async () => resultPromise)
 
@@ -201,6 +251,83 @@ describe('useFactoryReset', () => {
     expect(teardownAgentMock).toHaveBeenCalledTimes(1)
     expect(bcscCore.getAccount).toHaveBeenCalled()
     expect(clearSecureState).toHaveBeenCalled()
+  })
+
+  it('purges the store only after teardown of a starting agent finishes, and before the account is touched', async () => {
+    // A starting agent is not shared yet (`agent` is null): the purge must wait for its
+    // teardown, and nothing that clears the wallet key may run before the purge.
+    let resolveTeardown: (deleted: boolean) => void = () => undefined
+    const teardownAgent = jest.fn().mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        resolveTeardown = resolve
+      })
+    )
+    let releasePurge: () => void = () => undefined
+    jest.mocked(purgeWalletStore).mockReturnValue(
+      new Promise<void>((resolve) => {
+        releasePurge = resolve
+      })
+    )
+    jest.mocked(useBCSCAgentSafe).mockReturnValue({
+      agent: null,
+      loading: true,
+      error: null,
+      retry: jest.fn(),
+      resetWallet: jest.fn(),
+      teardownAgent,
+      waitForAgent: jest.fn().mockResolvedValue(null),
+    })
+
+    const { bcscCore } = setupFactoryReset({ store: walletPurgeStore })
+    const hook = renderHook(() => useFactoryReset())
+
+    let resultPromise!: ReturnType<typeof hook.result.current>
+    act(() => {
+      resultPromise = hook.result.current()
+    })
+    const flush = () =>
+      act(async () => {
+        for (let i = 0; i < 5; i++) {
+          await Promise.resolve()
+        }
+      })
+
+    await flush()
+    expect(teardownAgent).toHaveBeenCalledTimes(1)
+    expect(purgeWalletStore).not.toHaveBeenCalled()
+    expect(bcscCore.getAccount).not.toHaveBeenCalled()
+
+    resolveTeardown(false)
+    await flush()
+    expect(purgeWalletStore).toHaveBeenCalledTimes(1)
+    expect(bcscCore.getAccount).not.toHaveBeenCalled()
+
+    releasePurge()
+    const result = await act(async () => resultPromise)
+    expect(result.success).toBe(true)
+    expect(bcscCore.getAccount).toHaveBeenCalled()
+  })
+
+  it('does not purge when teardown already deleted the store', async () => {
+    jest.mocked(useBCSCAgentSafe).mockReturnValue({
+      agent: { id: 'agent' } as any,
+      loading: false,
+      error: null,
+      retry: jest.fn(),
+      resetWallet: jest.fn(),
+      teardownAgent: jest.fn().mockResolvedValue(true),
+      waitForAgent: jest.fn(),
+    })
+
+    setupFactoryReset({ store: walletPurgeStore })
+    const hook = renderHook(() => useFactoryReset())
+
+    await act(async () => {
+      const result = await hook.result.current()
+      expect(result.success).toBe(true)
+    })
+
+    expect(purgeWalletStore).not.toHaveBeenCalled()
   })
 
   it('dispatches CLEAR_BCSC, then clearSecureState, then DID_AUTHENTICATE(false)', async () => {

@@ -151,6 +151,24 @@ export type NativeFilesScan = {
   fileCount: number;
 };
 
+/** Device and app values as each platform reads them; see the {@link getDeviceInfo} wrapper. */
+export type NativeDeviceInfo = {
+  /** 'iOS' or 'Android' */
+  systemName: string;
+  /** iOS `UIDevice.systemVersion`, Android `Build.VERSION.RELEASE` */
+  systemVersion: string;
+  /** iOS `UIDevice.name`; Android the device name setting, else `Build.MODEL` */
+  deviceName: string;
+  /** The same value as `getDeviceId` */
+  deviceId: string;
+  /** iOS `UIDevice.model` (e.g. 'iPhone'), Android `Build.MODEL` */
+  deviceModel: string;
+  appVersion: string;
+  appBuild: string;
+  /** iOS `identifierForVendor`, empty when unavailable; Android a fixed ID derived from the package name */
+  appSetId: string;
+};
+
 /** Why `getAccount` resolved null. Never contains paths, IDs or file contents. */
 export type NativeAccountReadStatus = {
   /** e.g. 'ok', 'account_list_missing', 'account_file_missing', 'account_decode_failed', 'account_decrypt_failed' */
@@ -231,16 +249,20 @@ export type NativeAuthorizationRequest = {
 export type NativeAccount = {
   readonly id: string;
   issuer: string;
-  clientID: string;
+  /**
+   * The client ID of the device registration. Absent while the account has no registration.
+   * Read-only here: only `setRegistration` and `clearRegistration` change it.
+   */
+  readonly clientID?: string;
   securityMethod: AccountSecurityMethod;
   displayName?: string;
   didPostNicknameToServer?: boolean;
   nickname?: string;
 };
 
+/** What `setAccount` saves. It has no client ID: saving the account never changes the registration. */
 export type NativeAccountWithoutId = {
   issuer: string;
-  clientID: string;
   securityMethod: AccountSecurityMethod;
   displayName?: string;
   didPostNicknameToServer?: boolean;
@@ -300,16 +322,16 @@ export interface Spec extends TurboModule {
 
   /**
    * Saves a token to secure native storage.
-   * @param tokenType 0=Access, 1=Refresh, 2=Registration
-   * @param token The token string to store
-   * @param expiry Unix timestamp in seconds when token expires (or -1 for no expiry)
+   * @param tokenType - 0=Access, 1=Refresh, 2=Registration
+   * @param token - The token string to store
+   * @param expiry - Unix timestamp in seconds when token expires (or -1 for no expiry)
    * @returns true if saved successfully
    */
   setToken(tokenType: number, token: string, expiry: number): Promise<boolean>;
 
   /**
    * Deletes a token from secure native storage.
-   * @param tokenType 0=Access, 1=Refresh, 2=Registration
+   * @param tokenType - 0=Access, 1=Refresh, 2=Registration
    * @returns true if deleted successfully
    */
   deleteToken(tokenType: number): Promise<boolean>;
@@ -318,7 +340,17 @@ export interface Spec extends TurboModule {
   getNativeFilesScan(): Promise<NativeFilesScan>;
   getAccount(): Promise<NativeAccount | null>;
   getAccountReadStatus(): Promise<NativeAccountReadStatus>;
+  /** Creates the account, or updates its issuer, security method and nickname. Never changes the client ID. */
   setAccount(account: NativeAccountWithoutId): Promise<void>;
+
+  /**
+   * Saves the device registration in one call; see the {@link setRegistration} wrapper.
+   * @param registrationAccessToken - null leaves the stored token as it is
+   */
+  setRegistration(clientID: string, issuer: string, registrationAccessToken: string | null): Promise<void>;
+
+  /** Removes the client ID and the registration access token; see the {@link clearRegistration} wrapper. */
+  clearRegistration(): Promise<void>;
   getRefreshTokenRequestBody(issuer: string, clientID: string, refreshToken: string): Promise<string | null>;
   signPairingCode(
     code: string,
@@ -344,6 +376,12 @@ export interface Spec extends TurboModule {
   decodePayload(jweString: string, key: JWK | null): Promise<DecodePayloadResult>;
   decodeLoginChallenge(jwt: string, key: JWK | null): Promise<LoginChallengeResult>;
   createPreVerificationJWT(deviceCode: string, clientID: string): Promise<string>;
+  /** Reads the device and app values; see the {@link getDeviceInfo} wrapper. */
+  getDeviceInfo(): Promise<NativeDeviceInfo>;
+  /** Signs JSON text with the newest device key; see the {@link signJWT} wrapper. */
+  signJWT(payload: string): Promise<string>;
+  /** Encrypts to a server key; see the {@link encryptJWE} wrapper. */
+  encryptJWE(payload: string, key: JWK): Promise<string>;
   createQuickLoginJWT(
     accessToken: string,
     clientId: string,
@@ -358,6 +396,10 @@ export interface Spec extends TurboModule {
   remuxVideoToMp4(path: string): Promise<string>;
   /** Re-activates the audio session for video recording; see the {@link activateAudioSessionForRecording} wrapper. */
   activateAudioSessionForRecording(): Promise<void>;
+  /** Takes iOS background time; see the {@link beginBackgroundTask} wrapper. */
+  beginBackgroundTask(name: string): Promise<number | null>;
+  /** Releases background time taken by `beginBackgroundTask`; see the {@link endBackgroundTask} wrapper. */
+  endBackgroundTask(taskId: number): Promise<void>;
   removeAccount(): Promise<void>;
   createSignedJWT(claims: JWTClaims): Promise<string>;
 
@@ -366,7 +408,6 @@ export interface Spec extends TurboModule {
    */
   clearAllKeychainData(): Promise<void>;
 
-  // PIN Authentication Methods
   setPIN(pin: string): Promise<PINSetupResult>;
   /**
    * Only checks the PIN. Wrong attempts are counted, and lockouts enforced, by the caller.
@@ -375,22 +416,18 @@ export interface Spec extends TurboModule {
   deletePIN(): Promise<boolean>;
   hasPINSet(): Promise<boolean>;
 
-  // Device Authentication Methods
   performDeviceAuthentication(reason?: string): Promise<boolean>;
   canPerformDeviceAuthentication(): Promise<boolean>;
   getAvailableBiometricType(): Promise<BiometricType>;
   canPerformBiometricAuthentication(): Promise<boolean>;
 
-  // Account Security Methods
   setAccountSecurityMethod(securityMethod: AccountSecurityMethod): Promise<boolean>;
   getAccountSecurityMethod(): Promise<AccountSecurityMethod>;
 
-  // Device Security Methods
   setupDeviceSecurity(): Promise<PINSetupResult>;
   unlockWithDeviceSecurity(reason?: string): Promise<DeviceSecurityUnlockResult>;
   isPINAutoGenerated(): Promise<boolean>;
 
-  // Authorization Request Storage Methods
   /**
    * Gets the stored authorization request data.
    * Reads from the authorization_request file in Application Support (iOS)
@@ -403,7 +440,7 @@ export interface Spec extends TurboModule {
    * Saves authorization request data to storage.
    * Writes to the authorization_request file in Application Support (iOS)
    * or encrypted storage (Android), compatible with v3 native app storage.
-   * @param data The authorization request data to save
+   * @param data - The authorization request data to save
    * @returns true if saved successfully
    */
   setAuthorizationRequest(data: NativeAuthorizationRequest): Promise<boolean>;
@@ -414,25 +451,23 @@ export interface Spec extends TurboModule {
    */
   deleteAuthorizationRequest(): Promise<boolean>;
 
-  // Android Global Flags Storage Methods
   /**
    * Gets global (non-account-scoped) flags from Android SharedPreferences.
    * On iOS this is a no-op stub (returns empty object); use getAccountFlags instead.
    * @returns Object containing global flags
-   * @platform Android only (no-op on iOS)
+   * Android only (no-op on iOS).
    */
   getAndroidGlobalFlags(): Promise<Object>;
 
   /**
    * Sets global (non-account-scoped) flags in Android SharedPreferences.
    * On iOS this is a no-op stub (returns true); use setAccountFlags instead.
-   * @param flags Object containing flags to set (merges with existing)
+   * @param flags - Object containing flags to set (merges with existing)
    * @returns true if saved successfully
-   * @platform Android only (no-op on iOS)
+   * Android only (no-op on iOS).
    */
   setAndroidGlobalFlags(flags: Object): Promise<boolean>;
 
-  // Account Flags Storage Methods
   /**
    * Gets account flags from native storage.
    * iOS: Reads from account_flag file in Application Support
@@ -447,7 +482,7 @@ export interface Spec extends TurboModule {
    * iOS: Writes to account_flag file in Application Support
    * Android: Writes to account-specific SharedPreferences
    * Compatible with v3 native app storage for rollback support.
-   * @param flags Object containing flags to set (merges with existing)
+   * @param flags - Object containing flags to set (merges with existing)
    * @returns true if saved successfully
    */
   setAccountFlags(flags: Object): Promise<boolean>;
@@ -458,7 +493,6 @@ export interface Spec extends TurboModule {
    */
   deleteAccountFlags(): Promise<boolean>;
 
-  // Evidence Storage Methods
   /**
    * Gets evidence metadata from native storage.
    * @returns Array of evidence metadata objects
@@ -467,7 +501,7 @@ export interface Spec extends TurboModule {
 
   /**
    * Writes evidence metadata to native storage.
-   * @param evidence Array of evidence metadata objects to save
+   * @param evidence - Array of evidence metadata objects to save
    * @returns true if saved successfully
    */
   setEvidence(evidence: Object[]): Promise<boolean>;
@@ -480,15 +514,14 @@ export interface Spec extends TurboModule {
 
   /**
    * Saves a photo to permanent v3-compatible storage.
-   * Android: Writes JPEG to {filesDir}/documents/{filename}
+   * Android: Writes JPEG to `{filesDir}/documents/{filename}`
    * iOS: Writes JPEG to Application Support (v3-compatible evidence storage)
-   * @param base64Data Base64-encoded photo data
-   * @param filename Target filename for the photo
+   * @param base64Data - Base64-encoded photo data
+   * @param filename - Target filename for the photo
    * @returns The absolute path to the saved file
    */
   saveEvidencePhoto(base64Data: string, filename: string): Promise<string>;
 
-  // Credential Storage Methods
   /**
    * Gets credential information from native storage.
    * iOS: Stored within ClientRegistration in secure keychain
@@ -503,7 +536,7 @@ export interface Spec extends TurboModule {
    * iOS: Stores within ClientRegistration in secure keychain
    * Android: Stores within Provider → ClientRegistration in secure storage
    * Compatible with v3 native app storage for verification state detection.
-   * @param credential The credential object to save
+   * @param credential - The credential object to save
    * @returns true if saved successfully
    */
   setCredential(credential: Object): Promise<boolean>;
@@ -522,7 +555,6 @@ export interface Spec extends TurboModule {
    */
   hasCredential(): Promise<boolean>;
 
-  // Saved Services / Client Metadata Storage Methods
   /**
    * Gets saved services (client metadata) from native storage.
    * iOS: Reads from client_metadata file in Application Support (NSKeyedArchiver)
@@ -537,7 +569,7 @@ export interface Spec extends TurboModule {
    * iOS: Writes to client_metadata file in Application Support (NSKeyedArchiver)
    * Android: Writes to encrypted clientmetadata file
    * Compatible with v3 native app storage for rollback support.
-   * @param services Array of saved service objects to write
+   * @param services - Array of saved service objects to write
    * @returns true if saved successfully
    */
   setSavedServices(services: NativeSavedService[]): Promise<boolean>;

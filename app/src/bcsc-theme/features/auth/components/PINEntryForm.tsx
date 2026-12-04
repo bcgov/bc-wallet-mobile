@@ -1,11 +1,9 @@
 import { Callout } from '@/bcsc-theme/components/Callout'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { PINInput } from '@/bcsc-theme/components/PINInput'
-import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { toAppError } from '@/bcsc-theme/utils/native-error-map'
-import { TEMPORARY_ACCOUNT_CLIENT_ID } from '@/constants'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { TestIds } from '@/test-ids/registry'
 import {
@@ -39,47 +37,32 @@ export interface PINEntryResult {
 }
 
 interface PINEntryFormProps {
-  /**
-   * Called when PIN is successfully set. Receives the wallet key.
-   * The component handles PIN validation and setting internally.
-   */
   onSuccess: (result: PINEntryResult) => Promise<void>
   /**
-   * Optional loading message to show during PIN setup
+   * Keeps the button spinning once `onSuccess` resolves, for an `onSuccess` that always takes this screen
+   * away: Create PIN's ends in the root phase swap, which slides this screen out, and a reset would flip the
+   * button back in the slide's first frame. Leave it unset when `onSuccess` can stay on the screen (Change
+   * PIN navigates only while the screen is focused). Either way the wait stays on the button with the
+   * inputs locked, never under the global overlay, so the slide away starts from this screen.
    */
-  loadingMessage?: string
+  keepLoadingOnSuccess?: boolean
   /**
    * Translation key prefix for labels (defaults to 'BCSC.PIN')
    * Will look for: CreatePIN, ConfirmPIN, RememberPIN, RememberPINDescription,
    * IUnderstand, MustCheckBox, PINTooShort, PINsDoNotMatch, FailedToSetPIN, ErrorSettingPIN
    */
   translationPrefix?: string
-  /**
-   * Optional prop to indicate if this form is being used for creating new PIN.
-   * Can be used to adjust labels, validation, or behavior as needed.
-   * Default is false.
-   */
   creatingNewPIN?: boolean
 }
 
-/**
- * Shared PIN entry form component that handles:
- * - Two PIN input fields (create + confirm)
- * - Validation (6 digits, matching)
- * - Checkbox acknowledgment
- * - Setting the PIN via native module
- *
- * Used by both onboarding CreatePINScreen and settings ChangePINScreen.
- */
 export const PINEntryForm: React.FC<PINEntryFormProps> = ({
   onSuccess,
-  loadingMessage,
+  keepLoadingOnSuccess = false,
   translationPrefix = 'BCSC.PIN',
   creatingNewPIN = false,
 }: PINEntryFormProps) => {
   const { t } = useTranslation()
   const { ButtonLoading } = useAnimatedComponents()
-  const { startLoading } = useLoadingScreen()
   const [loading, setLoading] = useState(false)
   const [checked, setChecked] = useState(false)
   const [checkboxError, setCheckboxError] = useState(false)
@@ -93,12 +76,11 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
 
   const { Spacing, TextTheme } = useTheme()
 
-  // Helper to get translation with prefix
   const tWithPrefix = useCallback((key: string) => t(`${translationPrefix}.${key}`), [t, translationPrefix])
 
   const validateAndContinue = useCallback(
     async (pin1: string, pin2: string) => {
-      let stopLoading: (() => void) | undefined
+      let succeeded = false
       try {
         setLoading(true)
         setErrorMessage1(undefined)
@@ -128,9 +110,6 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
           return
         }
 
-        // All validations passed, show a full screen loading indicator
-        stopLoading = startLoading(loadingMessage ?? tWithPrefix('SettingUpPIN'))
-
         const account = await getAccount()
 
         if (!account) {
@@ -140,23 +119,21 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
             ? AccountSecurityMethod.PinWithDeviceAuth
             : AccountSecurityMethod.PinNoDeviceAuth
 
-          // Note: account must exist before setting the PIN
+          // Note: account must exist before setting the PIN. It has no client ID until the device registers.
           await setAccount({
-            clientID: TEMPORARY_ACCOUNT_CLIENT_ID,
             issuer: client.endpoints.issuer,
             securityMethod: deviceSecurityMethod,
           })
         }
 
-        // Set the PIN using native module
         const { success, walletKey } = await setNativePIN(pin1)
 
         if (success) {
           // Wrong attempts at the PIN this one replaces say nothing about the new one
           await clearPinAttempts(logger)
 
-          // Call the success handler with the wallet key
           await onSuccess({ success, walletKey })
+          succeeded = true
           logger.info('PIN set successfully')
         } else {
           setErrorMessage1(tWithPrefix('FailedToSetPIN'))
@@ -166,11 +143,12 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
         setErrorMessage1(tWithPrefix('ErrorSettingPIN'))
         logger.error(`PIN setup error [${appError.appEvent}]: ${appError.technicalMessage ?? appError.message}`)
       } finally {
-        setLoading(false)
-        stopLoading?.()
+        if (!succeeded || !keepLoadingOnSuccess) {
+          setLoading(false)
+        }
       }
     },
-    [checked, startLoading, loadingMessage, tWithPrefix, client.endpoints.issuer, onSuccess, logger]
+    [checked, keepLoadingOnSuccess, tWithPrefix, client.endpoints.issuer, onSuccess, logger]
   )
 
   const onPressContinue = useCallback(async () => {
@@ -230,6 +208,7 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
         testID={testIdWithKey(
           creatingNewPIN ? TestIds.onboarding.createPin.createPin : TestIds.onboarding.createPin.continue
         )}
+        disabled={loading}
         onPress={onPressContinue}
       >
         {loading && <ButtonLoading />}
@@ -245,6 +224,7 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
             {tWithPrefix('CreatePIN')}
           </ThemedText>
           <PINInput
+            editable={!loading}
             onPINChange={handlePIN1Change}
             onPINComplete={handlePIN1Complete}
             errorMessage={errorMessage1}
@@ -259,6 +239,7 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
           </ThemedText>
           <PINInput
             ref={pin2Ref}
+            editable={!loading}
             onPINChange={handlePIN2Change}
             onPINComplete={handlePIN2Complete}
             errorMessage={errorMessage2}

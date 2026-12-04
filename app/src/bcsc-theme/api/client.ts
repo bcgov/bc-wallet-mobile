@@ -20,6 +20,7 @@ import {
   isTransientRequestError,
   normalizeAxiosTimeoutError,
 } from '../utils/axios-error-utils'
+import { withBackgroundTime } from '../utils/background-time'
 import { retryAsync } from '../utils/retry'
 import { isTokenExpired } from '../utils/token-expiry'
 import { AxiosAppError, ErrorMatcherContext } from './clientErrorPolicies'
@@ -66,6 +67,8 @@ declare module 'axios' {
     uploadLogContext?: UploadLogContext
     // Internal: epoch ms when the request was started, used to log elapsed time on failure
     _requestStartedAt?: number
+    // Opt-in for a GET that behaves like a submit on the server; non-GET methods always hold iOS background time
+    holdBackgroundTime?: boolean
   }
 }
 
@@ -260,7 +263,6 @@ class BCSCApiClient {
   private async ensureValidTokens(): Promise<TokenResponse> {
     return withAccount(async () => {
       if (this.tokensPromise) {
-        // return the existing promise if currently refreshing
         return this.tokensPromise
       }
 
@@ -462,7 +464,6 @@ class BCSCApiClient {
 
   async getTokensForRefreshToken(refreshToken: string): Promise<TokenResponse> {
     if (this.tokensPromise) {
-      // Return the existing promise if currently refreshing
       return this.tokensPromise
     }
 
@@ -531,19 +532,22 @@ class BCSCApiClient {
   }
 
   async get<T>(url: string, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-    return this.client.get<T>(url, config)
+    const request = () => this.client.get<T>(url, config)
+    return config?.holdBackgroundTime ? withBackgroundTime(this.logger, 'IAS GET', request) : request()
   }
 
+  // Wrapped here, not in an interceptor, so the task spans the token refresh and the 401 retry, which
+  // re-enters `this.client.request` and would otherwise take a second task.
   async post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-    return this.client.post<T>(url, data, config)
+    return withBackgroundTime(this.logger, 'IAS POST', () => this.client.post<T>(url, data, config))
   }
 
   async put<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-    return this.client.put<T>(url, data, config)
+    return withBackgroundTime(this.logger, 'IAS PUT', () => this.client.put<T>(url, data, config))
   }
 
   async delete<T>(url: string, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
-    return this.client.delete<T>(url, config)
+    return withBackgroundTime(this.logger, 'IAS DELETE', () => this.client.delete<T>(url, config))
   }
 
   /**

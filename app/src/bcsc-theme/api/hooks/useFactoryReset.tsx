@@ -3,12 +3,14 @@ import { purgeWalletStore } from '@/bcsc-theme/features/agent/services/agent-ser
 import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
+import { readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { WALLET_ID } from '@/constants'
 import { BCDispatchAction, BCSCState, BCState } from '@/store'
 import { DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback } from 'react'
-import { clearAllKeychainData, getAccount, getToken, removeAccount, TokenType } from 'react-native-bcsc-core'
+import { clearAllKeychainData, getAccount, NativeAccount, removeAccount } from 'react-native-bcsc-core'
 import { Config } from 'react-native-config'
 import useRegistrationApi from './useRegistrationApi'
 
@@ -45,28 +47,27 @@ export const useFactoryReset = () => {
   const agentCtx = useBCSCAgentSafe()
 
   /**
-   * Deletes the IAS account associated with the given clientID from the server.
+   * Deletes the account's registration from the IAS server. A failed delete is logged, not thrown.
    *
-   * @param clientID - The clientID of the account to delete.
+   * The registration is read from storage, so this works before secure state has been hydrated.
+   *
+   * @param account - The account whose registration to delete.
    * @returns A promise that resolves when the deletion attempt is complete.
    */
   const deleteRegistration = useCallback(
-    async (clientID: string) => {
+    async (account: NativeAccount) => {
       try {
-        let registrationAccessToken = store.bcscSecure.registrationAccessToken
+        const deviceRegistration = await readDeviceRegistration(account)
 
-        if (!registrationAccessToken) {
-          // Note: This allows a factory reset before secure state has been hydrated
-          const nativeToken = await getToken(TokenType.Registration)
-          registrationAccessToken = nativeToken?.token
-        }
-
-        if (!registrationAccessToken) {
-          logger.info('FactoryReset: No registration access token found, skipping IAS account deletion')
+        if (!deviceRegistration) {
+          logger.info('FactoryReset: No registration found on the device, skipping IAS account deletion')
           return
         }
 
-        const deleteIASAccount = await registration.deleteRegistration(registrationAccessToken, clientID)
+        const deleteIASAccount = await registration.deleteRegistration(
+          deviceRegistration.registrationAccessToken,
+          deviceRegistration.clientId
+        )
 
         if (!deleteIASAccount.success) {
           logger.warn('FactoryReset: Failed to delete IAS account from server')
@@ -75,27 +76,19 @@ export const useFactoryReset = () => {
         logger.warn('FactoryReset: Error occurred while deleting registration', { error })
       }
     },
-    [logger, registration, store.bcscSecure.registrationAccessToken]
+    [logger, registration]
   )
 
-  /**
-   * Removes all artifacts associated with the current BCSC account.
-   *
-   * @returns A promise that resolves when all account dependencies have been purged.
-   */
   const removeAccountArtifacts = useCallback(async () => {
     const account = await getAccount()
 
     if (account) {
-      // Delete IAS account registration
       logger.info('FactoryReset: Deleting IAS account from server...')
-      await deleteRegistration(account.clientID)
+      await deleteRegistration(account)
 
-      // Delete secure data from native storage
       logger.info('FactoryReset: Deleting secure data from native storage...')
       await deleteSecureData()
 
-      // Remove local account file
       logger.info('FactoryReset: Removing local account file...')
       await removeAccount()
     } else {
@@ -119,11 +112,14 @@ export const useFactoryReset = () => {
   /**
    * Performs a factory reset of the BCSC account and state.
    *
-   * @param {Partial<BCSCState>} [state] - Optional partial state to preserve during the reset
-   * @returns {Promise<FactoryResetResult>} A promise that resolves to the result of the factory reset operation.
+   * @param state - Optional partial state to preserve during the reset
+   * @returns A promise that resolves to the result of the factory reset operation.
    */
   const factoryReset = useCallback(
     async (bcscState?: Partial<BCSCState>): Promise<FactoryResetResult> => {
+      // A Send Video response landing mid-reset must not save its id into the cleared state
+      discardInFlightVerificationRequests()
+
       try {
         if (!client) {
           throw new Error('FactoryReset: BCSCApiClient is not initialized')
@@ -134,20 +130,17 @@ export const useFactoryReset = () => {
         // Tear the agent down before clearing keys/state: if keys were cleared first,
         // re-onboarding would derive a new wallet key and the next agent init would
         // trip on the stale on-disk wallet (duplicate-store error, code 3).
-        // teardownAgent shuts down before deleting (deleting first leaves the agent's
-        // askar context pointing at a removed store, so its shutdown's onCloseContext
-        // throws "There is no open store"), nulls the provider's agent reference, and
-        // is itself best-effort/non-throwing. Both ops route through the agent-service
-        // wallet-op queue, so they never race the shutdown the provider fires on
-        // DID_AUTHENTICATE -> false unmount (also idempotent).
-        if (agentCtx?.agent) {
+        // teardownAgent stops a starting agent, shuts down before deleting, and never throws;
+        // its ops share the wallet-op queue, so they cannot race the provider's unmount shutdown.
+        let deleteAttempted = false
+        if (agentCtx) {
           logger.info('FactoryReset: Tearing down agent and wallet store...')
-          await agentCtx.teardownAgent()
-        } else if (store.bcscSecure.walletKey) {
-          // No live agent, but a reset may have been interrupted mid-rebuild and
-          // left an on-disk store keyed with this about-to-be-cleared key. Purge
-          // it via a throwaway agent (delete is by file URI) or it orphans a store
-          // no future key can open, failing agent init on every later launch.
+          deleteAttempted = await agentCtx.teardownAgent()
+        }
+
+        if (!deleteAttempted && store.bcscSecure.walletKey) {
+          // No agent deleted the store, but it is keyed with the key about to be cleared: purge it
+          // by file URI, or it orphans a store no future key can open and every later init fails.
           try {
             logger.info('FactoryReset: No active agent; purging any orphaned wallet store...')
             await purgeWalletStore({
@@ -162,7 +155,7 @@ export const useFactoryReset = () => {
           } catch (err) {
             logger.warn('FactoryReset: orphaned wallet store purge failed; wallet file may persist', { error: err })
           }
-        } else {
+        } else if (!deleteAttempted) {
           logger.info('FactoryReset: No active agent or wallet key; skipping wallet store delete')
         }
 
@@ -188,7 +181,6 @@ export const useFactoryReset = () => {
         logger.info('FactoryReset: Logging out user...')
         dispatch({ type: DispatchAction.DID_AUTHENTICATE, payload: [false] })
 
-        // Factory reset complete
         logger.info('FactoryReset: BCSC factory reset completed successfully')
         return { success: true }
       } catch (error) {
@@ -215,12 +207,6 @@ export const useFactoryReset = () => {
   return factoryReset
 }
 
-/**
- * Formats errors that occur during the factory reset process.
- *
- * @param {unknown} error - The error to format.
- * @returns {*} {Error} The formatted error.
- */
 function _formatFactoryResetError(error: unknown): Error {
   if (error instanceof Error) {
     error.message = `FactoryResetError: ${error.message}`

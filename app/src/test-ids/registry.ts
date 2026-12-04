@@ -51,7 +51,7 @@ export const TestIds = {
   },
 
   /**
-   * The app-wide error modal (`ErrorInfoCard` inside `BCSCErrorModal`) — an overlay ANY screen can
+   * The app-wide error modal (`ErrorInfoCard` inside `BCSCAlertModal`) — an overlay ANY screen can
    * raise, which is why its ids live here rather than under a feature.
    *
    * `close` is the only one that is always rendered, so it doubles as the "is it up" marker;
@@ -76,6 +76,16 @@ export const TestIds = {
     copyReportId: 'CopyReportId',
     supportLink: 'SupportLink',
     versionNumber: 'VersionNumber',
+  },
+
+  /**
+   * The in-app alert `emitAlert` raises (replaces the native alert). `action` is suffixed with the
+   * button's index in the alert's actions, e.g. `AlertAction0`.
+   */
+  alertModal: {
+    title: 'AlertTitle',
+    body: 'AlertBody',
+    action: 'AlertAction',
   },
 
   /**
@@ -153,9 +163,13 @@ export const TestIds = {
       viewportSuffix: 'Viewport',
       statusSuffix: 'Status',
     },
-    /** Title-derived row ids. `SectionButton` strips whitespace from the title; `CardButton` does not. */
+    /** Title-derived row ids; `CardButton` does not strip whitespace from the title. */
     cardButtonPrefix: 'CardButton-',
-    sectionButtonPrefix: 'SectionButton-',
+    /** `ScannableQRCode` — the card around a displayed QR code (Add device, My QR code). Absent while
+     *  the code fails to generate; the error text shows instead. */
+    scannableQRCode: {
+      card: 'ScannableQRCode',
+    },
   },
 
   /**
@@ -195,6 +209,8 @@ export const TestIds = {
     notifications: {
       enable: 'EnableNotifications',
       skip: 'SkipNotifications',
+      // Not the generic 'Continue': Intro and Privacy Policy stay mounted lower in the stack with that id.
+      continue: 'ContinueWithNotifications',
       // The same route renders a `PermissionDisabled` variant INSTEAD of the enable/skip pair once the
       // user has been prompted and the live OS status is denied/blocked. Re-entering re-runs the check.
       openSettings: 'OpenSettings',
@@ -275,6 +291,10 @@ export const TestIds = {
      *  "Transfer Instructions" is only the nav-bar title (a `Screens:` key, not findByText-matchable). */
     transferInstructions: {
       scanQrCode: 'ScanQRCode',
+      /** Replaces the image and steps, and `scanQrCode` is disabled, while the server makes this device wait. */
+      rateLimited: 'TransferRateLimitedMessage',
+      computerLoginHelp: 'TransferRateLimitedComputerLoginHelp',
+      contactUs: 'TransferRateLimitedContactUs',
     },
     /** `IdentitySelection` — Scan (BCSC path) or use another ID (non-BCSC path). */
     identitySelection: {
@@ -295,7 +315,7 @@ export const TestIds = {
       enterManually: 'EnterManually',
       openSettings: 'OpenSettings',
       scanTorch: 'ScanTorch',
-      // Rendered only in the camera-failed body, alongside `enterManually`.
+      // Try Again: shown when the camera failed, or after a scanned card failed with an alert.
       retryCamera: 'RetryCamera',
     },
     /** Manual serial form (`InputWithValidation id='serial'` → derived ids). `serialSubtext` is the
@@ -319,10 +339,26 @@ export const TestIds = {
     /** `BirthdateLockout` — too many wrong birthdates. `close` just goes back; there is no header. */
     birthdateLockout: {
       close: 'Close',
+      message: 'Message',
     },
-    /** `VerificationCardError` — the authorize-failure screen at the EnterBirthdate submit. The
-     *  `MismatchedSerial` variant (CSN/birthdate mismatch or card-not-found — the unhandled-error path)
-     *  shows `tryAnother` → IdentitySelection; the `CardExpired` variant shows `getBcsc` (opens a browser). */
+    /** `UnknownCardType` — the backend says the scanned card is not a BC Services Card.
+     *  `scanBcsc` retries with a BCSC; `continueWithoutBcsc` enters the non-BCSC (dual ID) flow. */
+    unknownCardType: {
+      continueWithoutBcsc: 'ContinueWithoutBCSC',
+      scanBcsc: 'ScanBCSC',
+    },
+    /** `CardScanningError` — the scanner failed to read a card after repeated attempts, or the
+     *  EnterBirthdate submit got `card_not_found`. `scanAgain` / `enterManually` return to ScanSerial
+     *  (the latter with ManualSerial on top); `useAnotherId` enters the non-BCSC (dual ID) flow.
+     *  `enterManually` is distinct from `scanSerial.enterManually` so the two screens' anchors differ. */
+    cardScanningError: {
+      enterManually: 'CardScanningErrorEnterManually',
+      scanAgain: 'ScanAgain',
+      useAnotherId: 'UseAnotherID',
+    },
+    /** `VerificationCardError` — a card-status authorize failure. The `MismatchedSerial` variant shows
+     *  `tryAnother` → IdentitySelection; the `CardExpired` variant shows `getBcsc` (opens a browser).
+     *  A `card_not_found` at the EnterBirthdate submit goes to `CardScanningError` instead. */
     verificationCardError: {
       tryAnother: 'TryAnother',
       getBcsc: 'GetBCSC',
@@ -486,9 +522,9 @@ export const TestIds = {
       trouble: 'Trouble',
     },
     /** Email confirmation (`'Email Verification'`) — the 6-digit code emailed to the entered address.
-     *  A correct `continue` RESETS the stack to EmailVerified. `resendCode` sits on a ThemedText nested
-     *  inside another, which RN flattens into the parent paragraph on iOS — see the label fallback in
-     *  `flows/verify.ts`. */
+     *  A correct `continue` RESETS the stack to EmailVerified. While the server rate limits email,
+     *  `rateLimited` replaces `resendCode`; a code can still be entered. After a resend, `codeResent`
+     *  replaces `resendCode` until a submitted code is rejected. */
     emailConfirmation: {
       codeInput: 'EmailConfirmationCodeInput',
       // `CodeInput` appends `-subtext` to the input's already-prefixed testID, which puts the suffix at
@@ -496,6 +532,8 @@ export const TestIds = {
       codeError: 'EmailConfirmationCodeInput-subtext',
       continue: 'Continue',
       resendCode: 'ResendCodeLink',
+      rateLimited: 'EmailRateLimitedMessage',
+      codeResent: 'EmailCodeResentMessage',
       goToMyEmail: 'GoToMyEmailLink',
     },
     /** Email verified (`'Email Verified'`, no header) — success interstitial. Its only testID is the
@@ -583,20 +621,20 @@ export const TestIds = {
   },
 
   main: {
+    /** The stack's own loading view (account load, system checks) inside its card while the root slides it
+     *  in. When the global overlay is already up at mount it is extended instead and this id is not emitted. */
+    loadingGate: 'MainStackLoading',
     /** Bottom tab bar (`tabBarTestID`s in `TabStack`). */
     tabBar: {
       home: 'Home',
       services: 'Services',
       wallet: 'Wallet',
+      /** The strip under the bar in the home-indicator area, sized from the inset by `TabStack`. */
+      bottomInset: 'TabBarBottomInset',
     },
-    /** Home tab. `logInFromComputer` renders TWICE (a card and a SectionButton, different branches)
-     *  and is the pairing entry point, so its key lives under `main.pairing`. Saved-service rows are
-     *  NAME-DERIVED from the service title minus whitespace, same shape as the services catalogue. */
+    /** Home tab. `logInFromComputer` is the pairing entry point, so its key lives under `main.pairing`. */
     home: {
-      whereToUse: 'WhereToUse',
       pairingCodeCard: 'PairingCodeCard',
-      savedServiceOpenPrefix: 'OpenService-',
-      savedServiceRemovePrefix: 'RemoveService-',
     },
     /** Service-notice detail, opened by the "Service notice" banner shown while IAS reports a status
      *  message. That banner is a `warning` `AppBanner`, sharing its ids with the device-limit banner, so
@@ -795,6 +833,9 @@ export const TestIds = {
       // CodeInput renders its inline error as `<input testID>-subtext`. A rejected code (HTTP 404,
       // e.g. a made-up value) ALSO raises a native "Could not verify pairing code" alert.
       codeError: 'ManualPairingCodeInput-subtext',
+      // Shown beneath the locked input while the code is checked: the screen stays in place rather than
+      // going behind the global loading overlay, so the slide to PairingConfirmation starts from it.
+      verifying: 'ManualPairingVerifying',
       confirmationClose: 'Close',
       bookmark: 'BookmarkService',
     },
@@ -941,7 +982,7 @@ export const TestIds = {
       done: 'Done',
       backToHome: 'BackToHome',
     },
-    /** A wallet-list credential card (`Card11Pure`). NOT unique per credential — with >1 stored
+    /** A wallet-list credential card (`Card11Pure`). NOT unique per credential — with more than one stored
      *  credential, disambiguate by `name` text. `revoked` renders only on a revoked card. */
     card: {
       card: 'CredentialCard',
@@ -991,6 +1032,12 @@ export const TestIds = {
       sent: 'SentProofRequest',
       backToHome: 'BackToHome',
     },
+    /** Bifold's credential picker ("Choose a credential"), opened from a proof-request card's
+     *  "Change credential" link. Hosted in Bifold's proof-request stack behind an agent gate
+     *  (`loading`). */
+    changeCredential: {
+      loading: 'ProofChangeCredential.Loading',
+    },
   },
 
   /**
@@ -1019,7 +1066,6 @@ export const TestIds = {
     toggleWalletNaming: 'ToggleWalletNamingSwitch',
     togglePreventAutoLock: 'TogglePreventAutoLockSwitch',
     toggleEnableAppToAppPersonFlow: 'ToggleEnableAppToAppPersonFlow',
-    toggleEnableAttestation: 'ToggleEnableAttestation',
     toggleRemoteLogging: 'ToggleRemoteLoggingSwitch',
     toggleEnableProxy: 'ToggleEnableProxy',
     toggleTheme: 'ToggleTheme',

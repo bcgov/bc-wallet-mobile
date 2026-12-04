@@ -4,8 +4,10 @@ import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
+import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
 import { renderHook } from '@testing-library/react-native'
+import { AxiosError } from 'axios'
 import { createDeviceSignedJWT, getAccount } from 'react-native-bcsc-core'
 import { extractTransferToken, useAccountTransferQRCodeStrategy } from './useAccountTransferQRCodeStrategy'
 
@@ -116,7 +118,7 @@ describe('useAccountTransferQRCodeStrategy', () => {
       .mockReturnValue({ ensureRegistered: mockEnsureRegistered, cycleRegistration: jest.fn() } as any)
 
     const bifoldMock = jest.mocked(Bifold)
-    bifoldMock.useStore.mockReturnValue([{ bcscSecure: {} } as any, jest.fn()])
+    bifoldMock.useStore.mockReturnValue([{ bcsc: {}, bcscSecure: {} } as any, jest.fn()])
     bifoldMock.useServices.mockReturnValue([mockLogger] as any)
 
     jest.mocked(getAccount).mockResolvedValue(mockAccount as any)
@@ -147,7 +149,9 @@ describe('useAccountTransferQRCodeStrategy', () => {
     })
 
     it('does not register again when a device code already exists', async () => {
-      jest.mocked(Bifold).useStore.mockReturnValue([{ bcscSecure: { deviceCode: 'existing-code' } } as any, jest.fn()])
+      jest
+        .mocked(Bifold)
+        .useStore.mockReturnValue([{ bcsc: {}, bcscSecure: { deviceCode: 'existing-code' } } as any, jest.fn()])
 
       await setup().handle(validQrValue)
 
@@ -232,7 +236,9 @@ describe('useAccountTransferQRCodeStrategy', () => {
 
   describe('already verified', () => {
     beforeEach(() => {
-      jest.mocked(Bifold).useStore.mockReturnValue([{ bcscSecure: { verified: true } } as any, jest.fn()])
+      jest
+        .mocked(Bifold)
+        .useStore.mockReturnValue([{ bcsc: {}, bcscSecure: { hasCredentialRecord: true } } as any, jest.fn()])
     })
 
     it('calls onAlreadyVerified and leaves the wallet untouched', async () => {
@@ -331,6 +337,16 @@ describe('useAccountTransferQRCodeStrategy', () => {
       expect(onSuccess).not.toHaveBeenCalled()
     })
 
+    it('throws, signing nothing, when the account has no registration', async () => {
+      // The transfer is requested as this device's client, and this account has no client ID
+      jest.mocked(getAccount).mockResolvedValue({ ...mockAccount, clientID: undefined } as any)
+
+      await expect(setup().handle(validQrValue)).rejects.toThrow('Local account is not registered')
+
+      expect(createDeviceSignedJWT).not.toHaveBeenCalled()
+      expect(onSuccess).not.toHaveBeenCalled()
+    })
+
     it('throws when attestation returns no response', async () => {
       mockVerifyAttestation.mockResolvedValue(null)
 
@@ -347,6 +363,60 @@ describe('useAccountTransferQRCodeStrategy', () => {
 
       expect(mockUpdateTokens).not.toHaveBeenCalled()
       expect(onSuccess).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('rate limited', () => {
+    const onRateLimited = jest.fn()
+    const setupWithRateLimit = () =>
+      renderHook(() => useAccountTransferQRCodeStrategy(onSuccess, undefined, onRateLimited)).result.current
+    const rateLimitedError = () =>
+      new AppError(
+        'rate limited',
+        { category: ErrorCategory.NETWORK, appEvent: AppEventCode.ERR_212_RETRY_LATER, statusCode: 2109 },
+        {
+          cause: new AxiosError('failed', 'ERR_BAD_RESPONSE', undefined, undefined, {
+            status: 429,
+            headers: { 'retry-after': '1200' },
+          } as any),
+          track: false,
+        }
+      )
+
+    it('records the wait and hands it to the screen instead of failing', async () => {
+      const dispatch = jest.fn()
+      jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: {} } as any, dispatch])
+      mockVerifyAttestation.mockRejectedValue(rateLimitedError())
+
+      await expect(setupWithRateLimit().handle(validQrValue)).resolves.toBeUndefined()
+
+      expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: BCDispatchAction.RATE_LIMIT_RECEIVED }))
+      expect(onRateLimited).toHaveBeenCalledTimes(1)
+      expect(onSuccess).not.toHaveBeenCalled()
+      expect(mockUpdateTokens).not.toHaveBeenCalled()
+    })
+
+    it('does not contact the server again while the wait is running', async () => {
+      const retryAt = new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      jest
+        .mocked(Bifold)
+        .useStore.mockReturnValue([
+          { bcsc: { rateLimitRetryAt: { qrTransfer: retryAt } }, bcscSecure: {} } as any,
+          jest.fn(),
+        ])
+
+      await setupWithRateLimit().handle(validQrValue)
+
+      expect(onRateLimited).toHaveBeenCalledTimes(1)
+      expect(mockAuthorizeDevice).not.toHaveBeenCalled()
+      expect(mockVerifyAttestation).not.toHaveBeenCalled()
+    })
+
+    it('fails as before when the scanner has no rate-limit handler', async () => {
+      const error = rateLimitedError()
+      mockVerifyAttestation.mockRejectedValue(error)
+
+      await expect(setup().handle(validQrValue)).rejects.toBe(error)
     })
   })
 
@@ -377,7 +447,9 @@ describe('useAccountTransferQRCodeStrategy', () => {
     })
 
     it('reports that the device was not registered during the scan when it already had a device code', async () => {
-      jest.mocked(Bifold).useStore.mockReturnValue([{ bcscSecure: { deviceCode: 'existing-code' } } as any, jest.fn()])
+      jest
+        .mocked(Bifold)
+        .useStore.mockReturnValue([{ bcsc: {}, bcscSecure: { deviceCode: 'existing-code' } } as any, jest.fn()])
       mockVerifyAttestation.mockResolvedValue(null)
       const strategy = setup()
       const thrown = await Promise.resolve(strategy.handle(validQrValue)).catch((error: unknown) => error)
