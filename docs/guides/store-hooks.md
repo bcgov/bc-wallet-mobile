@@ -28,7 +28,7 @@ Store hooks put each kind of stored data behind one hook, so the storage underne
 
 1. **PR 1:** Add the hook, delegating to the existing functions (`useSecureActions`, utils) rather than copying them, and mark those functions `@deprecated`, pointing at the hook.
 2. **PR 2:** Move every caller to the hook, and mark the old store fields `@deprecated`.
-3. **Later:** When the storage moves, change only the hook's internals. A write that changes several fields then becomes a single dispatch.
+3. **Later:** When the storage moves, follow `native-to-app-storage-migration.md`: the import and reset rules there apply, and callers of the hook don't change. A write that changes several fields then becomes a single dispatch.
 
 ## Testing
 
