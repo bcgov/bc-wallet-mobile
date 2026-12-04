@@ -9,7 +9,7 @@ import { useInitializeAccountStatus } from '../api/hooks/useInitializeAccountSta
 import useThirdPartyKeyboardWarning from '../api/hooks/useThirdPartyKeyboardWarning'
 import { useLoadingScreen } from '../contexts/BCSCLoadingContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
-import { useFcmService } from '../features/fcm'
+import { useProcessPendingChallenges } from '../features/fcm'
 import { useBCSCApiClientState } from '../hooks/useBCSCApiClient'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
 import { RootPhase } from '../state/root/root-phase'
@@ -192,7 +192,6 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const [store, dispatch] = useStore<BCState>()
   const [loadState] = useServices([TOKENS.LOAD_STATE])
   const { isClientReady } = useBCSCApiClientState()
-  const fcmService = useFcmService()
   const { emitErrorModal } = useErrorAlert()
   const { initializingAccount } = useInitializeAccountStatus()
   const { isVerified, isDeviceVerifiedByIas } = useVerificationState()
@@ -205,12 +204,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const { awaitingStatusForResume, showVerifyStack, showVerifyPrompt, verifyStackKey, onVerifyPromptAnswered } =
     useVerificationRouting(appReady)
 
-  // Wait until the apiClient is ready and process any pending FCM Challenges
-  useEffect(() => {
-    if (isClientReady) {
-      void fcmService.viewModel.processPendingChallenges()
-    }
-  }, [isClientReady, fcmService.viewModel])
+  useProcessPendingChallenges(isClientReady)
 
   useEffect(() => {
     // Load state only if it hasn't been loaded yet

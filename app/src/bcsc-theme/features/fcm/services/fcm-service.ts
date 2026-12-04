@@ -107,13 +107,10 @@ export class FcmService {
         this.emit(remoteMessage)
       })
 
-      // Note: background messages (including potential challenge data) are intentionally
-      // not processed here. The OS notification system delivers them to the user and
-      // any challenge/status handling is performed only when the app is brought to the
-      // foreground and messages are received via the foreground listener above.
-      setBackgroundMessageHandler(messagingInstance, async () => {
-        // Intentionally left as a no-op: do not process challenge/status data while the
-        // app is in the background; rely on the foreground flow for handling.
+      // Runs while the app process is alive in the background. A login challenge is captured here and
+      // acted on once the app is next active; no other work happens in this callback.
+      setBackgroundMessageHandler(messagingInstance, async (remoteMessage) => {
+        this.emit(remoteMessage, { source: 'background' })
       })
     }
 

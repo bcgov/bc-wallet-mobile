@@ -2,7 +2,7 @@ import { Mode } from '@/constants'
 import { AppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import notifee, { AndroidImportance } from '@notifee/react-native'
-import { DeviceEventEmitter, Platform } from 'react-native'
+import { AppState, AppStateStatus, DeviceEventEmitter, Platform } from 'react-native'
 import { decodeLoginChallenge } from 'react-native-bcsc-core'
 import { BCSCEventTypes } from '../../../events/eventTypes'
 import { getBCSCApiClient } from '../../contexts/BCSCApiClientContext'
@@ -527,13 +527,13 @@ describe('FcmViewModel', () => {
 
     // Notifications without a `bcsc_*` data key belong to the mediator, not IAS - the OS presents them
     // while backgrounded and we never re-present them in the foreground.
-    it.each(['foreground', 'background'] as const)('never displays a notification (%s delivery)', async (source) => {
+    it('never displays a foreground notification', async () => {
       const message = {
         type: 'notification',
         data: { title: 'Hello', body: 'World' },
       } as FcmMessage
 
-      await capturedMessageHandler?.(message, { source })
+      await capturedMessageHandler?.(message, { source: 'foreground' })
 
       expect(notifee.displayNotification).not.toHaveBeenCalled()
       expect(mockLogger.info).toHaveBeenCalledWith(expect.stringContaining('Notification not owned by BCSC'))
@@ -918,7 +918,8 @@ describe('FcmViewModel', () => {
       await viewModel.processPendingChallenges()
 
       expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
-      expect(mockLogger.info).toHaveBeenCalledWith(expect.stringContaining('0 pending challenge(s)'))
+      expect(decodeLoginChallenge).not.toHaveBeenCalled()
+      expect(mockLogger.info).not.toHaveBeenCalledWith(expect.stringContaining('pending challenge(s)'))
     })
 
     it('clears the queue so a second call does not reprocess', async () => {
@@ -937,6 +938,242 @@ describe('FcmViewModel', () => {
       mockPairingService.handlePairing.mockClear()
       await viewModel.processPendingChallenges()
       expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('background challenges', () => {
+    const mockGetBCSCApiClient = getBCSCApiClient as jest.Mock
+    const mockDecode = decodeLoginChallenge as jest.Mock
+    const NOW = 1_700_000_000_000
+    const EXP_SECONDS = NOW / 1000 + 120
+    const originalAppState = AppState.currentState
+    const setAppState = (state: AppStateStatus) => {
+      Object.assign(AppState, { currentState: state })
+    }
+
+    const challenge = (jwt: string) => ({ type: 'challenge', data: { jwt } }) as FcmMessage
+    const background = { source: 'background' } as const
+    const verified = (code = 'code') => ({
+      verified: true,
+      claims: { bcsc_client_name: 'Service', bcsc_challenge: code, exp: EXP_SECONDS },
+    })
+
+    beforeEach(() => {
+      viewModel.initialize()
+      setAppState('background')
+      mockDecode.mockResolvedValue(verified())
+    })
+
+    afterEach(() => {
+      setAppState(originalAppState)
+    })
+
+    // The outer view model has already cached a key, so these tests start over with the fetch failing
+    const initializeWithoutKey = async () => {
+      mockFetchJwk.mockResolvedValue(null)
+      viewModel = new FcmViewModel(
+        mockFcmService,
+        mockLogger as any,
+        mockPairingService,
+        mockVerificationResponseService,
+        Mode.BCSC
+      )
+      const onError = jest.fn()
+      viewModel.setErrorHandler(onError)
+      viewModel.initialize()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      return onError
+    }
+
+    it('captures a challenge without decoding, fetching a key, pairing or alerting', async () => {
+      const onError = jest.fn()
+      viewModel.setErrorHandler(onError)
+      mockFetchJwk.mockClear()
+
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+
+      expect(mockDecode).not.toHaveBeenCalled()
+      expect(mockFetchJwk).not.toHaveBeenCalled()
+      expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('logs the capture without the payload', async () => {
+      await capturedMessageHandler?.(challenge('secret-jwt'), background)
+
+      const logged = mockLogger.info.mock.calls.map(([line]) => line).join('\n')
+      expect(logged).toContain('Captured a login challenge')
+      expect(logged).not.toContain('secret-jwt')
+    })
+
+    it('does no token refresh, review handling or display for a background status message', async () => {
+      const status = {
+        type: 'status',
+        data: { bcsc_status_notification: '{}', title: 'Title', message: 'Message' },
+      } as FcmMessage
+
+      await capturedMessageHandler?.(status, background)
+
+      expect(mockGetTokensForRefreshToken).not.toHaveBeenCalled()
+      expect(mockVerificationResponseService.handleRequestReviewed).not.toHaveBeenCalled()
+      expect(notifee.displayNotification).not.toHaveBeenCalled()
+    })
+
+    it('ignores a background generic notification', async () => {
+      const notification = { type: 'notification', data: { title: 'T', body: 'B' } } as FcmMessage
+
+      await capturedMessageHandler?.(notification, background)
+
+      expect(notifee.displayNotification).not.toHaveBeenCalled()
+      expect(mockLogger.info).not.toHaveBeenCalledWith(expect.stringContaining('Notification not owned by BCSC'))
+    })
+
+    it('hands a captured challenge off with its expiry when processed', async () => {
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledWith({
+        serviceTitle: 'Service',
+        pairingCode: 'code',
+        source: 'fcm',
+        expiresAt: EXP_SECONDS * 1000,
+      })
+    })
+
+    it('hands a tapped challenge off without an expiry', async () => {
+      await capturedMessageHandler?.(challenge('jwt-1'))
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+      expect(mockPairingService.handlePairing.mock.calls[0][0].expiresAt).toBeUndefined()
+    })
+
+    it('hands off only the newer of two background challenges', async () => {
+      mockDecode.mockImplementation(async (jwt: string) => verified(jwt))
+
+      await capturedMessageHandler?.(challenge('older'), background)
+      await capturedMessageHandler?.(challenge('newer'), background)
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+      expect(mockPairingService.handlePairing).toHaveBeenCalledWith(expect.objectContaining({ pairingCode: 'newer' }))
+    })
+
+    it('captures the same challenge once', async () => {
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('hands off once when the notification is tapped during a flush of the same challenge', async () => {
+      let releaseDecode: () => void = () => undefined
+      mockDecode.mockImplementation(() => new Promise((resolve) => (releaseDecode = () => resolve(verified()))))
+
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      const flush = viewModel.processPendingChallenges()
+      await Promise.resolve()
+      await Promise.resolve()
+      const tap = capturedMessageHandler?.(challenge('jwt-1'))
+      releaseDecode()
+      await Promise.all([flush, tap])
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('hands off once when a background capture lands during a tap of the same challenge', async () => {
+      let releaseDecode: () => void = () => undefined
+      mockDecode.mockImplementation(() => new Promise((resolve) => (releaseDecode = () => resolve(verified()))))
+
+      const tap = capturedMessageHandler?.(challenge('jwt-1'))
+      await Promise.resolve()
+      await Promise.resolve()
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      releaseDecode()
+      await tap
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('lets a tap supersede a queued capture of the same challenge', async () => {
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      await capturedMessageHandler?.(challenge('jwt-1'))
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+      expect(mockPairingService.handlePairing.mock.calls[0][0].expiresAt).toBeUndefined()
+    })
+
+    it('drains at once when the capture lands while the app is active', async () => {
+      setAppState('active')
+
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not drain at once while the app is in the background', async () => {
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
+    })
+
+    it('keeps a captured challenge, without an alert, while no server key is available', async () => {
+      const onError = await initializeWithoutKey()
+      mockDecode.mockResolvedValue({ ...verified(), verified: false })
+
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      await viewModel.processPendingChallenges()
+
+      expect(onError).not.toHaveBeenCalled()
+      expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
+
+      mockFetchJwk.mockResolvedValue({ kty: 'RSA', n: 'test', e: 'AQAB' })
+      mockDecode.mockResolvedValue(verified())
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('still alerts for a tapped challenge while no server key is available', async () => {
+      const onError = await initializeWithoutKey()
+      mockDecode.mockResolvedValue({ ...verified(), verified: false })
+
+      await capturedMessageHandler?.(challenge('jwt-1'))
+
+      expect(onError).toHaveBeenCalledTimes(1)
+    })
+
+    it('drops a captured challenge whose signature fails, with the existing error, and does not retry', async () => {
+      const onError = jest.fn()
+      viewModel.setErrorHandler(onError)
+      mockDecode.mockResolvedValue({ ...verified(), verified: false })
+
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      await viewModel.processPendingChallenges()
+      await viewModel.processPendingChallenges()
+
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(onError.mock.calls[0][0].appEvent).toBe(AppEventCode.ERR_112_JWS_VERIFICATION_FAILED)
+      expect(mockDecode).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps a captured challenge, with its expiry check, while the API client is not ready', async () => {
+      await capturedMessageHandler?.(challenge('jwt-1'), background)
+      mockGetBCSCApiClient.mockReturnValue(null)
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
+
+      mockGetBCSCApiClient.mockReturnValue(mockApiClient)
+      await viewModel.processPendingChallenges()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledWith(
+        expect.objectContaining({ expiresAt: EXP_SECONDS * 1000 })
+      )
     })
   })
 

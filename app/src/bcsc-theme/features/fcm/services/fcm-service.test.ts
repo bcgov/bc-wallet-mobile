@@ -109,6 +109,38 @@ describe('FcmService', () => {
     })
   })
 
+  describe('background messages', () => {
+    const challengeMessage = { data: { bcsc_challenge_request: 'jwt' }, notification: undefined }
+    const registeredBackgroundHandler = async (message: unknown) => {
+      const handler = messagingMock.setBackgroundMessageHandler.mock.calls[0][1] as (m: unknown) => Promise<unknown>
+      await handler(message)
+    }
+
+    it('emits the parsed challenge with background delivery', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      await service.init()
+
+      await registeredBackgroundHandler(challengeMessage)
+
+      expect(handler).toHaveBeenCalledWith(
+        { rawMessage: challengeMessage, type: 'challenge', data: { jwt: 'jwt' } },
+        { source: 'background' }
+      )
+    })
+
+    it('emits nothing while suppressed', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      await service.init()
+      service.setSuppressed(true)
+
+      await registeredBackgroundHandler(challengeMessage)
+
+      expect(handler).not.toHaveBeenCalled()
+    })
+  })
+
   describe('destroy', () => {
     it('clears handlers and resets initialized state', async () => {
       const handler = jest.fn()

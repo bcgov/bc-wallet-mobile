@@ -7,7 +7,7 @@ import { AbstractBifoldLogger } from '@bifold/core'
 import notifee, { AndroidImportance } from '@notifee/react-native'
 import { getApp } from '@react-native-firebase/app'
 import { getMessaging, getToken } from '@react-native-firebase/messaging'
-import { DeviceEventEmitter, Platform } from 'react-native'
+import { AppState, DeviceEventEmitter, Platform } from 'react-native'
 import { decodeLoginChallenge, JWK } from 'react-native-bcsc-core'
 import { getBCSCApiClient } from '../../contexts/BCSCApiClientContext'
 import { isVerificationRequestReviewed } from '../../utils/id-token'
@@ -27,6 +27,10 @@ import {
 const FOREGROUND_CHANNEL_ID = 'bcsc_foreground_notifications'
 const FOREGROUND_CHANNEL_NAME = 'BCSC Notifications'
 
+// A challenge held for later. `capturedInBackground` marks one that arrived while the app was
+// backgrounded: it is checked against its own expiry when handed off, since it may sit for a while.
+type QueuedChallenge = ChallengeNotification & { capturedInBackground?: boolean }
+
 /**
  * ViewModel for handling Firebase Cloud Messaging events.
  * Decodes JWT challenges and delegates pairing requests to PairingService.
@@ -36,7 +40,10 @@ export class FcmViewModel {
   private lastJwkBaseUrl: string | null = null
   private initialized = false
   private onError?: (error: AppError) => void
-  private pendingChallenges: ChallengeNotification[] = []
+  private pendingChallenges: QueuedChallenge[] = []
+  // JWTs between entering handleChallengeRequest and handing off or failing, so a second arrival of the
+  // same challenge (tap and background capture) does not hand it off twice
+  private readonly challengesInFlight = new Set<string>()
   private isCardExpired = false
 
   /**
@@ -119,8 +126,17 @@ export class FcmViewModel {
       `[FcmViewModel] Received FCM message: type=${message.type}, delivery=${delivery?.source ?? 'unknown'}`
     )
 
+    if (delivery?.source === 'background') {
+      // Nothing else runs in the background: no key fetch, token refresh or error alert
+      if (message.type === 'challenge') {
+        this.captureBackgroundChallenge(message.data)
+      }
+      return
+    }
+
     switch (message.type) {
       case 'challenge':
+        this.pendingChallenges = this.pendingChallenges.filter((queued) => queued.jwt !== message.data.jwt)
         await this.handleChallengeRequest(message.data)
         break
       case 'status':
@@ -136,7 +152,40 @@ export class FcmViewModel {
     }
   }
 
-  private async handleChallengeRequest(data: ChallengeNotification) {
+  /**
+   * Holds a challenge that arrived while the app was backgrounded until the app is active again. Only
+   * the newest is kept, as the pairing flow has a single pending slot.
+   */
+  private captureBackgroundChallenge({ jwt }: ChallengeNotification) {
+    if (this.challengesInFlight.has(jwt) || this.pendingChallenges.some((queued) => queued.jwt === jwt)) {
+      return
+    }
+
+    this.pendingChallenges = this.pendingChallenges.filter((queued) => !queued.capturedInBackground)
+    this.pendingChallenges.push({ jwt, capturedInBackground: true })
+    this.logger.info('[FcmViewModel] Captured a login challenge received in the background')
+
+    // The app may have opened between delivery and this callback, so nothing else would drain it
+    if (AppState.currentState === 'active') {
+      void this.processPendingChallenges()
+    }
+  }
+
+  private async handleChallengeRequest(data: QueuedChallenge) {
+    if (this.challengesInFlight.has(data.jwt)) {
+      this.logger.info('[FcmViewModel] Challenge already being processed, skipping duplicate')
+      return
+    }
+
+    this.challengesInFlight.add(data.jwt)
+    try {
+      await this.verifyAndPairChallenge(data)
+    } finally {
+      this.challengesInFlight.delete(data.jwt)
+    }
+  }
+
+  private async verifyAndPairChallenge(data: QueuedChallenge) {
     const { jwt } = data
     this.logger.info(`[FcmViewModel] Processing challenge request`)
 
@@ -175,6 +224,12 @@ export class FcmViewModel {
 
       if (!result.verified) {
         if (!this.serverJwk) {
+          if (data.capturedInBackground) {
+            // No alert: the next time the app is active retries it, which would repeat the alert
+            this.requeueBackgroundChallenge(data)
+            this.logger.warn('[FcmViewModel] JWK unavailable, keeping background challenge for the next attempt')
+            return
+          }
           const appError = AppError.fromErrorDefinition(ErrorRegistry.MISSING_JWK_ERROR)
           this.logger.warn(`[FcmViewModel] [${appError.appEvent}] JWK unavailable, cannot verify JWS`)
           this.onError?.(appError)
@@ -199,6 +254,8 @@ export class FcmViewModel {
         serviceTitle,
         pairingCode,
         source: 'fcm',
+        expiresAt:
+          data.capturedInBackground && Number.isFinite(result.claims.exp) ? result.claims.exp * 1000 : undefined,
       })
     } catch (error) {
       // An unusable server key or a verifier that could not run keeps its own code (ERR_111 /
@@ -337,10 +394,21 @@ export class FcmViewModel {
     }
   }
 
+  // A newer background capture, if one arrived meanwhile, replaces this one
+  private requeueBackgroundChallenge(data: QueuedChallenge) {
+    if (!this.pendingChallenges.some((queued) => queued.capturedInBackground)) {
+      this.pendingChallenges.push(data)
+    }
+  }
+
   /**
-   * Processes any pending challenge notifications that were received before the API client was ready.
+   * Processes challenge notifications held until the API client was ready or the app was active.
    */
   public async processPendingChallenges(): Promise<void> {
+    if (this.pendingChallenges.length === 0) {
+      return
+    }
+
     this.logger.info(`[FcmViewModel] Processing ${this.pendingChallenges.length} pending challenge(s)`)
 
     const challengesToProcess = [...this.pendingChallenges]
