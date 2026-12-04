@@ -3,10 +3,21 @@ import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import type { BifoldLogger } from '@bifold/core'
 import type { NativeAccount } from 'react-native-bcsc-core'
-// eslint-disable-next-line no-restricted-imports -- the one caller: the registration is saved and cleared here only
-import { clearRegistration, getAccount, getToken, setRegistration, TokenType } from 'react-native-bcsc-core'
+/* eslint-disable no-restricted-imports -- the one caller: the registration is saved and cleared here only */
+import {
+  clearRegistration,
+  getAccount,
+  getToken,
+  getTokenWithDiagnostics,
+  setRegistration,
+  TokenType,
+} from 'react-native-bcsc-core'
+/* eslint-enable no-restricted-imports */
 
 const LOG_TAG = '[DeviceRegistration]'
+
+/** The iOS keychain status for an item it does not hold (errSecItemNotFound). */
+const KEYCHAIN_ITEM_NOT_FOUND = -25300
 
 /**
  * The device's registration with IAS: which client this device is (`clientId`, at `issuer`) and the token
@@ -70,6 +81,37 @@ export const readStoredDeviceRegistration = async (
  */
 export const readDeviceRegistration = async (account?: NativeAccount | null): Promise<DeviceRegistration | null> => {
   const { clientId, issuer, registrationAccessToken } = await readStoredDeviceRegistration(account)
+
+  if (!clientId || !issuer || !registrationAccessToken) {
+    return null
+  }
+
+  return { clientId, issuer, registrationAccessToken }
+}
+
+/**
+ * Reads the registration as {@link readDeviceRegistration} does, except that a token iOS could not read rejects
+ * rather than reading as none. iOS resolves a failed keychain read without a token, as it does a missing token, and
+ * says which in the read's diagnostic: the keychain status first, or a note that the item could not be decoded.
+ * Android gives no diagnostic. Read this way when a missing registration leads to something that cannot be undone,
+ * such as setting the app up again.
+ *
+ * @param account - The account the caller has already read
+ * @returns Null only when the reads succeeded and the device holds no complete registration
+ * @throws The native rejection when the token cannot be read, or an Error with the diagnostic when iOS could not
+ *   read it
+ */
+export const readDeviceRegistrationStrict = async (account: NativeAccount): Promise<DeviceRegistration | null> => {
+  // eslint-disable-next-line no-restricted-syntax -- the one reader of the registration access token
+  const { token, diagnostic } = await getTokenWithDiagnostics(TokenType.Registration)
+
+  if (!token && diagnostic !== undefined && Number.parseInt(diagnostic, 10) !== KEYCHAIN_ITEM_NOT_FOUND) {
+    throw new Error(`The registration access token could not be read (nativeDiagnostic=${diagnostic})`)
+  }
+
+  const clientId = account.clientID
+  const issuer = account.issuer
+  const registrationAccessToken = token?.token
 
   if (!clientId || !issuer || !registrationAccessToken) {
     return null
