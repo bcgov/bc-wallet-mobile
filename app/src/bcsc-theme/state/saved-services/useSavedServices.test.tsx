@@ -1,4 +1,4 @@
-import { useSavedServices } from '@/bcsc-theme/hooks/store/useSavedServices'
+import { useSavedServices } from '@/bcsc-theme/state/saved-services/useSavedServices'
 import { initialState } from '@/store'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'

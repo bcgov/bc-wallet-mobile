@@ -2,6 +2,7 @@ import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { BCState } from '@/store'
 import { useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
+import { selectSavedServices } from './selectors'
 
 /**
  * Single source of truth for the user's saved (bookmarked) services.
@@ -12,23 +13,22 @@ import { useCallback, useMemo } from 'react'
 export const useSavedServices = () => {
   const [store] = useStore<BCState>()
   const { updateSavedService } = useSecureActions()
-  const savedServices = store.bcscSecure.savedServices
 
-  const isBookmarked = useCallback((clientRefId: string) => savedServices.includes(clientRefId), [savedServices])
+  const isBookmarked = useCallback((clientRefId: string) => selectSavedServices(store).includes(clientRefId), [store])
 
   const toggleBookmark = useCallback(
     (clientRefId: string) => {
-      void updateSavedService(clientRefId, !savedServices.includes(clientRefId))
+      void updateSavedService(clientRefId, !selectSavedServices(store).includes(clientRefId))
     },
-    [savedServices, updateSavedService]
+    [store, updateSavedService]
   )
 
   return useMemo(
     () => ({
       toggleBookmark,
       isBookmarked,
-      savedServices,
+      savedServices: selectSavedServices(store),
     }),
-    [isBookmarked, savedServices, toggleBookmark]
+    [isBookmarked, store, toggleBookmark]
   )
 }

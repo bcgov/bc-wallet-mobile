@@ -1,5 +1,5 @@
 import { ListButton, ListButtonProps } from '@/bcsc-theme/components/ListButton'
-import { useSavedServices } from '@/bcsc-theme/hooks/store/useSavedServices'
+import { useSavedServices } from '@/bcsc-theme/state/saved-services/useSavedServices'
 import { hitSlop } from '@/constants'
 import { TestIds } from '@/test-ids/registry'
 import { testIdWithKey, ThemedText, useTheme } from '@bifold/core'

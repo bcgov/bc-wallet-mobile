@@ -1,4 +1,4 @@
-import { useSavedServices } from '@/bcsc-theme/hooks/store/useSavedServices'
+import { useSavedServices } from '@/bcsc-theme/state/saved-services/useSavedServices'
 import { TestIds } from '@/test-ids/registry'
 import { testIdWithKey, ThemedText, useTheme } from '@bifold/core'
 import { useCallback } from 'react'

@@ -1,7 +1,7 @@
 import { ListButtonGroup } from '@/bcsc-theme/components/ListButton'
 import TabScreenWrapper from '@/bcsc-theme/components/TabScreenWrapper'
 import { useBCSCActivity } from '@/bcsc-theme/contexts/BCSCActivityContext'
-import { useSavedServices } from '@/bcsc-theme/hooks/store/useSavedServices'
+import { useSavedServices } from '@/bcsc-theme/state/saved-services/useSavedServices'
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'
 import { useTokenService } from '@/bcsc-theme/services/hooks/useTokenService'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
