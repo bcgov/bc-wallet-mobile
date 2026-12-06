@@ -586,6 +586,8 @@ export const getDeviceId = async (): Promise<string> => {
  * This involves creating a JWT, signing it with the latest private key,
  * and then formatting it along with the provided refresh token and other
  * necessary OAuth parameters.
+ * @deprecated The app builds this body in TypeScript (`createRefreshTokenRequestBody`), and native code only signs the
+ * assertion with {@link signJWT}. Kept until both versions have been compared on a real device.
  * @param issuer - The issuer URL for the OAuth provider.
  * @param clientID - The client ID for the OAuth application.
  * @param refreshToken - The refresh token to include in the request.
@@ -659,6 +661,8 @@ export const getDynamicClientRegistrationBody = async (
  * Constructs the body for a device code request.
  * This involves creating a JWT, signing it with the latest private key,
  * and constructing the full OAuth device code request body.
+ * @deprecated The app builds this body in TypeScript (`createDeviceCodeRequestBody`), and native code only signs the
+ * assertion with {@link signJWT}. Kept until both versions have been compared on a real device.
  * @param deviceCode - The device code received from the authorization server.
  * @param clientId - The client ID for the OAuth application.
  * @param issuer - The issuer URL for the OAuth provider.

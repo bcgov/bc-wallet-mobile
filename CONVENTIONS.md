@@ -499,6 +499,15 @@ TypeScript assembles the claims; native code reads the device values and does th
 random `device_id` every time and no `device_name`, Android pairing left out `app_set_id`, and iOS quick login
 left out `has_other_accounts`. One builder gives both tokens the same claims on both platforms.
 
+The session refresh and device code exchange bodies follow the same split, in `token-request-bodies.ts`
+(`bcsc-theme/utils/`). The native `getRefreshTokenRequestBody` and `getDeviceCodeRequestBody` stay only until
+the two versions have been compared on a real device; ESLint blocks their import.
+
+- The form is sent as the raw string, in a fixed parameter order, with no URL encoding. Keep it a template string:
+  `URLSearchParams` or an object handed to axios would percent-encode the `urn:` colons the server receives today.
+- The assertion's `jti` differs by platform, as it shipped: the vendor ID on iOS (constant per install), a new UUID
+  on Android. Align them once IAS confirms nothing depends on it (#4421).
+
 ## Registration body: the document in TypeScript, the device key in native code
 
 The dynamic client registration body is built by `registration-body.ts` (`bcsc-theme/utils/`): for the first
