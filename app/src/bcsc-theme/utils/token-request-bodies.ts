@@ -1,7 +1,5 @@
-import { AppError } from '@/errors/appError'
-import { ErrorRegistry } from '@/errors/errorRegistry'
 import { Platform } from 'react-native'
-import { getDeviceInfo, signJWT } from 'react-native-bcsc-core'
+import { BcscNativeErrorCodes, getDeviceInfo, signJWT } from 'react-native-bcsc-core'
 // uuid draws from crypto.getRandomValues, which Hermes doesn't provide
 import 'react-native-get-random-values'
 import { v4 as uuidv4 } from 'uuid'
@@ -35,9 +33,8 @@ const createJwtId = async (): Promise<string> => {
 
   const { appSetId } = await getDeviceInfo()
   if (!appSetId) {
-    throw AppError.fromErrorDefinition(ErrorRegistry.UUID_NOT_FOUND, {
-      cause: Object.assign(new Error('UUID not found for the device.'), { code: 'E_UUID_NOT_FOUND' }),
-    })
+    // Rejects as native code did, so callers map it with the rest through throwNativeBcscError
+    throw Object.assign(new Error('UUID not found for the device.'), { code: BcscNativeErrorCodes.UUID_NOT_FOUND })
   }
 
   return appSetId

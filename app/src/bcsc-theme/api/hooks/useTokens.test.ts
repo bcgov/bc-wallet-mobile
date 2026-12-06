@@ -174,6 +174,7 @@ describe('useTokenApi', () => {
     it.each([
       ['E_KEYPAIR_RETRIEVAL_FAILED', AppEventCode.NO_SIGNING_KEYS],
       ['E_JWT_SIGN_FAILED', AppEventCode.ERR_207_UNABLE_TO_SIGN_CLAIMS_SET],
+      ['E_UUID_NOT_FOUND', AppEventCode.UUID_NOT_FOUND],
     ])('maps a native %s rejection from the device code body to its own AppError', async (code, appEvent) => {
       const mockAccount = { clientID: 'mock_client_id', issuer: 'mock_issuer' }
       ;(withAccount as jest.Mock).mockImplementation(async (callback) => callback(mockAccount))
@@ -184,21 +185,7 @@ describe('useTokenApi', () => {
       const { result } = renderHook(() => useTokenApi(mockApiClient), { wrapper: BasicAppContext })
 
       await expect(result.current.checkDeviceCodeStatus('test_device_code', 'test_confirmation')).rejects.toMatchObject(
-        { appEvent }
-      )
-      expect(mockApiClient.post).not.toHaveBeenCalled()
-    })
-
-    it('passes an AppError from the device code body through unchanged', async () => {
-      const mockAccount = { clientID: 'mock_client_id', issuer: 'mock_issuer' }
-      const missingUuid = AppError.fromErrorDefinition(ErrorRegistry.UUID_NOT_FOUND)
-      ;(withAccount as jest.Mock).mockImplementation(async (callback) => callback(mockAccount))
-      ;(createDeviceCodeRequestBody as jest.Mock).mockRejectedValueOnce(missingUuid)
-
-      const { result } = renderHook(() => useTokenApi(mockApiClient), { wrapper: BasicAppContext })
-
-      await expect(result.current.checkDeviceCodeStatus('test_device_code', 'test_confirmation')).rejects.toBe(
-        missingUuid
+        { appEvent, cause: { code } }
       )
       expect(mockApiClient.post).not.toHaveBeenCalled()
     })

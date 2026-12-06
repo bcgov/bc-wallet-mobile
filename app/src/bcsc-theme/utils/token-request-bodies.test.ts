@@ -1,4 +1,3 @@
-import { AppEventCode } from '@/events/appEventCode'
 import { Platform } from 'react-native'
 import { getDeviceInfo, NativeDeviceInfo, signJWT } from 'react-native-bcsc-core'
 import { v4 as uuidv4 } from 'uuid'
@@ -183,10 +182,7 @@ describe('token request bodies', () => {
     ])('rejects the %s body without signing when the device has no vendor ID', async (_name, build) => {
       jest.mocked(getDeviceInfo).mockResolvedValue({ appSetId: '' } as NativeDeviceInfo)
 
-      await expect(build()).rejects.toMatchObject({
-        appEvent: AppEventCode.UUID_NOT_FOUND,
-        cause: { code: 'E_UUID_NOT_FOUND' },
-      })
+      await expect(build()).rejects.toMatchObject({ code: 'E_UUID_NOT_FOUND' })
       expect(signJWT).not.toHaveBeenCalled()
     })
   })
