@@ -18,7 +18,6 @@ import {
   getAccount,
   getTokenWithDiagnostics,
   NativeAccount,
-  TokenInfo,
   TokenType,
 } from 'react-native-bcsc-core'
 
@@ -292,7 +291,7 @@ describe('BCSC Client', () => {
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       const tokens = { access_token: 'a', refresh_token: 'r' }
       client.tokens = tokens as any
-      jest.mocked(getTokenWithDiagnostics).mockClear()
+      ;(getTokenWithDiagnostics as jest.Mock).mockClear()
 
       const result = await client.recoverTokens()
 
@@ -304,8 +303,8 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = undefined
-      jest.mocked(getTokenWithDiagnostics).mockResolvedValue({
-        token: { token: 'stored-refresh', type: TokenType.Refresh } as TokenInfo,
+      ;(getTokenWithDiagnostics as jest.Mock).mockResolvedValue({
+        token: { token: 'stored-refresh', type: TokenType.Refresh },
       })
 
       const recoveredTokens = { access_token: 'recovered-access', refresh_token: 'recovered-refresh' }
@@ -325,8 +324,8 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = undefined
-      jest.mocked(getTokenWithDiagnostics).mockResolvedValue({
-        token: { token: 'stored-refresh', type: TokenType.Refresh } as TokenInfo,
+      ;(getTokenWithDiagnostics as jest.Mock).mockResolvedValue({
+        token: { token: 'stored-refresh', type: TokenType.Refresh },
       })
 
       const recoveredTokens = { access_token: 'recovered-access', refresh_token: 'recovered-refresh' }
@@ -353,8 +352,8 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = undefined
-      jest.mocked(getTokenWithDiagnostics).mockResolvedValue({
-        token: { token: 'stored-refresh', type: TokenType.Refresh } as TokenInfo,
+      ;(getTokenWithDiagnostics as jest.Mock).mockResolvedValue({
+        token: { token: 'stored-refresh', type: TokenType.Refresh },
       })
 
       jest.spyOn(BCSCApiClient.prototype as any, 'fetchTokens').mockRejectedValue(new Error('Network Error'))
@@ -369,7 +368,7 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = undefined
-      jest.mocked(getTokenWithDiagnostics).mockResolvedValue({
+      ;(getTokenWithDiagnostics as jest.Mock).mockResolvedValue({
         token: null,
         diagnostic: '-25300 (The specified item could not be found in the keychain.)',
       })
@@ -385,10 +384,10 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = undefined
-      jest.mocked(getTokenWithDiagnostics).mockResolvedValue({
-        token: { token: 'expired-refresh', type: TokenType.Refresh } as TokenInfo,
+      ;(getTokenWithDiagnostics as jest.Mock).mockResolvedValue({
+        token: { token: 'expired-refresh', type: TokenType.Refresh },
       })
-      jest.mocked(jwtDecode).mockReturnValue({ exp: 0 })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: 0 })
 
       const fetchTokensSpy = jest.spyOn(BCSCApiClient.prototype as any, 'fetchTokens')
       const emitSpy = jest.spyOn(DeviceEventEmitter, 'emit').mockClear()
@@ -407,7 +406,7 @@ describe('BCSC Client', () => {
     it('maps a native signing rejection from the refresh body during fetchTokens', async () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
-      jest.mocked(getAccount).mockResolvedValueOnce({ clientID: 'c', issuer: 'https://issuer' } as NativeAccount)
+      ;(getAccount as jest.Mock).mockResolvedValueOnce({ clientID: 'c', issuer: 'https://issuer' })
       jest.mocked(createRefreshTokenRequestBody).mockRejectedValueOnce(nativeError('E_NO_KEYS_FOUND'))
 
       await expect(client.getTokensForRefreshToken('refresh-token')).rejects.toMatchObject({
@@ -419,7 +418,7 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = undefined
-      jest.mocked(getTokenWithDiagnostics).mockRejectedValueOnce(nativeError('E_KEYSTORE_UNAVAILABLE'))
+      ;(getTokenWithDiagnostics as jest.Mock).mockRejectedValueOnce(nativeError('E_KEYSTORE_UNAVAILABLE'))
 
       await expect(client.recoverTokens()).rejects.toMatchObject({
         appEvent: AppEventCode.ERR_120_KEYCHAIN_UNAVAILABLE_ERROR,
@@ -609,8 +608,8 @@ describe('BCSC Client', () => {
     const setupBearerClient = (mockLogger: any) => {
       const client = new BCSCApiClient('https://example.com', mockLogger)
       client.tokens = { access_token: 'access-1', refresh_token: 'refresh-1' } as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
-      jest.mocked(jwtDecode).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
       return client
     }
 
@@ -814,8 +813,8 @@ describe('BCSC Client', () => {
     it('returns the cached access token without refreshing when it is still valid', async () => {
       const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
       client.tokens = { access_token: 'cached-access', refresh_token: 'r' } as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
-      jest.mocked(jwtDecode).mockReturnValue(valid)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(jwtDecode as jest.Mock).mockReturnValue(valid)
       const fetchTokens = jest.spyOn(BCSCApiClient.prototype as any, 'fetchTokens')
 
       await expect(client.getAccessToken()).resolves.toBe('cached-access')
@@ -825,9 +824,8 @@ describe('BCSC Client', () => {
     it('refreshes first when the cached access token is expired', async () => {
       const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
       client.tokens = { access_token: 'stale-access', refresh_token: 'valid-refresh' } as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
-      jest
-        .mocked(jwtDecode)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(jwtDecode as jest.Mock)
         .mockReturnValueOnce(valid) // refresh token
         .mockReturnValueOnce({ exp: 0 }) // access token
       jest
@@ -841,8 +839,8 @@ describe('BCSC Client', () => {
     it('refreshes even when the cached access token looks valid with forceRefresh', async () => {
       const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
       client.tokens = { access_token: 'rejected-access', refresh_token: 'valid-refresh' } as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
-      jest.mocked(jwtDecode).mockReturnValue(valid)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(jwtDecode as jest.Mock).mockReturnValue(valid)
       const fetchTokens = jest
         .spyOn(BCSCApiClient.prototype as any, 'fetchTokens')
         .mockResolvedValue({ access_token: 'new-access', refresh_token: 'new-refresh' })
@@ -859,7 +857,7 @@ describe('BCSC Client', () => {
 
       const mockTokens = { access_token: 'a', refresh_token: 'r' }
       client.tokensPromise = Promise.resolve(mockTokens as any)
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
 
       const result = await (client as any).ensureValidTokens()
 
@@ -870,8 +868,8 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = undefined
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
-      jest.mocked(getTokenWithDiagnostics).mockResolvedValue({ token: null })
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(getTokenWithDiagnostics as jest.Mock).mockResolvedValue({ token: null })
 
       await expect((client as any).ensureValidTokens()).rejects.toMatchObject({
         appEvent: AppEventCode.ERR_119_TOKEN_UNEXPECTEDLY_NULL,
@@ -882,15 +880,15 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = undefined
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
-      jest.mocked(getTokenWithDiagnostics).mockResolvedValue({
-        token: { token: 'stored-refresh', type: TokenType.Refresh } as TokenInfo,
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(getTokenWithDiagnostics as jest.Mock).mockResolvedValue({
+        token: { token: 'stored-refresh', type: TokenType.Refresh },
       })
 
       const recoveredTokens = { access_token: 'recovered-access', refresh_token: 'recovered-refresh' }
       jest.spyOn(BCSCApiClient.prototype as any, 'fetchTokens').mockResolvedValue(recoveredTokens)
       // Recovered tokens are freshly fetched, so neither is expired
-      jest.mocked(jwtDecode).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
 
       const result = await (client as any).ensureValidTokens()
 
@@ -903,10 +901,10 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = { access_token: 'a', refresh_token: 'r' } as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
 
       // Both tokens expired
-      jest.mocked(jwtDecode).mockReturnValue({ exp: 0 })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: 0 })
 
       await expect((client as any).ensureValidTokens()).rejects.toThrow('Refresh token expired')
     })
@@ -916,10 +914,10 @@ describe('BCSC Client', () => {
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       const mockTokens = { access_token: 'a', refresh_token: 'r' }
       client.tokens = mockTokens as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
 
       // Both tokens valid (far future)
-      jest.mocked(jwtDecode).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
 
       const result = await (client as any).ensureValidTokens()
 
@@ -932,11 +930,10 @@ describe('BCSC Client', () => {
       const oldTokens = { access_token: 'old-access', refresh_token: 'valid-refresh' }
       const newTokens = { access_token: 'new-access', refresh_token: 'new-refresh' }
       client.tokens = oldTokens as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
 
       // First call (refresh_token) -> valid, second call (access_token) -> expired
-      jest
-        .mocked(jwtDecode)
+      ;(jwtDecode as jest.Mock)
         .mockReturnValueOnce({ exp: Math.floor(Date.now() / 1000) + 3600 }) // refresh token valid
         .mockReturnValueOnce({ exp: 0 }) // access token expired
 
@@ -972,10 +969,10 @@ describe('BCSC Client', () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       client.tokens = { access_token: 'my-token', refresh_token: 'r' } as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
 
       // Token is valid
-      jest.mocked(jwtDecode).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
 
       const config = {
         url: '/test',
@@ -1143,8 +1140,8 @@ describe('BCSC Client', () => {
     it('gives the 401 token refresh its own task and starts none for the retry', async () => {
       const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
       client.tokens = { access_token: 'access-1', refresh_token: 'refresh-1' } as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
-      jest.mocked(jwtDecode).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
       jest.mocked(createRefreshTokenRequestBody).mockResolvedValueOnce('grant_type=refresh_token')
 
       let protectedCalls = 0
@@ -1707,10 +1704,10 @@ describe('BCSC Client', () => {
         authorizationByUrl[String(config.url)] = config.headers?.get?.('Authorization')
         return Promise.resolve({ status: 200, data: 'response', statusText: 'OK', headers: {} as any, config })
       }
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
       // Neither token is near expiry, so ensureValidTokens never starts a refresh of its own —
       // the only refresh is the explicit getTokensForRefreshToken call below.
-      jest.mocked(jwtDecode).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
+      ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
 
       const mockInitialTokens = {
         access_token: 'accessToken',
@@ -1861,9 +1858,9 @@ describe('BCSC Client', () => {
     it('refuses the token refresh a bearer request needs, so neither request is sent', async () => {
       const client = createSkewedClient()
       client.tokens = { access_token: 'expired-access', refresh_token: 'valid-refresh' } as any
-      jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
+      ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
       jest.mocked(createRefreshTokenRequestBody).mockResolvedValue('grant_type=refresh_token')
-      jest.mocked(jwtDecode).mockImplementation((token: string) => ({
+      ;(jwtDecode as jest.Mock).mockImplementation((token: string) => ({
         exp: token === 'expired-access' ? 0 : Math.floor(DEVICE_NOW / 1000) + 3600,
       }))
       const adapter = jest.fn(resolveOk)

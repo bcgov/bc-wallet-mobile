@@ -1,11 +1,11 @@
 import { VerifyAttestationPayload } from '@/bcsc-theme/api/hooks/useDeviceAttestationApi'
-import { getIdTokenMetadata, IdToken } from '@/bcsc-theme/utils/id-token'
+import { getIdTokenMetadata } from '@/bcsc-theme/utils/id-token'
 import { createDeviceCodeRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
 import { AppError, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
 import { act, renderHook } from '@testing-library/react-native'
 import { BasicAppContext } from '__mocks__/helpers/app'
-import { RegisteredNativeAccount, setToken } from 'react-native-bcsc-core'
+import { setToken } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
 import useTokenApi, { TokenResponse } from './useTokens'
 import { withAccount } from './withAccountGuard'
@@ -127,12 +127,14 @@ describe('useTokenApi', () => {
       const mockAccount = {
         clientID: 'mock_client_id',
         issuer: 'mock_issuer',
-      } as RegisteredNativeAccount
+      }
 
       const mockRequestBody = 'grant_type=device_code&device_code=test&client_id=test'
 
       jest.mocked(createDeviceCodeRequestBody).mockResolvedValue(mockRequestBody)
-      jest.mocked(withAccount).mockImplementation(async (callback) => callback(mockAccount))
+      ;(withAccount as jest.Mock).mockImplementation(async (callback) => {
+        return callback(mockAccount)
+      })
 
       mockApiClient.post.mockResolvedValue(mockAxiosResponse)
 
@@ -160,7 +162,7 @@ describe('useTokenApi', () => {
 
     it('should handle withAccount errors', async () => {
       const mockError = new Error('Account not found')
-      jest.mocked(withAccount).mockRejectedValue(mockError)
+      ;(withAccount as jest.Mock).mockRejectedValue(mockError)
 
       const { result } = renderHook(() => useTokenApi(mockApiClient), { wrapper: BasicAppContext })
 
@@ -174,8 +176,8 @@ describe('useTokenApi', () => {
       ['E_JWT_SIGN_FAILED', AppEventCode.ERR_207_UNABLE_TO_SIGN_CLAIMS_SET],
       ['E_UUID_NOT_FOUND', AppEventCode.UUID_NOT_FOUND],
     ])('maps a native %s rejection from the device code body to its own AppError', async (code, appEvent) => {
-      const mockAccount = { clientID: 'mock_client_id', issuer: 'mock_issuer' } as RegisteredNativeAccount
-      jest.mocked(withAccount).mockImplementation(async (callback) => callback(mockAccount))
+      const mockAccount = { clientID: 'mock_client_id', issuer: 'mock_issuer' }
+      ;(withAccount as jest.Mock).mockImplementation(async (callback) => callback(mockAccount))
       jest
         .mocked(createDeviceCodeRequestBody)
         .mockRejectedValueOnce(Object.assign(new Error('native failure'), { code }))
@@ -189,15 +191,15 @@ describe('useTokenApi', () => {
     })
 
     it('re-throws the mapped token-persistence error as-is when updateTokens fails', async () => {
-      const mockAccount = { clientID: 'mock_client_id', issuer: 'mock_issuer' } as RegisteredNativeAccount
-      jest.mocked(withAccount).mockImplementation(async (callback) => callback(mockAccount))
+      const mockAccount = { clientID: 'mock_client_id', issuer: 'mock_issuer' }
+      ;(withAccount as jest.Mock).mockImplementation(async (callback) => callback(mockAccount))
       jest.mocked(createDeviceCodeRequestBody).mockResolvedValue('mock-body')
       mockApiClient.post.mockResolvedValue(mockAxiosResponse)
       // Native token write fails → real updateTokens maps it to TOKEN_SAVE_FAILED, which
       // checkDeviceCodeStatus must re-throw unchanged (not re-wrap under a storage catch-all).
-      jest
-        .mocked(setToken)
-        .mockRejectedValue(Object.assign(new Error('native failure'), { code: 'E_TOKEN_SAVE_ERROR' }))
+      ;(setToken as jest.Mock).mockRejectedValue(
+        Object.assign(new Error('native failure'), { code: 'E_TOKEN_SAVE_ERROR' })
+      )
 
       const { result } = renderHook(() => useTokenApi(mockApiClient), { wrapper: BasicAppContext })
 
@@ -217,8 +219,8 @@ describe('useTokenApi', () => {
 
   describe('getCachedIdTokenMetadata', () => {
     it('should return cached ID token metadata without refresh', async () => {
-      const mockMetadata = { sub: 'user123', exp: 1234567890 } as IdToken
-      jest.mocked(getIdTokenMetadata).mockResolvedValue(mockMetadata)
+      const mockMetadata = { sub: 'user123', exp: 1234567890 }
+      ;(getIdTokenMetadata as jest.Mock).mockReturnValue(mockMetadata)
 
       const { result } = renderHook(() => useTokenApi(mockApiClient), { wrapper: BasicAppContext })
       const metadata = await result.current.getCachedIdTokenMetadata({ refreshCache: false })
@@ -229,8 +231,8 @@ describe('useTokenApi', () => {
     })
 
     it('should refresh tokens before returning metadata when refreshCache is true', async () => {
-      const mockMetadata = { sub: 'user123', exp: 1234567890 } as IdToken
-      jest.mocked(getIdTokenMetadata).mockResolvedValue(mockMetadata)
+      const mockMetadata = { sub: 'user123', exp: 1234567890 }
+      ;(getIdTokenMetadata as jest.Mock).mockReturnValue(mockMetadata)
 
       mockApiClient.getTokensForRefreshToken.mockResolvedValue(mockTokenResponse)
 
@@ -254,9 +256,9 @@ describe('useTokenApi', () => {
     })
 
     it('should rebuild the cache via recoverTokens without an extra refresh when tokens were missing', async () => {
-      const mockMetadata = { sub: 'user123', exp: 1234567890 } as IdToken
+      const mockMetadata = { sub: 'user123', exp: 1234567890 }
       const recoveredTokens = { ...mockTokenResponse, id_token: 'recovered_id_token' }
-      jest.mocked(getIdTokenMetadata).mockResolvedValue(mockMetadata)
+      ;(getIdTokenMetadata as jest.Mock).mockReturnValue(mockMetadata)
       // Cache empty at point of use; recoverTokens rebuilds it from secure storage
       mockApiClient.tokens = null as any
       mockApiClient.recoverTokens = jest.fn().mockResolvedValue(recoveredTokens)
@@ -283,13 +285,13 @@ describe('useTokenApi', () => {
     })
 
     it('should use updated tokens after refresh when refreshCache is true', async () => {
-      const mockMetadata = { sub: 'user123', exp: 1234567890 } as IdToken
+      const mockMetadata = { sub: 'user123', exp: 1234567890 }
       const updatedTokens = {
         ...mockTokenResponse,
         id_token: 'new_updated_id_token',
       }
 
-      jest.mocked(getIdTokenMetadata).mockResolvedValue(mockMetadata)
+      ;(getIdTokenMetadata as jest.Mock).mockReturnValue(mockMetadata)
       mockApiClient.getTokensForRefreshToken.mockImplementation(() => {
         // Simulate updating the tokens on the client
         mockApiClient.tokens = updatedTokens
