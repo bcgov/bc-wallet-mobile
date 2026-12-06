@@ -48,6 +48,12 @@ const createJwtId = async (): Promise<string> => {
   return appSetId
 }
 
+const requireAll = (params: Record<string, string>): void => {
+  if (Object.values(params).some((value) => !value)) {
+    throw new Error(`All parameters (${Object.keys(params).join(', ')}) are required`)
+  }
+}
+
 const createClientAssertion = async (
   issuer: string,
   clientId: string,
@@ -82,9 +88,7 @@ export const createRefreshTokenRequestBody = async ({
   clientId,
   refreshToken,
 }: RefreshTokenRequestParams): Promise<string> => {
-  if (!issuer || !clientId || !refreshToken) {
-    throw new Error('All parameters (issuer, clientId, refreshToken) are required')
-  }
+  requireAll({ issuer, clientId, refreshToken })
 
   const assertion = await createClientAssertion(issuer, clientId)
 
@@ -107,9 +111,7 @@ export const createDeviceCodeRequestBody = async ({
   deviceCode,
   confirmationCode,
 }: DeviceCodeRequestParams): Promise<string> => {
-  if (!issuer || !clientId || !deviceCode || !confirmationCode) {
-    throw new Error('All parameters (issuer, clientId, deviceCode, confirmationCode) are required')
-  }
+  requireAll({ issuer, clientId, deviceCode, confirmationCode })
 
   const assertion = await createClientAssertion(issuer, clientId, { code: confirmationCode })
 
