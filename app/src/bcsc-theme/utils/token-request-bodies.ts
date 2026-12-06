@@ -6,11 +6,6 @@ import { getDeviceInfo, signJWT } from 'react-native-bcsc-core'
 import 'react-native-get-random-values'
 import { v4 as uuidv4 } from 'uuid'
 
-/*
-  Token request bodies for the session refresh and the device code exchange. The client assertion claims and the form
-  text are built here; native code only signs the claims.
-*/
-
 const CLIENT_ASSERTION_TYPE = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
 const DEVICE_CODE_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:device_code'
 const CLIENT_ASSERTION_LIFETIME_SECONDS = 3600
@@ -98,8 +93,6 @@ export const createRefreshTokenRequestBody = async ({
 /**
  * Creates the form body that exchanges a device code for tokens, with a client assertion signed by the device key that
  * also carries the confirmation code.
- *
- * The values are sent as written, with no URL encoding, in a fixed parameter order.
  *
  * @param params - The account's issuer and client ID, the device code and the confirmation code
  * @returns The form body, for `application/x-www-form-urlencoded`

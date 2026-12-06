@@ -39,7 +39,6 @@ describe('token request bodies', () => {
   })
 
   describe.each(['android', 'ios'])('on %s', (os) => {
-    // The jti is the one claim that differs by platform
     const jwtId = os === 'ios' ? vendorId : androidJwtId
 
     beforeEach(() => {
