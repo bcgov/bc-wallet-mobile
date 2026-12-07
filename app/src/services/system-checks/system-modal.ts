@@ -34,7 +34,7 @@ export const isSystemModalFocused = (state: NavigationState | undefined, modal: 
 }
 
 // The root's phase routes; each phase stack registers the app-wide system modals
-const PHASE_STACKS: string[] = [BCSCStacks.Onboarding, BCSCStacks.Auth, BCSCStacks.Verify, BCSCStacks.Main]
+const PHASE_STACKS = new Set<string>([BCSCStacks.Onboarding, BCSCStacks.Auth, BCSCStacks.Verify, BCSCStacks.Main])
 
 /**
  * Whether a navigator on the focused path registers the modal, for a modal registered in every phase stack.
@@ -56,7 +56,7 @@ export const canShowSystemModal = (state: NavigationState | undefined, modal: BC
   const leaf = path.at(-1)
   const focusedRoute = leaf?.routes[leaf.index ?? 0]
 
-  return Boolean(focusedRoute && !focusedRoute.state && PHASE_STACKS.includes(focusedRoute.name))
+  return Boolean(focusedRoute && !focusedRoute.state && PHASE_STACKS.has(focusedRoute.name))
 }
 
 /**
