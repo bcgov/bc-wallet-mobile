@@ -68,8 +68,8 @@ Keep it in draft until:
 - **All CI is green.** Stacked PRs don't get the Code Quality workflow until
   they target `main`, so run `yarn check` locally.
 - **Copilot and Sonar findings are addressed.** Fix each one or reply with why
-  not, then mark Copilot's conversations resolved. For Sonar, log in to
-  SonarQube and **Accept** an issue you won't fix.
+  not, then mark Copilot's conversations resolved. For a Sonar issue you won't
+  fix, **Accept** it in SonarQube or leave a comment saying why.
 - **You've run it.** On a device or simulator, through the flow you changed,
   including the unhappy path (offline, cancel, back, error).
 
