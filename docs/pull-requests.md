@@ -52,6 +52,42 @@ whole body, in language a PO or PM understands.
 Don't restate the issue's acceptance criteria or pad a section to look thorough.
 "Copy change, quick skim is fine" is a complete answer.
 
+## Before you mark it ready
+
+We want more rigour before a PR leaves draft. Front-load the work: find the
+problems yourself, while they're cheap to fix. By the time a reviewer opens it,
+they should be struggling to find any material issues with the PR.
+
+If you're still making changes, it isn't ready for review. Drafts are still
+great for early feedback: tag someone and say what you want eyes on.
+
+Keep it in draft until:
+
+- **You've reviewed your own diff.** Read it as a reviewer would, then run an
+  AI review for material issues (prompt below).
+- **All CI is green.** Stacked PRs don't get the Code Quality workflow until
+  they target `main`, so run `yarn check` locally.
+- **Copilot and Sonar findings are addressed.** Fix each one or reply with why
+  not, then mark Copilot's conversations resolved. For Sonar, log in to
+  SonarQube and **Accept** an issue you won't fix.
+- **You've run it.** On a device or simulator, through the flow you changed,
+  including the unhappy path (offline, cancel, back, error).
+
+<details>
+<summary>Self-review prompt</summary>
+
+```text
+Review my current branch against main (git diff main...HEAD plus uncommitted
+changes) for material issues only: bugs, security, data loss, broken user flows
+or contracts. No style or nits. For each finding, give the file:line, a concrete
+failure scenario, whether this diff introduced it or it already exists on main,
+and how likely and how severe it is (common path vs edge case, and what breaks).
+Verify each one against the code before reporting it. If nothing material
+survives verification, say so.
+```
+
+</details>
+
 ## What the check looks at
 
 | Rule | Passes when |
