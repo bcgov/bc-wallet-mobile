@@ -51,7 +51,8 @@ export const useEvidenceService = () => {
   const handleEvidenceApiError = useCallback(
     (error: unknown): void => {
       try {
-        if (isAxiosAppError(error, 401)) {
+        // A 401 blamed on the device clock is not a refusal of the device code: it gets the clock alert below
+        if (isAxiosAppError(error, 401) && !isAppError(error, AppEventCode.CLOCK_SKEW_ERROR)) {
           return navigation.dispatch(
             CommonActions.navigate({
               name: BCSCModals.VerificationSessionExpired,
@@ -185,7 +186,8 @@ export const useEvidenceService = () => {
    * submit response. The original error is surfaced only when the server has no record of the submission.
    *
    * Errors are handled here instead of by the global client policies, which the API call opts out of: a 401
-   * routes to the session-expired modal and an app-update-required error to its alert, both marked `handled`.
+   * routes to the session-expired modal (one blamed on the device clock to the clock alert) and an
+   * app-update-required error to its alert, all marked `handled`.
    * A 409 (registration already approved), a dropped connection and non-API errors are rethrown untouched
    * because the upload model owns their recovery and copy.
    *
