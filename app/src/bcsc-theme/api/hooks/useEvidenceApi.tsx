@@ -161,7 +161,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
     return code
   }, [store.bcscSecure.deviceCode])
 
-  /** Signs the pre-verification JWT, replacing the signing key once when the device has lost it (#5189). */
+  /** Signs the pre-verification JWT, replacing the signing key once when the device has lost it. */
   const _createPreVerificationJWT = useCallback(
     (account: RegisteredNativeAccount) =>
       withSigningKeyRecovery(() => createPreVerificationJWT(_getDeviceCode(), account.clientID), {

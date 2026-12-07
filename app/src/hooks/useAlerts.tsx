@@ -286,8 +286,8 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
     [emitErrorModal, t, factoryReset, logger]
   )
 
-  // The phone has neither a signing key nor a registration to register one with, as after a move to a new phone
-  // (#5189). Trying again can't help, so the modal offers to set the app up again.
+  // The phone has neither a signing key nor a registration to register one with, as after a move to a new phone.
+  // Trying again can't help, so the modal offers to set the app up again.
   const setupMissingErrorModal = useCallback(
     (error: AppError) => {
       emitErrorModal(t('Alerts.SetupMissing.Title'), t('Alerts.SetupMissing.Description'), error, {
