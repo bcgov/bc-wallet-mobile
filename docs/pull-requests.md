@@ -61,6 +61,17 @@ they should be struggling to find any material issues with the PR.
 If you're still making changes, it isn't ready for review. Drafts are still
 great for early feedback: tag someone and say what you want eyes on.
 
+While it's in draft:
+
+- **Open it early.** CI and Copilot find problems while they're small, and the
+  team can see what's in flight.
+- **Run ideas by the team.** If you're unsure of the approach, ask on the draft
+  before building it out.
+- **Split it early.** If the diff is getting big, break it into a stack now,
+  not after review starts.
+- **Keep up with `main`.** A PR with conflicts runs no CI, so a stale draft can
+  look fine when it isn't.
+
 Keep it in draft until:
 
 - **You've reviewed your own diff.** Read it as a reviewer would, then run an
