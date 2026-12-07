@@ -31,11 +31,19 @@ const iasError = (definition: Parameters<typeof AppError.fromErrorDefinition>[0]
 describe('VerificationSessionExpiredSystemCheck', () => {
   const now = new Date('2026-06-16T00:00:00.000Z')
   const lapsedExpiry = new Date(now.getTime() - 60_000)
+  const notVerified = () => false
 
   describe('runCheck', () => {
     it('returns true when there is no pending device_code', async () => {
       const getExpiry = jest.fn().mockResolvedValue(null)
-      const check = new VerificationSessionExpiredSystemCheck(getExpiry, undefined, {} as any, makeUtils(), now)
+      const check = new VerificationSessionExpiredSystemCheck(
+        getExpiry,
+        undefined,
+        notVerified,
+        {} as any,
+        makeUtils(),
+        now
+      )
 
       await expect(check.runCheck()).resolves.toBe(true)
     })
@@ -46,6 +54,7 @@ describe('VerificationSessionExpiredSystemCheck', () => {
       const check = new VerificationSessionExpiredSystemCheck(
         getExpiry,
         requestWithDeviceCode,
+        notVerified,
         {} as any,
         makeUtils(),
         now
@@ -57,23 +66,38 @@ describe('VerificationSessionExpiredSystemCheck', () => {
 
     it('returns false when the stored deadline has passed and there is no request to ask IAS with', async () => {
       const getExpiry = jest.fn().mockResolvedValue(lapsedExpiry)
-      const check = new VerificationSessionExpiredSystemCheck(getExpiry, undefined, {} as any, makeUtils(), now)
+      const check = new VerificationSessionExpiredSystemCheck(
+        getExpiry,
+        undefined,
+        notVerified,
+        {} as any,
+        makeUtils(),
+        now
+      )
 
       await expect(check.runCheck()).resolves.toBe(false)
     })
 
     it('returns true (non-blocking) when the expiry lookup throws', async () => {
       const getExpiry = jest.fn().mockRejectedValue(new Error('native read failed'))
-      const check = new VerificationSessionExpiredSystemCheck(getExpiry, undefined, {} as any, makeUtils(), now)
+      const check = new VerificationSessionExpiredSystemCheck(
+        getExpiry,
+        undefined,
+        notVerified,
+        {} as any,
+        makeUtils(),
+        now
+      )
 
       await expect(check.runCheck()).resolves.toBe(true)
     })
 
     describe('once the stored deadline has passed', () => {
-      const checkAnswering = (requestWithDeviceCode: () => Promise<unknown>) =>
+      const checkAnswering = (requestWithDeviceCode: () => Promise<unknown>, isDeviceVerifiedByIas = notVerified) =>
         new VerificationSessionExpiredSystemCheck(
           jest.fn().mockResolvedValue(lapsedExpiry),
           requestWithDeviceCode,
+          isDeviceVerifiedByIas,
           {} as any,
           makeUtils(),
           now
@@ -89,6 +113,19 @@ describe('VerificationSessionExpiredSystemCheck', () => {
         const check = checkAnswering(jest.fn().mockRejectedValue(iasError(ErrorRegistry.UNAUTHORIZED, 401)))
 
         await expect(check.runCheck()).resolves.toBe(false)
+      })
+
+      it('returns true when IAS refuses a code this device exchanged for its tokens while the request was in flight', async () => {
+        let verified = false
+        const check = checkAnswering(
+          jest.fn(async () => {
+            verified = true
+            throw iasError(ErrorRegistry.UNAUTHORIZED, 401)
+          }),
+          () => verified
+        )
+
+        await expect(check.runCheck()).resolves.toBe(true)
       })
 
       it.each([
@@ -110,6 +147,7 @@ describe('VerificationSessionExpiredSystemCheck', () => {
       const check = new VerificationSessionExpiredSystemCheck(
         jest.fn().mockResolvedValue(null),
         undefined,
+        notVerified,
         { navigate } as any,
         makeUtils(),
         now

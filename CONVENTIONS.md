@@ -525,10 +525,11 @@ to collect its tokens. The copy schedules reminders and says when to ask IAS; it
 is no way to ask.
 
 - A device IAS has issued tokens to has only setup left: the expired-session check does not run for it
-  (`isDeviceVerifiedByIas`).
+  (`isDeviceVerifiedByIas`), and ignores a refusal that lands after the pending-review screen exchanged the code.
 - Once the copy lapses, `VerificationSessionExpiredSystemCheck` asks IAS with a request that authenticates with
   the device code, the send-video request's status. Only a 401 ends the session. A 401 blamed on the device
-  clock, or no answer, lets the user carry on; the next mount asks again.
+  clock, or no answer, lets the user carry on; the next mount asks again. `useEvidenceService` follows the same
+  rule for its own calls: a 401 blamed on the device clock shows the clock alert, not the expired-session modal.
 - With no send-video request (before one is made, in person, live call), the lapsed copy stands: the token
   endpoint would exchange the code rather than just check it.
 

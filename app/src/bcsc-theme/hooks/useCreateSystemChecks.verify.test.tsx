@@ -81,6 +81,19 @@ const iasError = (definition: Parameters<typeof AppError.fromErrorDefinition>[0]
     track: false,
   })
 
+const storeWith = (bcscSecure: Record<string, unknown>) => [
+  {
+    stateLoaded: true,
+    developer: { environment: { analyticsAppId: 'test-app-id' } },
+    bcsc: {},
+    bcscSecure: { isHydrated: true, deviceCode: 'device-code', userCode: 'user-code', ...bcscSecure },
+  },
+  jest.fn(),
+]
+
+// Changes the store while the scope runs, as a screen beside the check would
+let updateSecureState: (bcscSecure: Record<string, unknown>) => void = () => undefined
+
 /**
  * Runs the VERIFY scope over `bcscSecure` with the device code's stored deadline a day in the past, and
  * returns the navigation mock.
@@ -90,15 +103,7 @@ const runVerifyScope = async (bcscSecure: Record<string, unknown>) => {
   jest.spyOn(React, 'useContext').mockReturnValue({ account: {} })
   const navigate = jest.fn()
   mockUseNavigation.mockReturnValue({ navigate })
-  mockUseStore.mockReturnValue([
-    {
-      stateLoaded: true,
-      developer: { environment: { analyticsAppId: 'test-app-id' } },
-      bcsc: {},
-      bcscSecure: { isHydrated: true, deviceCode: 'device-code', userCode: 'user-code', ...bcscSecure },
-    },
-    jest.fn(),
-  ])
+  mockUseStore.mockReturnValue(storeWith(bcscSecure))
   mockUseServices.mockReturnValue([{ info: jest.fn(), warn: jest.fn(), error: jest.fn() }])
   mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
   mockUseNavigationContainer.mockReturnValue({ isNavigationReady: true })
@@ -110,7 +115,11 @@ const runVerifyScope = async (bcscSecure: Record<string, unknown>) => {
     expiry: Math.floor(Date.now() / 1000) - DAY_SECONDS,
   } as any)
 
-  const { result } = renderHook(() => useCreateSystemChecks())
+  const { result, rerender } = renderHook(() => useCreateSystemChecks())
+  updateSecureState = (next) => {
+    mockUseStore.mockReturnValue(storeWith(next))
+    rerender({})
+  }
   await runSystemChecks(await result.current[SystemCheckScope.VERIFY].getSystemChecks())
 
   return navigate
@@ -145,6 +154,19 @@ describe('VERIFY scope once the stored device code deadline has passed', () => {
     const navigate = await runVerifyScope({ verificationRequestId: 'request-id', userSubmittedVerificationVideo: true })
 
     expect(navigate).toHaveBeenCalledWith(BCSCModals.VerificationSessionExpired)
+  })
+
+  it('lets a user finish setup when IAS refuses a code exchanged for tokens while it was asked', async () => {
+    const submitted = { verificationRequestId: 'request-id', userSubmittedVerificationVideo: true }
+    // The pending-review screen exchanges the code and stores the tokens before this refusal lands
+    getVerificationRequestStatus.mockImplementation(async () => {
+      updateSecureState({ ...submitted, refreshToken: 'refresh-token' })
+      throw iasError(ErrorRegistry.UNAUTHORIZED, 401)
+    })
+
+    const navigate = await runVerifyScope(submitted)
+
+    expect(navigate).not.toHaveBeenCalledWith(BCSCModals.VerificationSessionExpired)
   })
 
   it('does not block the user when IAS cannot be reached', async () => {

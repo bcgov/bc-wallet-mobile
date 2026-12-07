@@ -17,6 +17,7 @@ import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './
 export class VerificationSessionExpiredSystemCheck implements SystemCheckStrategy {
   private readonly getDeviceCodeExpiry: () => Promise<Date | null>
   private readonly requestWithDeviceCode: (() => Promise<unknown>) | undefined
+  private readonly isDeviceVerifiedByIas: () => boolean
   private readonly navigation: SystemCheckNavigation
   private readonly utils: SystemCheckUtils
   private readonly now: Date
@@ -25,6 +26,8 @@ export class VerificationSessionExpiredSystemCheck implements SystemCheckStrateg
    * @param getDeviceCodeExpiry - Resolves the pending device_code's expiry, or null when there is no pending code.
    * @param requestWithDeviceCode - A request that authenticates with the device_code, which IAS answers with a 401
    * once it no longer accepts the code; undefined when there is none, so a lapsed copy of the deadline stands.
+   * @param isDeviceVerifiedByIas - Whether IAS has issued this device its tokens, read once IAS answers: a code
+   * exchanged for them while the request was in flight is refused too, but that session ended in success.
    * @param navigation - Navigation used to route to the expired-session modal on failure.
    * @param utils - Shared system-check utilities (logger, dispatch, translation).
    * @param now - Current time (injectable for testing).
@@ -32,12 +35,14 @@ export class VerificationSessionExpiredSystemCheck implements SystemCheckStrateg
   constructor(
     getDeviceCodeExpiry: () => Promise<Date | null>,
     requestWithDeviceCode: (() => Promise<unknown>) | undefined,
+    isDeviceVerifiedByIas: () => boolean,
     navigation: SystemCheckNavigation,
     utils: SystemCheckUtils,
     now: Date = new Date()
   ) {
     this.getDeviceCodeExpiry = getDeviceCodeExpiry
     this.requestWithDeviceCode = requestWithDeviceCode
+    this.isDeviceVerifiedByIas = isDeviceVerifiedByIas
     this.navigation = navigation
     this.utils = utils
     this.now = now
@@ -58,7 +63,7 @@ export class VerificationSessionExpiredSystemCheck implements SystemCheckStrateg
       }
 
       const lapsed = expiry.getTime() <= this.now.getTime()
-      const expired = lapsed && (await this.isRefusedByIas())
+      const expired = lapsed && (await this.isRefusedByIas()) && !this.isDeviceVerifiedByIas()
 
       this.utils.logger.info('VerificationSessionExpiredSystemCheck', {
         deviceCodeExpiresAt: expiry.toISOString(),

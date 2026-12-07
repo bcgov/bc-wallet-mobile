@@ -190,6 +190,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
 
   const defaultReadiness = isNavigationReady && client && isClientReady
   const { isVerified, isDeviceVerifiedByIas } = selectVerificationState(store)
+  // The VERIFY check outlives the render it was built in; this is how it sees tokens issued mid-request
+  const isDeviceVerifiedByIasRef = useRef(isDeviceVerifiedByIas)
   const isBCServicesCardBundle = getBundleId().includes(BCSC_BUILD_SUFFIX)
   // Decided once: it picks the main stack's request check, names the batch's session key and says whether
   // the stack waits on the batch
@@ -198,6 +200,10 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   useEffect(() => {
     credentialMetadataRef.current = store.bcsc.credentialMetadata
   }, [store.bcsc.credentialMetadata])
+
+  useEffect(() => {
+    isDeviceVerifiedByIasRef.current = isDeviceVerifiedByIas
+  }, [isDeviceVerifiedByIas])
 
   const getStartupSystemChecks = useCallback(async (): Promise<SystemCheckStrategy[]> => {
     const serverStatus = cachedServerStatus ?? (await refreshServerStatus({ force: true })).serverStatus
@@ -391,6 +397,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
    * Get system checks to run within the verification flow (VerifyStack).
    *
    * A device IAS has issued its tokens to only has setup left, so the device code's deadline no longer applies.
+   * The check reads this again when IAS answers: the pending-review screen can exchange the code meanwhile.
    * Otherwise a lapsed deadline is confirmed through the send-video request's status; with no request the stored
    * deadline decides, as the token endpoint would exchange the code rather than just check it.
    *
@@ -407,7 +414,13 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
         : undefined
 
     return [
-      new VerificationSessionExpiredSystemCheck(getPendingDeviceCodeExpiry, requestWithDeviceCode, navigation, utils),
+      new VerificationSessionExpiredSystemCheck(
+        getPendingDeviceCodeExpiry,
+        requestWithDeviceCode,
+        () => isDeviceVerifiedByIasRef.current,
+        navigation,
+        utils
+      ),
     ]
   }, [evidenceApi, isDeviceVerifiedByIas, navigation, requestCheck, utils])
 
