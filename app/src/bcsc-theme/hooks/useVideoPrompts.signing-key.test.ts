@@ -1,5 +1,5 @@
 /**
- * Send Video on a device that has lost its signing key (#5189). Upgraded iOS 27 users, mostly on new phones, reached
+ * Send Video on a device that has lost its signing key. Upgraded iOS 27 users, mostly on new phones, reached
  * Send Video with no key in the keychain, so every pre-verification JWT failed with E_NO_KEYS_FOUND and every attempt
  * ended in 2412 "Problem Starting Video" until they set the app up again.
  *
@@ -107,13 +107,13 @@ const setup = ({ registrationCheck }: { registrationCheck: 'ok' | 'network-error
   return { startVideo, calls }
 }
 
-describe('useVideoPrompts with a missing signing key (#5189)', () => {
+describe('useVideoPrompts with a missing signing key', () => {
   beforeEach(() => {
     resetSigningKeyRecoveryForTests()
     mockSaveRegistration.mockResolvedValue(undefined)
     jest.mocked(getAccount).mockResolvedValue({ clientID: 'client-id', issuer: IAS } as any)
     jest.mocked(getTokenWithDiagnostics).mockResolvedValue({ token: { token: 'registration-token' } as any })
-    jest.mocked(rotateSigningKey).mockResolvedValue({ status: 'rotated', confirmed: true })
+    jest.mocked(rotateSigningKey).mockResolvedValue({ status: 'rotated', confirmed: true, newKeyRemains: true })
     // The key is missing for the first signature only: the replacement signs the retry
     jest.mocked(createPreVerificationJWT).mockRejectedValueOnce(noKeysError())
   })

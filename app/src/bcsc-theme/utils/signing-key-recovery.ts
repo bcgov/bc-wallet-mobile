@@ -29,11 +29,14 @@ export type SigningKeyRecoveryOutcome =
   | 'registration_unreadable'
   /** IAS was unreachable or refused the registration token. No key was created, so the next attempt starts clean. */
   | 'registration_check_failed'
-  /** A key was created but IAS did not take it. The key stays on the device. */
+  /**
+   * No new key could be created, or IAS did not take it. A key IAS did not take is deleted again, so the next attempt
+   * starts clean; one that could not be deleted stays on the device, and no other is created this app session.
+   */
   | 'update_failed'
   /** IAS took a new key, but signing still finds none. */
   | 'replacement_not_found'
-  /** A key was already created this app session; another is not created until the app restarts. */
+  /** A key created earlier this app session is still on the device; no other is created until the app restarts. */
   | 'already_replaced'
 
 export type SigningKeyRecoveryDeps = {
@@ -43,7 +46,7 @@ export type SigningKeyRecoveryDeps = {
   saveRegistration: (registration: DeviceRegistration) => Promise<void>
 }
 
-// Module state: signers that find the key missing together share one recovery, and a session creates one key
+// Module state: signers that find the key missing together share one recovery; a session leaves at most one new key
 let inFlightRecovery: Promise<SigningKeyRecoveryOutcome> | null = null
 let replacedThisSession = false
 
@@ -61,7 +64,7 @@ const recover = async ({
   const { logger } = apiClient
 
   if (replacedThisSession) {
-    logger.error('[SigningKeyRecovery] event=already_replaced a key was already created this session')
+    logger.error('[SigningKeyRecovery] event=already_replaced a key created this session is still on the device')
     return 'already_replaced'
   }
 
@@ -102,15 +105,18 @@ const recover = async ({
     })
   }
 
-  replacedThisSession = true
-
   let rotation: Awaited<ReturnType<typeof rotateSigningKey>>
   try {
     rotation = await rotateSigningKey(apiClient, registration, logger)
   } catch (error) {
+    // Whether its new key remains is not known, so no other is created this session
+    replacedThisSession = true
     logger.error(`[SigningKeyRecovery] event=update_failed ${describeError(error)}`)
     return 'update_failed'
   }
+
+  // A key that was never created, or was deleted again, leaves nothing behind: the next attempt may create one
+  replacedThisSession = rotation.newKeyRemains
 
   if (rotation.newRegistrationAccessToken) {
     const rotated = { ...registration, registrationAccessToken: rotation.newRegistrationAccessToken }
@@ -137,7 +143,7 @@ const recoverOnce = (deps: SigningKeyRecoveryDeps): Promise<SigningKeyRecoveryOu
 }
 
 /**
- * Runs `sign`. When it finds no signing key (iOS `E_NO_KEYS_FOUND`, #5189), puts a new key in place once and signs
+ * Runs `sign`. When it finds no signing key (iOS `E_NO_KEYS_FOUND`), puts a new key in place once and signs
  * again: the stored registration is checked with IAS, then a key is generated and registered (`rotateSigningKey`).
  * The client ID and device code stay the same, so a verification in progress carries on. Android never reports a
  * missing key here, because it generates one when it signs.
@@ -192,7 +198,7 @@ const MAX_CAUSE_DEPTH = 5
 
 /**
  * Finds the error that says the phone has neither a signing key nor a registration to register a new one with, as
- * after a move to a new phone (#5189). Trying again cannot help then; only setting the app up again can.
+ * after a move to a new phone. Trying again cannot help then; only setting the app up again can.
  *
  * @returns The NO_SIGNING_KEYS AppError in `error`'s cause chain whose recovery found no registration, if any.
  */

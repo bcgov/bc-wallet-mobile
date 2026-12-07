@@ -16,7 +16,7 @@ import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
 import { readDeviceRegistrationStrict } from '../services/device-registration'
 import { fetchRegistrationView } from './key-recovery'
-import { rotateSigningKey } from './key-rotation'
+import { KeyRotationResult, rotateSigningKey } from './key-rotation'
 import { findMissingSetupError, resetSigningKeyRecoveryForTests, withSigningKeyRecovery } from './signing-key-recovery'
 
 const REGISTRATION = {
@@ -26,7 +26,7 @@ const REGISTRATION = {
 }
 const ACCOUNT = { clientID: 'client-abc', issuer: 'https://example.test/device/' } as any
 
-/** The rejection iOS gives when signing finds no key (#5189), with the keychain census it carries. */
+/** The rejection iOS gives when signing finds no key, with the keychain census it carries. */
 const noKeysError = () =>
   Object.assign(new Error('No keys available to sign the JWT.'), {
     code: 'E_NO_KEYS_FOUND',
@@ -72,7 +72,7 @@ describe('withSigningKeyRecovery', () => {
     saveRegistration.mockResolvedValue(undefined)
     jest.mocked(readDeviceRegistrationStrict).mockResolvedValue(REGISTRATION)
     jest.mocked(fetchRegistrationView).mockResolvedValue({ data: {} } as any)
-    jest.mocked(rotateSigningKey).mockResolvedValue({ status: 'rotated', confirmed: true })
+    jest.mocked(rotateSigningKey).mockResolvedValue({ status: 'rotated', confirmed: true, newKeyRemains: true })
   })
 
   it('signs once and leaves the registration alone when a key exists', async () => {
@@ -149,9 +149,12 @@ describe('withSigningKeyRecovery', () => {
 
   it('saves a registration token that the check or the update rotated', async () => {
     jest.mocked(fetchRegistrationView).mockResolvedValueOnce({ data: { registration_access_token: 'rat-2' } } as any)
-    jest
-      .mocked(rotateSigningKey)
-      .mockResolvedValueOnce({ status: 'rotated', confirmed: true, newRegistrationAccessToken: 'rat-3' })
+    jest.mocked(rotateSigningKey).mockResolvedValueOnce({
+      status: 'rotated',
+      confirmed: true,
+      newKeyRemains: true,
+      newRegistrationAccessToken: 'rat-3',
+    })
     const sign = jest.fn().mockRejectedValueOnce(noKeysError()).mockResolvedValueOnce('jwt')
 
     await run(sign)
@@ -163,11 +166,46 @@ describe('withSigningKeyRecovery', () => {
   })
 
   it('reports an update that IAS did not accept', async () => {
-    jest.mocked(rotateSigningKey).mockResolvedValueOnce({ status: 'failed', confirmed: false })
+    jest.mocked(rotateSigningKey).mockResolvedValueOnce({ status: 'failed', confirmed: false, newKeyRemains: true })
 
     const error = await run(jest.fn().mockRejectedValue(noKeysError())).catch((e: unknown) => e)
 
     expect(recoveryOutcome(error)).toBe('update_failed')
+  })
+
+  it.each<[string, KeyRotationResult]>([
+    ['no key could be created', { status: 'failed', confirmed: false, newKeyRemains: false }],
+    ['the key IAS did not take was deleted again', { status: 'rolled_back', confirmed: false, newKeyRemains: false }],
+  ])('recovers on the next attempt when %s', async (_reason, rotation) => {
+    jest.mocked(rotateSigningKey).mockResolvedValueOnce(rotation)
+    const sign = jest
+      .fn()
+      .mockRejectedValueOnce(noKeysError())
+      .mockRejectedValueOnce(noKeysError())
+      .mockResolvedValueOnce('jwt')
+
+    expect(recoveryOutcome(await run(sign).catch((e: unknown) => e))).toBe('update_failed')
+    await expect(run(sign)).resolves.toBe('jwt')
+
+    expect(rotateSigningKey).toHaveBeenCalledTimes(2)
+  })
+
+  it.each<[string, () => Promise<KeyRotationResult>]>([
+    [
+      'the key IAS did not take could not be deleted',
+      () => Promise.resolve({ status: 'failed', confirmed: false, newKeyRemains: true }),
+    ],
+    ['the update threw, so its key may remain', () => Promise.reject(new Error('Unexpected'))],
+  ])('creates no other key this session when %s', async (_reason, update) => {
+    jest.mocked(rotateSigningKey).mockImplementationOnce(update)
+    const sign = jest.fn().mockRejectedValue(noKeysError())
+
+    const first = await run(sign).catch((e: unknown) => e)
+    const second = await run(sign).catch((e: unknown) => e)
+
+    expect(recoveryOutcome(first)).toBe('update_failed')
+    expect(recoveryOutcome(second)).toBe('already_replaced')
+    expect(rotateSigningKey).toHaveBeenCalledTimes(1)
   })
 
   it('creates at most one replacement key per app session', async () => {
@@ -215,7 +253,7 @@ describe('withSigningKeyRecovery', () => {
     })
 
     /** The first signer finds the key missing; its recovery holds the update until the test lets IAS answer. */
-    const startRecovery = (rotation: { status: 'rotated' | 'failed'; confirmed: boolean }) => {
+    const startRecovery = (rotation: KeyRotationResult) => {
       jest.mocked(rotateSigningKey).mockImplementationOnce(async () => {
         // From here on the new key is in the keychain, and IAS does not know it yet
         keyGenerated.resolve()
@@ -228,7 +266,7 @@ describe('withSigningKeyRecovery', () => {
     }
 
     it('waits until IAS has taken the key before signing', async () => {
-      const first = startRecovery({ status: 'rotated', confirmed: true })
+      const first = startRecovery({ status: 'rotated', confirmed: true, newKeyRemains: true })
       await keyGenerated.promise
 
       const second = run(signNow)
@@ -240,7 +278,7 @@ describe('withSigningKeyRecovery', () => {
     })
 
     it('fails with the recovery outcome, without signing, when IAS did not take the key', async () => {
-      const first = startRecovery({ status: 'failed', confirmed: false }).catch((e: unknown) => e)
+      const first = startRecovery({ status: 'failed', confirmed: false, newKeyRemains: true }).catch((e: unknown) => e)
       await keyGenerated.promise
 
       const second = run(signNow).catch((e: unknown) => e)
