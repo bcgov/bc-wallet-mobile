@@ -408,9 +408,15 @@ describe('reRegisterNewestKey', () => {
     )
   })
 
-  it('returns failed (without throwing) when the device key cannot be read', async () => {
+  it('returns failed (without throwing) when the device key cannot be read, logging the native diagnostics', async () => {
     mockedGetAccount.mockResolvedValue({ nickname: 'My Phone' } as any)
-    mockedGetRegistrationKey.mockRejectedValue({ code: 'E_120_KEYCHAIN_UNAVAILABLE_ERROR', message: 'locked' })
+    // iOS keeps the OSStatus and key count in userInfo, not in the message
+    const userInfo = { site: 'getRegistrationKey.retrieve_latest', osStatus: -25308, keyCount: 2 }
+    mockedGetRegistrationKey.mockRejectedValue({
+      code: 'E_120_KEYCHAIN_UNAVAILABLE_ERROR',
+      message: 'locked',
+      userInfo,
+    })
     const apiClient = makeApiClient(undefined)
     const logger = makeLogger()
 
@@ -419,7 +425,7 @@ describe('reRegisterNewestKey', () => {
     expect(result).toEqual({ success: false })
     expect(apiClient.put).not.toHaveBeenCalled()
     expect(mockedDeleteKey).not.toHaveBeenCalled()
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('E_120_KEYCHAIN_UNAVAILABLE_ERROR'))
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('E_120_KEYCHAIN_UNAVAILABLE_ERROR'), { userInfo })
   })
 
   it('returns failed (without throwing) when the PUT request fails', async () => {

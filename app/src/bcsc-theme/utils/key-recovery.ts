@@ -327,7 +327,9 @@ export async function reRegisterNewestKey(
       ...(serverKeyNs !== undefined ? { serverKeyNs } : {}),
     }
   } catch (error) {
-    logger.error(`[reRegisterNewestKey] event=failed ${describeError(error)}`)
+    // A native rejection keeps its diagnostics (stage, OSStatus, key count) in userInfo, which describeError leaves out
+    const userInfo = (error as { userInfo?: unknown } | undefined)?.userInfo
+    logger.error(`[reRegisterNewestKey] event=failed ${describeError(error)}`, { userInfo })
     return { success: false }
   }
 }
