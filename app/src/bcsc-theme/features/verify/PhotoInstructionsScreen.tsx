@@ -4,10 +4,19 @@ import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigator
 import BulletPointList from '@/components/BulletPointList'
 import { TestIds } from '@/test-ids/registry'
 import WhiteHandHoldingPhone from '@assets/img/white-hand-holding-phone.svg'
-import { Button, ButtonType, ScreenWrapper, testIdWithKey, ThemedText, useTheme } from '@bifold/core'
+import {
+  Button,
+  ButtonType,
+  ScreenWrapper,
+  testIdWithKey,
+  ThemedText,
+  usePreventDoublePress,
+  useTheme,
+} from '@bifold/core'
 import { RouteProp } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { a11yLabel } from '@utils/accessibility'
+import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet } from 'react-native'
 
@@ -20,6 +29,7 @@ const PhotoInstructionsScreen = ({ navigation, route }: PhotoInstructionsScreenP
   const { forLiveCall } = route.params
   const { Spacing } = useTheme()
   const { t } = useTranslation()
+  const { preventDoublePress } = usePreventDoublePress()
   const ensureFreeStorage = useEnsureFreeStorage()
 
   const styles = StyleSheet.create({
@@ -29,24 +39,26 @@ const PhotoInstructionsScreen = ({ navigation, route }: PhotoInstructionsScreenP
     },
   })
 
+  const handleTakePhotoPress = useCallback(async () => {
+    const hasFreeStorage = await ensureFreeStorage(MinimumFreeStorageMb.SMALL)
+    if (!hasFreeStorage) {
+      return
+    }
+
+    navigation.navigate(BCSCScreens.TakePhoto, {
+      deviceSide: 'front',
+      cameraInstructions: '',
+      cameraLabel: '',
+      forLiveCall,
+    })
+  }, [ensureFreeStorage, forLiveCall, navigation])
+
   const controls = (
     <ControlContainer>
       <Button
         buttonType={ButtonType.Primary}
         title={t('BCSC.PhotoInstructions.TakePhoto')}
-        onPress={async () => {
-          const hasFreeStorage = await ensureFreeStorage(MinimumFreeStorageMb.SMALL)
-          if (!hasFreeStorage) {
-            return
-          }
-
-          navigation.navigate(BCSCScreens.TakePhoto, {
-            deviceSide: 'front',
-            cameraInstructions: '',
-            cameraLabel: '',
-            forLiveCall,
-          })
-        }}
+        onPress={preventDoublePress(handleTakePhotoPress)}
         testID={testIdWithKey(TestIds.verify.photoInstructions.takePhoto)}
         accessibilityLabel={a11yLabel(t('BCSC.PhotoInstructions.TakePhotoAccessibilityLabel'))}
       />

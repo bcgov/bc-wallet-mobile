@@ -50,7 +50,8 @@ const VerificationMethodSelectionScreen = ({ navigation }: VerificationMethodSel
           description={t('BCSC.VerificationMethods.SendVideoDescription')}
           icon={'video-outline'}
           onPress={preventDoublePress(handlePressSendVideo)}
-          disabled={sendVideoLoading || liveCallLoading}
+          loading={sendVideoLoading}
+          disabled={liveCallLoading}
         />
       )
     }
@@ -78,7 +79,8 @@ const VerificationMethodSelectionScreen = ({ navigation }: VerificationMethodSel
           description={t('BCSC.VerificationMethods.VideoCallDescription')}
           icon={'face-agent'}
           onPress={preventDoublePress(handlePressLiveCall)}
-          disabled={liveCallLoading || sendVideoLoading}
+          loading={liveCallLoading}
+          disabled={sendVideoLoading}
         />
       )
     }
