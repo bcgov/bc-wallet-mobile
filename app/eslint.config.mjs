@@ -168,7 +168,33 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          patterns: [registrationOwnerImports],
+          // `paths` keeps one entry per module, so a second entry for a module silently replaces the first.
+          // A module banned more than once goes here, in `patterns`.
+          patterns: [
+            registrationOwnerImports,
+            // PIN lockout (#4423): wrong PINs are counted in TypeScript, so a PIN checked anywhere but
+            // the lockout service is a guess that never counts towards a lock.
+            {
+              group: ['react-native-bcsc-core'],
+              importNames: ['verifyPIN'],
+              message:
+                'Check PINs with verifyPinWithLockout (features/auth/services/pin-lockout-service) so the attempt is counted.',
+            },
+            // Device assertions are built in TypeScript; the native builders remain only for a device comparison.
+            {
+              group: ['react-native-bcsc-core'],
+              importNames: ['createQuickLoginJWT', 'signPairingCode'],
+              message:
+                'Use createQuickLoginToken or createPairingAssertion (bcsc-theme/utils/device-assertions); native code only signs and encrypts.',
+            },
+            // The registration body is built in TypeScript; the native builder remains only for a device comparison.
+            {
+              group: ['react-native-bcsc-core'],
+              importNames: ['getDynamicClientRegistrationBody'],
+              message:
+                'Use createRegistrationBody or createRegistrationUpdateBody (bcsc-theme/utils/registration-body); native code only provides the device key.',
+            },
+          ],
           paths: [
             // Large OS font sizes (#4401): a raw react-native Text scales without limit (3.57x on iOS).
             // Bifold's ThemedText applies the theme's cap, so BCSC screens use it exclusively.
@@ -176,28 +202,6 @@ export default [
               name: 'react-native',
               importNames: ['Text'],
               message: "Use ThemedText from '@bifold/core' so the theme's font-scale cap applies.",
-            },
-            // PIN lockout (#4423): wrong PINs are counted in TypeScript, so a PIN checked anywhere but
-            // the lockout service is a guess that never counts towards a lock.
-            {
-              name: 'react-native-bcsc-core',
-              importNames: ['verifyPIN'],
-              message:
-                'Check PINs with verifyPinWithLockout (features/auth/services/pin-lockout-service) so the attempt is counted.',
-            },
-            // Device assertions are built in TypeScript; the native builders remain only for a device comparison.
-            {
-              name: 'react-native-bcsc-core',
-              importNames: ['createQuickLoginJWT', 'signPairingCode'],
-              message:
-                'Use createQuickLoginToken or createPairingAssertion (bcsc-theme/utils/device-assertions); native code only signs and encrypts.',
-            },
-            // The registration body is built in TypeScript; the native builder remains only for a device comparison.
-            {
-              name: 'react-native-bcsc-core',
-              importNames: ['getDynamicClientRegistrationBody'],
-              message:
-                'Use createRegistrationBody or createRegistrationUpdateBody (bcsc-theme/utils/registration-body); native code only provides the device key.',
             },
           ],
         },
