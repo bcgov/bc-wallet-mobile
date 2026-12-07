@@ -2,6 +2,7 @@ import { getGlobalAlertMap } from '@/bcsc-theme/api/clientErrorPolicies'
 import { useFactoryReset } from '@/bcsc-theme/api/hooks/useFactoryReset'
 import { useBCSCStack } from '@/bcsc-theme/contexts/BCSCStackContext'
 import { BCSCScreens, BCSCStacks } from '@/bcsc-theme/types/navigators'
+import { findMissingSetupError } from '@/bcsc-theme/utils/signing-key-recovery'
 import { HelpCentreUrl } from '@/constants'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { AppError } from '@/errors'
@@ -286,6 +287,46 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
     [emitErrorModal, t, factoryReset, logger]
   )
 
+  // The phone has neither a signing key nor a registration to register one with, as after a move to a new phone.
+  // Trying again can't help, so the modal offers to set the app up again.
+  const setupMissingErrorModal = useCallback(
+    (error: AppError) => {
+      emitErrorModal(t('Alerts.SetupMissing.Title'), t('Alerts.SetupMissing.Description'), error, {
+        action: {
+          text: t('Alerts.SetupMissing.Action1'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const result = await factoryReset()
+
+              if (!result.success) {
+                throw result.error
+              }
+            } catch (resetError) {
+              logger.error('[SetupMissingAlert] Error factory resetting app', resetError as Error)
+              // This modal closed before the reset ran: show the failure, with the reset to try again
+              factoryResetErrorModal(resetError)
+            }
+          },
+        },
+      })
+    },
+    [emitErrorModal, t, factoryReset, factoryResetErrorModal, logger]
+  )
+
+  const videoPromptsMissingAlert = useCallback(
+    (error?: unknown) => {
+      const setupMissing = findMissingSetupError(error)
+
+      if (setupMissing) {
+        return setupMissingErrorModal(setupMissing)
+      }
+
+      _createBasicErrorModal(AppEventCode.VIDEO_PROMPTS_MISSING, 'VideoPromptsMissing')(error)
+    },
+    [_createBasicErrorModal, setupMissingErrorModal]
+  )
+
   const setupExpiredAlert = useCallback(() => {
     emitAlert(t('Alerts.SetupExpired.Title'), t('Alerts.SetupExpired.Description'), {
       event: AppEventCode.USER_INPUT_EXPIRED_VERIFY_REQUEST,
@@ -486,7 +527,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       invalidPairingCodeAlert: _createBasicErrorModal(AppEventCode.INVALID_PAIRING_CODE, 'InvalidPairingCode'),
       alreadyVerifiedAlert: _createBasicErrorModal(AppEventCode.ALREADY_VERIFIED, 'AlreadyVerified'),
       fileUploadErrorAlert: _createBasicErrorModal(AppEventCode.FILE_UPLOAD_ERROR, 'FileUploadError'),
-      videoPromptsMissingAlert: _createBasicErrorModal(AppEventCode.VIDEO_PROMPTS_MISSING, 'VideoPromptsMissing'),
+      videoPromptsMissingAlert, // Offers to set up again when the phone has lost its setup
       documentExpiredAlert: _createBasicAlert(AppEventCode.ERR_209_BAD_REQUEST, 'DocumentExpired'),
       bcscCardAlreadyAddedAlert: _createBasicAlert(AppEventCode.EVIDENCE_BCSC_CARD_ALREADY_ADDED, 'BcscCardAlreadyAdded'),
       loginSameDeviceInvalidPairingCodeAlert: _createBasicErrorModal(AppEventCode.LOGIN_SAME_DEVICE_INVALID_PAIRING_CODE, 'InvalidPairingCodeSameDevice'),
@@ -567,6 +608,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       _createBasicAlert,
       unknownErrorModal,
       factoryResetErrorModal,
+      videoPromptsMissingAlert,
       _createBasicErrorModal,
       failedToWriteToLocalStorageAlert,
       _createProblemWithAccountErrorModal,

@@ -87,7 +87,7 @@ const rotateKey = async ({
     logger.warn(
       'KeyRotationSystemCheck: missing registrationAccessToken or clientID; recording a failed rotation attempt'
     )
-    return { status: 'failed' as const, confirmed: false }
+    return { status: 'failed' as const, confirmed: false, newKeyRemains: false }
   }
 
   const registration = { clientId, issuer, registrationAccessToken }

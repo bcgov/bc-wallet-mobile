@@ -5,6 +5,7 @@ import {
   clearRegistration,
   getAccount,
   getToken,
+  getTokenWithDiagnostics,
   setAccount,
   setRegistration,
   setToken,
@@ -14,6 +15,7 @@ import {
   clearDeviceRegistration,
   fillInDeviceRegistration,
   readDeviceRegistration,
+  readDeviceRegistrationStrict,
   readStoredDeviceRegistration,
   saveDeviceRegistration,
 } from './device-registration'
@@ -142,6 +144,47 @@ describe('device registration', () => {
       await expect(readDeviceRegistration(registeredAccount as any)).resolves.toEqual(registration)
 
       expect(mockGetAccount).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('readDeviceRegistrationStrict', () => {
+    const mockGetTokenWithDiagnostics = jest.mocked(getTokenWithDiagnostics)
+    // How iOS reports a keychain read that found no token: the keychain status, then its description
+    const NOT_FOUND = '-25300 (The specified item could not be found in the keychain.)'
+
+    it('returns the registration when the device holds all of it', async () => {
+      mockGetTokenWithDiagnostics.mockResolvedValue({ token: { token: TOKEN } as any })
+
+      await expect(readDeviceRegistrationStrict(registeredAccount as any)).resolves.toEqual(registration)
+
+      expect(mockGetTokenWithDiagnostics).toHaveBeenCalledWith(TokenType.Registration)
+    })
+
+    it.each([
+      ['iOS found no token', registeredAccount, { token: null, diagnostic: NOT_FOUND }],
+      ['Android found no token', registeredAccount, { token: null }],
+      ['the account has no client ID', unregisteredAccount, { token: { token: TOKEN } }],
+    ])('returns null when %s', async (_label, account, read) => {
+      mockGetTokenWithDiagnostics.mockResolvedValue(read as any)
+
+      await expect(readDeviceRegistrationStrict(account as any)).resolves.toBeNull()
+    })
+
+    // iOS resolves a failed keychain read without a token, as it does a token it does not hold
+    it.each([
+      ['the keychain was locked', '-25308 (User interaction is not allowed.)'],
+      ['the token could not be decoded', 'SecItemCopyMatching succeeded but returned no usable data'],
+    ])('rejects when iOS read no token because %s, rather than reading it as none', async (_label, diagnostic) => {
+      mockGetTokenWithDiagnostics.mockResolvedValue({ token: null, diagnostic })
+
+      await expect(readDeviceRegistrationStrict(registeredAccount as any)).rejects.toThrow(diagnostic)
+    })
+
+    it('rejects when the token read rejects', async () => {
+      const readError = nativeError('E_ACCOUNT_NOT_FOUND')
+      mockGetTokenWithDiagnostics.mockRejectedValue(readError)
+
+      await expect(readDeviceRegistrationStrict(registeredAccount as any)).rejects.toBe(readError)
     })
   })
 

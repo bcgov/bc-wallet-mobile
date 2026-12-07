@@ -2,6 +2,8 @@ import * as useFactoryResetModule from '@/bcsc-theme/api/hooks/useFactoryReset'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { HelpCentreUrl } from '@/constants'
 import * as ErrorAlertContext from '@/contexts/ErrorAlertContext'
+import { AppError } from '@/errors/appError'
+import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
 import { mockAppError } from '@mocks/helpers/error'
 import { CommonActions } from '@react-navigation/native'
@@ -777,6 +779,80 @@ describe('useAlerts', () => {
       await action.onPress()
 
       expect(mockFactoryReset).toHaveBeenCalled()
+    })
+  })
+
+  describe('videoPromptsMissingAlert', () => {
+    const noSigningKeys = (outcome: string) =>
+      AppError.fromErrorDefinition(ErrorRegistry.NO_SIGNING_KEYS, { context: { signing_key_recovery: outcome } })
+    const prompts2412 = (cause: AppError) =>
+      AppError.fromErrorDefinition(ErrorRegistry.VIDEO_PROMPTS_MISSING, { cause })
+
+    it('offers to set the app up again when the phone has lost its setup', async () => {
+      const mockEmitErrorModal = jest.fn()
+      const mockFactoryReset = jest.fn().mockResolvedValue({ success: true })
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: jest.fn(), emitErrorModal: mockEmitErrorModal } as any)
+      jest.spyOn(useFactoryResetModule, 'useFactoryReset').mockReturnValue(mockFactoryReset as any)
+      const missingSetup = noSigningKeys('no_registration')
+
+      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
+      result.current.videoPromptsMissingAlert(prompts2412(missingSetup))
+
+      expect(mockEmitErrorModal).toHaveBeenCalledWith(
+        'Alerts.SetupMissing.Title',
+        'Alerts.SetupMissing.Description',
+        missingSetup,
+        { action: expect.objectContaining({ text: 'Alerts.SetupMissing.Action1', style: 'destructive' }) }
+      )
+
+      await mockEmitErrorModal.mock.calls[0][3].action.onPress()
+
+      expect(mockFactoryReset).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows a reset that failed, with the reset to try again', async () => {
+      const mockEmitErrorModal = jest.fn()
+      const resetError = new Error('FactoryResetError: could not remove the account')
+      const mockFactoryReset = jest.fn().mockResolvedValue({ success: false, error: resetError })
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: jest.fn(), emitErrorModal: mockEmitErrorModal } as any)
+      jest.spyOn(useFactoryResetModule, 'useFactoryReset').mockReturnValue(mockFactoryReset as any)
+
+      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
+      result.current.videoPromptsMissingAlert(prompts2412(noSigningKeys('no_registration')))
+      await mockEmitErrorModal.mock.calls[0][3].action.onPress()
+
+      expect(mockEmitErrorModal).toHaveBeenCalledTimes(2)
+      expect(mockEmitErrorModal).toHaveBeenLastCalledWith(
+        'Alerts.FactoryReset.Title',
+        'Alerts.FactoryReset.Description',
+        expect.objectContaining({ appEvent: AppEventCode.FATAL_UNRECOVERABLE_ERROR, cause: resetError }),
+        { action: expect.objectContaining({ text: 'Alerts.FactoryReset.Action1', style: 'destructive' }) }
+      )
+
+      await mockEmitErrorModal.mock.calls[1][3].action.onPress()
+
+      expect(mockFactoryReset).toHaveBeenCalledTimes(2)
+    })
+
+    it('asks to try again when the key could not be replaced for another reason', () => {
+      const mockEmitErrorModal = jest.fn()
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: jest.fn(), emitErrorModal: mockEmitErrorModal } as any)
+      const error = prompts2412(noSigningKeys('registration_check_failed'))
+
+      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
+      result.current.videoPromptsMissingAlert(error)
+
+      expect(mockEmitErrorModal).toHaveBeenCalledWith(
+        'Alerts.VideoPromptsMissing.Title',
+        'Alerts.VideoPromptsMissing.Description',
+        error
+      )
     })
   })
 

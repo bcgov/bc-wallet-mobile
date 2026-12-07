@@ -170,7 +170,12 @@ describe('rotateSigningKey', () => {
 
     const result = await rotateSigningKey(makeApiClient(), REGISTRATION, logger)
 
-    expect(result).toEqual({ status: 'rotated', confirmed: true, newRegistrationAccessToken: undefined })
+    expect(result).toEqual({
+      status: 'rotated',
+      confirmed: true,
+      newKeyRemains: true,
+      newRegistrationAccessToken: undefined,
+    })
     expect(result.confirmed).toBe(true)
     expect(mockedCreateNewKeyPair).toHaveBeenCalled()
     expect(mockedReRegisterNewestKey).toHaveBeenCalledWith(makeApiClient(), CLIENT_ID, REG_TOKEN, logger)
@@ -323,7 +328,7 @@ describe('rotateSigningKey', () => {
 
         const result = await rotateSigningKey(makeApiClient(), REGISTRATION, logger)
 
-        expect(result).toEqual({ status: 'failed', confirmed: false })
+        expect(result).toEqual({ status: 'failed', confirmed: false, newKeyRemains: false })
         expect(mockedReRegisterNewestKey).not.toHaveBeenCalled()
         expect(keystore.ids()).toEqual(['rsa1', 'rsa2'])
       })
@@ -350,7 +355,12 @@ describe('rotateSigningKey', () => {
 
         const result = await rotateSigningKey(makeApiClient(), REGISTRATION, logger)
 
-        expect(result).toEqual({ status: 'rotated', confirmed: false, newRegistrationAccessToken: undefined })
+        expect(result).toEqual({
+          status: 'rotated',
+          confirmed: false,
+          newKeyRemains: true,
+          newRegistrationAccessToken: undefined,
+        })
         expect(keystore.ids()).toEqual(['rsa1', 'rsa2', 'rsa3'])
         expect(mockedDeleteKey).not.toHaveBeenCalled()
         expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('event=rotated_unconfirmed_no_prune'))
@@ -395,7 +405,12 @@ describe('rotateSigningKey', () => {
 
     // The best-effort native persist failed, but the caller-side fallback still carries the token,
     // and the failure doesn't abort confirm/prune — rotation completes normally.
-    expect(result).toEqual({ status: 'rotated', confirmed: true, newRegistrationAccessToken: 'rotated-token' })
+    expect(result).toEqual({
+      status: 'rotated',
+      confirmed: true,
+      newKeyRemains: true,
+      newRegistrationAccessToken: 'rotated-token',
+    })
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('event=failed_persist_reg_token'))
   })
 
@@ -406,7 +421,12 @@ describe('rotateSigningKey', () => {
 
     const result = await rotateSigningKey(makeApiClient(), REGISTRATION, logger)
 
-    expect(result).toEqual({ status: 'rolled_back', confirmed: false, newRegistrationAccessToken: 'rotated-token' })
+    expect(result).toEqual({
+      status: 'rolled_back',
+      confirmed: false,
+      newKeyRemains: false,
+      newRegistrationAccessToken: 'rotated-token',
+    })
     expect(mockedSaveDeviceRegistration).toHaveBeenCalledWith(
       { clientId: CLIENT_ID, issuer: ISSUER, registrationAccessToken: 'rotated-token' },
       logger
@@ -440,7 +460,12 @@ describe('rotateSigningKey', () => {
 
     const result = await rotateSigningKey(makeApiClient(), REGISTRATION, logger)
 
-    expect(result).toEqual({ status: 'rotated', confirmed: false, newRegistrationAccessToken: undefined })
+    expect(result).toEqual({
+      status: 'rotated',
+      confirmed: false,
+      newKeyRemains: true,
+      newRegistrationAccessToken: undefined,
+    })
     expect(mockedDeleteKey).not.toHaveBeenCalled()
     expect(mockedClearTokens).toHaveBeenCalledTimes(1)
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('event=rotated_unconfirmed_no_prune'))
@@ -454,7 +479,12 @@ describe('rotateSigningKey', () => {
 
     const result = await rotateSigningKey(makeApiClient(), REGISTRATION, logger)
 
-    expect(result).toEqual({ status: 'failed', confirmed: false, newRegistrationAccessToken: undefined })
+    expect(result).toEqual({
+      status: 'failed',
+      confirmed: false,
+      newKeyRemains: true,
+      newRegistrationAccessToken: undefined,
+    })
     expect(result.confirmed).toBe(false)
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('event=failed_rollback_delete'))
   })

@@ -1742,6 +1742,11 @@ const translation = {
       "Title": "Problem Starting Video",
       "Description": "We couldn't load your verification steps. Please try again."
     },
+    "SetupMissing": {
+      "Title": "Set up this phone again",
+      "Description": "This app's setup is missing from this phone. This can happen after moving to a new phone. To keep verifying, set up the app again. You'll need your card.",
+      "Action1": "Set up again"
+    },
     "DocumentExpired": {
       "Title": "This document has expired.",
       "Description": "Please choose a different form of ID to continue."
