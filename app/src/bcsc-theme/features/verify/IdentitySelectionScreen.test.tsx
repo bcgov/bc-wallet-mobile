@@ -1,5 +1,7 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
+import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BCState, initialState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
@@ -25,10 +27,15 @@ jest.mock('@/bcsc-theme/hooks/useVerificationReset', () => ({
   useVerificationReset: jest.fn(),
 }))
 
+jest.mock('@/bcsc-theme/services/hooks/useRateLimit', () => ({
+  useRateLimit: jest.fn(),
+}))
+
 type BeforeRemoveListener = (event: { data: { action: { type: string } } }) => void
 
 describe('IdentitySelection', () => {
   const mockVerificationReset = jest.fn()
+  const mockGetWait = jest.fn()
   let mockNavigation: { navigate: jest.Mock; addListener: jest.Mock }
   let beforeRemove: BeforeRemoveListener | undefined
 
@@ -36,6 +43,8 @@ describe('IdentitySelection', () => {
     jest.clearAllMocks()
     beforeRemove = undefined
     mockVerificationReset.mockResolvedValue(true)
+    mockGetWait.mockReturnValue({ type: RateLimitWaitType.None })
+    jest.mocked(useRateLimit).mockReturnValue({ getWait: mockGetWait, recordRateLimit: jest.fn() })
     jest.mocked(useVerificationReset).mockReturnValue(mockVerificationReset)
     mockNavigation = {
       navigate: jest.fn(),
@@ -142,6 +151,19 @@ describe('IdentitySelection', () => {
       expect(order).toEqual(['delete', 'cardProcess'])
       expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
       expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.DualIdentificationRequired)
+    })
+
+    it('opens the lockout screen instead, leaving card data alone, while rate limited', async () => {
+      mockGetWait.mockReturnValue({ type: RateLimitWaitType.Waiting, retryAt: new Date(), minutes: 4 })
+      renderedScreen = renderScreen(withCard)
+
+      await press(TestIds.verify.identitySelection.scan)
+
+      expect(mockGetWait).toHaveBeenCalledWith(RateLimitedAction.CardAdd)
+      expect(mockNavigation.navigate).toHaveBeenCalledTimes(1)
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.BirthdateLockout)
+      expect(mockDeleteScannedCardData).not.toHaveBeenCalled()
+      expect(mockUpdateCardProcess).not.toHaveBeenCalled()
     })
 
     it('skips the delete when no card is on file', async () => {

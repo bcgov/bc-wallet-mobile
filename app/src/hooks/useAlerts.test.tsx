@@ -1,5 +1,6 @@
 import * as useFactoryResetModule from '@/bcsc-theme/api/hooks/useFactoryReset'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
+import { HelpCentreUrl } from '@/constants'
 import * as ErrorAlertContext from '@/contexts/ErrorAlertContext'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
@@ -1575,6 +1576,49 @@ describe('useAlerts', () => {
       showErrorAlert(error, alerts)
 
       expect(mockUnknownErrorModal).toHaveBeenCalledWith(error)
+    })
+  })
+
+  describe('accountTransferUnavailableAlert', () => {
+    it('should emit an error modal without report or details and with an Okay action', () => {
+      const mockEmitErrorModal = jest.fn()
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: jest.fn(), emitErrorModal: mockEmitErrorModal } as any)
+
+      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
+
+      result.current.accountTransferUnavailableAlert()
+
+      expect(mockEmitErrorModal).toHaveBeenCalledWith(
+        'Alerts.AccountTransferUnavailable.Title',
+        'Alerts.AccountTransferUnavailable.Description',
+        expect.objectContaining({ appEvent: AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE }),
+        expect.objectContaining({
+          enableReport: false,
+          enableDetails: false,
+          action: expect.objectContaining({ text: 'Global.Okay' }),
+          descriptionLink: expect.objectContaining({ text: 'Alerts.AccountTransferUnavailable.ContactUsLink' }),
+        })
+      )
+    })
+
+    it('should open the Contact Us web view when the description link is pressed', () => {
+      const mockNavigation = { navigate: jest.fn() }
+      const mockEmitErrorModal = jest.fn()
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: jest.fn(), emitErrorModal: mockEmitErrorModal } as any)
+
+      const { result } = renderHook(() => useAlerts(mockNavigation as any))
+
+      result.current.accountTransferUnavailableAlert()
+      mockEmitErrorModal.mock.calls[0][3].descriptionLink.onPress()
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.MainWebView, {
+        url: HelpCentreUrl.CONTACT_US,
+        title: 'BCSC.Screens.ContactUs',
+      })
     })
   })
 })

@@ -1,6 +1,6 @@
 # Derived-State Refactor Guide
 
-Read before refactoring app state that is computed from other state. Reference implementations: PR #4882 (card expiry phase, `state/account/`), PR #4977 (Home notice, `state/home/`), PR #4981 (refresh token expiry, `state/account/refresh-token.ts`).
+Read before adding or refactoring app state: reading it, computing from it, or writing it. Each domain in `bcsc-theme/state/<domain>/` has a rule, a selector and one hook; the hook serves the derived data and owns the domain's writes. `store-hooks.md` covers owning stored data and moving it off native storage. Reference implementations: PR #4882 (card expiry phase, `state/account/`), PR #4977 (Home notice, `state/home/`), PR #4981 (refresh token expiry, `state/account/refresh-token.ts`), PR #5255 (saved services, `state/saved-services/`).
 
 ## Core rule: derive, don't store
 
@@ -13,15 +13,24 @@ Read before refactoring app state that is computed from other state. Reference i
 ## Layers
 
 ```
-facts (store / context)  →  selector  →  rule (pure fn)  →  hook  →  UI
+read:   facts (store)  →  selector  →  rule (pure fn)  →  hook  →  UI
+write:  UI  →  hook  →  dispatch  →  reducer  →  facts (store)
 ```
 
-| Layer            | Job                                                                     | Must not                                    |
-| ---------------- | ----------------------------------------------------------------------- | ------------------------------------------- |
-| **Rule**         | Pure fn `(facts, now) => result`. The single definition of the concept. | Import React, the store, or read the clock. |
-| **Selector**     | Picks facts out of state and calls the rule.                            | Contain business logic.                     |
-| **Hook**         | Reads store/context, calls the selector, memoizes.                      | Log, dispatch, or re-implement the rule.    |
-| **UI / effects** | Branch on the result.                                                   | Re-derive the answer.                       |
+| Layer            | Job                                                                     | Must not                                             |
+| ---------------- | ----------------------------------------------------------------------- | ---------------------------------------------------- |
+| **Rule**         | Pure fn `(facts, now) => result`. The single definition of the concept. | Import React, the store, or read the clock.          |
+| **Selector**     | Picks facts out of state and calls the rule.                            | Contain business logic.                              |
+| **Hook**         | Reads through the selector and memoizes; exposes the domain's writes.   | Log, re-implement the rule, or write another domain. |
+| **Reducer**      | Applies the write to the facts and persists them.                       | Store a conclusion.                                  |
+| **UI / effects** | Branch on the result; call the hook's writes.                           | Re-derive the answer or dispatch directly.           |
+
+## Writes
+
+- The domain's hook is the only code that dispatches its actions; the reducer is the only code that changes its fields.
+- Writes take the caller's intent (`toggleBookmark(id)`), not new field values; the hook works out the new facts from the selector.
+- Writes store facts, never a derived result.
+- While the facts still live in native storage, the write delegates to the existing write path (see `store-hooks.md`).
 
 ## Facts outside the store
 
@@ -38,7 +47,7 @@ Reference: PR #5128 (PIN lockout).
 
 - Raw-input types end in `Fact`/`Facts`: `ExpiryFacts`. Readers know it is unprocessed data.
 - Selectors use the Redux-style `select<Concept>` prefix (`selectAccountPhase`).
-- Rule, selector and hook live together in `bcsc-theme/state/<domain>/` (`account-phase.ts`, `selectors.ts`, `useAccountPhase.ts`).
+- Rule, selector and hook live together in `bcsc-theme/state/<domain>/` (`saved-services.ts`, `selectors.ts`, `useSavedServices.tsx`).
 - Rules are `get<Concept>`: `getAccountPhase`. Hooks are `use<Concept>`: `useAccountPhase`.
 - When the facts live outside the store, the async reader that gathers them and calls the rule is `read<Concept>` (`readPinLockout`), not `select…`: it can throw.
 - A rule whose callers only need yes/no is an `is<Concept>` predicate returning `boolean` (`isRefreshTokenExpired`). Switch it to an enum result once a caller needs a third state.
@@ -65,7 +74,7 @@ Reference: PR #5128 (PIN lockout).
 
 - Rule: table-driven unit tests covering every branch and boundary (day 0, warning-window edge, invalid date).
 - Selector: maps state → facts correctly.
-- Hook: one connected test with the real providers.
+- Hook: connected tests with the real providers (`BasicAppContext`, seeded through `initialStateOverride`). Assert what the hook returns, including after a write, not dispatches or native calls.
 - Before changing what the reducer stores, pin its transitions in tests against the old actions, then port only the dispatches; the expected values must not change (`verification-transitions.test.ts`).
 - Prove tests aren't theater: gut the implementation and confirm they fail.
 

@@ -3,6 +3,7 @@ import {
   AlertModalPayload,
   BCSCAlertModal,
   ErrorModalAction,
+  ErrorModalDescriptionLink,
   ErrorModalPayload,
   ModalPayload,
 } from '@/errors/components/AlertModal'
@@ -23,6 +24,11 @@ interface ErrorModalOptions {
    * Whether to enable the "Report" button in the error modal. Defaults to true.
    */
   enableReport?: boolean
+  /**
+   * Whether to show the "Show details" toggle with the error code and message. Defaults to true.
+   */
+  enableDetails?: boolean
+  descriptionLink?: ErrorModalDescriptionLink
   // dismissible?: boolean TODO (MD): Future enhancement to make error modals blocking/non-dismissible
 }
 
@@ -131,7 +137,14 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
   // One popup at a time: an alert waits until the error modal is dismissed
   let modalPayload: ModalPayload | null = null
   if (errorPayload) {
-    modalPayload = { kind: 'error', ...errorPayload, action: errorModalOptions?.action, enableReport: reportEnabled }
+    modalPayload = {
+      kind: 'error',
+      ...errorPayload,
+      action: errorModalOptions?.action,
+      enableReport: reportEnabled,
+      enableDetails: errorModalOptions?.enableDetails !== false,
+      descriptionLink: errorModalOptions?.descriptionLink,
+    }
   } else if (alertPayload) {
     modalPayload = { kind: 'alert', ...alertPayload }
   }

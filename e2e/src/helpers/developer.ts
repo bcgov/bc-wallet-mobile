@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { Timeouts } from '../constants.js'
-import { DeveloperScreen } from '../screens/developer.js'
+import { DevConfirmationGateScreen, DeveloperScreen } from '../screens/developer.js'
 import { SettingsScreen } from '../screens/main.js'
 import { swipeUpBy } from './gestures.js'
 
@@ -69,21 +69,26 @@ export async function expectDeveloperModeHidden(): Promise<void> {
 
 /**
  * Open the Developer menu from whichever Settings surface is on screen (pre-auth `AuthSettings` /
- * `OnboardingSettings` as well as `MainSettings`), leaving it on top for the caller.
+ * `OnboardingSettings` as well as `MainSettings`), entering the build number at the `DevConfirmationGate`,
+ * and leaving it on top for the caller.
  */
 export async function openDeveloperMenuFromSettings(): Promise<void> {
-  await scrollToSettingsVersionFooter()
+  // The gate in front of the Developer screen asks for the build number this footer shows
+  const buildNumber = /\((\d+)\)/.exec(await readSettingsVersionFooter())?.[1]
+  assert.ok(buildNumber, 'the Settings version footer shows no build number')
 
   // The counter is a `useRef` on the mounted SettingsContent — every tap must land on this instance.
   for (let tap = 0; tap < TAPS_TO_ENABLE_DEVELOPER_MODE; tap++) {
     await (await versionFooter()).click()
   }
 
-  // A swallowed tap only under-counts, so top up until the menu opens.
+  // A swallowed tap only under-counts, so top up until the gate opens.
   for (let extra = 0; extra < MAX_EXTRA_TAPS; extra++) {
-    if (await DeveloperScreen.isPresent(Timeouts.ELEMENT_VISIBLE)) return
+    if (await DevConfirmationGateScreen.isPresent(Timeouts.ELEMENT_VISIBLE)) break
     await (await versionFooter()).click()
   }
 
+  await DevConfirmationGateScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
+  await DevConfirmationGateScreen.fill('buildNumber', buildNumber)
   await DeveloperScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
 }

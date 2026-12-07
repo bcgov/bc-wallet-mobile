@@ -20,6 +20,12 @@ export interface ErrorModalAction {
   style?: 'default' | 'destructive'
 }
 
+/** Inline link appended to the end of the modal description. Pressing it dismisses the modal first. */
+export interface ErrorModalDescriptionLink {
+  text: string
+  onPress: () => void
+}
+
 export interface ErrorInfoCardProps {
   title: string
   description: string
@@ -32,6 +38,8 @@ export interface ErrorInfoCardProps {
    */
   onReport?: () => string | void
   enableReport?: boolean
+  enableDetails?: boolean
+  descriptionLink?: ErrorModalDescriptionLink
   action?: ErrorModalAction
 }
 
@@ -44,6 +52,8 @@ export const ErrorInfoCard: React.FC<ErrorInfoCardProps> = ({
   onReport,
   action,
   enableReport = false,
+  enableDetails = true,
+  descriptionLink,
 }) => {
   const { t } = useTranslation()
   const [showDetails, setShowDetails] = useState(false)
@@ -101,9 +111,25 @@ export const ErrorInfoCard: React.FC<ErrorInfoCardProps> = ({
     >
       <Text style={modalCardStyles.bodyText} testID={testIdWithKey(TestIds.errorModal.body)}>
         {description}
+        {descriptionLink && (
+          <>
+            {' '}
+            <Text
+              style={styles.bodyLink}
+              accessibilityRole="link"
+              testID={testIdWithKey(TestIds.errorModal.descriptionLink)}
+              onPress={() => {
+                onDismiss()
+                descriptionLink.onPress()
+              }}
+            >
+              {descriptionLink.text}
+            </Text>
+          </>
+        )}
       </Text>
 
-      {message && (
+      {enableDetails && message && (
         <TouchableOpacity
           accessibilityLabel={showDetails ? t('Global.HideDetails') : t('Global.ShowDetails')}
           accessibilityRole="button"
@@ -122,7 +148,7 @@ export const ErrorInfoCard: React.FC<ErrorInfoCardProps> = ({
         </TouchableOpacity>
       )}
 
-      {message && showDetails && (
+      {enableDetails && message && showDetails && (
         <Text style={styles.detailsText} testID={testIdWithKey(TestIds.errorModal.details)}>
           {formattedDetails}
         </Text>
@@ -228,6 +254,10 @@ export const ErrorInfoCard: React.FC<ErrorInfoCardProps> = ({
 }
 
 const styles = StyleSheet.create({
+  bodyLink: {
+    color: colors.link,
+    textDecorationLine: 'underline',
+  },
   detailsText: {
     fontSize: 14,
     color: colors.textSecondary,

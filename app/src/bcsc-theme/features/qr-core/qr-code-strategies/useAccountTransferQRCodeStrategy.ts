@@ -2,6 +2,8 @@ import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
 import { isHandledAppError } from '@/errors/appError'
@@ -28,7 +30,12 @@ export const useAccountTransferQRCodeStrategy = (
    * Callback function to be called when the account is already verified.
    * ie: Navigate to the "Already Verified" screen
    */
-  onAlreadyVerified?: () => void
+  onAlreadyVerified?: () => void,
+  /**
+   * Called instead of failing when the server is making this device wait before another transfer attempt.
+   * Without it, a rate-limited transfer fails like any other error.
+   */
+  onRateLimited?: () => void
 ): QRCodeStrategy => {
   const { t } = useTranslation()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -37,6 +44,7 @@ export const useAccountTransferQRCodeStrategy = (
   const { updateTokens, updateUserInfo, updateDeviceCodes } = useSecureActions()
   const [store] = useStore<BCState>()
   const { isVerified } = selectVerificationState(store)
+  const { recordRateLimit, getWait } = useRateLimit()
   // Shared by several scanner screens, so the origin screen for recovery is whichever one renders this hook
   const route = useRoute()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
@@ -153,16 +161,41 @@ export const useAccountTransferQRCodeStrategy = (
         return
       }
 
+      // Every attempt during the wait counts against the server's limit and pushes the wait out
+      if (onRateLimited && getWait(RateLimitedAction.QRTransfer).type === RateLimitWaitType.Waiting) {
+        updateStep('rateLimited')
+        onRateLimited()
+        return
+      }
+
       updateStep('registerDevice')
       await registerDevice()
 
       updateStep('transferAccount')
-      await transferAccount(transferToken)
+      try {
+        await transferAccount(transferToken)
+      } catch (error) {
+        if (onRateLimited && recordRateLimit(RateLimitedAction.QRTransfer, error)) {
+          onRateLimited()
+          return
+        }
+        throw error
+      }
 
       updateStep('accountTransferSuccess')
       onSuccess()
     },
-    [logger, onAlreadyVerified, onSuccess, registerDevice, isVerified, transferAccount]
+    [
+      logger,
+      onAlreadyVerified,
+      onRateLimited,
+      onSuccess,
+      registerDevice,
+      isVerified,
+      transferAccount,
+      getWait,
+      recordRateLimit,
+    ]
   )
 
   const toErrorModal = useCallback(

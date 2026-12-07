@@ -7,10 +7,10 @@ import React, { useCallback, useMemo } from 'react'
 import { Modal, Pressable, StyleSheet } from 'react-native'
 import type { AppError } from '../appError'
 import { AlertCard } from './AlertCard'
-import { ErrorInfoCard, ErrorModalAction } from './ErrorInfoCard'
+import { ErrorInfoCard, ErrorModalAction, ErrorModalDescriptionLink } from './ErrorInfoCard'
 
 // Re-exported so the modal's payload types can be imported from one place
-export type { ErrorModalAction }
+export type { ErrorModalAction, ErrorModalDescriptionLink }
 
 const ANALYTICS_REPORT_THIS_PROBLEM_LABEL = 'Report this problem'
 
@@ -31,7 +31,13 @@ export interface AlertModalPayload {
 }
 
 export type ModalPayload =
-  | ({ kind: 'error'; action?: ErrorModalAction; enableReport: boolean } & ErrorModalPayload)
+  | ({
+      kind: 'error'
+      action?: ErrorModalAction
+      enableReport: boolean
+      enableDetails: boolean
+      descriptionLink?: ErrorModalDescriptionLink
+    } & ErrorModalPayload)
   | ({ kind: 'alert' } & AlertModalPayload)
 
 export interface BCSCAlertModalProps {
@@ -131,6 +137,8 @@ export const BCSCAlertModal: React.FC<BCSCAlertModalProps> = ({ payload, errorKe
               onReport={handleReport}
               action={payload.action}
               enableReport={payload.enableReport}
+              enableDetails={payload.enableDetails}
+              descriptionLink={payload.descriptionLink}
             />
           ) : (
             <AlertCard

@@ -26,3 +26,11 @@ export const DeveloperScreen = defineScreen({
     deleteTokens: bcsc(dev.deleteTokens),
   },
 })
+
+/** Build-number check in front of the Developer screen (`DevConfirmationGate`). Entering every digit auto-submits. */
+export const DevConfirmationGateScreen = defineScreen({
+  self: bcsc(dev.confirmationGate.input),
+  inputs: {
+    buildNumber: bcsc(dev.confirmationGate.input),
+  },
+})
