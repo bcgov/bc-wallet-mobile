@@ -32,6 +32,9 @@ jest.mock('../hooks/useBCSCApiClient', () => ({
 jest.mock('../features/fcm', () => ({
   useFcmService: jest.fn(),
 }))
+jest.mock('../hooks/useSystemModalsOnPhaseStack', () => ({
+  useSystemModalsOnPhaseStack: jest.fn(),
+}))
 jest.mock('../hooks/useSystemChecks', () => ({
   SystemCheckScope: { STARTUP: 'STARTUP' },
   useSystemChecks: jest.fn(),

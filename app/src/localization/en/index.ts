@@ -586,6 +586,11 @@ const translation = {
         "ContentB": "Please update to the latest version from the {{platformStore}}.",
         "UpdateButton": "Go to {{platformStore}}",
       },
+      "ClockSkew": {
+        "Header": "Turn on Automatic date and time",
+        "Content": "To continue using the app, go to your device's Date and time settings and <b>turn on Automatic date and time</b>. If you need to change the time, update your time zone instead.",
+        "OpenSettingsButton": "Open settings",
+      },
       "VerificationSessionExpired": {
         "Header": "Verification session expired",
         "ContentA": "More than 7 days have passed since you started verifying your identity, so this session has expired.",
@@ -1724,11 +1729,6 @@ const translation = {
       "Title": "Having trouble?",
       "Description": "Please end your call to get additional help and troubleshooting tips.",
       "Action1": "End Call",
-    },
-    "ClockSkewError": {
-      "Title": "Date and Time on This Device Is Incorrect",
-      "Description": "You must correct it before you can use this app. Go to your Settings to update the date and time, or change it to be set automatically.",
-      "Action1": "Open Settings",
     },
     "AlreadyVerified": {
       "Title": "Problem Checking Status",

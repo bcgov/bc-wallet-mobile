@@ -295,7 +295,7 @@ describe('System Checks', () => {
         const mockNavigation = {
           getState: jest.fn().mockReturnValue({ routes: [{ name: BCSCModals.InternetDisconnected }], index: 0 }),
           canGoBack: jest.fn().mockReturnValue(true),
-          goBack: jest.fn(),
+          dispatch: jest.fn(),
         } as any
         const mockLogger = {} as any
 
@@ -308,7 +308,7 @@ describe('System Checks', () => {
 
         internetStatusCheck.onSuccess()
 
-        expect(mockNavigation.goBack).toHaveBeenCalled()
+        expect(mockNavigation.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'GO_BACK' }))
       })
 
       it('should not navigate back if not on InternetDisconnected modal', () => {

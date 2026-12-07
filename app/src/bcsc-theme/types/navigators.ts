@@ -16,6 +16,7 @@ export enum BCSCStacks {
 export enum BCSCModals {
   InternetDisconnected = 'BCSCNoInternet',
   MandatoryUpdate = 'BCSCMandatoryUpdate',
+  ClockSkew = 'BCSCClockSkew',
   DeviceInvalidated = 'BCSCDeviceInvalidated',
   ServiceOutage = 'BCSCServiceOutage',
   TermsOfUseUpdated = 'BCSCTermsOfUseUpdated',
@@ -220,6 +221,7 @@ export type BCSCOnboardingStackParams = {
 
   [BCSCModals.InternetDisconnected]: undefined
   [BCSCModals.MandatoryUpdate]: undefined
+  [BCSCModals.ClockSkew]: undefined
   // VerificationSessionExpired is intentionally NOT registered in the Onboarding stack — it is the
   // post-reset destination, and an overlapping route name would let React Navigation preserve the
   // modal across the stack swap so it never dismisses. See issue #4050.
@@ -285,6 +287,7 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.VerifyChangePIN]: { isChangingExistingPIN?: boolean } | undefined
   [BCSCModals.InternetDisconnected]: undefined
   [BCSCModals.MandatoryUpdate]: undefined
+  [BCSCModals.ClockSkew]: undefined
   [BCSCModals.VerificationSessionExpired]: undefined
   [BCSCModals.TermsOfUseUpdated]: undefined
   [BCSCModals.ServiceOutage]: ServiceOutageParams
@@ -359,6 +362,7 @@ export type BCSCMainStackParams = {
 
   [BCSCModals.InternetDisconnected]: undefined
   [BCSCModals.MandatoryUpdate]: undefined
+  [BCSCModals.ClockSkew]: undefined
   [BCSCModals.ServiceOutage]: ServiceOutageParams
   [BCSCModals.DeviceInvalidated]: { invalidationReason: BCSCReason }
   [BCSCModals.TermsOfUseUpdated]: undefined
@@ -382,6 +386,7 @@ export type BCSCAuthStackParams = {
 
   [BCSCModals.InternetDisconnected]: undefined
   [BCSCModals.MandatoryUpdate]: undefined
+  [BCSCModals.ClockSkew]: undefined
   [BCSCModals.ServiceOutage]: ServiceOutageParams
 }
 
