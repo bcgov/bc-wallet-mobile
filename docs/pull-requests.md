@@ -63,8 +63,9 @@ great for early feedback: tag someone and say what you want eyes on.
 
 While it's in draft:
 
-- **Open it early.** CI and Copilot find problems while they're small, and the
-  team can see what's in flight.
+- **Open it early.** CI finds problems while they're small, and the team can
+  see what's in flight. Copilot doesn't review drafts on its own: request it
+  from **Reviewers** if you have access.
 - **Run ideas by the team.** If you're unsure of the approach, ask on the draft
   before building it out.
 - **Split it early.** If the diff is getting big, break it into a stack now,
@@ -77,7 +78,9 @@ Keep it in draft until:
 - **You've reviewed your own diff.** Read it as a reviewer would, then run an
   AI review for material issues (prompt below).
 - **All CI is green.** Stacked PRs don't get the Code Quality workflow until
-  they target `main`, so run `yarn check` locally.
+  they target `main`, so run `yarn build` then `yarn check` locally, plus the
+  `e2e` checks or native tests (`yarn test:ios`, `yarn test:android` in
+  `packages/bcsc-core`) if you changed those.
 - **Copilot and Sonar findings are addressed.** Fix each one or reply with why
   not, then mark Copilot's conversations resolved. For a Sonar issue you won't
   fix, **Accept** it in SonarQube or leave a comment saying why.
@@ -88,7 +91,8 @@ Keep it in draft until:
 <summary>Self-review prompt</summary>
 
 ```text
-Review my current branch against main (git diff main...HEAD plus uncommitted
+Run git fetch, then review my current branch against origin/main (git diff
+origin/main...HEAD, or the parent branch if this PR is stacked, plus uncommitted
 changes) for material issues only: bugs, security, data loss, broken user flows
 or contracts. No style or nits. For each finding, give the file:line, a concrete
 failure scenario, whether this diff introduced it or it already exists on main,
