@@ -1,7 +1,7 @@
 import useEvidenceApi from '@/bcsc-theme/api/hooks/useEvidenceApi'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
-import { AppError, ErrorCategory } from '@/errors'
+import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import * as Bifold from '@bifold/core'
@@ -43,10 +43,12 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
 const mockServerErrorAlert = jest.fn()
 const mockUnknownErrorModal = jest.fn()
 const mockAppUpdateRequiredAlert = jest.fn()
+const mockClockSkewAlert = jest.fn()
 const mockAlerts = {
   serverErrorAlert: mockServerErrorAlert,
   unknownErrorModal: mockUnknownErrorModal,
   appUpdateRequiredAlert: mockAppUpdateRequiredAlert,
+  clockSkewAlert: mockClockSkewAlert,
 }
 jest.mock('@/hooks/useAlerts', () => ({
   ...jest.requireActual('@/hooks/useAlerts'),
@@ -232,6 +234,22 @@ describe('useEvidenceService', () => {
       expect(navigation.dispatch).toHaveBeenCalledWith(
         CommonActions.navigate({ name: BCSCModals.VerificationSessionExpired })
       )
+    })
+
+    it('should show the clock alert, not the VerificationSessionExpired modal, for a 401 blamed on the device clock', async () => {
+      const clockSkewError = AppError.fromErrorDefinition(ErrorRegistry.CLOCK_SKEW_ERROR, {
+        cause: new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', undefined, undefined, { status: 401 } as any),
+        track: false,
+      })
+      mockEvidenceApi.getVerificationRequestStatus.mockRejectedValue(clockSkewError)
+      const navigation = useNavigation()
+
+      const { result } = renderHook(() => useEvidenceService())
+
+      await expect(result.current.getVerificationRequestStatus('verification-id')).rejects.toBe(clockSkewError)
+      expect(mockClockSkewAlert).toHaveBeenCalled()
+      expect(navigation.dispatch).not.toHaveBeenCalled()
+      expect(clockSkewError.handled).toBe(true)
     })
 
     it('should mark a surfaced error as handled so callers do not alert twice', async () => {

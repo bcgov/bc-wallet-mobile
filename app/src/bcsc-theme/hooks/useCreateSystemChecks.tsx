@@ -37,6 +37,7 @@ import { getAccount } from 'react-native-bcsc-core'
 import { getBundleId } from 'react-native-device-info'
 import { SystemCheckStrategy } from '../../services/system-checks/system-checks'
 import useConfigApi from '../api/hooks/useConfigApi'
+import useEvidenceApi from '../api/hooks/useEvidenceApi'
 import useTokenApi from '../api/hooks/useTokens'
 import { BCSCAccountContext } from '../contexts/BCSCAccountContext'
 import { readStoredDeviceRegistration, StoredDeviceRegistration } from '../services/device-registration'
@@ -170,6 +171,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const [store, dispatch] = useStore<BCState>()
   const { client, isClientReady } = useBCSCApiClientState()
   const configApi = useConfigApi(client as BCSCApiClient)
+  const evidenceApi = useEvidenceApi(client as BCSCApiClient)
   const evidenceService = useEvidenceService()
   const tokenApi = useTokenApi(client as BCSCApiClient)
   const tokenService = useTokenService()
@@ -187,7 +189,9 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const registeredThisLaunchRef = useRef(false)
 
   const defaultReadiness = isNavigationReady && client && isClientReady
-  const { isVerified } = selectVerificationState(store)
+  const { isVerified, isDeviceVerifiedByIas } = selectVerificationState(store)
+  // The VERIFY check outlives the render it was built in; this is how it sees tokens issued mid-request
+  const isDeviceVerifiedByIasRef = useRef(isDeviceVerifiedByIas)
   const isBCServicesCardBundle = getBundleId().includes(BCSC_BUILD_SUFFIX)
   // Decided once: it picks the main stack's request check, names the batch's session key and says whether
   // the stack waits on the batch
@@ -196,6 +200,10 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   useEffect(() => {
     credentialMetadataRef.current = store.bcsc.credentialMetadata
   }, [store.bcsc.credentialMetadata])
+
+  useEffect(() => {
+    isDeviceVerifiedByIasRef.current = isDeviceVerifiedByIas
+  }, [isDeviceVerifiedByIas])
 
   const getStartupSystemChecks = useCallback(async (): Promise<SystemCheckStrategy[]> => {
     const serverStatus = cachedServerStatus ?? (await refreshServerStatus({ force: true })).serverStatus
@@ -388,15 +396,33 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   /**
    * Get system checks to run within the verification flow (VerifyStack).
    *
-   * VerifyStack is only mounted for an unverified, authenticated user once secure state is hydrated,
-   * so the expired-session check runs in the right place (never on the auth/main stacks) and needs no
-   * verified-status gating. See issue #4050.
+   * A device IAS has issued its tokens to only has setup left, so the device code's deadline no longer applies.
+   * The check reads this again when IAS answers: the pending-review screen can exchange the code meanwhile.
+   * Otherwise a lapsed deadline is confirmed through the send-video request's status; with no request the stored
+   * deadline decides, as the token endpoint would exchange the code rather than just check it.
    *
    * @returns Array of system check strategies
    */
   const getVerifySystemChecks = useCallback(async (): Promise<SystemCheckStrategy[]> => {
-    return [new VerificationSessionExpiredSystemCheck(getPendingDeviceCodeExpiry, navigation, utils)]
-  }, [navigation, utils])
+    if (isDeviceVerifiedByIas) {
+      return []
+    }
+
+    const requestWithDeviceCode =
+      requestCheck.type === VerificationRequestCheckType.RequestStatus
+        ? () => evidenceApi.getVerificationRequestStatus(requestCheck.verificationRequestId)
+        : undefined
+
+    return [
+      new VerificationSessionExpiredSystemCheck(
+        getPendingDeviceCodeExpiry,
+        requestWithDeviceCode,
+        () => isDeviceVerifiedByIasRef.current,
+        navigation,
+        utils
+      ),
+    ]
+  }, [evidenceApi, isDeviceVerifiedByIas, navigation, requestCheck, utils])
 
   return useMemo(() => {
     return {

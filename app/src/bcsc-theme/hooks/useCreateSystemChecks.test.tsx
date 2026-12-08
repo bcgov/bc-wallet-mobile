@@ -17,6 +17,7 @@ export const mockUseServices = jest.fn()
 export const mockUseBCSCApiClientState = jest.fn()
 export const mockUseTokenApi = jest.fn()
 export const mockUseConfigApi = jest.fn()
+export const mockUseEvidenceApi = jest.fn()
 export const mockUseRegistrationApi = jest.fn()
 export const mockUseRegistrationService = jest.fn()
 export const mockUseEvidenceService = jest.fn()
@@ -53,6 +54,7 @@ jest.mock('@/bcsc-theme/utils/key-rotation', () => ({
 
 jest.mock('@/bcsc-theme/api/hooks/useTokens', () => () => mockUseTokenApi())
 jest.mock('../api/hooks/useConfigApi', () => () => mockUseConfigApi())
+jest.mock('../api/hooks/useEvidenceApi', () => () => mockUseEvidenceApi())
 jest.mock('../api/hooks/useRegistrationApi', () => () => mockUseRegistrationApi())
 jest.mock('../services/hooks/useRegistrationService', () => ({
   useRegistrationService: () => mockUseRegistrationService(),
@@ -139,7 +141,18 @@ jest.mock('@/services/system-checks/TermsOfUseSystemCheck', () => ({
 }))
 
 jest.mock('@/services/system-checks/VerificationSessionExpiredSystemCheck', () => ({
-  VerificationSessionExpiredSystemCheck: class VerificationSessionExpiredSystemCheck {},
+  VerificationSessionExpiredSystemCheck: class VerificationSessionExpiredSystemCheck {
+    getDeviceCodeExpiry: () => Promise<Date | null>
+    requestWithDeviceCode: (() => Promise<unknown>) | undefined
+
+    constructor(
+      getDeviceCodeExpiry: () => Promise<Date | null>,
+      requestWithDeviceCode: (() => Promise<unknown>) | undefined
+    ) {
+      this.getDeviceCodeExpiry = getDeviceCodeExpiry
+      this.requestWithDeviceCode = requestWithDeviceCode
+    }
+  },
   getPendingDeviceCodeExpiry: jest.fn(),
 }))
 
@@ -1422,13 +1435,13 @@ describe('useGetSystemChecks', () => {
   })
 
   describe('VERIFY scope', () => {
-    const mockHydratedStore = () => {
+    const mockHydratedStore = (bcscSecureOverrides: Record<string, unknown> = {}) => {
       mockUseStore.mockReturnValue([
         {
           stateLoaded: true,
           developer: { environment: { analyticsAppId: 'test-app-id' } },
           bcsc: { analyticsOptIn: true },
-          bcscSecure: { isHydrated: true },
+          bcscSecure: { isHydrated: true, ...bcscSecureOverrides },
         },
         jest.fn(),
       ])
@@ -1457,6 +1470,56 @@ describe('useGetSystemChecks', () => {
 
       expect(systemChecks).toHaveLength(1)
       expect(systemChecks[0].constructor.name).toBe('VerificationSessionExpiredSystemCheck')
+    })
+
+    it('runs no checks once IAS has issued the device its tokens', async () => {
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      mockHydratedStore({ refreshToken: 'refresh-token', deviceCode: 'device-1', userCode: 'user-1' })
+
+      const { result } = renderHook(() => useCreateSystemChecks())
+
+      const systemChecks = await result.current[SystemCheckScope.VERIFY].getSystemChecks()
+
+      expect(systemChecks).toHaveLength(0)
+    })
+
+    it('still checks a device whose tokens belong to an inactive card', async () => {
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      mockHydratedStore({ refreshToken: 'refresh-token', credentialDeactivated: true })
+
+      const { result } = renderHook(() => useCreateSystemChecks())
+
+      const systemChecks = await result.current[SystemCheckScope.VERIFY].getSystemChecks()
+
+      expect(systemChecks.map((check) => check.constructor.name)).toEqual(['VerificationSessionExpiredSystemCheck'])
+    })
+
+    it('asks IAS through the evidence API status of the send-video request, not the evidence service', async () => {
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      mockHydratedStore({ verificationRequestId: 'req-1', deviceCode: 'device-1', userCode: 'user-1' })
+      const getVerificationRequestStatus = jest.fn().mockResolvedValue({ status: 'pending' })
+      const serviceGetVerificationRequestStatus = jest.fn()
+      mockUseEvidenceApi.mockReturnValue({ getVerificationRequestStatus })
+      mockUseEvidenceService.mockReturnValue({ getVerificationRequestStatus: serviceGetVerificationRequestStatus })
+
+      const { result } = renderHook(() => useCreateSystemChecks())
+
+      const [check] = (await result.current[SystemCheckScope.VERIFY].getSystemChecks()) as any[]
+      await check.requestWithDeviceCode()
+
+      expect(getVerificationRequestStatus).toHaveBeenCalledWith('req-1')
+      expect(serviceGetVerificationRequestStatus).not.toHaveBeenCalled()
+    })
+
+    it('has no request to ask IAS with before a send-video request exists', async () => {
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      mockHydratedStore({ deviceCode: 'device-1', userCode: 'user-1' })
+
+      const { result } = renderHook(() => useCreateSystemChecks())
+
+      const [check] = (await result.current[SystemCheckScope.VERIFY].getSystemChecks()) as any[]
+
+      expect(check.requestWithDeviceCode).toBeUndefined()
     })
   })
 })
