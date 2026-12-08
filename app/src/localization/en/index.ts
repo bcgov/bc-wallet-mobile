@@ -586,6 +586,19 @@ const translation = {
         "ContentB": "Please update to the latest version from the {{platformStore}}.",
         "UpdateButton": "Go to {{platformStore}}",
       },
+      "ClockSkew": {
+        "Header": "Fix your device's date and time settings",
+        "Content": "Your device's date and time settings do not match our server's settings.",
+        "StepsHeader": "To continue using the app:",
+        "OpenSettingsStep": "Tap <b>Open settings</b> or go to your device's Date and time settings.",
+        "AutomaticTimeStep": "Turn <b>on</b> Automatic date and time.",
+        "TimeZoneHeader": "If you need to change the time due to B.C.'s new time zone rules:",
+        "AutomaticTimeZoneStep": "Turn <b>off</b> Automatic time zone.",
+        "ChooseTimeZoneStep": "Under Time zone, choose <b>Yukon time (GMT-07:00)</b>.",
+        "TimeOffsetStep": "Or set a time offset (iOS only) and set it to <b>GMT-07:00</b>.",
+        "TimeZoneHint": "If you can't find these exact settings, look for similar words such as \"UTC\" or \"Whitehorse\".",
+        "OpenSettingsButton": "Open settings",
+      },
       "VerificationSessionExpired": {
         "Header": "Verification session expired",
         "ContentA": "More than 7 days have passed since you started verifying your identity, so this session has expired.",
@@ -1724,11 +1737,6 @@ const translation = {
       "Title": "Having trouble?",
       "Description": "Please end your call to get additional help and troubleshooting tips.",
       "Action1": "End Call",
-    },
-    "ClockSkewError": {
-      "Title": "Date and Time on This Device Is Incorrect",
-      "Description": "You must correct it before you can use this app. Go to your Settings to update the date and time, or change it to be set automatically.",
-      "Action1": "Open Settings",
     },
     "AlreadyVerified": {
       "Title": "Problem Checking Status",

@@ -11,7 +11,6 @@ import {
 import { KeyRotationResult, rotateSigningKey } from '@/bcsc-theme/utils/key-rotation'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { useNavigationContainer } from '@/contexts/NavigationContainerContext'
-import { useAlerts } from '@/hooks/useAlerts'
 import { AnalyticsSystemCheck } from '@/services/system-checks/AnalyticsSystemCheck'
 import { EventReasonAlertsSystemCheck } from '@/services/system-checks/EventReasonAlertsSystemCheck'
 import { InstallIdSystemCheck } from '@/services/system-checks/InstallIdSystemCheck'
@@ -182,7 +181,6 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { isNavigationReady } = useNavigationContainer()
   const accountContext = useContext(BCSCAccountContext)
   const { emitAlert } = useErrorAlert()
-  const { clockSkewAlert } = useAlerts()
   const { serverStatus: cachedServerStatus, refresh: refreshServerStatus } = useServerStatus()
   const credentialMetadataRef = useRef(store.bcsc.credentialMetadata)
   const utils = useMemo(() => ({ dispatch, translation: t, logger }), [dispatch, logger, t])
@@ -222,7 +220,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     // client); skip them (rather than aborting the whole batch) if it failed.
     if (serverStatus) {
       if (client) {
-        systemChecks.push(new ServerClockSkewSystemCheck(client, clockSkewAlert, utils))
+        systemChecks.push(new ServerClockSkewSystemCheck(client, navigation, utils))
       }
 
       // Only run update check for BCSC builds (ie: bundleId ca.bc.gov.id.servicescard)
@@ -236,7 +234,6 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     cachedServerStatus,
     refreshServerStatus,
     client,
-    clockSkewAlert,
     dispatch,
     isBCServicesCardBundle,
     logger,
@@ -257,8 +254,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     // starts on foreground, which records a fresh server time on the client.
     await refreshServerStatus({ force: true })
 
-    return client ? [new ServerClockSkewSystemCheck(client, clockSkewAlert, utils)] : []
-  }, [client, clockSkewAlert, refreshServerStatus, utils])
+    return client ? [new ServerClockSkewSystemCheck(client, navigation, utils)] : []
+  }, [client, navigation, refreshServerStatus, utils])
 
   const getMainSystemChecks = useCallback((): SystemCheckStrategy[] => {
     // Guard the native call so a failure here cannot throw away the whole batch
