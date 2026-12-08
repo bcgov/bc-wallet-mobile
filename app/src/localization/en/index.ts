@@ -587,8 +587,16 @@ const translation = {
         "UpdateButton": "Go to {{platformStore}}",
       },
       "ClockSkew": {
-        "Header": "Turn on Automatic date and time",
-        "Content": "To continue using the app, go to your device's Date and time settings and <b>turn on Automatic date and time</b>. If you need to change the time, update your time zone instead.",
+        "Header": "Fix your device's date and time settings",
+        "Content": "Your device's date and time settings do not match our server's settings.",
+        "StepsHeader": "To continue using the app:",
+        "OpenSettingsStep": "Tap <b>Open settings</b> or go to your device's Date and time settings.",
+        "AutomaticTimeStep": "Turn <b>on</b> Automatic date and time.",
+        "TimeZoneHeader": "If you need to change the time due to B.C.'s new time zone rules:",
+        "AutomaticTimeZoneStep": "Turn <b>off</b> Automatic time zone.",
+        "ChooseTimeZoneStep": "Under Time zone, choose <b>Yukon time (UTC-07:00)</b>.",
+        "TimeOffsetStep": "Or set a time offset (iOS only) and set it to <b>UTC-07:00</b>.",
+        "TimeZoneHint": "If you can't find these exact settings, look for similar words such as \"GMT\" or \"Whitehorse\".",
         "OpenSettingsButton": "Open settings",
       },
       "VerificationSessionExpired": {

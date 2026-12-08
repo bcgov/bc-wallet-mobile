@@ -19,6 +19,7 @@ describe('ClockSkew', () => {
     )
 
     expect(tree.getByText('BCSC.Modals.ClockSkew.Header')).toBeTruthy()
+    expect(tree.getByText('BCSC.Modals.ClockSkew.TimeZoneHeader')).toBeTruthy()
     fireEvent.press(tree.getByTestId(testIdWithKey(TestIds.systemModal.shared.button)))
 
     expect(mockHandleOpenSettings).toHaveBeenCalledTimes(1)
