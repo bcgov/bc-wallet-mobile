@@ -1,3 +1,5 @@
+import { AppEventCode } from '@/events/appEventCode'
+import { Analytics } from '@/utils/analytics/analytics-singleton'
 import { renderHook } from '@testing-library/react-native'
 import { Linking, Platform } from 'react-native'
 import { useClockSkewViewModel } from './useClockSkewViewModel'
@@ -7,12 +9,38 @@ jest.mock('@bifold/core', () => ({
   useServices: () => [{ error: jest.fn() }],
 }))
 
+jest.mock('@/utils/analytics/analytics-singleton', () => ({
+  Analytics: {
+    trackAlertDisplayEvent: jest.fn(),
+    trackAlertActionEvent: jest.fn(),
+  },
+}))
+
 describe('useClockSkewViewModel', () => {
   const originalOS = Platform.OS
 
   afterEach(() => {
     Platform.OS = originalOS
     jest.restoreAllMocks()
+    jest.clearAllMocks()
+  })
+
+  it('tracks the screen as the clock skew alert being displayed', () => {
+    renderHook(() => useClockSkewViewModel())
+
+    expect(Analytics.trackAlertDisplayEvent).toHaveBeenCalledWith(AppEventCode.CLOCK_SKEW_ERROR)
+  })
+
+  it('tracks opening settings as the clock skew alert action', async () => {
+    jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined)
+    const { result } = renderHook(() => useClockSkewViewModel())
+
+    await result.current.handleOpenSettings()
+
+    expect(Analytics.trackAlertActionEvent).toHaveBeenCalledWith(
+      AppEventCode.CLOCK_SKEW_ERROR,
+      'BCSC.Modals.ClockSkew.OpenSettingsButton'
+    )
   })
 
   it('opens the date and time settings on Android', async () => {
