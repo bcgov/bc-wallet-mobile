@@ -8,11 +8,14 @@ import useEvidenceUpload from '@/bcsc-theme/hooks/useEvidenceUpload'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useEvidenceService } from '@/bcsc-theme/services/hooks/useEvidenceService'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
+import { isTransientRequestError } from '@/bcsc-theme/utils/axios-error-utils'
 import { withPlausibleCaptureDate } from '@/bcsc-theme/utils/capture-date'
 import { getVideoMetadata, removeFileSafely } from '@/bcsc-theme/utils/file-info'
 import type { MediaFormat } from '@/bcsc-theme/utils/media-format'
 import { normalizeMp4MajorBrand, sniffMediaFormat } from '@/bcsc-theme/utils/media-format'
 import { getResumeStepRoute } from '@/bcsc-theme/utils/resume-step-route'
+import { retryAsync } from '@/bcsc-theme/utils/retry'
+import { waitForConnection } from '@/bcsc-theme/utils/wait-for-connection'
 import { VerificationRequestStatus } from '@/constants'
 import { isAxiosAppError } from '@/errors/appError'
 import { ensureAppError } from '@/errors/errorHandler'
@@ -21,12 +24,17 @@ import { useAlerts } from '@/hooks/useAlerts'
 import { BCDispatchAction, BCState } from '@/store'
 import readFileInChunks from '@/utils/read-file'
 import { TOKENS, useServices, useStore } from '@bifold/core'
+import { useNetInfo } from '@react-native-community/netinfo'
 import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import RNFS from 'react-native-fs'
 import { VerificationVideoCache } from './VideoReviewScreen'
+
+const UPLOAD_ATTEMPTS = 3
+const UPLOAD_RETRY_DELAY_MS = 3 * 1000 // 3 seconds
+const OFFLINE_WAIT_MS = 30 * 1000 // 30 seconds
 
 enum UploadStage {
   PreparingVideo = 'preparingVideo',
@@ -89,6 +97,27 @@ export const resetInFlightSubmitForTests = (): { wasInFlight: boolean } => {
   return { wasInFlight }
 }
 
+/**
+ * Wraps an upload function with retry logic for transient errors, waiting for network connectivity between attempts.
+ */
+const withUploadRetry = <T,>(upload: () => Promise<T>) => {
+  let attempts = 0
+  return retryAsync(
+    async () => {
+      if (attempts > 0) {
+        await waitForConnection(OFFLINE_WAIT_MS)
+      }
+      attempts++
+      return upload()
+    },
+    {
+      attempts: UPLOAD_ATTEMPTS,
+      retryDelayMs: UPLOAD_RETRY_DELAY_MS,
+      shouldRetry: isTransientRequestError,
+    }
+  )
+}
+
 const useEvidenceUploadModel = (
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.EvidenceUploading>
 ) => {
@@ -104,6 +133,7 @@ const useEvidenceUploadModel = (
   const [uploadStage, setUploadStage] = useState(UploadStage.PreparingVideo)
   const { fileUploadErrorAlert, alreadyVerifiedAlert } = useAlerts(navigation)
   const { recoverFromAlreadyVerified } = useAlreadyVerifiedRecovery()
+  const netInfo = useNetInfo()
 
   const { photoPath, videoPath, videoThumbnailPath, videoDuration, prompts, photoMetadata } = store.bcsc
   const { verificationRequestId, verificationRequestSha } = store.bcscSecure
@@ -161,8 +191,8 @@ const useEvidenceUploadModel = (
       formats: { photo?: MediaFormat; video?: MediaFormat }
     ) => {
       const [photoMetadataResponse, videoMetadataResponse] = await Promise.all([
-        evidence.uploadPhotoEvidenceMetadata(photoMetadata, formats.photo),
-        evidence.uploadVideoEvidenceMetadata(videoMetadata, formats.video),
+        withUploadRetry(() => evidence.uploadPhotoEvidenceMetadata(photoMetadata, formats.photo)),
+        withUploadRetry(() => evidence.uploadVideoEvidenceMetadata(videoMetadata, formats.video)),
       ])
 
       logger.debug('Photo/Video metadata responded')
@@ -181,10 +211,10 @@ const useEvidenceUploadModel = (
       additionalUploads: { uploadUri: string; imageBytes: Buffer }[]
     ) => {
       await Promise.all([
-        evidence.uploadPhotoEvidenceBinary(photoUploadUri, photoBytes, 'image'),
-        evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes),
+        withUploadRetry(() => evidence.uploadPhotoEvidenceBinary(photoUploadUri, photoBytes, 'image')),
+        withUploadRetry(() => evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes)),
         ...additionalUploads.map(({ uploadUri, imageBytes }) =>
-          evidence.uploadPhotoEvidenceBinary(uploadUri, imageBytes, 'document')
+          withUploadRetry(() => evidence.uploadPhotoEvidenceBinary(uploadUri, imageBytes, 'document'))
         ),
       ])
       logger.debug('Uploaded all evidence files')
@@ -201,10 +231,12 @@ const useEvidenceUploadModel = (
       requestSha: string
     ) => {
       const allUploadUris = [photoUploadUri, videoUploadUri, ...additionalUploadUris]
-      const response = await evidence.sendVerificationRequest(requestId, {
-        upload_uris: allUploadUris,
-        sha256: requestSha,
-      })
+      const response = await withUploadRetry(() =>
+        evidence.sendVerificationRequest(requestId, {
+          upload_uris: allUploadUris,
+          sha256: requestSha,
+        })
+      )
       logger.debug('Completed verification request')
       return response
     },
@@ -369,11 +401,25 @@ const useEvidenceUploadModel = (
 
       logger.error('[useEvidenceUploadModel] Error during evidence upload process', appError)
 
+      appError.addContext({
+        connectionType: netInfo.type,
+        isConnected: netInfo.isConnected,
+        isInternetReachable: netInfo.isInternetReachable,
+      })
+
       if (!appError.handled) {
         fileUploadErrorAlert(appError)
       }
     },
-    [alreadyVerifiedAlert, fileUploadErrorAlert, logger, recoverFromAlreadyVerified]
+    [
+      alreadyVerifiedAlert,
+      fileUploadErrorAlert,
+      logger,
+      netInfo.isConnected,
+      netInfo.isInternetReachable,
+      netInfo.type,
+      recoverFromAlreadyVerified,
+    ]
   )
 
   /** Applies a settled run to the screen — navigation and alerts — once, from the most recent caller. */

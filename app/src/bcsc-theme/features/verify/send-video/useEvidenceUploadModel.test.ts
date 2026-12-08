@@ -14,6 +14,7 @@ import * as Navigation from '@react-navigation/native'
 import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
 import RNFS from 'react-native-fs'
+import { mockNetwork } from '../../../../../__mocks__/helpers/netinfo'
 import { VerificationVideoCache } from './VideoReviewScreen'
 
 const deferred = <T>() => {
@@ -137,8 +138,12 @@ describe('useEvidenceUploadModel', () => {
     },
   }
 
+  let network: ReturnType<typeof mockNetwork>
+
   beforeEach(() => {
     jest.clearAllMocks()
+    // Upload retries wait for a connection, so every case needs NetInfo to report one like the real module does
+    network = mockNetwork({ isConnected: true })
     mockUseAlerts.mockReturnValue({
       fileUploadErrorAlert: mockFileUploadErrorAlert,
       alreadyVerifiedAlert: mockAlreadyVerifiedAlert,
@@ -156,6 +161,7 @@ describe('useEvidenceUploadModel', () => {
   })
 
   afterEach(() => {
+    jest.useRealTimers()
     // Every case settles its run: one left in flight would be joined by the next case for req-123 and time it out
     const { wasInFlight } = resetInFlightSubmitForTests()
     expect(wasInFlight).toBe(false)
@@ -849,18 +855,121 @@ describe('useEvidenceUploadModel', () => {
         { cause: new AxiosError('Network Error', 'ERR_NETWORK'), context: uploadContext, track: false }
       )
       mockEvidenceApi.uploadPhotoEvidenceBinary.mockRejectedValue(innerError)
+      jest.useFakeTimers()
 
       const { result } = renderHook(() => useEvidenceUploadModel(mockNavigation))
 
       await act(async () => {
-        await result.current.handleSend()
+        const pending = result.current.handleSend()
+        // Past both retry delays; the device stays connected, so no retry waits for a connection
+        await jest.advanceTimersByTimeAsync(10_000)
+        await pending
       })
 
+      expect(mockEvidenceApi.uploadPhotoEvidenceBinary).toHaveBeenCalledTimes(3)
       expect(mockFileUploadErrorAlert).toHaveBeenCalled()
       expect((mockFileUploadErrorAlert.mock.calls[0][0] as AppError).toJSON().context).toEqual(
         expect.objectContaining(uploadContext)
       )
       expect(mockEvidenceApi.sendVerificationRequest).not.toHaveBeenCalled()
+    })
+
+    describe('when the connection drops during an upload', () => {
+      const networkError = () =>
+        new AppError(
+          'Network Error',
+          { category: ErrorCategory.NETWORK, appEvent: AppEventCode.NO_INTERNET, statusCode: 2100 },
+          { cause: new AxiosError('Network Error', 'ERR_NETWORK'), track: false }
+        )
+
+      beforeEach(() => {
+        jest.useFakeTimers()
+        jest.mocked(Bifold.useStore).mockReturnValue([
+          {
+            ...baseStore,
+            bcsc: {
+              ...baseStore.bcsc,
+              photoPath: '/photo.jpg',
+              videoPath: '/video.mp4',
+              videoDuration: 10,
+              prompts: [{ text: 'smile' }],
+              photoMetadata: plausiblePhotoMetadata,
+            },
+            bcscSecure: {
+              ...baseStore.bcscSecure,
+              verificationRequestId: 'req-123',
+              verificationRequestSha: 'sha-456',
+              additionalEvidenceData: [],
+            },
+          } as BCState,
+          jest.fn(),
+        ])
+        jest.mocked(readFileInChunks).mockResolvedValue(Buffer.from([1, 2, 3]))
+        jest.mocked(VerificationVideoCache.getCache).mockResolvedValue(Buffer.from([4, 5, 6]))
+        jest.mocked(RNFS.stat).mockResolvedValue({ mtime: new Date('2026-01-01') } as any)
+        jest.mocked(getVideoMetadata).mockResolvedValue({ duration: 10 } as any)
+        mockEvidenceApi.uploadPhotoEvidenceMetadata.mockResolvedValue({ upload_uri: 'photo-uri' })
+        mockEvidenceApi.uploadVideoEvidenceMetadata.mockResolvedValue({ upload_uri: 'video-uri' })
+        mockEvidenceApi.uploadPhotoEvidenceBinary.mockResolvedValue(undefined)
+        mockEvidenceApi.sendVerificationRequest.mockResolvedValue({ id: 'req-123', status: 'pending' })
+      })
+
+      it('holds the retry while offline and sends it once the connection comes back', async () => {
+        mockEvidenceApi.uploadVideoEvidenceBinary
+          .mockImplementationOnce(async () => {
+            network.setConnected(false)
+            throw networkError()
+          })
+          .mockResolvedValueOnce(undefined)
+
+        const { result } = renderHook(() => useEvidenceUploadModel(mockNavigation))
+        let pending!: Promise<void>
+
+        await act(async () => {
+          pending = result.current.handleSend()
+          // Past the retry delay and well into the offline wait
+          await jest.advanceTimersByTimeAsync(20_000)
+        })
+
+        expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(1)
+        expect(mockEvidenceApi.sendVerificationRequest).not.toHaveBeenCalled()
+        expect(mockFileUploadErrorAlert).not.toHaveBeenCalled()
+
+        await act(async () => {
+          network.setConnected(true)
+          await pending
+        })
+
+        expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(2)
+        expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenLastCalledWith('video-uri', expect.anything())
+        // Only the failed upload is sent again
+        expect(mockEvidenceApi.uploadVideoEvidenceMetadata).toHaveBeenCalledTimes(1)
+        expect(mockEvidenceApi.uploadPhotoEvidenceBinary).toHaveBeenCalledTimes(1)
+        expect(mockEvidenceApi.sendVerificationRequest).toHaveBeenCalledTimes(1)
+        expect(mockFileUploadErrorAlert).not.toHaveBeenCalled()
+        expect(result.current.progressPercent).toBe(100)
+      })
+
+      it('alerts once the retries run out when the connection never comes back', async () => {
+        mockEvidenceApi.uploadVideoEvidenceBinary.mockImplementation(async () => {
+          network.setConnected(false)
+          throw networkError()
+        })
+
+        const { result } = renderHook(() => useEvidenceUploadModel(mockNavigation))
+
+        await act(async () => {
+          const pending = result.current.handleSend()
+          // Two retries, each a retry delay plus a full offline wait
+          await jest.advanceTimersByTimeAsync(2 * (3_000 + 30_000))
+          await pending
+        })
+
+        expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(3)
+        expect(mockEvidenceApi.sendVerificationRequest).not.toHaveBeenCalled()
+        expect(mockFileUploadErrorAlert).toHaveBeenCalledTimes(1)
+        expect(network.listenerCount).toBe(0)
+      })
     })
 
     it('should emit fileUploadErrorAlert when finalization fails', async () => {
