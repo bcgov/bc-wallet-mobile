@@ -81,9 +81,10 @@ Keep it in draft until:
   they target `main`, so run `yarn build` then `yarn check` locally, plus the
   `e2e` checks or native tests (`yarn test:ios`, `yarn test:android` in
   `packages/bcsc-core`) if you changed those.
-- **Copilot and Sonar findings are addressed.** Fix each one or reply with why
-  not, then mark Copilot's conversations resolved. For a Sonar issue you won't
-  fix, **Accept** it in SonarQube or leave a comment saying why.
+- **Sonar findings are addressed**, and Copilot's if you requested it. Fix each
+  one or reply with why not, then mark Copilot's conversations resolved. For a
+  Sonar issue you won't fix, **Accept** it in SonarQube or leave a comment
+  saying why.
 - **You've run it.** On a device or simulator, through the flow you changed,
   including the unhappy path (offline, cancel, back, error).
 
@@ -102,6 +103,9 @@ survives verification, say so.
 ```
 
 </details>
+
+Once it's ready, Copilot reviews it. Address its findings the same way before
+you ask for a human review.
 
 ## What the check looks at
 
