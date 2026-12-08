@@ -349,6 +349,18 @@ export const createNewKeyPair = (): Promise<KeyPublicInfo> => {
 };
 
 /**
+ * The device key a registration carries: the newest key, the one {@link signJWT} signs with. `n` and `e` are
+ * encoded as each platform has always sent them (see {@link KeyPublicInfo}), because IAS stores them as sent.
+ * Generates a key when there is none, and on iOS also when the newest can't be read, so the caller must register
+ * the key it returns.
+ * @returns The key's ID, sent as `kid`, and its public RSA components
+ * @throws The E_120_* keychain codes, e.g. `E_120_KEYCHAIN_UNAVAILABLE_ERROR` while the keychain is locked (retryable)
+ */
+export const getRegistrationKey = (): Promise<KeyPublicInfo> => {
+  return BcscCore.getRegistrationKey();
+};
+
+/**
  * Retrieves a key pair (public and optionally private) for a given label.
  * @param label - The identifier for the key pair.
  * @returns A promise that resolves to a KeyPair object.
@@ -626,6 +638,8 @@ export const signPairingCode = async (
 
 /**
  * Creates the dynamic client registration body for OAuth client registration.
+ * @deprecated The app builds this body in TypeScript around {@link getRegistrationKey}. Kept until both versions
+ * have been compared on a real device.
  * @param fcmDeviceToken - The FCM device token for push notifications.
  * @param deviceToken - Optional device token (APNS token for iOS).
  * @param attestation - Optional attestation data (Play Integrity token for Android, App Store receipt for iOS).

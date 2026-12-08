@@ -146,6 +146,7 @@ export const getDeviceInfo = jest.fn().mockResolvedValue({
   appBuild: '1234',
   appSetId: 'mock-app-set-id',
 })
+export const getRegistrationKey = jest.fn().mockResolvedValue({ id: 'mock-key-id', n: 'mock-modulus', e: 'AQAB' })
 export const signJWT = jest.fn().mockResolvedValue('mock-signed-jwt')
 export const encryptJWE = jest.fn().mockResolvedValue('mock-encrypted-jwt')
 export const hashBase64 = jest.fn().mockResolvedValue('mock-hash')

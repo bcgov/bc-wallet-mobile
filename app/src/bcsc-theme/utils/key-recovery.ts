@@ -1,15 +1,9 @@
 import { BifoldLogger } from '@bifold/core'
-import {
-  deleteKey,
-  getAccount,
-  getAllKeys,
-  getAllKeysWithPublicInfo,
-  getDynamicClientRegistrationBody,
-  setActiveKeyAlias,
-} from 'react-native-bcsc-core'
+import { deleteKey, getAccount, getAllKeys, getAllKeysWithPublicInfo, setActiveKeyAlias } from 'react-native-bcsc-core'
 import BCSCApiClient from '../api/client'
 import { normalizeModulus } from './jwk-modulus'
 import { getNotificationTokens } from './push-notification-tokens'
+import { createRegistrationUpdateBody } from './registration-body'
 
 /**
  * Short fingerprint of a normalized modulus for correlating local vs server keys in remote
@@ -270,8 +264,8 @@ export type ReRegisterResult = {
  * modulus (e.g. the device's local keystore was restored independently of the server-side
  * registration). Rather than forcing the user through a full card re-setup, PUT a fresh
  * registration for the current newest local key using the existing registration_access_token
- * — the same request shape as `useRegistrationApi.updateRegistration`'s PUT, rebuilt here
- * without the hook since every caller runs outside React.
+ * — the same body as `useRegistrationApi.updateRegistration`'s PUT, sent here without the
+ * hook since every caller runs outside React.
  *
  * Also the registration step of the key-rotation flow (#3876), which calls this immediately
  * after generating a new key and then confirms the result via `serverKeyNs`.
@@ -291,19 +285,8 @@ export async function reRegisterNewestKey(
   try {
     // account (local read) and notification tokens (Firebase round trip) are independent —
     // fetch concurrently rather than serializing an unrelated native/network wait.
-    const [account, { fcmDeviceToken, deviceToken }] = await Promise.all([getAccount(), getNotificationTokens(logger)])
-    const body = await getDynamicClientRegistrationBody(fcmDeviceToken, deviceToken, null, account?.nickname)
-
-    if (!body) {
-      logger.error('[reRegisterNewestKey] event=failed native DCR body was null')
-      return { success: false }
-    }
-
-    const payload = JSON.parse(body) as Record<string, unknown>
-    payload.client_id = clientId
-    // Mirrors the scope used by useAuthorizationApi.tsx's IAS_SCOPE and
-    // useRegistrationApi.tsx's updateRegistration — keep all three in sync if it ever changes.
-    payload.scope = 'openid profile email address offline_access'
+    const [account, tokens] = await Promise.all([getAccount(), getNotificationTokens(logger)])
+    const payload = await createRegistrationUpdateBody(clientId, { tokens, nickname: account?.nickname })
 
     const { data } = await apiClient.put<{
       registration_access_token?: string
@@ -344,7 +327,9 @@ export async function reRegisterNewestKey(
       ...(serverKeyNs !== undefined ? { serverKeyNs } : {}),
     }
   } catch (error) {
-    logger.error(`[reRegisterNewestKey] event=failed ${describeError(error)}`)
+    // A native rejection keeps its diagnostics (stage, OSStatus, key count) in userInfo, which describeError leaves out
+    const userInfo = (error as { userInfo?: unknown } | undefined)?.userInfo
+    logger.error(`[reRegisterNewestKey] event=failed ${describeError(error)}`, { userInfo })
     return { success: false }
   }
 }

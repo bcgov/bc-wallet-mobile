@@ -499,6 +499,25 @@ TypeScript assembles the claims; native code reads the device values and does th
 random `device_id` every time and no `device_name`, Android pairing left out `app_set_id`, and iOS quick login
 left out `has_other_accounts`. One builder gives both tokens the same claims on both platforms.
 
+## Registration body: the document in TypeScript, the device key in native code
+
+The dynamic client registration body is built by `registration-body.ts` (`bcsc-theme/utils/`): for the first
+registration, nickname updates and key recovery's re-registration. Its `device_info` carries the device claims from
+`buildDeviceClaims`, plus the attestation, as an unsigned JWT.
+
+- `getRegistrationKey` is the only native call. It returns the newest device key, the one `signJWT` signs with. It
+  generates a key when there is none, and on iOS also when the newest can't be read. It rejects with the E_120_* codes
+  registration has always used.
+- The key's `n` and `e` keep each platform's encoding: iOS standard base64 with the DER sign byte, Android unpadded
+  base64url. IAS stores and echoes them as sent, so compare moduli through `jwk-modulus.ts`, never as strings.
+- The `device_info` header keeps each platform's form as well: Android's has `typ: JWT`, iOS's does not.
+- Native `getDynamicClientRegistrationBody` stays only until the two versions have been compared on a real device;
+  ESLint blocks its import.
+
+**Why:** Swift and Kotlin each assembled the same document, about 150 lines apiece around a few lines of key access.
+One builder keeps the platforms from drifting, and keeping each platform's encodings leaves every request IAS receives
+as it was.
+
 ## Device clock: no token request while it is off
 
 The `Date` header of the status call is the clock check. `ServerStatusProvider` records it on the API client
