@@ -77,9 +77,9 @@ exports[`VerificationMethodSelection renders correctly with in_person as primary
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": undefined,
+            "busy": false,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -130,7 +130,11 @@ exports[`VerificationMethodSelection renders correctly with in_person as primary
           <View
             style={
               {
+                "alignItems": "center",
+                "height": 36,
+                "justifyContent": "center",
                 "marginRight": 16,
+                "width": 36,
               }
             }
           >
@@ -210,9 +214,9 @@ exports[`VerificationMethodSelection renders correctly with in_person as primary
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": undefined,
+            "busy": false,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -263,7 +267,11 @@ exports[`VerificationMethodSelection renders correctly with in_person as primary
           <View
             style={
               {
+                "alignItems": "center",
+                "height": 36,
+                "justifyContent": "center",
                 "marginRight": 16,
+                "width": 36,
               }
             }
           >
@@ -343,9 +351,9 @@ exports[`VerificationMethodSelection renders correctly with in_person as primary
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": undefined,
+            "busy": false,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -396,7 +404,11 @@ exports[`VerificationMethodSelection renders correctly with in_person as primary
           <View
             style={
               {
+                "alignItems": "center",
+                "height": 36,
+                "justifyContent": "center",
                 "marginRight": 16,
+                "width": 36,
               }
             }
           >
@@ -590,9 +602,9 @@ exports[`VerificationMethodSelection renders correctly with send_video as primar
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": undefined,
+            "busy": false,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -643,7 +655,11 @@ exports[`VerificationMethodSelection renders correctly with send_video as primar
           <View
             style={
               {
+                "alignItems": "center",
+                "height": 36,
+                "justifyContent": "center",
                 "marginRight": 16,
+                "width": 36,
               }
             }
           >
@@ -723,9 +739,9 @@ exports[`VerificationMethodSelection renders correctly with send_video as primar
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": undefined,
+            "busy": false,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -776,7 +792,11 @@ exports[`VerificationMethodSelection renders correctly with send_video as primar
           <View
             style={
               {
+                "alignItems": "center",
+                "height": 36,
+                "justifyContent": "center",
                 "marginRight": 16,
+                "width": 36,
               }
             }
           >
@@ -856,9 +876,9 @@ exports[`VerificationMethodSelection renders correctly with send_video as primar
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": undefined,
+            "busy": false,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -909,7 +929,11 @@ exports[`VerificationMethodSelection renders correctly with send_video as primar
           <View
             style={
               {
+                "alignItems": "center",
+                "height": 36,
+                "justifyContent": "center",
                 "marginRight": 16,
+                "width": 36,
               }
             }
           >
@@ -1103,9 +1127,9 @@ exports[`VerificationMethodSelection renders correctly with video_call as primar
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": undefined,
+            "busy": false,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -1156,7 +1180,11 @@ exports[`VerificationMethodSelection renders correctly with video_call as primar
           <View
             style={
               {
+                "alignItems": "center",
+                "height": 36,
+                "justifyContent": "center",
                 "marginRight": 16,
+                "width": 36,
               }
             }
           >
@@ -1236,9 +1264,9 @@ exports[`VerificationMethodSelection renders correctly with video_call as primar
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": undefined,
+            "busy": false,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -1289,7 +1317,11 @@ exports[`VerificationMethodSelection renders correctly with video_call as primar
           <View
             style={
               {
+                "alignItems": "center",
+                "height": 36,
+                "justifyContent": "center",
                 "marginRight": 16,
+                "width": 36,
               }
             }
           >
@@ -1369,9 +1401,9 @@ exports[`VerificationMethodSelection renders correctly with video_call as primar
         accessibilityRole="button"
         accessibilityState={
           {
-            "busy": undefined,
+            "busy": false,
             "checked": undefined,
-            "disabled": undefined,
+            "disabled": false,
             "expanded": undefined,
             "selected": undefined,
           }
@@ -1422,7 +1454,11 @@ exports[`VerificationMethodSelection renders correctly with video_call as primar
           <View
             style={
               {
+                "alignItems": "center",
+                "height": 36,
+                "justifyContent": "center",
                 "marginRight": 16,
+                "width": 36,
               }
             }
           >

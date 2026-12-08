@@ -1,3 +1,4 @@
+import { TOKENS, useServices } from '@bifold/core'
 import { useEffect, useRef, useState } from 'react'
 
 /**
@@ -32,6 +33,7 @@ export const useAutoRequestPermission = (
   requestPermission: () => Promise<boolean>,
   enabled: boolean = true
 ): { isLoading: boolean } => {
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const hasRequested = useRef(false)
   const [isLoading, setIsLoading] = useState(!hasPermission)
 
@@ -43,14 +45,19 @@ export const useAutoRequestPermission = (
       if (!hasPermission && !hasRequested.current) {
         hasRequested.current = true
         setIsLoading(true)
-        await requestPermission()
-        setIsLoading(false)
+        try {
+          await requestPermission()
+        } catch (error) {
+          logger.error('[useAutoRequestPermission] Permission request failed', error as Error)
+        } finally {
+          setIsLoading(false)
+        }
       } else if (hasPermission) {
         setIsLoading(false)
       }
     }
     void request()
-  }, [hasPermission, requestPermission, enabled])
+  }, [hasPermission, requestPermission, enabled, logger])
 
   return { isLoading }
 }
