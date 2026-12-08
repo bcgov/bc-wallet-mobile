@@ -57,7 +57,7 @@ import { AppContainer } from './container-imp'
 
 // Only english in BCSC, all three languages in BC Wallet
 initLanguages(Config.BUILD_TARGET === Mode.BCSC ? { en: localization.en } : localization)
-initIssuer(appLogger)
+void initIssuer(appLogger)
 
 // Module-level singletons - constructors are pure (no RN bridge calls)
 // All platform interactions happen in initialize() methods
