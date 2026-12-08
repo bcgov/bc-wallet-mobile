@@ -306,6 +306,10 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             yarn install --immutable --mode=skip-build && break
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::yarn install failed after 3 attempts"
+              exit 1
+            fi
             echo "⚠️ yarn install failed (attempt $attempt/3), retrying in 10s..."
             sleep 10
           done
@@ -425,6 +429,10 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             yarn install --immutable --mode=skip-build && yarn rebuild && break
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::yarn install failed after 3 attempts"
+              exit 1
+            fi
             echo "⚠️ yarn install failed (attempt $attempt/3), retrying in 10s..."
             sleep 10
           done
@@ -632,6 +640,10 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             yarn install --immutable --mode=skip-build && yarn rebuild && break
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::yarn install failed after 3 attempts"
+              exit 1
+            fi
             echo "⚠️ yarn install failed (attempt $attempt/3), retrying in 10s..."
             sleep 10
           done
@@ -976,6 +988,10 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             yarn install --immutable --mode=skip-build && yarn rebuild && break
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::yarn install failed after 3 attempts"
+              exit 1
+            fi
             echo "⚠️ yarn install failed (attempt $attempt/3), retrying in 10s..."
             sleep 10
           done
