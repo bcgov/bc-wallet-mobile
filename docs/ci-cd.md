@@ -100,3 +100,16 @@ was expected fails that job rather than passing quietly.
 | `update-ledgers.yml` | Keeps Indy ledger config current |
 | `maintenance.yml` | Nightly housekeeping |
 | `release-notes.yml` | Release notes Discussion from two tags, with a plain-language summary comment drafted by the Copilot CLI. Dispatched twice per release tag by Publish, and available on demand |
+
+## Dependency install scripts
+
+CI installs packages with their install scripts turned off
+(`yarn install --immutable --mode=skip-build`), so a compromised dependency
+can't run code on a build runner. Jobs that run Gradle, CocoaPods or Xcode then
+run `yarn rebuild` with `YARN_ENABLE_SCRIPTS=false`. That runs only the
+packages marked `"built": true` under `dependenciesMeta` in the root
+`package.json`: the askar, anoncreds and indy-vdr native binary downloads.
+
+A new dependency whose install script the native build needs goes on that
+list. A workflow `yarn install` without `--mode=skip-build` fails the
+SonarCloud quality gate.

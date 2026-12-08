@@ -305,7 +305,7 @@ jobs:
       - name: Install dependencies
         run: |
           for attempt in 1 2 3; do
-            yarn install --immutable && break
+            yarn install --immutable --mode=skip-build && break
             echo "⚠️ yarn install failed (attempt $attempt/3), retrying in 10s..."
             sleep 10
           done
@@ -418,10 +418,13 @@ jobs:
             yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
             yarn-${{ runner.os }}-
 
+      # Scripts off; rebuild runs only the native binary downloads allowed in package.json dependenciesMeta
       - name: Install dependencies
+        env:
+          YARN_ENABLE_SCRIPTS: false
         run: |
           for attempt in 1 2 3; do
-            yarn install --immutable && break
+            yarn install --immutable --mode=skip-build && yarn rebuild && break
             echo "⚠️ yarn install failed (attempt $attempt/3), retrying in 10s..."
             sleep 10
           done
@@ -621,11 +624,14 @@ jobs:
             yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
             yarn-${{ runner.os }}-
 
+      # Scripts off; rebuild runs only the native binary downloads allowed in package.json dependenciesMeta
       - name: Install dependencies
         working-directory: ./
+        env:
+          YARN_ENABLE_SCRIPTS: false
         run: |
           for attempt in 1 2 3; do
-            yarn install --immutable && break
+            yarn install --immutable --mode=skip-build && yarn rebuild && break
             echo "⚠️ yarn install failed (attempt $attempt/3), retrying in 10s..."
             sleep 10
           done
@@ -962,11 +968,14 @@ jobs:
             yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
             yarn-${{ runner.os }}-
 
+      # Scripts off; rebuild runs only the native binary downloads allowed in package.json dependenciesMeta
       - name: Install dependencies
         working-directory: ./
+        env:
+          YARN_ENABLE_SCRIPTS: false
         run: |
           for attempt in 1 2 3; do
-            yarn install --immutable && break
+            yarn install --immutable --mode=skip-build && yarn rebuild && break
             echo "⚠️ yarn install failed (attempt $attempt/3), retrying in 10s..."
             sleep 10
           done

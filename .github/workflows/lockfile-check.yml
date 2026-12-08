@@ -40,7 +40,7 @@ jobs:
           restore-keys: ${{ runner.os }}-yarn-
 
       - name: Check yarn.lock is up to date
-        run: yarn install --immutable
+        run: yarn install --immutable --mode=skip-build
 
   gradle-lock:
     runs-on: macos-26
@@ -63,8 +63,11 @@ jobs:
           key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
           restore-keys: ${{ runner.os }}-yarn-
 
+      # Scripts off; rebuild runs only the native binary downloads allowed in package.json dependenciesMeta
       - name: Install JS dependencies
-        run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: false
+        run: yarn install --immutable --mode=skip-build && yarn rebuild
 
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
@@ -123,8 +126,11 @@ jobs:
           key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
           restore-keys: ${{ runner.os }}-yarn-
 
+      # Scripts off; rebuild runs only the native binary downloads allowed in package.json dependenciesMeta
       - name: Install JS dependencies
-        run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: false
+        run: yarn install --immutable --mode=skip-build && yarn rebuild
 
       - name: Bundle install
         working-directory: app
