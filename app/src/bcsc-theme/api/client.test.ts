@@ -1,5 +1,6 @@
 import BCSCApiClient from '@/bcsc-theme/api/client'
 import { loadPersistedJwk, persistJwk } from '@/bcsc-theme/api/jwk-cache'
+import { createRefreshTokenRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
 import { BCSC_API_TIMEOUT_MS, JWK_CACHE_TTL_MS } from '@/constants'
 import { AppError } from '@/errors/appError'
 import { ErrorCategory } from '@/errors/errorRegistry'
@@ -15,8 +16,8 @@ import {
   beginBackgroundTask,
   endBackgroundTask,
   getAccount,
-  getRefreshTokenRequestBody,
   getTokenWithDiagnostics,
+  NativeAccount,
   TokenType,
 } from 'react-native-bcsc-core'
 
@@ -26,11 +27,19 @@ jest.mock('jwt-decode', () => ({
 
 jest.mock('@/bcsc-theme/api/jwk-cache')
 
+jest.mock('@/bcsc-theme/utils/token-request-bodies', () => ({
+  createRefreshTokenRequestBody: jest.fn(),
+}))
+
 const createMockLogger = () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() })
 
 describe('BCSC Client', () => {
   beforeAll(() => {
     initLanguages(localization)
+  })
+
+  beforeEach(() => {
+    jest.mocked(createRefreshTokenRequestBody).mockResolvedValue('mock-request-body')
   })
 
   // Several tests spy on BCSCApiClient.prototype.fetchTokens; without this the spy leaks
@@ -251,6 +260,29 @@ describe('BCSC Client', () => {
       expect(client.tokens).toBe(mockTokens)
       expect(client.tokensPromise).toBeNull()
     })
+
+    it('posts the refresh body from the account and the refresh token, unchanged and without a bearer token', async () => {
+      const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+      jest
+        .mocked(getAccount)
+        .mockResolvedValueOnce({ clientID: 'client-id', issuer: 'https://issuer' } as NativeAccount)
+      jest.mocked(createRefreshTokenRequestBody).mockResolvedValueOnce('grant_type=refresh_token&a=b')
+      const postSpy = jest
+        .spyOn(client, 'post')
+        .mockResolvedValue({ data: { access_token: 'access', refresh_token: 'refresh' } } as any)
+
+      await client.getTokensForRefreshToken('refresh-token')
+
+      expect(createRefreshTokenRequestBody).toHaveBeenCalledWith({
+        issuer: 'https://issuer',
+        clientId: 'client-id',
+        refreshToken: 'refresh-token',
+      })
+      expect(postSpy).toHaveBeenCalledWith(client.endpoints.token, 'grant_type=refresh_token&a=b', {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        skipBearerAuth: true,
+      })
+    })
   })
 
   describe('recoverTokens', () => {
@@ -371,11 +403,11 @@ describe('BCSC Client', () => {
   describe('native error mapping', () => {
     const nativeError = (code: string) => Object.assign(new Error(`native ${code}`), { code })
 
-    it('maps a native getRefreshTokenRequestBody rejection during fetchTokens', async () => {
+    it('maps a native signing rejection from the refresh body during fetchTokens', async () => {
       const mockLogger = createMockLogger()
       const client = new BCSCApiClient('https://example.com', mockLogger as any)
       ;(getAccount as jest.Mock).mockResolvedValueOnce({ clientID: 'c', issuer: 'https://issuer' })
-      ;(getRefreshTokenRequestBody as jest.Mock).mockRejectedValueOnce(nativeError('E_NO_KEYS_FOUND'))
+      jest.mocked(createRefreshTokenRequestBody).mockRejectedValueOnce(nativeError('E_NO_KEYS_FOUND'))
 
       await expect(client.getTokensForRefreshToken('refresh-token')).rejects.toMatchObject({
         appEvent: AppEventCode.NO_SIGNING_KEYS,
@@ -679,7 +711,7 @@ describe('BCSC Client', () => {
       const client = setupBearerClient(mockLogger)
       const onError = jest.fn()
       client.setErrorHandler(onError)
-      ;(getRefreshTokenRequestBody as jest.Mock).mockResolvedValueOnce('grant_type=refresh_token')
+      jest.mocked(createRefreshTokenRequestBody).mockResolvedValueOnce('grant_type=refresh_token')
 
       let protectedCalls = 0
       client.client.defaults.adapter = (config: any) => {
@@ -1110,7 +1142,7 @@ describe('BCSC Client', () => {
       client.tokens = { access_token: 'access-1', refresh_token: 'refresh-1' } as any
       ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
       ;(jwtDecode as jest.Mock).mockReturnValue({ exp: Math.floor(Date.now() / 1000) + 3600 })
-      ;(getRefreshTokenRequestBody as jest.Mock).mockResolvedValueOnce('grant_type=refresh_token')
+      jest.mocked(createRefreshTokenRequestBody).mockResolvedValueOnce('grant_type=refresh_token')
 
       let protectedCalls = 0
       client.client.defaults.adapter = (config: any) => {
@@ -1827,7 +1859,7 @@ describe('BCSC Client', () => {
       const client = createSkewedClient()
       client.tokens = { access_token: 'expired-access', refresh_token: 'valid-refresh' } as any
       ;(getAccount as jest.Mock).mockResolvedValue({ issuer: 'iss', clientID: 'cid' })
-      ;(getRefreshTokenRequestBody as jest.Mock).mockResolvedValue('grant_type=refresh_token')
+      jest.mocked(createRefreshTokenRequestBody).mockResolvedValue('grant_type=refresh_token')
       ;(jwtDecode as jest.Mock).mockImplementation((token: string) => ({
         exp: token === 'expired-access' ? 0 : Math.floor(DEVICE_NOW / 1000) + 3600,
       }))
