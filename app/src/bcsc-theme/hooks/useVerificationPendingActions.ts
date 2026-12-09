@@ -1,5 +1,6 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { interpretVerificationStatus, UNKNOWN_VERIFICATION_STATUS } from '@/bcsc-theme/utils/verification-status'
@@ -120,7 +121,8 @@ const clearSubmittedRequest = (dispatch: StoreDispatch) => {
 export const useVerificationPendingActions = (navigation: StackNavigationProp<BCSCVerifyStackParams>) => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
-  const { updateVerificationRequest, updateAccountFlags } = useSecureActions()
+  const { updateVerificationRequest } = useSecureActions()
+  const { updateUserSubmittedVerificationVideo } = useAccountFlags()
   const { token } = useApi()
   const evidenceService = useEvidenceService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -206,9 +208,7 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
       } finally {
         await updateVerificationRequest(undefined, null)
         clearSubmittedRequest(dispatch)
-        await updateAccountFlags({
-          userSubmittedVerificationVideo: false,
-        }).catch((error) => {
+        await updateUserSubmittedVerificationVideo(false).catch((error) => {
           logger.error(`Error resetting account flags after cancelling verification: ${error}`)
         })
         navigation.reset({
@@ -224,7 +224,7 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
     logger,
     updateVerificationRequest,
     dispatch,
-    updateAccountFlags,
+    updateUserSubmittedVerificationVideo,
     navigation,
   ])
 

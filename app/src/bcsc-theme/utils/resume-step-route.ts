@@ -1,6 +1,7 @@
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { BCState } from '@/store'
 import { BCSCCardProcess } from 'react-native-bcsc-core'
+import { selectAccountFlags } from '../state/account-flags/selectors'
 import { selectVerificationState } from '../state/verification/selectors'
 import { isEvidenceAwaitingDocumentNumber, isEvidenceCaptureIncomplete } from './card-utils'
 import { computeSetupStepCompletion, StepCompletionResult } from './setup-step-completion'
@@ -85,7 +86,7 @@ export const getResumeStepRoute = (store: BCState): ResumeStepRoute => {
     return { name: BCSCScreens.AccountSetup }
   }
 
-  if (store.bcscSecure.userSubmittedVerificationVideo) {
+  if (selectAccountFlags(store).userSubmittedVerificationVideo) {
     return { name: BCSCScreens.PendingReview }
   }
 

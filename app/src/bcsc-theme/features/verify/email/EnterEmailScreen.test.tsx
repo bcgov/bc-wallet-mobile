@@ -13,8 +13,8 @@ import { BCSCScreens } from '../../../types/navigators'
 import EnterEmailScreen from './EnterEmailScreen'
 
 const mockCreateEmailVerification = jest.fn()
-const mockUpdateUserInfo = jest.fn().mockResolvedValue(undefined)
-const mockUpdateAccountFlags = jest.fn().mockResolvedValue(undefined)
+const mockUpdateEmail = jest.fn().mockResolvedValue(undefined)
+const mockUpdateUserSkippedEmailVerification = jest.fn().mockResolvedValue(undefined)
 
 jest.mock('@/bcsc-theme/api/hooks/useApi', () => {
   return {
@@ -27,13 +27,17 @@ jest.mock('@/bcsc-theme/api/hooks/useApi', () => {
   }
 })
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
-    updateUserInfo: mockUpdateUserInfo,
-    updateAccountFlags: mockUpdateAccountFlags,
-  })),
-}))
+// Reads come from the seeded store; only the writes are stubbed
+jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/account-flags/useAccountFlags')
+  return {
+    useAccountFlags: () => ({
+      ...actual.useAccountFlags(),
+      updateEmail: mockUpdateEmail,
+      updateUserSkippedEmailVerification: mockUpdateUserSkippedEmailVerification,
+    }),
+  }
+})
 
 describe('EnterEmailScreen', () => {
   let mockNavigation: any
@@ -326,8 +330,8 @@ describe('EnterEmailScreen', () => {
         expect(mockNavigation.navigate).toHaveBeenCalled()
       })
 
-      expect(mockUpdateAccountFlags).toHaveBeenCalledWith({ userSkippedEmailVerification: false })
-      expect(mockUpdateUserInfo).toHaveBeenCalledWith({ email: 'user@test.com', isEmailVerified: false })
+      expect(mockUpdateUserSkippedEmailVerification).toHaveBeenCalledWith(false)
+      expect(mockUpdateEmail).toHaveBeenCalledWith({ emailAddress: 'user@test.com', isEmailVerified: false })
     })
 
     it('should submit and persist the trimmed, lower-cased address', async () => {
@@ -356,8 +360,8 @@ describe('EnterEmailScreen', () => {
 
       await waitFor(() => {
         expect(mockCreateEmailVerification).toHaveBeenCalledWith('jane.doe+tag@some-company.com')
-        expect(mockUpdateUserInfo).toHaveBeenCalledWith({
-          email: 'jane.doe+tag@some-company.com',
+        expect(mockUpdateEmail).toHaveBeenCalledWith({
+          emailAddress: 'jane.doe+tag@some-company.com',
           isEmailVerified: false,
         })
       })

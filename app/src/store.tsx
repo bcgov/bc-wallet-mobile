@@ -205,7 +205,10 @@ export interface BCSCSecureState {
   birthdate?: Date
   /** BC Services Card serial number */
   serial?: string
-  /** Whether user's email has been verified */
+  /**
+   * Whether user's email has been verified
+   * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
+   */
   isEmailVerified?: boolean
   /** Verification request ID for evidence upload */
   verificationRequestId?: string
@@ -223,13 +226,22 @@ export interface BCSCSecureState {
   /** In memory only: the address form as the user left it this session (see ResidentialAddressDraft) */
   residentialAddressDraft?: ResidentialAddressDraft
 
-  /** Whether user chose to skip email verification */
+  /**
+   * Whether user chose to skip email verification
+   * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
+   */
   userSkippedEmailVerification?: boolean
-  /** User's email address (if entered but not yet verified) */
+  /**
+   * User's email address (if entered but not yet verified)
+   * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
+   */
   emailAddress?: string
   /** Temporary email ID for pending verification */
   temporaryEmailId?: string
-  /** Whether user has submitted a verification video */
+  /**
+   * Whether user has submitted a verification video
+   * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
+   */
   userSubmittedVerificationVideo?: boolean
   /** Timestamp of when the verification video upload process completed successfully */
   verificationVideoSubmittedAt?: Date

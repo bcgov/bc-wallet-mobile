@@ -327,11 +327,10 @@ export const useSecureActions = () => {
   /**
    * Update user info in state and persist to native storage
    *
-   * @param userInfo - The card details to save. `email` and `isEmailVerified` are deprecated: save them with
-   *   `updateEmail` from `useAccountFlags`.
+   * @param userInfo - The card details to save. The email is saved with `updateEmail` from `useAccountFlags`.
    */
   const updateUserInfo = useCallback(
-    async (userInfo: { birthdate?: Date; serial?: string; email?: string; isEmailVerified?: boolean }) => {
+    async (userInfo: { birthdate?: Date; serial?: string }) => {
       if (userInfo.birthdate !== undefined) {
         dispatch({
           type: BCDispatchAction.UPDATE_SECURE_BIRTHDATE,
@@ -358,10 +357,8 @@ export const useSecureActions = () => {
       if (Object.keys(authRequestData).length > 0) {
         await persistAuthorizationRequest(authRequestData)
       }
-
-      await updateEmail({ emailAddress: userInfo.email, isEmailVerified: userInfo.isEmailVerified })
     },
-    [dispatch, persistAuthorizationRequest, updateEmail]
+    [dispatch, persistAuthorizationRequest]
   )
 
   /**

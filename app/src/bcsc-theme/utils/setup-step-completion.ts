@@ -1,5 +1,6 @@
 import { AccountSetupType, BCState } from '@/store'
 import { BCSCCardProcess, EvidenceMetadata } from 'react-native-bcsc-core'
+import { selectAccountFlags } from '../state/account-flags/selectors'
 import { selectVerificationState } from '../state/verification/selectors'
 
 /**
@@ -102,16 +103,16 @@ export interface StepCompletionResult {
  * to compute the next step before React commits the dispatched updates.
  */
 export const computeSetupStepCompletion = (store: BCState): StepCompletionResult => {
-  const { emailAddress, isEmailVerified, userSkippedEmailVerification, deviceCode, userSubmittedVerificationVideo } =
-    store.bcscSecure
+  const { deviceCode } = store.bcscSecure
+  const { emailAddress, isEmailVerified, userSkippedEmailVerification, userSubmittedVerificationVideo } =
+    selectAccountFlags(store)
 
   const idStatus = computeIdStepStatus(store)
 
-  const step4Completed = Boolean(selectVerificationState(store).isVerified || userSubmittedVerificationVideo)
+  const step4Completed = selectVerificationState(store).isVerified || userSubmittedVerificationVideo
   const step1Completed = step4Completed || idStatus.registered
   const step2Completed = step4Completed || (step1Completed && Boolean(deviceCode))
-  const emailStepSatisfied =
-    (Boolean(emailAddress) && Boolean(isEmailVerified)) || Boolean(userSkippedEmailVerification)
+  const emailStepSatisfied = (Boolean(emailAddress) && isEmailVerified) || userSkippedEmailVerification
   const step3Completed = step4Completed || (step1Completed && emailStepSatisfied)
 
   const focused = {

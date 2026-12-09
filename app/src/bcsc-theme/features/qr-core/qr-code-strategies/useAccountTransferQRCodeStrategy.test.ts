@@ -2,6 +2,7 @@ import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
 import { BCDispatchAction } from '@/store'
@@ -19,11 +20,14 @@ const mockDeviceToken = jest.fn()
 const mockUseApi = jest.mocked(useApi)
 
 const mockUpdateTokens = jest.fn()
-const mockUpdateUserInfo = jest.fn()
+const mockUpdateEmail = jest.fn()
 const mockUpdateDeviceCodes = jest.fn()
 
 jest.mock('@/bcsc-theme/hooks/useSecureActions')
 const mockUseSecureActions = jest.mocked(useSecureActions)
+
+jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags')
+const mockUseAccountFlags = jest.mocked(useAccountFlags)
 
 jest.mock('@/bcsc-theme/services/hooks/useRegistrationService')
 const mockEnsureRegistered = jest.fn()
@@ -107,9 +111,9 @@ describe('useAccountTransferQRCodeStrategy', () => {
 
     mockUseSecureActions.mockReturnValue({
       updateTokens: mockUpdateTokens,
-      updateUserInfo: mockUpdateUserInfo,
       updateDeviceCodes: mockUpdateDeviceCodes,
     } as any)
+    mockUseAccountFlags.mockReturnValue({ updateEmail: mockUpdateEmail } as any)
 
     mockUseBCSCApiClient.mockReturnValue(mockApiClient as any)
 
@@ -140,7 +144,7 @@ describe('useAccountTransferQRCodeStrategy', () => {
       await setup().handle(validQrValue)
 
       expect(mockAuthorizeDevice).toHaveBeenCalled()
-      expect(mockUpdateUserInfo).toHaveBeenCalledWith({ email: 'test@example.com', isEmailVerified: true })
+      expect(mockUpdateEmail).toHaveBeenCalledWith({ emailAddress: 'test@example.com', isEmailVerified: true })
       expect(mockUpdateDeviceCodes).toHaveBeenCalledWith({
         deviceCode: mockDeviceAuth.device_code,
         userCode: mockDeviceAuth.user_code,
@@ -247,7 +251,7 @@ describe('useAccountTransferQRCodeStrategy', () => {
       expect(onAlreadyVerified).toHaveBeenCalledTimes(1)
       expect(onSuccess).not.toHaveBeenCalled()
       expect(mockAuthorizeDevice).not.toHaveBeenCalled()
-      expect(mockUpdateUserInfo).not.toHaveBeenCalled()
+      expect(mockUpdateEmail).not.toHaveBeenCalled()
       expect(mockUpdateDeviceCodes).not.toHaveBeenCalled()
       expect(getAccount).not.toHaveBeenCalled()
       expect(createDeviceSignedJWT).not.toHaveBeenCalled()
