@@ -24,6 +24,7 @@ import { TermsOfUseScreen } from '../features/onboarding/TermsOfUseScreen'
 import { OnboardingPrivacyInformationScreen } from '../features/settings/OnboardingPrivacyInformationScreen'
 import { OnboardingSettingsScreen } from '../features/settings/OnboardingSettingsScreen'
 import { WebViewScreen } from '../features/webview/WebViewScreen'
+import { useInitialRouteUnderSystemModals } from '../hooks/useInitialRouteUnderSystemModals'
 import { BCSCModals, BCSCOnboardingStackParams, BCSCScreens, BCSCStacks } from '../types/navigators'
 import { getDefaultModalOptions } from './stack-utils'
 
@@ -40,6 +41,7 @@ const OnboardingStack = (): React.ReactElement => {
   const Stack = createStackNavigator<BCSCOnboardingStackParams>()
   const defaultStackOptions = useDefaultStackOptions(theme)
   useBCSCStack(BCSCStacks.Onboarding)
+  useInitialRouteUnderSystemModals(BCSCScreens.OnboardingIntro)
 
   return (
     <Stack.Navigator

@@ -16,7 +16,7 @@ const phaseStack = (key: string, ...afterHome: string[]) =>
   ({
     key,
     index: afterHome.length,
-    routeNames: [BCSCScreens.Home, BCSCModals.InternetDisconnected, BCSCModals.ClockSkew],
+    routeNames: [BCSCScreens.Home, BCSCScreens.MainWebView, BCSCModals.InternetDisconnected, BCSCModals.ClockSkew],
     routes: [BCSCScreens.Home, ...afterHome].map((name) => ({ name, key: `${name}-key` })),
   }) as unknown as NavigationState
 
@@ -103,6 +103,51 @@ describe('useSystemModalsOnPhaseStack', () => {
 
     changeState(phaseStack('verify'))
     await waitFor(() => expect(NetInfo.fetch).toHaveBeenCalledTimes(2))
+  })
+
+  it('closes the clock screen on returning from help, when the clock was fixed while help was open', async () => {
+    const { navigation, changeState, receiveServerStatus } = setup({ skewSeconds: 3600 })
+    changeState(phaseStack('main', BCSCModals.ClockSkew, BCSCScreens.MainWebView))
+    await waitFor(() => expect(NetInfo.fetch).toHaveBeenCalledTimes(1))
+
+    receiveServerStatus(0)
+    expect(navigation.dispatch).not.toHaveBeenCalled()
+
+    changeState(phaseStack('main', BCSCModals.ClockSkew))
+
+    expect(navigation.dispatch).toHaveBeenCalledWith({
+      type: 'GO_BACK',
+      source: `${BCSCModals.ClockSkew}-key`,
+      target: 'main',
+    })
+  })
+
+  it('does not reopen the clock screen over help when the clock is still off', async () => {
+    const { navigation, changeState, receiveServerStatus } = setup({ skewSeconds: 3600 })
+    changeState(phaseStack('main', BCSCModals.ClockSkew, BCSCScreens.MainWebView))
+    await waitFor(() => expect(NetInfo.fetch).toHaveBeenCalledTimes(1))
+
+    receiveServerStatus(3600)
+    changeState(phaseStack('main', BCSCModals.ClockSkew, BCSCScreens.MainWebView))
+
+    expect(navigation.navigate).not.toHaveBeenCalled()
+    expect(navigation.dispatch).not.toHaveBeenCalled()
+  })
+
+  it('closes the clock screen on returning from Settings after auto-lock moved it to the Auth stack', async () => {
+    // useInitialRouteUnderSystemModals has put Auth's initial route back under the inherited clock screen
+    const { navigation, changeState, receiveServerStatus } = setup({ skewSeconds: 3600 })
+    changeState(phaseStack('auth', BCSCModals.ClockSkew))
+
+    receiveServerStatus(0)
+
+    await waitFor(() =>
+      expect(navigation.dispatch).toHaveBeenCalledWith({
+        type: 'GO_BACK',
+        source: `${BCSCModals.ClockSkew}-key`,
+        target: 'auth',
+      })
+    )
   })
 
   it('closes the clock screen when a new server status shows the clock is fixed', async () => {

@@ -1,7 +1,7 @@
 import { InternetStatusSystemCheck } from '@/services/system-checks/InternetStatusSystemCheck'
 import { getClockReading, ServerClockSkewSystemCheck } from '@/services/system-checks/ServerClockSkewSystemCheck'
 import { runSystemChecks } from '@/services/system-checks/system-checks'
-import { canShowSystemModal } from '@/services/system-checks/system-modal'
+import { canShowSystemModal, isSystemModalFocused } from '@/services/system-checks/system-modal'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import NetInfo from '@react-native-community/netinfo'
 import { useNavigation } from '@react-navigation/native'
@@ -35,7 +35,17 @@ export const useSystemModalsOnPhaseStack = (): void => {
       const state = navigation.getState()
       const stackKey = state?.key
 
-      if (!stackKey || stackKey === checkedStackKeyRef.current) {
+      if (!stackKey) {
+        return
+      }
+
+      if (stackKey === checkedStackKeyRef.current) {
+        // Back on the clock screen (from help): a status that arrived while it was covered may show it fixed.
+        // Only the success path, so a failed reading never reopens anything over another screen.
+        const clockCheck = new ServerClockSkewSystemCheck(getClockReading(serverStatusRef.current), navigation, utils)
+        if (isSystemModalFocused(state, BCSCModals.ClockSkew) && clockCheck.runCheck()) {
+          clockCheck.onSuccess()
+        }
         return
       }
 

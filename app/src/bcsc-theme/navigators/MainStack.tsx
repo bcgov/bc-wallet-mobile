@@ -74,6 +74,7 @@ import AlreadyVerifiedSuccessScreen from '../features/verify/AlreadyVerifiedSucc
 import CancelledReview from '../features/verify/send-video/CancelledReview'
 import VerificationSuccessScreen from '../features/verify/VerificationSuccessScreen'
 import { WebViewScreen } from '../features/webview/WebViewScreen'
+import { useInitialRouteUnderSystemModals } from '../hooks/useInitialRouteUnderSystemModals'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
 import { useVerificationState } from '../state/verification/useVerificationState'
 import { BCSCMainStackParams, BCSCModals, BCSCScreens, BCSCStacks } from '../types/navigators'
@@ -176,6 +177,7 @@ const MainStack: React.FC = () => {
   const { hasChecked: serverStatusChecked } = useServerStatus()
   const isAwaitingSystemChecks = useSystemCheckLoadingGate(mainStackChecks.hasSettled && serverStatusChecked)
   useBCSCStack(BCSCStacks.Main)
+  useInitialRouteUnderSystemModals(initialRouteName)
 
   // Accept connection-invitation deep links (e.g. from the showcase) once the
   // agent is ready and route to the Connection screen (#2288).

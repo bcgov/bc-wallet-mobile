@@ -48,7 +48,8 @@ export const canShowSystemModal = (state: NavigationState | undefined, modal: BC
 }
 
 /**
- * Opens the modal unless it is already showing or nothing on the focused path registers it yet.
+ * Opens the modal unless it is already open or nothing on the focused path registers it yet. Open includes
+ * covered by a screen opened over it (the help centre): navigating to it then would pop that screen.
  *
  * @param navigation - Navigation whose `getState()` is the phase stack's state.
  * @param modal - The modal route to open.
@@ -56,8 +57,11 @@ export const canShowSystemModal = (state: NavigationState | undefined, modal: BC
 export const openSystemModal = (navigation: SystemCheckNavigation, modal: BCSCModals): void => {
   // Read the navigation state once so both guards observe the same snapshot
   const state = navigation.getState()
+  const isOpen = getFocusedPath(state)
+    .at(-1)
+    ?.routes.some((route) => route.name === modal)
 
-  if (isSystemModalFocused(state, modal) || !canShowSystemModal(state, modal)) {
+  if (isOpen || !canShowSystemModal(state, modal)) {
     return
   }
 
@@ -82,4 +86,31 @@ export const closeSystemModal = (navigation: SystemCheckNavigation, modal: BCSCM
   }
 
   navigation.dispatch({ type: 'GO_BACK', source: focusedRoute.key, target: leaf.key })
+}
+
+const MODALS = new Set<string>(Object.values(BCSCModals))
+
+/**
+ * Puts the phase stack's initial route back under the system modals when they are all it has left.
+ *
+ * A phase swap (auto-lock moves Main to Auth) mounts the next stack on the outgoing stack's state, and React
+ * Navigation keeps the routes both register: a system modal that was open becomes the only route, so it has
+ * nothing to go back to once its condition clears.
+ *
+ * @param navigation - Navigation whose `getState()` is the phase stack's state.
+ * @param initialRouteName - The route the phase stack starts on.
+ */
+export const restoreInitialRoute = (navigation: SystemCheckNavigation, initialRouteName: string): void => {
+  const state = navigation.getState()
+
+  if (!state?.routeNames.includes(initialRouteName) || !state.routes.every((route) => MODALS.has(route.name))) {
+    return
+  }
+
+  // A partial state, so the stack fills in the initial route's key and initial params
+  navigation.dispatch({
+    type: 'RESET',
+    payload: { index: state.routes.length, routes: [{ name: initialRouteName }, ...state.routes] },
+    target: state.key,
+  })
 }

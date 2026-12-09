@@ -73,6 +73,7 @@ import VideoInstructionsScreen from '../features/verify/send-video/VideoInstruct
 import VideoReviewScreen from '../features/verify/send-video/VideoReviewScreen'
 import VideoTooLongScreen from '../features/verify/send-video/VideoTooLongScreen'
 import { WebViewScreen } from '../features/webview/WebViewScreen'
+import { useInitialRouteUnderSystemModals } from '../hooks/useInitialRouteUnderSystemModals'
 import useSecureActions from '../hooks/useSecureActions'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
 import { getResumeStepRoute } from '../utils/resume-step-route'
@@ -124,6 +125,7 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
   // animate as an in-stack slide. Everyone else resumes at the step they left off on.
   const initialRouteName = showVerifyPrompt ? BCSCScreens.VerifyPrompt : resumeRoute.name
   useBCSCStack(BCSCStacks.Verify)
+  useInitialRouteUnderSystemModals(initialRouteName)
 
   // Listen for verification status push notifications and add appropriate notification card
   useVerificationResponseListener()
