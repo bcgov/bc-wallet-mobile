@@ -40,12 +40,16 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
     updateUserMetadata: mockUpdateUserMetadata,
-    updateDeviceCodes: mockUpdateDeviceCodes,
     updateVerificationOptions: mockUpdateVerificationOptions,
     updateCardProcess: mockUpdateCardProcess,
     updateResidentialAddressDraft: mockUpdateResidentialAddressDraft,
   })),
 }))
+// The real hook reads the codes from the seeded store; only its write is replaced
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/device-codes/useDeviceCodes')
+  return { useDeviceCodes: () => ({ ...actual.useDeviceCodes(), updateDeviceCodes: mockUpdateDeviceCodes }) }
+})
 
 // Transparent passthrough by default — its own recovery behavior is covered by
 // useDeviceAuthorizationRecovery.test.ts. Individual tests can override this mock to verify

@@ -2,6 +2,7 @@ import { DeviceVerificationOption } from '@/bcsc-theme/api/hooks/useAuthorizatio
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { getResumeStepRoute } from '@/bcsc-theme/utils/resume-step-route'
 import { BCState } from '@/store'
@@ -16,7 +17,8 @@ export const useEnterBirthdateViewModel = (
   const [store] = useStore<BCState>()
   const authorizationService = useAuthorizationService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { updateUserInfo, updateDeviceCodes, updateCardProcess, updateVerificationOptions } = useSecureActions()
+  const { updateUserInfo, updateCardProcess, updateVerificationOptions } = useSecureActions()
+  const { updateDeviceCodes } = useDeviceCodes()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
 
   const authorizeDevice = useCallback(

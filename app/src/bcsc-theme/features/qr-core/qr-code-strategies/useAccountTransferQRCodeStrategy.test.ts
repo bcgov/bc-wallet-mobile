@@ -25,6 +25,12 @@ const mockUpdateDeviceCodes = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions')
 const mockUseSecureActions = jest.mocked(useSecureActions)
 
+// The real hook reads the codes from the seeded store; only its write is replaced
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/device-codes/useDeviceCodes')
+  return { useDeviceCodes: () => ({ ...actual.useDeviceCodes(), updateDeviceCodes: mockUpdateDeviceCodes }) }
+})
+
 jest.mock('@/bcsc-theme/services/hooks/useRegistrationService')
 const mockEnsureRegistered = jest.fn()
 
@@ -108,7 +114,6 @@ describe('useAccountTransferQRCodeStrategy', () => {
     mockUseSecureActions.mockReturnValue({
       updateTokens: mockUpdateTokens,
       updateUserInfo: mockUpdateUserInfo,
-      updateDeviceCodes: mockUpdateDeviceCodes,
     } as any)
 
     mockUseBCSCApiClient.mockReturnValue(mockApiClient as any)

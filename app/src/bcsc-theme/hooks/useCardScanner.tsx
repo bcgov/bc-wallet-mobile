@@ -9,6 +9,7 @@ import { BCSCCardProcess, EvidenceMetadata, EvidenceType } from 'react-native-bc
 import { BarcodeFormat } from 'react-native-vision-camera-barcode-scanner'
 import { DeviceAuthorizationResponse, DeviceVerificationOption } from '../api/hooks/useAuthorizationApi'
 import { ScannedCardAuthorizationResult, useAuthorizationService } from '../services/hooks/useAuthorizationService'
+import { useDeviceCodes } from '../state/device-codes/useDeviceCodes'
 import { BCSCScreens, BCSCVerifyStackParams } from '../types/navigators'
 import { buildBarcodePayload } from '../utils/barcode'
 import {
@@ -62,12 +63,12 @@ export const useCardScanner = () => {
   const {
     updateUserInfo,
     updateUserMetadata,
-    updateDeviceCodes,
     updateCardProcess,
     updateVerificationOptions,
     removeEvidenceByType,
     clearAdditionalEvidence,
   } = useSecureActions()
+  const { updateDeviceCodes } = useDeviceCodes()
 
   /**
    * Applies a successful device authorization to secure storage and reroutes the

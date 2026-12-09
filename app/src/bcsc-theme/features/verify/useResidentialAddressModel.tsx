@@ -5,6 +5,7 @@ import {
 } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { ProvinceCode } from '@/bcsc-theme/utils/address-utils'
 import { formatBirthdateForApi } from '@/bcsc-theme/utils/birthdate'
@@ -49,13 +50,9 @@ const useResidentialAddressModel = ({ navigation, onInvalidSubmit }: useResident
   const authorizationService = useAuthorizationService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { emitErrorModal } = useErrorAlert()
-  const {
-    updateCardProcess,
-    updateUserMetadata,
-    updateDeviceCodes,
-    updateVerificationOptions,
-    updateResidentialAddressDraft,
-  } = useSecureActions()
+  const { updateCardProcess, updateUserMetadata, updateVerificationOptions, updateResidentialAddressDraft } =
+    useSecureActions()
+  const { deviceCode, deviceCodeExpiresAt, updateDeviceCodes } = useDeviceCodes()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
   const isRecovering = useIsDeviceAuthorizationRecovering()
 
@@ -166,9 +163,7 @@ const useResidentialAddressModel = ({ navigation, onInvalidSubmit }: useResident
     // A present-but-expired code must fall through to re-authorize (mint a fresh code) rather than
     // proceed with a dead one, which would 401 on the evidence calls. See issue #4050.
     const deviceCodeStillValid = Boolean(
-      store.bcscSecure.deviceCode &&
-        store.bcscSecure.deviceCodeExpiresAt &&
-        store.bcscSecure.deviceCodeExpiresAt.getTime() > Date.now()
+      deviceCode && deviceCodeExpiresAt && deviceCodeExpiresAt.getTime() > Date.now()
     )
     if (deviceCodeStillValid) {
       // Resume at whatever step the user is now on (v4.1 routing), using the just-updated metadata.
@@ -268,6 +263,8 @@ const useResidentialAddressModel = ({ navigation, onInvalidSubmit }: useResident
     validateForm,
     formState,
     store,
+    deviceCode,
+    deviceCodeExpiresAt,
     updateUserMetadata,
     navigation,
     logger,
