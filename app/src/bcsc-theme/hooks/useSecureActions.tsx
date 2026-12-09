@@ -668,6 +668,9 @@ export const useSecureActions = () => {
    * Update verification request data in secure state and persist to native storage.
    * The ID is persisted as backCheckVerificationId in authorization request (matching v3).
    * The SHA is kept in memory only (not persisted, matching v3 behavior).
+   *
+   * @deprecated Use `updateVerificationRequest` from `useVerificationRequest` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateVerificationRequest = useCallback(
     async (verificationRequestId: string | undefined, verificationRequestSha: string | null) => {
@@ -697,6 +700,9 @@ export const useSecureActions = () => {
 
   /**
    * Update verification options in secure state and persist to native storage
+   *
+   * @deprecated Use `updateVerificationOptions` from `useVerificationRequest` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateVerificationOptions = useCallback(
     async (verificationOptions: DeviceVerificationOption[]) => {
