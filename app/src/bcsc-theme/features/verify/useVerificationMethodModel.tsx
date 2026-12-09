@@ -1,6 +1,7 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ServiceHours, VideoDestinations } from '@/bcsc-theme/api/hooks/useVideoCallApi'
 import useVideoPrompts from '@/bcsc-theme/hooks/useVideoPrompts'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { checkFileSystemFreeStorage, removeFileSafely } from '@/bcsc-theme/utils/file-info'
 import { formatServiceAndUnavailableHours, isLiveCallAvailable } from '@/bcsc-theme/utils/service-hours-formatter'
 import { AppError, ErrorRegistry } from '@/errors'
@@ -29,6 +30,7 @@ const useVerificationMethodModel = ({ navigation }: useVerificationMethodModelPr
   const { video: videoCallApi } = useApi()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { ensureVerificationRequest } = useVideoPrompts()
+  const { verificationOptions } = useVerificationRequest()
   const { videoPromptsMissingAlert, deviceStorageFullAlert } = useAlerts(navigation)
 
   useEffect(() => {
@@ -147,7 +149,7 @@ const useVerificationMethodModel = ({ navigation }: useVerificationMethodModelPr
     sendVideoLoading,
     liveCallLoading,
     hoursLoading,
-    verificationOptions: store.bcscSecure.verificationOptions ?? [],
+    verificationOptions,
     formattedHours: serviceHours ? formatServiceAndUnavailableHours(serviceHours) : undefined,
   }
 }

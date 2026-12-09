@@ -1,4 +1,5 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { BCDispatchAction, BCState } from '@/store'
@@ -12,17 +13,17 @@ const useCancelledReviewViewModel = () => {
   const [, dispatch] = useStore<BCState>()
   const navigation = useNavigation<StackNavigationProp<BCSCVerifyStackParams>>()
   const { isVerificationInProgress } = useVerificationState()
-  const { updateAccountFlags, updateVerificationRequest, continueVerificationProcess } = useSecureActions()
+  const { updateAccountFlags, continueVerificationProcess } = useSecureActions()
+  const { updateVerificationRequest, clearVerificationRequestStatus } = useVerificationRequest()
   const cleanUpVerificationData = useCallback(async () => {
     await updateVerificationRequest(undefined, null)
     dispatch({ type: BCDispatchAction.RESET_SEND_VIDEO })
     dispatch({ type: BCDispatchAction.UPDATE_VIDEO_PROMPTS, payload: [undefined] })
-    dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: [undefined] })
-    dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
+    clearVerificationRequestStatus()
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT, payload: [undefined] })
     // TODO (bm): should be awaited
     void updateAccountFlags({ userSubmittedVerificationVideo: false })
-  }, [dispatch, updateAccountFlags, updateVerificationRequest])
+  }, [dispatch, updateAccountFlags, updateVerificationRequest, clearVerificationRequestStatus])
   // Not named for a screen: VerifyStack picks the landing step via getResumeStepRoute
   // (AccountSetup after a full reset, which clears the saved setup choice).
   const resumeVerification = () => continueVerificationProcess()

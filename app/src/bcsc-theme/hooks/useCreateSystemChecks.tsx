@@ -3,6 +3,7 @@ import BCSCApiClient from '@/bcsc-theme/api/client'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { selectVerificationRequestCheck, selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import {
   VerificationRequestCheck,
@@ -176,6 +177,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const tokenService = useTokenService()
   const registrationService = useRegistrationService()
   const { saveRegistration } = useSecureActions()
+  const { recordVerificationRequestStatus } = useVerificationRequest()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const navigation = useNavigation()
   const { isNavigationReady } = useNavigationContainer()
@@ -304,19 +306,24 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
             }
             return tokenApi.checkDeviceCodeStatus(deviceCode, userCode)
           },
+          recordVerificationRequestStatus,
           utils
         )
       )
     } else if (requestCheck.type === VerificationRequestCheckType.PendingRecovery) {
       const { deviceCode, userCode } = requestCheck
       systemChecks.push(
-        new PendingVerificationRecoverySystemCheck(() => {
-          // Token exists, nothing to check
-          if (store.bcscSecure.refreshToken) {
-            return Promise.resolve(true)
-          }
-          return tokenService.checkVerificationStatus(deviceCode, userCode)
-        }, utils)
+        new PendingVerificationRecoverySystemCheck(
+          () => {
+            // Token exists, nothing to check
+            if (store.bcscSecure.refreshToken) {
+              return Promise.resolve(true)
+            }
+            return tokenService.checkVerificationStatus(deviceCode, userCode)
+          },
+          recordVerificationRequestStatus,
+          utils
+        )
       )
     }
 
@@ -388,6 +395,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     client,
     logger,
     saveRegistration,
+    recordVerificationRequestStatus,
   ])
 
   /**

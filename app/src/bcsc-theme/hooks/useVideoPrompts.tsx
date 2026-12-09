@@ -1,6 +1,6 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { VerificationResponseData } from '@/bcsc-theme/api/hooks/useEvidenceApi'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { AppError, isAppError, isAxiosAppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { BCDispatchAction, BCState } from '@/store'
@@ -104,12 +104,11 @@ const describePrompts = (prompts: unknown): string => {
 }
 
 const useVideoPrompts = () => {
-  const [store, dispatch] = useStore<BCState>()
+  const [, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { evidence } = useApi()
-  const { updateVerificationRequest } = useSecureActions()
+  const { verificationRequestId, updateVerificationRequest } = useVerificationRequest()
   const [isRefreshingPrompts, setIsRefreshingPrompts] = useState(false)
-  const { verificationRequestId } = store.bcscSecure
 
   // Read through a ref so `refreshPrompts` keeps a stable identity: callers drive it from focus effects,
   // and an identity that changed when the id landed would re-arm the effect and fetch a second time.
