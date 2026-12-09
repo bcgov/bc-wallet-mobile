@@ -12,16 +12,13 @@
         <domain includeSubdomains="true">idpreprod.gov.bc.ca</domain>
         <domain includeSubdomains="true">iddev2.gov.bc.ca</domain>
         <trust-anchors>
-            <!-- SSL.com TLS RSA Root CA 2022 -->
             <certificates src="@raw/sslcom_tls_rsa_root_ca_2022"/>
-            <!-- SSL.com EV Root Certification Authority RSA R2 -->
             <certificates src="@raw/sslcom_ev_root_ca_rsa_r2"/>
             <!-- Entrust Root Certificate G2, required for compatibility with modern Entrust services -->
             <certificates src="@raw/entrust_g2"/>
-            <!-- SwissSign RSA TLS Root CA 2022 - 1 is in no Android system store, and Android does not
-                 fetch missing intermediates, so a server chain that stops at its issuing CA would fail.
-                 Both forms share one key; anchoring both trusts the chain whether or not the server sends
-                 the Gold G2 cross-certificate. -->
+            <!-- SwissSign RSA TLS Root CA 2022 - 1 is in no Android system store, and Android does not fetch
+                 missing intermediates. Both forms share one key; anchoring both trusts the chain whether or
+                 not the server sends the Gold G2 cross-certificate. -->
             <certificates src="@raw/swisssign_rsa_tls_root_ca_2022_1"/>
             <certificates src="@raw/swisssign_rsa_tls_root_ca_2022_1_cross_gold_g2"/>
             <!-- System certificates, included to trust default Android system CAs -->
