@@ -219,15 +219,30 @@ export interface BCSCSecureState {
    * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
    */
   isEmailVerified?: boolean
-  /** Verification request ID for evidence upload */
+  /**
+   * Verification request ID for evidence upload
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationRequestId?: string
-  /** SHA hash for verification request */
+  /**
+   * SHA hash for verification request
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationRequestSha?: string
-  /** Status of a submitted verification request, as last reported by the server */
+  /**
+   * Status of a submitted verification request, as last reported by the server
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationRequestStatus?: VerificationRequestStatus
-  /** Optional message accompanying a cancelled verification request */
+  /**
+   * Optional message accompanying a cancelled verification request
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationRequestStatusMessage?: string
-  /** Available verification options from authorization request */
+  /**
+   * Available verification options from authorization request
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationOptions?: DeviceVerificationOption[]
 
   /**
