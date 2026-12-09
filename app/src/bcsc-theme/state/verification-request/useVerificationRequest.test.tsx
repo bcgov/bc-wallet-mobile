@@ -2,7 +2,7 @@ import { DeviceVerificationOption } from '@/bcsc-theme/api/hooks/useAuthorizatio
 import { VerificationRequestStatus } from '@/constants'
 import { AppEventCode } from '@/events/appEventCode'
 import { BCDispatchAction, BCSCSecureState, BCState, initialState } from '@/store'
-import { useStore } from '@bifold/core'
+import { TOKENS, useServices, useStore } from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'
 import { getAuthorizationRequest, NativeAuthorizationRequest, setAuthorizationRequest } from 'react-native-bcsc-core'
@@ -14,6 +14,7 @@ const renderWithRequest = (bcscSecure: Partial<BCSCSecureState> = {}) =>
     () => ({
       request: useVerificationRequest(),
       dispatch: useStore<BCState>()[1],
+      logger: useServices([TOKENS.UTIL_LOGGER])[0],
     }),
     {
       wrapper: ({ children }: PropsWithChildren) => (
@@ -150,15 +151,19 @@ describe('useVerificationRequest', () => {
       expect(result.current.request.verificationRequestStatusMessage).toBeUndefined()
     })
 
-    it('resolves and keeps the new values when the save fails', async () => {
-      jest.mocked(setAuthorizationRequest).mockRejectedValue(new Error('native failure'))
+    it('resolves, logs a warning and keeps the new values when the save fails', async () => {
+      jest.mocked(setAuthorizationRequest).mockRejectedValue(nativeError('E_SET_AUTH_REQUEST_ERROR'))
       const { result } = renderWithRequest()
+      const warn = jest.spyOn(result.current.logger, 'warn').mockImplementation(() => {})
 
       await act(async () => {
         await expect(result.current.request.updateVerificationRequest('request-b', 'sha-b')).resolves.toBeUndefined()
       })
 
       expect(result.current.request.verificationRequestId).toBe('request-b')
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('[updateVerificationRequest] Failed to persist verification request id')
+      )
     })
   })
 
@@ -267,6 +272,21 @@ describe('useVerificationRequest', () => {
         deviceCode: 'device-code',
         backCheckVerificationId: 'request-b',
       })
+    })
+
+    it('removes the saved ID when the request is cleared', async () => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValue({
+        deviceCode: 'device-code',
+        backCheckVerificationId: 'request-a',
+      } as NativeAuthorizationRequest)
+      const { result } = renderWithRequest()
+
+      await act(async () => result.current.request.updateVerificationRequest(undefined, null))
+
+      expect(setAuthorizationRequest).toHaveBeenCalledTimes(1)
+      const saved = jest.mocked(setAuthorizationRequest).mock.calls[0][0]
+      expect(saved.backCheckVerificationId).toBeUndefined()
+      expect(saved.deviceCode).toBe('device-code')
     })
 
     it('saves the options as one space-separated string', async () => {
