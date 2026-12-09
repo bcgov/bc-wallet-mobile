@@ -49,7 +49,6 @@ describe('useVerificationPendingActions', () => {
     jest.mocked(useSecureActions).mockReturnValue({
       updateAccountFlags: updateAccountFlagsMock,
     } as any)
-    // Keeps the real hook on the store mock and replaces only the native-backed write
     const actualHook = jest.requireActual('@/bcsc-theme/state/verification-request/useVerificationRequest')
     jest.mocked(useVerificationRequest).mockImplementation(() => ({
       ...actualHook.useVerificationRequest(),
