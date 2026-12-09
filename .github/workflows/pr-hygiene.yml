@@ -40,7 +40,7 @@ jobs:
 
   sync-issue:
     name: Link issue & sync milestone
-    if: github.event_name == 'pull_request' && !contains(fromJSON('["labeled","unlabeled","synchronize"]'), github.event.action)
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-22.04
     permissions:
       contents: read

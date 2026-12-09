@@ -56,7 +56,10 @@ const syncMilestone = async ({ github, context, core }, pr, linked) => {
 const syncIssue = async ({ github, context, core }) => {
   const pr = context.payload.pull_request
   const { tracked, untracked } = await linkedIssues({ github, context, core })
-  await linkUntracked({ github, core }, pr, untracked)
+  // GitHub links keywords itself on the default branch, and a manual link there would outlive an edit.
+  if (pr.base.ref !== context.payload.repository.default_branch) {
+    await linkUntracked({ github, core }, pr, untracked)
+  }
   await syncMilestone({ github, context, core }, pr, [...tracked, ...untracked])
 }
 

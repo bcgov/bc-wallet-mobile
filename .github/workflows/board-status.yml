@@ -14,7 +14,8 @@
 #
 # Plain `pull_request`: GitHub blocks `pull_request_target` on public repos by
 # default since 2026-12-02. Fork and Dependabot PRs get no secrets, so they skip
-# the sync below; only same-repo branch PRs move the board.
+# the sync below; only same-repo branch PRs move the board. PRs with merge
+# conflicts don't trigger `pull_request` either, so their events don't move it.
 #
 # ROTATION: the project token is a fine-grained PAT, and bcgov caps those at 90
 # days. Expiry is otherwise invisible (the board just stops moving), so the job
