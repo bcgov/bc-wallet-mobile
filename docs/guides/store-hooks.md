@@ -13,7 +13,7 @@ Each kind of stored data has one hook that owns reading and writing it, so the s
 
 - Design the API around what callers need, not the current storage, so it survives a swap with few or no caller changes.
 - Reads and writes are synchronous when possible.
-- Writes update what callers read first; any background persistence catches its own errors. The exception is a write where a stale read is unsafe, which writes native storage first and throws (the credential record).
+- Writes update what callers read first; any background persistence catches its own errors. The exceptions throw to the caller: a write where a stale read is unsafe writes native storage first (the credential record), and a write the next unlock reads back awaits its native copy (the device codes).
 - Member names say what data they act on, so they read clearly once destructured and match the functions they replace (`updateDeviceCodes`, `truncateEvidence`, `isBookmarked`; not `update` or `clear`).
 - No storage types (bcsc-core, store slices) in parameters or return values.
 - Expose only what callers use. Memoize callbacks and the return value.

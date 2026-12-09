@@ -346,6 +346,9 @@ export const useSecureActions = () => {
 
   /**
    * Update device authorization codes in state and persist to native storage
+   *
+   * @deprecated Use `updateDeviceCodes` from `useDeviceCodes` instead.
+   * Removed once the device codes move out of bcsc-core native storage and into the store.
    */
   const updateDeviceCodes = useCallback(
     async (codes: { deviceCode?: string; userCode?: string; deviceCodeExpiresAt?: Date }) => {
@@ -417,6 +420,9 @@ export const useSecureActions = () => {
    * Used when the user abandons a flow that issued a device code (e.g. backing out of a
    * device transfer) so a later verification flow doesn't silently reuse an authorization
    * with no identity attached. Clearing codes that don't exist succeeds.
+   *
+   * @deprecated Use `clearDeviceCodes` from `useDeviceCodes` instead.
+   * Removed once the device codes move out of bcsc-core native storage and into the store.
    */
   const clearDeviceCodes = useCallback(async () => {
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_DEVICE_CODE, payload: [] })

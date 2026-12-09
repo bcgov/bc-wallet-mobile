@@ -771,12 +771,12 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_DEVICE_CODE: {
-      const deviceCode = (action?.payload || []).pop() ?? ''
+      const deviceCode = (action?.payload || []).pop() ?? undefined
       const bcscSecure = { ...state.bcscSecure, deviceCode }
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_USER_CODE: {
-      const userCode = (action?.payload || []).pop() ?? ''
+      const userCode = (action?.payload || []).pop() ?? undefined
       const bcscSecure = { ...state.bcscSecure, userCode }
       return { ...state, bcscSecure }
     }
