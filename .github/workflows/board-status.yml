@@ -11,8 +11,9 @@
 # Known gap: linking a PR through the Development sidebar emits no webhook, so
 # the demote misses it until some other PR event fires.
 #
-# `pull_request_target` because fork PRs get no secrets on plain `pull_request`.
-# Safe here — this workflow never checks out or runs PR code.
+# Plain `pull_request`: GitHub blocks `pull_request_target` on public repos by
+# default since 2026-12-02. Fork and Dependabot PRs get no secrets, so they skip
+# the sync below; only same-repo branch PRs move the board.
 #
 # ROTATION: the project token is a fine-grained PAT, and bcgov caps those at 90
 # days. Expiry is otherwise invisible (the board just stops moving), so the job
@@ -23,7 +24,7 @@
 name: Board Status
 
 on:
-  pull_request_target:
+  pull_request:
     # `edited` catches a `Closes #` added to the body after the PR was opened.
     types: [closed, opened, reopened, ready_for_review, edited]
 
