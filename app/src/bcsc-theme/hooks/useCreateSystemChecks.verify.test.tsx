@@ -5,7 +5,6 @@ import { runSystemChecks } from '@/services/system-checks/system-checks'
 import { renderHook } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
 import React from 'react'
-import { getAuthorizationRequest } from 'react-native-bcsc-core'
 import * as DeviceInfo from 'react-native-device-info'
 import { useCreateSystemChecks } from './useCreateSystemChecks'
 import { SystemCheckScope } from './useSystemChecks'
@@ -86,7 +85,13 @@ const storeWith = (bcscSecure: Record<string, unknown>) => [
     stateLoaded: true,
     developer: { environment: { analyticsAppId: 'test-app-id' } },
     bcsc: {},
-    bcscSecure: { isHydrated: true, deviceCode: 'device-code', userCode: 'user-code', ...bcscSecure },
+    bcscSecure: {
+      isHydrated: true,
+      deviceCode: 'device-code',
+      userCode: 'user-code',
+      deviceCodeExpiresAt: new Date(Date.now() - DAY_SECONDS * 1000),
+      ...bcscSecure,
+    },
   },
   jest.fn(),
 ]
@@ -109,11 +114,6 @@ const runVerifyScope = async (bcscSecure: Record<string, unknown>) => {
   mockUseNavigationContainer.mockReturnValue({ isNavigationReady: true })
   mockUseServerStatus.mockReturnValue({ serverStatus: null, refresh: jest.fn() })
   mockUseSecureActions.mockReturnValue({ saveRegistration: jest.fn() })
-  jest.mocked(getAuthorizationRequest).mockResolvedValue({
-    deviceCode: 'device-code',
-    userCode: 'user-code',
-    expiry: Math.floor(Date.now() / 1000) - DAY_SECONDS,
-  } as any)
 
   const { result, rerender } = renderHook(() => useCreateSystemChecks())
   updateSecureState = (next) => {
@@ -190,5 +190,26 @@ describe('VERIFY scope once the stored device code deadline has passed', () => {
 
     expect(navigate).toHaveBeenCalledWith(BCSCModals.VerificationSessionExpired)
     expect(getVerificationRequestStatus).not.toHaveBeenCalled()
+  })
+})
+
+describe('VERIFY scope with no device code session to expire', () => {
+  const getVerificationRequestStatus = jest.fn()
+
+  beforeEach(() => {
+    getVerificationRequestStatus.mockReset()
+    mockUseEvidenceApi.mockReturnValue({ getVerificationRequestStatus })
+  })
+
+  it('does not show the expired-session screen when no device code is saved', async () => {
+    const navigate = await runVerifyScope({ deviceCode: undefined })
+
+    expect(navigate).not.toHaveBeenCalledWith(BCSCModals.VerificationSessionExpired)
+  })
+
+  it('does not show the expired-session screen when the device code has no deadline', async () => {
+    const navigate = await runVerifyScope({ deviceCodeExpiresAt: undefined })
+
+    expect(navigate).not.toHaveBeenCalledWith(BCSCModals.VerificationSessionExpired)
   })
 })

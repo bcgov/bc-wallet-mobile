@@ -3,6 +3,7 @@ import BCSCApiClient from '@/bcsc-theme/api/client'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { selectVerificationRequestCheck, selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import {
   VerificationRequestCheck,
@@ -22,10 +23,7 @@ import { TermsOfUseSystemCheck } from '@/services/system-checks/TermsOfUseSystem
 import { UpdateAppSystemCheck } from '@/services/system-checks/UpdateAppSystemCheck'
 import { UpdateDeviceRegistrationSystemCheck } from '@/services/system-checks/UpdateDeviceRegistrationSystemCheck'
 import { VerificationRequestStatusSystemCheck } from '@/services/system-checks/VerificationRequestStatusSystemCheck'
-import {
-  getPendingDeviceCodeExpiry,
-  VerificationSessionExpiredSystemCheck,
-} from '@/services/system-checks/VerificationSessionExpiredSystemCheck'
+import { VerificationSessionExpiredSystemCheck } from '@/services/system-checks/VerificationSessionExpiredSystemCheck'
 import { BCState } from '@/store'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import { BifoldLogger, TOKENS, useServices, useStore } from '@bifold/core'
@@ -168,6 +166,7 @@ const getMainStackSessionKey = (isVerified: boolean, requestCheck: VerificationR
 export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const deviceCodes = useDeviceCodes()
   const { client, isClientReady } = useBCSCApiClientState()
   const configApi = useConfigApi(client as BCSCApiClient)
   const evidenceApi = useEvidenceApi(client as BCSCApiClient)
@@ -290,7 +289,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     // decides which of them applies
     if (requestCheck.type === VerificationRequestCheckType.RequestStatus) {
       const { verificationRequestId } = requestCheck
-      const { deviceCode, userCode } = store.bcscSecure
+      const { deviceCode, userCode } = deviceCodes
       systemChecks.push(
         new VerificationRequestStatusSystemCheck(
           () => evidenceService.getVerificationRequestStatus(verificationRequestId),
@@ -371,6 +370,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   }, [
     isVerified,
     requestCheck,
+    deviceCodes,
     store.bcscSecure,
     store.bcsc.acceptedTermsOfUseVersion,
     store.bcsc.selectedNickname,
@@ -409,17 +409,19 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
       requestCheck.type === VerificationRequestCheckType.RequestStatus
         ? () => evidenceApi.getVerificationRequestStatus(requestCheck.verificationRequestId)
         : undefined
+    const { deviceCode, deviceCodeExpiresAt } = deviceCodes
+    const pendingDeadline = deviceCode && deviceCodeExpiresAt ? deviceCodeExpiresAt : null
 
     return [
       new VerificationSessionExpiredSystemCheck(
-        getPendingDeviceCodeExpiry,
+        () => Promise.resolve(pendingDeadline),
         requestWithDeviceCode,
         () => isDeviceVerifiedByIasRef.current,
         navigation,
         utils
       ),
     ]
-  }, [evidenceApi, isDeviceVerifiedByIas, navigation, requestCheck, utils])
+  }, [deviceCodes, evidenceApi, isDeviceVerifiedByIas, navigation, requestCheck, utils])
 
   return useMemo(() => {
     return {

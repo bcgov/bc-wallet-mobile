@@ -153,7 +153,6 @@ jest.mock('@/services/system-checks/VerificationSessionExpiredSystemCheck', () =
       this.requestWithDeviceCode = requestWithDeviceCode
     }
   },
-  getPendingDeviceCodeExpiry: jest.fn(),
 }))
 
 jest.mock('@/services/system-checks/VerificationRequestStatusSystemCheck', () => ({
