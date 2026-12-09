@@ -33,24 +33,28 @@ describe('PendingVerificationRecoverySystemCheck', () => {
 
   describe('onSuccess', () => {
     it('records a verified status, same as the backcheck check', () => {
+      const utils = makeUtils()
       const record = jest.fn()
-      const check = new PendingVerificationRecoverySystemCheck(jest.fn(), record, makeUtils())
+      const check = new PendingVerificationRecoverySystemCheck(jest.fn(), record, utils)
 
       check.onSuccess()
 
       expect(record).toHaveBeenCalledTimes(1)
       expect(record).toHaveBeenCalledWith('verified')
+      expect(utils.dispatch).not.toHaveBeenCalled()
     })
   })
 
   describe('onFail', () => {
     it('records nothing — the in-person/live-call screens surface their own messaging', () => {
+      const utils = makeUtils()
       const record = jest.fn()
-      const check = new PendingVerificationRecoverySystemCheck(jest.fn(), record, makeUtils())
+      const check = new PendingVerificationRecoverySystemCheck(jest.fn(), record, utils)
 
       check.onFail()
 
       expect(record).not.toHaveBeenCalled()
+      expect(utils.dispatch).not.toHaveBeenCalled()
     })
   })
 })

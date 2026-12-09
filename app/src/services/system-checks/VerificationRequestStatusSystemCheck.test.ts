@@ -139,12 +139,13 @@ describe('VerificationRequestStatusSystemCheck', () => {
       ['cancelled', 'Review was cancelled'],
       ['pending', undefined],
     ])('records the captured %s status and message %s once', async (status, message) => {
+      const utils = makeUtils()
       const record = jest.fn()
       const check = new VerificationRequestStatusSystemCheck(
         makeStatus(status, message),
         makeCheckDeviceCodeStatus(),
         record,
-        makeUtils()
+        utils
       )
 
       await check.runCheck()
@@ -152,32 +153,36 @@ describe('VerificationRequestStatusSystemCheck', () => {
 
       expect(record).toHaveBeenCalledTimes(1)
       expect(record).toHaveBeenCalledWith(status, message)
+      expect(utils.dispatch).not.toHaveBeenCalled()
     })
 
     it('leaves the stored status untouched after an unrecognised status', async () => {
+      const utils = makeUtils()
       const record = jest.fn()
       const check = new VerificationRequestStatusSystemCheck(
         makeStatus('expired'),
         jest.fn().mockRejectedValue(mockAppError(AppEventCode.AUTHORIZATION_PENDING)),
         record,
-        makeUtils()
+        utils
       )
 
       await check.runCheck()
       check.onFail()
 
       expect(record).not.toHaveBeenCalled()
+      expect(utils.dispatch).not.toHaveBeenCalled()
     })
   })
 
   describe('onSuccess', () => {
     it('records verified once, same as the push notification path', async () => {
+      const utils = makeUtils()
       const record = jest.fn()
       const check = new VerificationRequestStatusSystemCheck(
         makeStatus('verified'),
         makeCheckDeviceCodeStatus(),
         record,
-        makeUtils()
+        utils
       )
 
       await check.runCheck()
@@ -185,6 +190,7 @@ describe('VerificationRequestStatusSystemCheck', () => {
 
       expect(record).toHaveBeenCalledTimes(1)
       expect(record).toHaveBeenCalledWith('verified')
+      expect(utils.dispatch).not.toHaveBeenCalled()
     })
 
     it('records verified when the exchange confirmed an unrecognised status', async () => {
@@ -201,6 +207,7 @@ describe('VerificationRequestStatusSystemCheck', () => {
 
       expect(record).toHaveBeenCalledTimes(1)
       expect(record).toHaveBeenCalledWith('verified')
+      expect(utils.dispatch).not.toHaveBeenCalled()
     })
   })
 })
