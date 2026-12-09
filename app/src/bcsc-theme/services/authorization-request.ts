@@ -26,3 +26,34 @@ export const saveAuthorizationRequestFields = async (
     throwNativeBcscError(error)
   }
 }
+
+/**
+ * Removes fields from the authorization request record in native secure storage, keeping the other fields.
+ * With no record saved there is nothing to remove, so nothing is saved.
+ *
+ * @param fields - The fields to remove.
+ * @param logger - Logs the outcome.
+ * @throws AppError: the mapped native failure, e.g. NATIVE_STORAGE_WRITE_FAILED when the save is rejected.
+ * Native errors keep their mapping (`throwNativeBcscError`).
+ */
+export const removeAuthorizationRequestFields = async (
+  fields: readonly (keyof NativeAuthorizationRequest)[],
+  logger: BifoldLogger
+): Promise<void> => {
+  try {
+    const existingData = await getAuthorizationRequest()
+    if (!existingData) {
+      return
+    }
+
+    const remainingData = { ...existingData }
+    for (const field of fields) {
+      delete remainingData[field]
+    }
+    await setAuthorizationRequest(remainingData)
+    logger.info('Fields removed from the authorization request in native storage', { fields })
+  } catch (error) {
+    logger.error('Failed to remove fields from the authorization request:', error as Error)
+    throwNativeBcscError(error)
+  }
+}

@@ -1,9 +1,15 @@
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { scheduleVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCSCSecureState, initialState } from '@/store'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'
-import { getAuthorizationRequest, setAuthorizationRequest } from 'react-native-bcsc-core'
+import { getAuthorizationRequest, NativeAuthorizationRequest, setAuthorizationRequest } from 'react-native-bcsc-core'
 import { BasicAppContext } from '../../../../__mocks__/helpers/app'
+
+jest.mock('@/services/notifications/verificationReminders', () => ({
+  scheduleVerificationReminders: jest.fn(),
+  cancelVerificationReminders: jest.fn(),
+}))
 
 // Saving a deadline formats it for the reminder copy, which needs a real locale; other keys pass through
 jest.mock('react-i18next', () => ({
@@ -122,6 +128,93 @@ describe('useDeviceCodes', () => {
 
     await act(async () => {
       await expect(result.current.clearDeviceCodes()).rejects.toThrow()
+    })
+  })
+
+  // Pins what unlock reads back from native storage; goes when the codes move into the store
+  describe('native save', () => {
+    it('saves the codes into the authorization request unlock reads, with the deadline in seconds', async () => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValueOnce({ csn: 'S12345678' } as NativeAuthorizationRequest)
+      const { result } = renderWithDeviceCodes()
+
+      await act(async () => {
+        await result.current.updateDeviceCodes({
+          deviceCode: 'device-code-2',
+          userCode: '87654321',
+          deviceCodeExpiresAt: deadline,
+        })
+      })
+
+      expect(setAuthorizationRequest).toHaveBeenCalledWith({
+        csn: 'S12345678',
+        deviceCode: 'device-code-2',
+        userCode: '87654321',
+        expiry: Math.floor(deadline.getTime() / 1000),
+      })
+    })
+
+    it('keeps the saved codes when a save carries only the deadline', async () => {
+      const laterDeadline = new Date('2026-12-20T23:59:59Z')
+      jest
+        .mocked(getAuthorizationRequest)
+        .mockResolvedValueOnce({ deviceCode: 'device-code-1', userCode: '12345678' } as NativeAuthorizationRequest)
+      const { result } = renderWithDeviceCodes({ deviceCode: 'device-code-1', userCode: '12345678' })
+
+      await act(async () => {
+        await result.current.updateDeviceCodes({ deviceCodeExpiresAt: laterDeadline })
+      })
+
+      expect(setAuthorizationRequest).toHaveBeenCalledWith({
+        deviceCode: 'device-code-1',
+        userCode: '12345678',
+        expiry: Math.floor(laterDeadline.getTime() / 1000),
+      })
+    })
+
+    it('removes only the codes from the authorization request on a clear', async () => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValueOnce({
+        deviceCode: 'device-code-1',
+        userCode: '12345678',
+        expiry: Math.floor(deadline.getTime() / 1000),
+        csn: 'S12345678',
+      } as NativeAuthorizationRequest)
+      const { result } = renderWithDeviceCodes({
+        deviceCode: 'device-code-1',
+        userCode: '12345678',
+        deviceCodeExpiresAt: deadline,
+      })
+
+      await act(async () => {
+        await result.current.clearDeviceCodes()
+      })
+
+      expect(setAuthorizationRequest).toHaveBeenCalledWith({ csn: 'S12345678' })
+    })
+  })
+
+  describe('"verify by" reminders', () => {
+    it('schedules them for a new deadline', async () => {
+      const { result } = renderWithDeviceCodes()
+
+      await act(async () => {
+        await result.current.updateDeviceCodes({ deviceCodeExpiresAt: deadline })
+      })
+
+      expect(scheduleVerificationReminders).toHaveBeenCalledWith(
+        deadline,
+        { title: 'BCSC.VerificationReminder.Title', body: 'BCSC.VerificationReminder.Body' },
+        expect.anything()
+      )
+    })
+
+    it('leaves them alone when a save has no deadline', async () => {
+      const { result } = renderWithDeviceCodes()
+
+      await act(async () => {
+        await result.current.updateDeviceCodes({ deviceCode: 'device-code-2', userCode: '87654321' })
+      })
+
+      expect(scheduleVerificationReminders).not.toHaveBeenCalled()
     })
   })
 })
