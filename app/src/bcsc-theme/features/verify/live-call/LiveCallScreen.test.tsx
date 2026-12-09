@@ -4,8 +4,10 @@ import { VideoCallFlowState } from '@/bcsc-theme/features/verify/live-call/types
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import ProgressBar from '@/components/ProgressBar'
 import { CROP_DELAY_MS } from '@/constants'
+import { BCSCSecureState, initialBCSCSecureState } from '@/store'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
+import { CommonActions } from '@react-navigation/native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
 import { Platform } from 'react-native'
@@ -16,6 +18,11 @@ const mockUseVideoCallFlow = jest.fn()
 jest.mock('./hooks/useVideoCallFlow', () => ({
   __esModule: true,
   default: (...args: unknown[]) => mockUseVideoCallFlow(...args),
+}))
+
+const mockCheckVerificationStatus = jest.fn()
+jest.mock('@/bcsc-theme/services/hooks/useTokenService', () => ({
+  useTokenService: () => ({ checkVerificationStatus: mockCheckVerificationStatus }),
 }))
 
 const mockGetServiceHours = jest.fn()
@@ -386,6 +393,51 @@ describe('LiveCall', () => {
       expect(tree.getByText('BCSC.VideoCall.Banners.VolumeLow')).toBeTruthy()
 
       tree.unmount()
+    })
+  })
+
+  describe('when the call ends', () => {
+    // The screen hands useVideoCallFlow the function that runs when either side hangs up
+    const renderAndGetLeaveCall = (codes: Partial<BCSCSecureState>) => {
+      const navigation = { ...mockNavigation, isFocused: () => true }
+      const view = render(
+        <BasicAppContext initialStateOverride={{ bcscSecure: { ...initialBCSCSecureState, ...codes } }}>
+          <BCSCActivityProvider>
+            <FcmServiceProvider service={new FcmService()} viewModel={mockFcmViewModel}>
+              <LiveCallScreen navigation={navigation as never} />
+            </FcmServiceProvider>
+          </BCSCActivityProvider>
+        </BasicAppContext>
+      )
+      const [leaveCall] = mockUseVideoCallFlow.mock.lastCall as [() => Promise<void>]
+      return { leaveCall, unmount: view.unmount }
+    }
+
+    it('asks IAS with the saved codes and opens the success screen once verified', async () => {
+      mockCheckVerificationStatus.mockResolvedValue(true)
+      const { leaveCall, unmount } = renderAndGetLeaveCall({ deviceCode: 'device-code', userCode: '12345678' })
+
+      await act(async () => {
+        await leaveCall()
+      })
+
+      expect(mockCheckVerificationStatus).toHaveBeenCalledWith('device-code', '12345678')
+      expect(CommonActions.reset).toHaveBeenCalledWith({
+        index: 0,
+        routes: [{ name: BCSCScreens.VerificationSuccess }],
+      })
+      unmount()
+    })
+
+    it('fails the call end without asking IAS when no codes are saved', async () => {
+      const { leaveCall, unmount } = renderAndGetLeaveCall({})
+
+      await act(async () => {
+        await expect(leaveCall()).rejects.toThrow('BCSC.VideoCall.DeviceCodeError')
+      })
+
+      expect(mockCheckVerificationStatus).not.toHaveBeenCalled()
+      unmount()
     })
   })
 })
