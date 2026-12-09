@@ -8,8 +8,8 @@ import { writeCachedToken, writeHosts } from './config.ts'
 import type { Io } from './spec.ts'
 
 const HOST = 'iddev.gov.bc.ca'
-const URL = `https://${HOST}/test/idv/v1/accounts/mobile-app/NCNF-ZNTB/expiry`
-const STATUS_URL = `https://${HOST}/test/idv/v1/accounts/mobile-app/NCNF-ZNTB/status`
+const URL = `https://${HOST}/test/idv/v1/accounts/mobile-app/NCNFZNTB/expiry`
+const STATUS_URL = `https://${HOST}/test/idv/v1/accounts/mobile-app/NCNFZNTB/status`
 const EXPIRY = '2099-12-01T00:00:00-08:00'
 const TOKEN = 'sentinel-token-value'
 
@@ -17,11 +17,11 @@ const emptyConfigHome = (): string => mkdtempSync(join(tmpdir(), 'bcsc-test-'))
 
 const invokeCommand =
   (command: string) =>
-  async (argv: string[], env: NodeJS.ProcessEnv = { BCSC_TEST_TOKEN: TOKEN }) => {
+  async (argv: string[], env: NodeJS.ProcessEnv = { BCSC_TEST_TOKEN: TOKEN }, usercode = 'NCNF-ZNTB') => {
     let stdout = ''
     let stderr = ''
     const io: Io = { stdout: (t) => (stdout += t), stderr: (t) => (stderr += t), isTTY: false }
-    const code = await run(['mobile-app', command, 'NCNF-ZNTB', ...argv, '--hostname', HOST], { io, env })
+    const code = await run(['mobile-app', command, usercode, ...argv, '--hostname', HOST], { io, env })
     return { code, stdout, stderr }
   }
 
@@ -50,7 +50,7 @@ describe('mobile-app set-expiry', () => {
     assert.equal(init.method, 'POST')
     assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${TOKEN}`)
     assert.equal(init.body, JSON.stringify({ expiryDate: EXPIRY }))
-    assert.match(stdout, new RegExp(`Set the expiry of NCNF-ZNTB on ${HOST} to ${EXPIRY}`))
+    assert.match(stdout, new RegExp(`Set the expiry of NCNFZNTB on ${HOST} to ${EXPIRY}`))
   })
 
   it('accepts a past date and a Z offset, sending them verbatim', async () => {
@@ -86,6 +86,15 @@ describe('mobile-app set-expiry', () => {
     assert.equal(code, 1)
     assert.equal(stdout, '')
     assert.match(stderr, /IAS answered unexpectedly\. The outcome is unknown/)
+  })
+
+  it('rejects a malformed usercode and sends nothing', async () => {
+    const fetchMock = mockFetch(() => jsonResponse({}))
+    const { code, stdout, stderr } = await invoke([EXPIRY], undefined, 'NCNF-ZNT')
+    assert.equal(code, 1)
+    assert.equal(fetchMock.mock.callCount(), 0)
+    assert.equal(stdout, '')
+    assert.ok(stderr.includes('is not a usercode'), stderr)
   })
 
   describe('rejects dates the CLI will not send', () => {
@@ -227,7 +236,7 @@ describe('mobile-app set-status', () => {
     assert.equal(init.method, 'POST')
     assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${TOKEN}`)
     assert.equal(init.body, JSON.stringify({ reason: 'E2E1' }))
-    assert.match(stdout, new RegExp(`Changed the status of NCNF-ZNTB on ${HOST}`))
+    assert.match(stdout, new RegExp(`Changed the status of NCNFZNTB on ${HOST}`))
     assert.match(stdout, /Activated mobile app is now Suspended, and a Suspended one is now Activated/)
     assert.match(stdout, /again to reverse it/)
   })
@@ -253,7 +262,7 @@ describe('mobile-app set-status', () => {
     assert.equal(code, 0)
     assert.equal(
       sentRequest(fetchMock, 0)[0],
-      'https://idsit.gov.bc.ca/test/idv/v1/accounts/mobile-app/NCNF-ZNTB/status'
+      'https://idsit.gov.bc.ca/test/idv/v1/accounts/mobile-app/NCNFZNTB/status'
     )
     assert.match(stdout, /on idsit\.gov\.bc\.ca/)
   })
@@ -277,6 +286,15 @@ describe('mobile-app set-status', () => {
     assert.notEqual(code, 0)
     assert.equal(fetchMock.mock.callCount(), 0)
     assert.match(stderr, /Not logged in/)
+  })
+
+  it('rejects a malformed usercode and sends nothing', async () => {
+    const fetchMock = mockFetch(emptyOk)
+    const { code, stdout, stderr } = await invokeStatus(['--reason', 'E2E1'], undefined, 'NCNF-ZNT')
+    assert.equal(code, 1)
+    assert.equal(fetchMock.mock.callCount(), 0)
+    assert.equal(stdout, '')
+    assert.ok(stderr.includes('is not a usercode'), stderr)
   })
 
   describe('rejects reasons the CLI will not send', () => {

@@ -3,6 +3,7 @@ import TabScreenWrapper from '@/bcsc-theme/components/TabScreenWrapper'
 import { useBCSCActivity } from '@/bcsc-theme/contexts/BCSCActivityContext'
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'
 import { useTokenService } from '@/bcsc-theme/services/hooks/useTokenService'
+import { useSavedServices } from '@/bcsc-theme/state/saved-services/useSavedServices'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { getCardProcessForCardType } from '@/bcsc-theme/utils/card-utils'
 import { Mode } from '@/constants'
@@ -36,6 +37,7 @@ const Services: React.FC = () => {
   const debouncedSearch = useDebounce(search, SEARCH_DEBOUNCE_DELAY_MS)
   const searchInputRef = useRef<View>(null)
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
+  const { savedServices } = useSavedServices()
   const { load: loadIdTokenMetadata, data: idTokenMetadata } = useDataLoader(
     // use the cache, card type doesn't change
     () => token.getCachedIdTokenMetadata({ refreshCache: false }),
@@ -49,10 +51,10 @@ const Services: React.FC = () => {
   // re-sort the list. Sort order is recomputed only when the underlying
   // service list changes (initial load or search filter change), or when
   // the screen regains focus (e.g. user navigates back to the Services tab).
-  const savedServicesRef = useRef(store.bcscSecure.savedServices)
+  const savedServicesRef = useRef(savedServices)
   useEffect(() => {
-    savedServicesRef.current = store.bcscSecure.savedServices
-  }, [store.bcscSecure.savedServices])
+    savedServicesRef.current = savedServices
+  }, [savedServices])
 
   useFocusEffect(
     useCallback(() => {

@@ -135,8 +135,6 @@ class BcscCoreModule internal constructor(
         private const val TOKEN_TYPE_REFRESH = 1
         private const val TOKEN_TYPE_REGISTRATION = 2
 
-        private const val JWT_EXPIRATION_SECONDS = 3600 // 1 hour
-
         // JWS compact serialization: header.payload.signature
         private const val JWS_COMPACT_SEGMENT_COUNT = 3
 
@@ -1620,66 +1618,6 @@ class BcscCoreModule internal constructor(
     }
 
     @ReactMethod
-    override fun getRefreshTokenRequestBody(
-        issuer: String,
-        clientID: String,
-        refreshToken: String,
-        promise: Promise,
-    ) {
-        if (issuer.isEmpty() || clientID.isEmpty() || refreshToken.isEmpty()) {
-            promise.reject(
-                "E_INVALID_PARAMETERS",
-                "All parameters (issuer, clientID, refreshToken) are required and cannot be empty.",
-            )
-            return
-        }
-
-        try {
-            // Create JWT assertion for OAuth2 client credentials
-            val now = Date()
-            val expiration = Date(now.time + JWT_EXPIRATION_SECONDS * 1000)
-
-            val claimsSet =
-                JWTClaimsSet
-                    .Builder()
-                    .audience(issuer)
-                    .issuer(clientID)
-                    .subject(clientID)
-                    .issueTime(now)
-                    .expirationTime(expiration)
-                    .jwtID(UUID.randomUUID().toString())
-                    .build()
-
-            val clientAssertion = keyPairSource.signAndSerializeClaimsSet(claimsSet)
-
-            // Format OAuth2 request body for refresh token
-            val assertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
-            val grantType = "refresh_token"
-
-            // Use the actual refresh token provided as parameter
-            val body =
-                "grant_type=$grantType&client_id=$clientID&client_assertion_type=$assertionType" +
-                    "&client_assertion=$clientAssertion&refresh_token=$refreshToken"
-
-            Log.d(
-                NAME,
-                "getRefreshTokenRequestBody: Successfully created request body with issuer: $issuer, clientID: $clientID",
-            )
-            promise.resolve(body)
-        } catch (e: BcscException) {
-            Log.e(NAME, "getRefreshTokenRequestBody: BCSC error: ${e.devMessage}", e)
-            promise.reject(
-                "E_JWT_SIGN_FAILED",
-                "Error creating refresh token request: ${e.devMessage}",
-                e,
-            )
-        } catch (e: Exception) {
-            Log.e(NAME, "getRefreshTokenRequestBody: Unexpected error: ${e.message}", e)
-            promise.reject("E_JWT_SIGN_FAILED", "Unexpected error creating refresh token request: ${e.message}", e)
-        }
-    }
-
-    @ReactMethod
     override fun signPairingCode(
         code: String,
         issuer: String,
@@ -1948,66 +1886,6 @@ class BcscCoreModule internal constructor(
         } catch (e: Exception) {
             Log.e(NAME, "getDynamicClientRegistrationBody: Unexpected error: ${e.message}", e)
             promise.reject("E_DCR_ERROR", "Unexpected error creating dynamic client registration: ${e.message}", e)
-        }
-    }
-
-    @ReactMethod
-    override fun getDeviceCodeRequestBody(
-        deviceCode: String,
-        clientId: String,
-        issuer: String,
-        confirmationCode: String,
-        promise: Promise,
-    ) {
-        if (deviceCode.isEmpty() || clientId.isEmpty() || issuer.isEmpty() || confirmationCode.isEmpty()) {
-            promise.reject(
-                "E_INVALID_PARAMETERS",
-                "All parameters (deviceCode, clientId, issuer, confirmationCode) are required and cannot be empty.",
-            )
-            return
-        }
-
-        Log.d(NAME, "getDeviceCodeRequestBody called with clientId: $clientId, issuer: $issuer")
-
-        try {
-            // Create JWT assertion for OAuth2 device code request (similar to iOS implementation)
-            val now = Date()
-            val expiration = Date(now.time + JWT_EXPIRATION_SECONDS * 1000)
-
-            val claimsSet =
-                JWTClaimsSet
-                    .Builder()
-                    .audience(issuer)
-                    .issuer(clientId)
-                    .subject(clientId)
-                    .issueTime(now)
-                    .expirationTime(expiration)
-                    .jwtID(UUID.randomUUID().toString())
-                    .claim("code", confirmationCode) // Add confirmation code as additional claim
-                    .build()
-
-            val clientAssertion = keyPairSource.signAndSerializeClaimsSet(claimsSet)
-
-            // Format OAuth2 device code request body (matching iOS implementation)
-            val grantType = "urn:ietf:params:oauth:grant-type:device_code"
-            val assertionType = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
-
-            val body =
-                "grant_type=$grantType&device_code=$deviceCode&code=$confirmationCode" +
-                    "&client_id=$clientId&client_assertion_type=$assertionType&client_assertion=$clientAssertion"
-
-            Log.d(NAME, "getDeviceCodeRequestBody: Successfully created device code request body")
-            promise.resolve(body)
-        } catch (e: BcscException) {
-            Log.e(NAME, "getDeviceCodeRequestBody: BCSC error: ${e.devMessage}", e)
-            promise.reject(
-                "E_BCSC_DEVICE_CODE_ERROR",
-                "Error creating device code request with bcsc-keypair-port: ${e.devMessage}",
-                e,
-            )
-        } catch (e: Exception) {
-            Log.e(NAME, "getDeviceCodeRequestBody: Unexpected error: ${e.message}", e)
-            promise.reject("E_DEVICE_CODE_ERROR", "Unexpected error creating device code request: ${e.message}", e)
         }
     }
 
@@ -2345,6 +2223,62 @@ class BcscCoreModule internal constructor(
             },
         )
     }
+
+    /**
+     * The key a registration carries: the newest key, the one [signJWT] signs with, generated when there is none.
+     * `n` and `e` are Nimbus's unpadded base64url, as Android has always sent them. Sites are
+     * `getRegistrationKey.<stage>`, as on iOS.
+     */
+    @ReactMethod
+    override fun getRegistrationKey(promise: Promise) {
+        val method = "getRegistrationKey"
+        val keyPair =
+            try {
+                keyPairSource.getCurrentBcscKeyPair()
+            } catch (e: Exception) {
+                rejectWithDiagnostics(
+                    promise,
+                    code = registrationKeyErrorCode(e),
+                    message = "Failed to get or generate the registration key.",
+                    site = "$method.get_key",
+                    error = e,
+                    diagnostics = signingErrorDiagnostics(e),
+                )
+                return
+            }
+
+        val jwk =
+            try {
+                keyPairSource.convertBcscKeyPairToJWK(keyPair).toRSAKey()
+            } catch (e: Exception) {
+                rejectWithDiagnostics(
+                    promise,
+                    code = "E_DCR_ERROR",
+                    message = "Failed to read the registration key's RSA components.",
+                    site = "$method.export_key",
+                    error = e,
+                )
+                return
+            }
+
+        promise.resolve(
+            Arguments.createMap().apply {
+                putString("id", keyPair.getKeyInfo().getAlias())
+                putString("n", jwk.modulus.toString())
+                putString("e", jwk.publicExponent.toString())
+            },
+        )
+    }
+
+    /** The codes registration has always rejected with for each key failure */
+    private fun registrationKeyErrorCode(error: Exception): String =
+        when (error) {
+            is KeyAlreadyExistsException -> "E_120_KEYCHAIN_KEY_EXISTS_ERROR"
+            is KeyNotFoundException -> "E_120_KEYCHAIN_KEY_DOESNT_EXIST_ERROR"
+            is KeypairGenerationException -> "E_120_KEYCHAIN_KEY_GENERATION_ERROR"
+            is BcscException -> "E_BCSC_DCR_ERROR"
+            else -> "E_DCR_ERROR"
+        }
 
     /** Signs [payload] (JSON text) with the newest device key, byte for byte. Sites are `signJWT.<stage>`, as on iOS. */
     @ReactMethod

@@ -23,6 +23,7 @@ import { VerifyRemoveAccountConfirmationScreen } from '../features/account/Remov
 import SessionRecoveryScreen from '../features/auth/SessionRecoveryScreen'
 import { VerifyChangePINScreen } from '../features/auth/VerifyChangePINScreen'
 import { VerifyChangeSecurityScreen } from '../features/auth/VerifyChangeSecurityScreen'
+import { ClockSkew } from '../features/modal/ClockSkew'
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
 import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { ServiceOutage } from '../features/modal/ServiceOutage'
@@ -197,7 +198,11 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         options={{ headerLeft: () => null, gestureEnabled: false }}
       />
       <Stack.Screen name={BCSCScreens.VerifyPrivacyPolicy} component={VerifyPrivacyPolicyScreen} />
-      <Stack.Screen name={BCSCScreens.VerifyDeveloper} component={Developer} />
+      <Stack.Screen
+        name={BCSCScreens.VerifyDeveloper}
+        component={Developer}
+        options={{ title: t('Developer.Title') }}
+      />
       <Stack.Screen
         name={BCSCScreens.SerialInstructions}
         component={SerialInstructionsScreen}
@@ -537,6 +542,16 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         options={{
           ...getDefaultModalOptions(t('BCSC.Title')),
           gestureEnabled: false,
+        }}
+      />
+
+      <Stack.Screen
+        name={BCSCModals.ClockSkew}
+        component={ClockSkew}
+        options={{
+          ...getDefaultModalOptions(''),
+          gestureEnabled: false,
+          headerRight: createFloatingHelpMenuButton({ webViewScreen: BCSCScreens.VerifyWebView }),
         }}
       />
 

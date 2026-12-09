@@ -2,6 +2,7 @@ import { contextHost } from './config.ts'
 import { CliError, ExitCode } from './exit-codes.ts'
 import { OUTCOME_UNKNOWN, readJson, sendApiRequest } from './request.ts'
 import type { FlagValue, HandlerContext } from './spec.ts'
+import { normalizeUsercode } from './usercode.ts'
 
 const EXPIRY_EXAMPLE = '2099-12-01T00:00:00-08:00'
 
@@ -77,9 +78,9 @@ const confirmedExpiry = async (response: Response, requested: string): Promise<s
 }
 
 export const setExpiry = async (ctx: HandlerContext): Promise<number> => {
+  const usercode = normalizeUsercode(ctx.args.usercode)
   const expiryDate = checkExpiry(ctx.args['iso-date'])
   const host = contextHost(ctx)
-  const usercode = ctx.args.usercode
   const response = await sendApiRequest(ctx, host, {
     method: 'POST',
     path: `/accounts/mobile-app/${encodeURIComponent(usercode)}/expiry`,
@@ -143,9 +144,9 @@ const confirmedStatusChange = async (response: Response): Promise<void> => {
 }
 
 export const setStatus = async (ctx: HandlerContext): Promise<number> => {
+  const usercode = normalizeUsercode(ctx.args.usercode)
   const reason = checkReason(ctx.flags.reason)
   const host = contextHost(ctx)
-  const usercode = ctx.args.usercode
   const response = await sendApiRequest(ctx, host, {
     method: 'POST',
     path: `/accounts/mobile-app/${encodeURIComponent(usercode)}/status`,

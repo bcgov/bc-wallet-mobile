@@ -194,10 +194,15 @@ const isEnabled = async (): Promise<boolean> => {
  * Attempts to send the device token to the mediator agent. If the token is blank this is equivalent to disabling
  * @param agent - The active aries agent
  * @param blankDeviceToken - If true, will send an empty string as the device token to the mediator
+ * @param signal - Once aborted, returns without touching the wallet
  */
-const setDeviceInfo = async (agent: Agent, blankDeviceToken = false): Promise<void> => {
+const setDeviceInfo = async (agent: Agent, blankDeviceToken = false, signal?: AbortSignal): Promise<void> => {
   const messagingInstance = getMessaging(getApp())
   const token = blankDeviceToken ? null : await getToken(messagingInstance)
+  // getToken can outlast a wallet teardown; a wallet read after it would recreate the deleted store
+  if (signal?.aborted) {
+    return
+  }
 
   const mediator = await getMediatorConnection(agent)
   if (!mediator) {
@@ -252,8 +257,8 @@ const setup = async (): Promise<NotificationPermissionStatus> => {
   return result
 }
 
-const activate = async (agent: Agent): Promise<void> => {
-  await setDeviceInfo(agent)
+const activate = async (agent: Agent, signal?: AbortSignal): Promise<void> => {
+  await setDeviceInfo(agent, false, signal)
 }
 const deactivate = async (agent: Agent): Promise<void> => {
   await setDeviceInfo(agent, true)

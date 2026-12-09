@@ -1,5 +1,6 @@
 import * as useFactoryResetModule from '@/bcsc-theme/api/hooks/useFactoryReset'
-import { BCSCScreens } from '@/bcsc-theme/types/navigators'
+import { BCSCModals, BCSCScreens } from '@/bcsc-theme/types/navigators'
+import { HelpCentreUrl } from '@/constants'
 import * as ErrorAlertContext from '@/contexts/ErrorAlertContext'
 import { AppEventCode } from '@/events/appEventCode'
 import { mockAppError } from '@mocks/helpers/error'
@@ -282,89 +283,17 @@ describe('useAlerts', () => {
   })
 
   describe('clockSkewAlert', () => {
-    // The one-at-a-time guard is app-wide, so every test closes the alert it opens
-    const renderClockSkewAlert = () => {
-      const mockEmitAlert = jest.fn()
-      jest.spyOn(ErrorAlertContext, 'useErrorAlert').mockReturnValue({ emitAlert: mockEmitAlert } as any)
-      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
-      const pressAction = (index: number) => mockEmitAlert.mock.lastCall[2].actions[index].onPress()
+    it('should open the clock screen in the stack that registers it', () => {
+      jest.spyOn(ErrorAlertContext, 'useErrorAlert').mockReturnValue({ emitAlert: jest.fn() } as any)
+      const navigation = {
+        navigate: jest.fn(),
+        getState: () => ({ index: 0, routeNames: [BCSCModals.ClockSkew], routes: [{ name: 'Home' }] }),
+      }
+      const { result } = renderHook(() => useAlerts(navigation as any))
 
-      return { clockSkewAlert: result.current.clockSkewAlert, mockEmitAlert, pressAction }
-    }
+      result.current.clockSkewAlert()
 
-    it('should show the clock alert with Close and Open Settings', () => {
-      const { clockSkewAlert, mockEmitAlert, pressAction } = renderClockSkewAlert()
-
-      clockSkewAlert()
-
-      expect(mockEmitAlert).toHaveBeenCalledWith('Alerts.ClockSkewError.Title', 'Alerts.ClockSkewError.Description', {
-        event: AppEventCode.CLOCK_SKEW_ERROR,
-        actions: [
-          { text: 'Global.Close', onPress: expect.any(Function) },
-          { text: 'Alerts.ClockSkewError.Action1', onPress: expect.any(Function) },
-        ],
-      })
-      pressAction(0)
-    })
-
-    it('should open the device settings from Open Settings', async () => {
-      const openSettings = jest.spyOn(RN.Linking, 'openSettings').mockResolvedValue(undefined)
-      const { clockSkewAlert, pressAction } = renderClockSkewAlert()
-
-      clockSkewAlert()
-      await pressAction(1)
-
-      expect(openSettings).toHaveBeenCalledTimes(1)
-    })
-
-    it('should show one alert at a time, and again once it is closed', async () => {
-      jest.spyOn(RN.Linking, 'openSettings').mockResolvedValue(undefined)
-      const { clockSkewAlert, mockEmitAlert, pressAction } = renderClockSkewAlert()
-
-      clockSkewAlert()
-      clockSkewAlert()
-      expect(mockEmitAlert).toHaveBeenCalledTimes(1)
-
-      pressAction(0)
-      clockSkewAlert()
-      expect(mockEmitAlert).toHaveBeenCalledTimes(2)
-
-      await pressAction(1)
-      clockSkewAlert()
-      expect(mockEmitAlert).toHaveBeenCalledTimes(3)
-      pressAction(0)
-    })
-
-    it('should show it again after 30 seconds, in case it went away without a button press', () => {
-      const shownAt = 1_000_000_000_000
-      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(shownAt)
-      const { clockSkewAlert, mockEmitAlert, pressAction } = renderClockSkewAlert()
-
-      clockSkewAlert()
-      nowSpy.mockReturnValue(shownAt + 29_999)
-      clockSkewAlert()
-      expect(mockEmitAlert).toHaveBeenCalledTimes(1)
-
-      nowSpy.mockReturnValue(shownAt + 30_000)
-      clockSkewAlert()
-      expect(mockEmitAlert).toHaveBeenCalledTimes(2)
-
-      pressAction(0)
-      nowSpy.mockRestore()
-    })
-
-    it('should show it again when the device clock jumps back', () => {
-      const shownAt = 1_000_000_000_000
-      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(shownAt)
-      const { clockSkewAlert, mockEmitAlert, pressAction } = renderClockSkewAlert()
-
-      clockSkewAlert()
-      nowSpy.mockReturnValue(shownAt - 60 * 60 * 1000)
-      clockSkewAlert()
-
-      expect(mockEmitAlert).toHaveBeenCalledTimes(2)
-      pressAction(0)
-      nowSpy.mockRestore()
+      expect(navigation.navigate).toHaveBeenCalledWith(BCSCModals.ClockSkew)
     })
   })
 
@@ -1499,6 +1428,49 @@ describe('useAlerts', () => {
       showErrorAlert(error, alerts)
 
       expect(mockUnknownErrorModal).toHaveBeenCalledWith(error)
+    })
+  })
+
+  describe('accountTransferUnavailableAlert', () => {
+    it('should emit an error modal without report or details and with an Okay action', () => {
+      const mockEmitErrorModal = jest.fn()
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: jest.fn(), emitErrorModal: mockEmitErrorModal } as any)
+
+      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
+
+      result.current.accountTransferUnavailableAlert()
+
+      expect(mockEmitErrorModal).toHaveBeenCalledWith(
+        'Alerts.AccountTransferUnavailable.Title',
+        'Alerts.AccountTransferUnavailable.Description',
+        expect.objectContaining({ appEvent: AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE }),
+        expect.objectContaining({
+          enableReport: false,
+          enableDetails: false,
+          action: expect.objectContaining({ text: 'Global.Okay' }),
+          descriptionLink: expect.objectContaining({ text: 'Alerts.AccountTransferUnavailable.ContactUsLink' }),
+        })
+      )
+    })
+
+    it('should open the Contact Us web view when the description link is pressed', () => {
+      const mockNavigation = { navigate: jest.fn() }
+      const mockEmitErrorModal = jest.fn()
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: jest.fn(), emitErrorModal: mockEmitErrorModal } as any)
+
+      const { result } = renderHook(() => useAlerts(mockNavigation as any))
+
+      result.current.accountTransferUnavailableAlert()
+      mockEmitErrorModal.mock.calls[0][3].descriptionLink.onPress()
+
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.MainWebView, {
+        url: HelpCentreUrl.CONTACT_US,
+        title: 'BCSC.Screens.ContactUs',
+      })
     })
   })
 })

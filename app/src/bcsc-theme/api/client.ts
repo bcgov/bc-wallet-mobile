@@ -1,6 +1,7 @@
 import { JWK } from '@/bcsc-theme/types/jwk'
 import type { UploadLogContext } from '@/bcsc-theme/utils/media-format'
 import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
+import { createRefreshTokenRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
 import { BCSC_API_TIMEOUT_MS, FIVE_MINUTES_IN_SECONDS, JWK_CACHE_TTL_MS } from '@/constants'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
@@ -11,7 +12,7 @@ import { getUserAgentString } from '@utils/user-agent'
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import merge from 'lodash.merge'
 import { AppState, DeviceEventEmitter } from 'react-native'
-import { getRefreshTokenRequestBody, getTokenWithDiagnostics, TokenType } from 'react-native-bcsc-core'
+import { getTokenWithDiagnostics, TokenType } from 'react-native-bcsc-core'
 import {
   formatAxiosErrorForLogger as formatIASAxiosErrorForLogger,
   formatIasAxiosResponseError,
@@ -449,9 +450,11 @@ class BCSCApiClient {
 
   private fetchTokens(refreshToken: string): Promise<TokenResponse> {
     return withAccount(async (account) => {
-      const tokenBody = await getRefreshTokenRequestBody(account.issuer, account.clientID, refreshToken).catch(
-        (error) => throwNativeBcscError(error)
-      )
+      const tokenBody = await createRefreshTokenRequestBody({
+        issuer: account.issuer,
+        clientId: account.clientID,
+        refreshToken,
+      }).catch((error) => throwNativeBcscError(error))
 
       const tokensResponse = await this.post<TokenResponse>(this.endpoints.token, tokenBody, {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

@@ -2,11 +2,13 @@ import { getGlobalAlertMap } from '@/bcsc-theme/api/clientErrorPolicies'
 import { useFactoryReset } from '@/bcsc-theme/api/hooks/useFactoryReset'
 import { useBCSCStack } from '@/bcsc-theme/contexts/BCSCStackContext'
 import { BCSCScreens, BCSCStacks } from '@/bcsc-theme/types/navigators'
+import { HelpCentreUrl } from '@/constants'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { AppError } from '@/errors'
 import { isAppError } from '@/errors/appError'
 import { ensureAppError, getRegistryAppError, isDeviceStorageFullError } from '@/errors/errorHandler'
 import { AppEventCode } from '@/events/appEventCode'
+import { showClockSkewModal } from '@/services/system-checks/ServerClockSkewSystemCheck'
 import { getBCSCAppStoreUrl } from '@/utils/links'
 import { TOKENS, useServices } from '@bifold/core'
 import { CommonActions, NavigationProp, useNavigation } from '@react-navigation/native'
@@ -15,17 +17,6 @@ import { useTranslation } from 'react-i18next'
 import { Linking, Platform } from 'react-native'
 
 const ANDROID_STORAGE_SETTINGS_INTENT = 'android.settings.INTERNAL_STORAGE_SETTINGS'
-
-// App-wide, not per hook: refused token requests arrive in bursts and share one clock alert. The hold
-// also lapses on its own, since Android drops an alert without a button press when another replaces it.
-const CLOCK_SKEW_ALERT_HOLD_MS = 30 * 1000
-let clockSkewAlertShownAt: number | undefined
-
-// A clock that jumped back (the user fixing it) ends the hold too
-const isClockSkewAlertHeld = (now: number) =>
-  clockSkewAlertShownAt !== undefined &&
-  now >= clockSkewAlertShownAt &&
-  now - clockSkewAlertShownAt < CLOCK_SKEW_ALERT_HOLD_MS
 
 export type AppAlerts = ReturnType<typeof useAlerts>
 type AlertOnPressAction = () => void | Promise<void>
@@ -203,39 +194,8 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
 
   // COMPLEX ALERTS - These alerts require additional actions beyond just displaying a message.
 
-  // The device clock is too far off the server's for signed requests; skipped while one is on screen
-  const clockSkewAlert = useCallback(() => {
-    const now = Date.now()
-    if (isClockSkewAlertHeld(now)) {
-      return
-    }
-
-    clockSkewAlertShownAt = now
-    const onClose = () => {
-      clockSkewAlertShownAt = undefined
-    }
-
-    emitAlert(t('Alerts.ClockSkewError.Title'), t('Alerts.ClockSkewError.Description'), {
-      event: AppEventCode.CLOCK_SKEW_ERROR,
-      actions: [
-        {
-          text: t('Global.Close'),
-          onPress: onClose,
-        },
-        {
-          text: t('Alerts.ClockSkewError.Action1'),
-          onPress: async () => {
-            onClose()
-            try {
-              await Linking.openSettings()
-            } catch (error) {
-              logger.error('[ClockSkewAlert] Failed to open device settings', error as Error)
-            }
-          },
-        },
-      ],
-    })
-  }, [emitAlert, logger, t])
+  // The device clock is too far off the server's for signed requests: blocks the app until it is fixed
+  const clockSkewAlert = useCallback(() => showClockSkewModal(navigation), [navigation])
 
   const appUpdateRequiredAlert = useCallback(() => {
     emitAlert(t('Alerts.AppUpdateRequired.Title'), t('Alerts.AppUpdateRequired.Description'), {
@@ -432,6 +392,30 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
     [emitAlert, t]
   )
 
+  const accountTransferUnavailableAlert = useCallback(
+    (error?: AppError | unknown) => {
+      emitErrorModal(
+        t('Alerts.AccountTransferUnavailable.Title'),
+        t('Alerts.AccountTransferUnavailable.Description'),
+        ensureAppError(error, AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE),
+        {
+          enableReport: false,
+          enableDetails: false,
+          action: { text: t('Global.Okay'), onPress: () => {} },
+          descriptionLink: {
+            text: t('Alerts.AccountTransferUnavailable.ContactUsLink'),
+            onPress: () =>
+              navigation.navigate(BCSCScreens.MainWebView, {
+                url: HelpCentreUrl.CONTACT_US,
+                title: t('BCSC.Screens.ContactUs'),
+              }),
+          },
+        }
+      )
+    },
+    [emitErrorModal, navigation, t]
+  )
+
   return useMemo(
     () =>
       // prettier-ignore
@@ -446,6 +430,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       loginRequestExpiredAlert,
       forgetPairingsAlert: _createBasicAlert(AppEventCode.FORGET_ALL_PAIRINGS, 'ForgetPairings'), // Informative success alert
       pairingCodeScannedDuringTransferAlert,
+      accountTransferUnavailableAlert,
 
       unknownErrorModal,
       factoryResetAlert: factoryResetErrorModal,
@@ -537,6 +522,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       cancelVerificationRequestAlert,
       loginRequestExpiredAlert,
       pairingCodeScannedDuringTransferAlert,
+      accountTransferUnavailableAlert,
       _createBasicAlert,
       unknownErrorModal,
       factoryResetErrorModal,

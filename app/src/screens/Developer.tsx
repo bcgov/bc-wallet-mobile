@@ -1,3 +1,4 @@
+import DevConfirmationGate from '@/bcsc-theme/components/DevConfirmationGate'
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
 import { mediatorLabel } from '@/bcsc-theme/features/agent/services/mediator-service'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
@@ -438,316 +439,321 @@ const Developer: React.FC = () => {
   }
 
   return (
-    <ScreenWrapper padded={false} scrollViewContainerStyle={styles.container}>
-      <SafeAreaModal
-        visible={remoteLoggingWarningModalVisible}
-        transparent={false}
-        animationType={'fade'}
-        onRequestClose={() => {
-          return
-        }}
-      >
-        <RemoteLogWarning onBackPressed={onRemoteLoggingBackPressed} onEnablePressed={onEnableRemoteLoggingPressed} />
-      </SafeAreaModal>
-      {
-        // safeguard: only render the environment modal in non-production builds
-        isProductionBundle() ? null : (
-          <SafeAreaModal
-            visible={environmentModalVisible}
-            transparent={false}
-            animationType={'slide'}
-            onRequestClose={() => {
-              return
-            }}
-          >
-            {BCSCMode ? (
-              <IASEnvironment shouldDismissModal={shouldDismissModal} />
-            ) : (
-              <WalletEnvironment shouldDismissModal={shouldDismissModal} />
-            )}
-          </SafeAreaModal>
-        )
-      }
-      <SafeAreaModal
-        visible={errorAlertTestModalVisible}
-        transparent={false}
-        animationType={'slide'}
-        onRequestClose={() => {
-          setErrorAlertTestModalVisible(false)
-        }}
-      >
-        <ErrorAlertTest onBack={() => setErrorAlertTestModalVisible(false)} />
-      </SafeAreaModal>
+    <DevConfirmationGate>
+      <ScreenWrapper padded={false} scrollViewContainerStyle={styles.container}>
+        <SafeAreaModal
+          visible={remoteLoggingWarningModalVisible}
+          transparent={false}
+          animationType={'fade'}
+          onRequestClose={() => {
+            return
+          }}
+        >
+          <RemoteLogWarning onBackPressed={onRemoteLoggingBackPressed} onEnablePressed={onEnableRemoteLoggingPressed} />
+        </SafeAreaModal>
+        {
+          // safeguard: only render the environment modal in non-production builds
+          isProductionBundle() ? null : (
+            <SafeAreaModal
+              visible={environmentModalVisible}
+              transparent={false}
+              animationType={'slide'}
+              onRequestClose={() => {
+                return
+              }}
+            >
+              {BCSCMode ? (
+                <IASEnvironment shouldDismissModal={shouldDismissModal} />
+              ) : (
+                <WalletEnvironment shouldDismissModal={shouldDismissModal} />
+              )}
+            </SafeAreaModal>
+          )
+        }
+        <SafeAreaModal
+          visible={errorAlertTestModalVisible}
+          transparent={false}
+          animationType={'slide'}
+          onRequestClose={() => {
+            setErrorAlertTestModalVisible(false)
+          }}
+        >
+          <ErrorAlertTest onBack={() => setErrorAlertTestModalVisible(false)} />
+        </SafeAreaModal>
 
-      <View style={styles.sectionContainer}>
-        <ListButtonGroup>
-          <ToggleRow
-            title={t('Developer.DeveloperMode')}
-            bold
-            value={devMode}
-            onToggle={toggleSwitch}
-            accessibilityLabel={t('Developer.Toggle')}
-            testID={testIdWithKey(TestIds.developer.toggleDeveloper)}
-          />
-        </ListButtonGroup>
-      </View>
+        <View style={styles.sectionContainer}>
+          <ListButtonGroup>
+            <ToggleRow
+              title={t('Developer.DeveloperMode')}
+              bold
+              value={devMode}
+              onToggle={toggleSwitch}
+              accessibilityLabel={t('Developer.Toggle')}
+              testID={testIdWithKey(TestIds.developer.toggleDeveloper)}
+            />
+          </ListButtonGroup>
+        </View>
 
-      {showIASSection ? (
-        <>
-          <SectionHeader icon={'apartment'} title={'IAS'} />
-          <View style={styles.sectionContainer}>
-            <ListButtonGroup>
-              {[
-                // safeguard: only render the environment switch in non-production builds
-                isProductionBundle() ? null : (
-                  <ListButton
-                    key="environment"
-                    onPress={() => setEnvironmentModalVisible(true)}
-                    accessibilityLabel={t('Developer.Environment')}
-                    testID={testIdWithKey(t('Developer.Environment').toLowerCase())}
-                  >
-                    <Row
-                      title={t('Developer.Environment')}
-                      endAdornment={
-                        <ThemedText variant="bold" style={{ color: ColorPalette.brand.primary }}>
-                          {store.developer.environment.name.toUpperCase()}
-                        </ThemedText>
-                      }
+        {showIASSection ? (
+          <>
+            <SectionHeader icon={'apartment'} title={'IAS'} />
+            <View style={styles.sectionContainer}>
+              <ListButtonGroup>
+                {[
+                  // safeguard: only render the environment switch in non-production builds
+                  isProductionBundle() ? null : (
+                    <ListButton
+                      key="environment"
+                      onPress={() => setEnvironmentModalVisible(true)}
+                      accessibilityLabel={t('Developer.Environment')}
+                      testID={testIdWithKey(t('Developer.Environment').toLowerCase())}
+                    >
+                      <Row
+                        title={t('Developer.Environment')}
+                        endAdornment={
+                          <ThemedText variant="bold" style={{ color: ColorPalette.brand.primary }}>
+                            {store.developer.environment.name.toUpperCase()}
+                          </ThemedText>
+                        }
+                      />
+                    </ListButton>
+                  ),
+                  BCSCMode ? null : (
+                    <ToggleRow
+                      key="shareableLink"
+                      title={t('PasteUrl.UseShareableLink')}
+                      value={enableShareableLink}
+                      onToggle={toggleShareableLinkSwitch}
+                      disabled={!store.authentication.didAuthenticate}
+                      accessibilityLabel={t('PasteUrl.UseShareableLink')}
+                      testID={testIdWithKey(TestIds.developer.toggleUseShareableLink)}
                     />
-                  </ListButton>
-                ),
-                BCSCMode ? null : (
-                  <ToggleRow
-                    key="shareableLink"
-                    title={t('PasteUrl.UseShareableLink')}
-                    value={enableShareableLink}
-                    onToggle={toggleShareableLinkSwitch}
-                    disabled={!store.authentication.didAuthenticate}
-                    accessibilityLabel={t('PasteUrl.UseShareableLink')}
-                    testID={testIdWithKey(TestIds.developer.toggleUseShareableLink)}
-                  />
-                ),
-                BCSCMode ? null : (
-                  <ToggleRow
-                    key="verifierCapability"
-                    title={t('Verifier.UseVerifierCapability')}
-                    value={useVerifierCapability}
-                    onToggle={toggleVerifierCapabilitySwitch}
-                    accessibilityLabel={t('Verifier.Toggle')}
-                    testID={testIdWithKey(TestIds.developer.toggleVerifierCapability)}
-                  />
-                ),
-                BCSCMode ? null : (
-                  <ToggleRow
-                    key="acceptDevCredentials"
-                    title={t('Verifier.AcceptDevCredentials')}
-                    value={acceptDevCredentials}
-                    onToggle={toggleAcceptDevCredentialsSwitch}
-                    accessibilityLabel={t('Verifier.Toggle')}
-                    testID={testIdWithKey(TestIds.developer.toggleAcceptDevCredentials)}
-                  />
-                ),
-                BCSCMode ? null : (
-                  <ToggleRow
-                    key="connectionInviter"
-                    title={t('Connection.UseConnectionInviterCapability')}
-                    value={useConnectionInviterCapability}
-                    onToggle={toggleConnectionInviterCapabilitySwitch}
-                    accessibilityLabel={t('Connection.Toggle')}
-                    testID={testIdWithKey(TestIds.developer.toggleConnectionInviterCapability)}
-                  />
-                ),
-                BCSCMode ? null : (
-                  <ToggleRow
-                    key="devVerifierTemplates"
-                    title={t('Verifier.UseDevVerifierTemplates')}
-                    value={useDevVerifierTemplates}
-                    onToggle={toggleDevVerifierTemplatesSwitch}
-                    accessibilityLabel={t('Verifier.ToggleDevTemplates')}
-                    testID={testIdWithKey(TestIds.developer.toggleDevVerifierTemplates)}
-                  />
-                ),
-                !BCSCMode && !store.onboarding.didCreatePIN ? (
-                  <ToggleRow
-                    key="walletNaming"
-                    title={t('NameWallet.EnableWalletNaming')}
-                    value={enableWalletNaming}
-                    onToggle={toggleWalletNamingSwitch}
-                    accessibilityLabel={t('NameWallet.ToggleWalletNaming')}
-                    testID={testIdWithKey(TestIds.developer.toggleWalletNaming)}
-                  />
-                ) : null,
-                BCSCMode ? null : (
-                  <ToggleRow
-                    key="preventAutoLock"
-                    title={t('Settings.PreventAutoLock')}
-                    value={preventAutoLock}
-                    onToggle={togglePreventAutoLockSwitch}
-                    accessibilityLabel={t('Settings.TogglePreventAutoLock')}
-                    testID={testIdWithKey(TestIds.developer.togglePreventAutoLock)}
-                  />
-                ),
-                BCSCMode ? null : (
-                  <ToggleRow
-                    key="appToAppPersonFlow"
-                    title={t('Developer.EnableAppToAppPersonFlow')}
-                    value={enableAppToAppPersonFlow}
-                    onToggle={toggleEnableAppToAppPersonFlowSwitch}
-                    accessibilityLabel={t('Developer.EnableAppToAppPersonFlow')}
-                    testID={testIdWithKey(TestIds.developer.toggleEnableAppToAppPersonFlow)}
-                  />
-                ),
-              ]}
-            </ListButtonGroup>
-          </View>
-        </>
-      ) : null}
+                  ),
+                  BCSCMode ? null : (
+                    <ToggleRow
+                      key="verifierCapability"
+                      title={t('Verifier.UseVerifierCapability')}
+                      value={useVerifierCapability}
+                      onToggle={toggleVerifierCapabilitySwitch}
+                      accessibilityLabel={t('Verifier.Toggle')}
+                      testID={testIdWithKey(TestIds.developer.toggleVerifierCapability)}
+                    />
+                  ),
+                  BCSCMode ? null : (
+                    <ToggleRow
+                      key="acceptDevCredentials"
+                      title={t('Verifier.AcceptDevCredentials')}
+                      value={acceptDevCredentials}
+                      onToggle={toggleAcceptDevCredentialsSwitch}
+                      accessibilityLabel={t('Verifier.Toggle')}
+                      testID={testIdWithKey(TestIds.developer.toggleAcceptDevCredentials)}
+                    />
+                  ),
+                  BCSCMode ? null : (
+                    <ToggleRow
+                      key="connectionInviter"
+                      title={t('Connection.UseConnectionInviterCapability')}
+                      value={useConnectionInviterCapability}
+                      onToggle={toggleConnectionInviterCapabilitySwitch}
+                      accessibilityLabel={t('Connection.Toggle')}
+                      testID={testIdWithKey(TestIds.developer.toggleConnectionInviterCapability)}
+                    />
+                  ),
+                  BCSCMode ? null : (
+                    <ToggleRow
+                      key="devVerifierTemplates"
+                      title={t('Verifier.UseDevVerifierTemplates')}
+                      value={useDevVerifierTemplates}
+                      onToggle={toggleDevVerifierTemplatesSwitch}
+                      accessibilityLabel={t('Verifier.ToggleDevTemplates')}
+                      testID={testIdWithKey(TestIds.developer.toggleDevVerifierTemplates)}
+                    />
+                  ),
+                  !BCSCMode && !store.onboarding.didCreatePIN ? (
+                    <ToggleRow
+                      key="walletNaming"
+                      title={t('NameWallet.EnableWalletNaming')}
+                      value={enableWalletNaming}
+                      onToggle={toggleWalletNamingSwitch}
+                      accessibilityLabel={t('NameWallet.ToggleWalletNaming')}
+                      testID={testIdWithKey(TestIds.developer.toggleWalletNaming)}
+                    />
+                  ) : null,
+                  BCSCMode ? null : (
+                    <ToggleRow
+                      key="preventAutoLock"
+                      title={t('Settings.PreventAutoLock')}
+                      value={preventAutoLock}
+                      onToggle={togglePreventAutoLockSwitch}
+                      accessibilityLabel={t('Settings.TogglePreventAutoLock')}
+                      testID={testIdWithKey(TestIds.developer.togglePreventAutoLock)}
+                    />
+                  ),
+                  BCSCMode ? null : (
+                    <ToggleRow
+                      key="appToAppPersonFlow"
+                      title={t('Developer.EnableAppToAppPersonFlow')}
+                      value={enableAppToAppPersonFlow}
+                      onToggle={toggleEnableAppToAppPersonFlowSwitch}
+                      accessibilityLabel={t('Developer.EnableAppToAppPersonFlow')}
+                      testID={testIdWithKey(TestIds.developer.toggleEnableAppToAppPersonFlow)}
+                    />
+                  ),
+                ]}
+              </ListButtonGroup>
+            </View>
+          </>
+        ) : null}
 
-      <SectionHeader icon={'tune'} title={t('Developer.AppSection')} />
-      <View style={styles.sectionContainer}>
-        <ListButtonGroup>
-          <ToggleRow
-            title={'Remote Logging'}
-            value={!!remoteLoggingEnabled}
-            onToggle={toggleRemoteLoggingSwitch}
-            accessibilityLabel={t('RemoteLogging.ScreenTitle')}
-            testID={testIdWithKey(TestIds.developer.toggleRemoteLogging)}
-            subContent={
-              remoteLoggingEnabled ? (
-                <RowDetail label={t('RemoteLogging.SessionID')} value={logger.sessionId.toString()} />
+        <SectionHeader icon={'tune'} title={t('Developer.AppSection')} />
+        <View style={styles.sectionContainer}>
+          <ListButtonGroup>
+            <ToggleRow
+              title={'Remote Logging'}
+              value={!!remoteLoggingEnabled}
+              onToggle={toggleRemoteLoggingSwitch}
+              accessibilityLabel={t('RemoteLogging.ScreenTitle')}
+              testID={testIdWithKey(TestIds.developer.toggleRemoteLogging)}
+              subContent={
+                remoteLoggingEnabled ? (
+                  <RowDetail label={t('RemoteLogging.SessionID')} value={logger.sessionId.toString()} />
+                ) : null
+              }
+            />
+            <ToggleRow
+              title={t('Developer.EnableProxy')}
+              value={enableProxy}
+              onToggle={toggleEnableProxySwitch}
+              accessibilityLabel={t('Developer.EnableProxy')}
+              testID={testIdWithKey(TestIds.developer.toggleEnableProxy)}
+            />
+            <ToggleRow
+              title={t('Developer.SwitchTheme')}
+              value={themeName === BCThemeNames.Dark}
+              onToggle={toggleTheme}
+              accessibilityLabel={t('Developer.SwitchTheme')}
+              testID={testIdWithKey(TestIds.developer.toggleTheme)}
+            />
+          </ListButtonGroup>
+        </View>
+
+        <ConfigureMediatorSection style={styles.sectionContainer} />
+
+        {BCSCMode ? (
+          <>
+            <SectionHeader icon={'bug-report'} title={t('Developer.Testing')} />
+            <View style={styles.sectionContainer}>
+              <ListButtonGroup>
+                <ListButton
+                  onPress={() => setErrorAlertTestModalVisible(true)}
+                  accessibilityLabel={t('Developer.ErrorAlertTest')}
+                  testID={testIdWithKey(TestIds.developer.errorAlertTest)}
+                >
+                  <Row title={t('Developer.ErrorAlertTest')} />
+                </ListButton>
+                <ListButton
+                  onPress={staleTermsOfUseAcceptance}
+                  accessibilityLabel={t('Developer.StaleTermsOfUse')}
+                  testID={testIdWithKey(TestIds.developer.staleTermsOfUse)}
+                >
+                  <Row
+                    title={t('Developer.StaleTermsOfUse')}
+                    endAdornment={<Icon name="restore" size={24} color={ColorPalette.brand.primary} />}
+                    subContent={
+                      <RowDetail
+                        label={t('Developer.AcceptedTermsVersion')}
+                        value={store.bcsc.acceptedTermsOfUseVersion ?? '—'}
+                      />
+                    }
+                  />
+                </ListButton>
+                <ListButton
+                  onPress={resetOnboardingIntro}
+                  accessibilityLabel={t('Developer.ResetOnboardingIntro')}
+                  testID={testIdWithKey(TestIds.developer.resetOnboardingIntro)}
+                >
+                  <Row
+                    title={t('Developer.ResetOnboardingIntro')}
+                    endAdornment={<Icon name="restore" size={24} color={ColorPalette.brand.primary} />}
+                    subContent={
+                      <RowDetail
+                        label={t('Developer.OnboardingIntroSeen')}
+                        value={String(store.bcsc.hasSeenOnboardingIntro ?? false)}
+                      />
+                    }
+                  />
+                </ListButton>
+                <ListButton
+                  onPress={deleteTokens}
+                  accessibilityLabel={t('Developer.DeleteTokens')}
+                  testID={testIdWithKey(TestIds.developer.deleteTokens)}
+                >
+                  <Row
+                    title={t('Developer.DeleteTokens')}
+                    endAdornment={<Icon name="delete" size={24} color={ColorPalette.brand.primary} />}
+                    subContent={<RowDetail label={t('Developer.DeletedTokens')} value={String(tokensDeleted)} />}
+                  />
+                </ListButton>
+                <ListButton
+                  accessibilityLabel={t('Developer.FetchPersonCredentialTest')}
+                  testID={testIdWithKey(TestIds.developer.fetchPersonCredentialTest)}
+                  onPress={fetchPersonCredentialTest}
+                >
+                  <Row
+                    title={t('Developer.FetchPersonCredentialTest')}
+                    endAdornment={<Icon name="badge" size={24} color={ColorPalette.brand.link} />}
+                    subContent={
+                      <RowDetail
+                        label={t('Developer.FetchPersonCredentialStatus')}
+                        value={personCredentialFetchStatus}
+                      />
+                    }
+                  />
+                </ListButton>
+              </ListButtonGroup>
+            </View>
+          </>
+        ) : null}
+
+        {BCSCMode ? (
+          <>
+            <SectionHeader icon={'flag'} title={'Remote Config + Feature Flags'} />
+
+            <ListButtonGroup>
+              <ListButton onPress={remoteConfig.refresh}>
+                <Row
+                  title={'Refresh Remote Config'}
+                  endAdornment={<Icon name="refresh" size={24} color={ColorPalette.brand.primary} />}
+                />
+              </ListButton>
+              {Object.entries(featureFlags).map(([flag, value]) => (
+                <ToggleRow
+                  key={flag}
+                  title={flag}
+                  value={value}
+                  onToggle={() => {
+                    // Override the feature flag value in local state for testing purposes
+                    remoteConfig.setValue('featureFlags', { ...featureFlags, [flag]: !value })
+                  }}
+                  accessibilityLabel={flag}
+                  testID={`toggle-${flag.replace('.', '-')}`}
+                />
+              ))}
+            </ListButtonGroup>
+            {
+              // TODO: Remove this test feature when feature flagging is fully enabled
+              featureGates.testFeatureEnabled() ? (
+                <ThemedText style={{ color: ColorPalette.brand.headerText }}>{`Test feature is enabled!`}</ThemedText>
               ) : null
             }
-          />
-          <ToggleRow
-            title={t('Developer.EnableProxy')}
-            value={enableProxy}
-            onToggle={toggleEnableProxySwitch}
-            accessibilityLabel={t('Developer.EnableProxy')}
-            testID={testIdWithKey(TestIds.developer.toggleEnableProxy)}
-          />
-          <ToggleRow
-            title={t('Developer.SwitchTheme')}
-            value={themeName === BCThemeNames.Dark}
-            onToggle={toggleTheme}
-            accessibilityLabel={t('Developer.SwitchTheme')}
-            testID={testIdWithKey(TestIds.developer.toggleTheme)}
-          />
-        </ListButtonGroup>
-      </View>
+          </>
+        ) : null}
 
-      <ConfigureMediatorSection style={styles.sectionContainer} />
-
-      {BCSCMode ? (
-        <>
-          <SectionHeader icon={'bug-report'} title={t('Developer.Testing')} />
-          <View style={styles.sectionContainer}>
-            <ListButtonGroup>
-              <ListButton
-                onPress={() => setErrorAlertTestModalVisible(true)}
-                accessibilityLabel={t('Developer.ErrorAlertTest')}
-                testID={testIdWithKey(TestIds.developer.errorAlertTest)}
-              >
-                <Row title={t('Developer.ErrorAlertTest')} />
-              </ListButton>
-              <ListButton
-                onPress={staleTermsOfUseAcceptance}
-                accessibilityLabel={t('Developer.StaleTermsOfUse')}
-                testID={testIdWithKey(TestIds.developer.staleTermsOfUse)}
-              >
-                <Row
-                  title={t('Developer.StaleTermsOfUse')}
-                  endAdornment={<Icon name="restore" size={24} color={ColorPalette.brand.primary} />}
-                  subContent={
-                    <RowDetail
-                      label={t('Developer.AcceptedTermsVersion')}
-                      value={store.bcsc.acceptedTermsOfUseVersion ?? '—'}
-                    />
-                  }
-                />
-              </ListButton>
-              <ListButton
-                onPress={resetOnboardingIntro}
-                accessibilityLabel={t('Developer.ResetOnboardingIntro')}
-                testID={testIdWithKey(TestIds.developer.resetOnboardingIntro)}
-              >
-                <Row
-                  title={t('Developer.ResetOnboardingIntro')}
-                  endAdornment={<Icon name="restore" size={24} color={ColorPalette.brand.primary} />}
-                  subContent={
-                    <RowDetail
-                      label={t('Developer.OnboardingIntroSeen')}
-                      value={String(store.bcsc.hasSeenOnboardingIntro ?? false)}
-                    />
-                  }
-                />
-              </ListButton>
-              <ListButton
-                onPress={deleteTokens}
-                accessibilityLabel={t('Developer.DeleteTokens')}
-                testID={testIdWithKey(TestIds.developer.deleteTokens)}
-              >
-                <Row
-                  title={t('Developer.DeleteTokens')}
-                  endAdornment={<Icon name="delete" size={24} color={ColorPalette.brand.primary} />}
-                  subContent={<RowDetail label={t('Developer.DeletedTokens')} value={String(tokensDeleted)} />}
-                />
-              </ListButton>
-              <ListButton
-                accessibilityLabel={t('Developer.FetchPersonCredentialTest')}
-                testID={testIdWithKey(TestIds.developer.fetchPersonCredentialTest)}
-                onPress={fetchPersonCredentialTest}
-              >
-                <Row
-                  title={t('Developer.FetchPersonCredentialTest')}
-                  endAdornment={<Icon name="badge" size={24} color={ColorPalette.brand.link} />}
-                  subContent={
-                    <RowDetail label={t('Developer.FetchPersonCredentialStatus')} value={personCredentialFetchStatus} />
-                  }
-                />
-              </ListButton>
-            </ListButtonGroup>
-          </View>
-        </>
-      ) : null}
-
-      {BCSCMode ? (
-        <>
-          <SectionHeader icon={'flag'} title={'Remote Config + Feature Flags'} />
-
-          <ListButtonGroup>
-            <ListButton onPress={remoteConfig.refresh}>
-              <Row
-                title={'Refresh Remote Config'}
-                endAdornment={<Icon name="refresh" size={24} color={ColorPalette.brand.primary} />}
-              />
-            </ListButton>
-            {Object.entries(featureFlags).map(([flag, value]) => (
-              <ToggleRow
-                key={flag}
-                title={flag}
-                value={value}
-                onToggle={() => {
-                  // Override the feature flag value in local state for testing purposes
-                  remoteConfig.setValue('featureFlags', { ...featureFlags, [flag]: !value })
-                }}
-                accessibilityLabel={flag}
-                testID={`toggle-${flag.replace('.', '-')}`}
-              />
-            ))}
-          </ListButtonGroup>
-          {
-            // TODO: Remove this test feature when feature flagging is fully enabled
-            featureGates.testFeatureEnabled() ? (
-              <ThemedText style={{ color: ColorPalette.brand.headerText }}>{`Test feature is enabled!`}</ThemedText>
-            ) : null
-          }
-        </>
-      ) : null}
-
-      <View style={styles.footer}>
-        <ThemedText variant="caption">{`Version ${getVersion()} (${getBuildNumber()})`}</ThemedText>
-      </View>
-    </ScreenWrapper>
+        <View style={styles.footer}>
+          <ThemedText variant="caption">{`Version ${getVersion()} (${getBuildNumber()})`}</ThemedText>
+        </View>
+      </ScreenWrapper>
+    </DevConfirmationGate>
   )
 }
 

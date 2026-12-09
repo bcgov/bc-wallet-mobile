@@ -63,6 +63,8 @@ Use Node 24 and the Yarn version pinned in `package.json`. From the repo root:
 - API hooks throw. One layer, a service hook or the ViewModel, surfaces each
   failure. Map native errors through `native-error-map.ts`. Read
   `docs/guides/error-handling.md` before adding error handling.
+- Read `docs/guides/derived-state-refactor.md` before adding or changing app
+  state: reading it, computing from it, or writing it.
 - Every `TouchableOpacity` and `Pressable` needs `accessibilityLabel`,
   `accessibilityRole`, `hitSlop`, and `testID`.
 - Localize all user-facing text. Use interpolation rather than concatenation;

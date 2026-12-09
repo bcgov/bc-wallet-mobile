@@ -14,6 +14,7 @@ import Config from 'react-native-config'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import { DeviceVerificationOption } from './bcsc-theme/api/hooks/useAuthorizationApi'
 import { VerificationPrompt, VerificationStatusResponseData } from './bcsc-theme/api/hooks/useEvidenceApi'
+import type { RateLimitedAction } from './bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCBanner } from './bcsc-theme/types/banners'
 import { ProvinceCode } from './bcsc-theme/utils/address-utils'
 import {
@@ -132,6 +133,8 @@ export interface BCSCState {
   /** ISO timestamp of the last automatic key-rotation attempt (success or failure), used to
    * throttle retries — see KeyRotationSystemCheck. Not PII. */
   lastKeyRotationAttemptAt?: string
+  /** ISO time each rate-limited action may be retried, from the server's Retry-After. Not PII. */
+  rateLimitRetryAt?: Partial<Record<RateLimitedAction, string>>
   /**
    * The user's answer to the post-onboarding "verify your account now?" prompt, persisted so the
    * choice survives an app restart:
@@ -234,7 +237,10 @@ export interface BCSCSecureState {
   /** Additional evidence data for non-BCSC verification */
   additionalEvidenceData: EvidenceMetadata[] // initialized as an empty array to prevent ?.length usage
 
-  /** Array of bookmarked/saved service client_ref_id strings */
+  /**
+   * Array of bookmarked/saved service client_ref_id strings
+   * @deprecated Read through `useSavedServices` instead. Moves to `bcsc.savedServices` once saved services leave bcsc-core.
+   */
   savedServices: string[]
 
   /** PBKDF2 hash of PIN used for Askar wallet encryption */
@@ -256,6 +262,9 @@ export interface BCSCSecureState {
 export const initialBCSCSecureState: BCSCSecureState = {
   isHydrated: false,
   additionalEvidenceData: [], // initialized as an empty array to prevent ?.length usage
+  /**
+   * @deprecated Read through `useSavedServices` instead. Moves to `bcsc.savedServices` once saved services leave bcsc-core.
+   */
   savedServices: [],
   hasCredentialRecord: false,
   credentialDeactivated: false,
@@ -343,6 +352,7 @@ enum BCSCDispatchAction {
   SEEN_ONBOARDING_INTRO = 'bcsc/seenOnboardingIntro',
   SET_INSTALL_ID = 'bcsc/setInstallId',
   KEY_ROTATION_ATTEMPTED = 'bcsc/keyRotationAttempted',
+  RATE_LIMIT_RECEIVED = 'bcsc/rateLimitReceived', // payload: [{ action, retryAt }]
   SET_VERIFICATION_SKIPPED = 'bcsc/setVerificationSkipped',
   SET_VERIFICATION_STARTED = 'bcsc/setVerificationStarted',
 }
@@ -991,6 +1001,14 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     case BCSCDispatchAction.KEY_ROTATION_ATTEMPTED: {
       const lastKeyRotationAttemptAt = (action?.payload || []).pop()
       const bcsc = { ...state.bcsc, lastKeyRotationAttemptAt }
+      const newState = { ...state, bcsc }
+      void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
+      return newState
+    }
+
+    case BCSCDispatchAction.RATE_LIMIT_RECEIVED: {
+      const { action: limitedAction, retryAt } = (action?.payload || []).pop()
+      const bcsc = { ...state.bcsc, rateLimitRetryAt: { ...state.bcsc.rateLimitRetryAt, [limitedAction]: retryAt } }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
       return newState

@@ -4,6 +4,9 @@ import { HighlightDivider } from '@/bcsc-theme/components/HighlightDivider'
 import { InputWithValidation } from '@/bcsc-theme/components/InputWithValidation'
 import useFocusFirstInvalidField from '@/bcsc-theme/hooks/useFocusFirstInvalidField'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
+import { useRateLimitWait } from '@/bcsc-theme/state/rate-limit/useRateLimitWait'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { EMAIL_MAX_LENGTH, emailSchema, parseField } from '@/bcsc-theme/utils/validation'
 import BulletPointList from '@/components/BulletPointList'
@@ -54,6 +57,10 @@ const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
   const { t } = useTranslation()
   const { scrollViewRef, inputRefs, onFieldLayout, focusFirstInvalidField } = useFocusFirstInvalidField(FIELD_ORDER)
 
+  const { recordRateLimit } = useRateLimit()
+  const wait = useRateLimitWait(RateLimitedAction.Email)
+  const isWaiting = wait.type === RateLimitWaitType.Waiting
+
   const isBCSCFlow = cardProcess !== BCSCCardProcess.NonBCSC
 
   const handleChangeEmail = (em: string) => {
@@ -80,6 +87,10 @@ const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
       await updateUserInfo({ email: normalizedEmail, isEmailVerified: false })
       navigation.navigate(BCSCScreens.EmailConfirmation, { emailAddressId: email_address_id })
     } catch (error: any) {
+      if (recordRateLimit(RateLimitedAction.Email, error)) {
+        return
+      }
+
       const message = t('BCSC.EmailConfirmation.ErrorTitle')
       setError(message)
 
@@ -121,6 +132,7 @@ const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
       <Button
         buttonType={ButtonType.Primary}
         onPress={handleSubmit}
+        disabled={isWaiting}
         title={t('Global.Continue')}
         accessibilityLabel={t('Global.Continue')}
         testID={testIdWithKey(TestIds.verify.enterEmail.continue)}
@@ -160,7 +172,7 @@ const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
         hideLabel
         value={email}
         onChangeText={handleChangeEmail}
-        error={error}
+        error={isWaiting ? t('BCSC.EmailConfirmation.RateLimited', { count: wait.minutes }) : error}
         onErrorClear={() => setError(null)}
         keyboardType={'email-address'}
         onLayout={onFieldLayout('email')}

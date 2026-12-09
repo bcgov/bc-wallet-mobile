@@ -12,6 +12,7 @@ import { useServerStatus } from '../contexts/ServerStatusContext'
 import { useFcmService } from '../features/fcm'
 import { useBCSCApiClientState } from '../hooks/useBCSCApiClient'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
+import { useSystemModalsOnPhaseStack } from '../hooks/useSystemModalsOnPhaseStack'
 import { RootPhase } from '../state/root/root-phase'
 import { useRootPhase } from '../state/root/useRootPhase'
 import { useVerificationState } from '../state/verification/useVerificationState'
@@ -198,6 +199,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const { isVerified, isDeviceVerifiedByIas } = useVerificationState()
   const { isLoading: globalLoading } = useLoadingScreen()
   useSystemChecks(SystemCheckScope.STARTUP)
+  useSystemModalsOnPhaseStack()
   useThirdPartyKeyboardWarning()
 
   // State, API client and account are all ready

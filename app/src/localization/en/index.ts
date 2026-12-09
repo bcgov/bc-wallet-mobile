@@ -207,6 +207,7 @@ const translation = {
     "IntroductionToTheApp": "Introduction to the app",
   },
   "Developer": {
+    "Title": "Developer options",
     "Environment": "Environment",
     "DeveloperMode": "Developer mode",
     "Toggle": "Toggle Developer Mode",
@@ -459,6 +460,12 @@ const translation = {
       "FailedToSetPIN": "Failed to change PIN",
       "ErrorChangingPIN": "An error occurred while changing the PIN"
     },
+    "DevConfirmationGate": {
+      "Title": "Enter current build number",
+      "Description": "Changing these settings may cause the app to misbehave or have stability issues.",
+      "InputLabel": "Build number",
+      "Error": "That build number doesn't match."
+    },
     "Settings": {
       "HeaderA": "App Settings",
       "HeaderB": "Information",
@@ -578,6 +585,19 @@ const translation = {
         "ContentA": "You must update this app to continue.",
         "ContentB": "Please update to the latest version from the {{platformStore}}.",
         "UpdateButton": "Go to {{platformStore}}",
+      },
+      "ClockSkew": {
+        "Header": "Fix your device's date and time settings",
+        "Content": "Your device's date and time settings do not match our server's settings.",
+        "StepsHeader": "To continue using the app:",
+        "OpenSettingsStep": "Tap <b>Open settings</b> or go to your device's Date and time settings.",
+        "AutomaticTimeStep": "Turn <b>on</b> Automatic date and time.",
+        "TimeZoneHeader": "If you need to change the time due to B.C.'s new time zone rules:",
+        "AutomaticTimeZoneStep": "Turn <b>off</b> Automatic time zone.",
+        "ChooseTimeZoneStep": "Under Time zone, choose <b>Yukon time (GMT-07:00)</b>.",
+        "TimeOffsetStep": "Or set a time offset (iOS only) and set it to <b>GMT-07:00</b>.",
+        "TimeZoneHint": "If you can't find these exact settings, look for similar words such as \"UTC\" or \"Whitehorse\".",
+        "OpenSettingsButton": "Open settings",
       },
       "VerificationSessionExpired": {
         "Header": "Verification session expired",
@@ -1042,17 +1062,17 @@ const translation = {
     },
     "EmailConfirmation": {
       "ErrorTitle": "Error verifying confirmation code",
-      "CouldNotVerifyTitle": "Could not verify your email",
-      "CodeDoesNotMatch": "The code you entered does not match. Try again.",
+      "CodeDoesNotMatch": "The code you entered does not match. Ensure the most recent code is used.",
       "EmailError": "Please enter a valid email address (name@host.com).",
-      "CodeError": "Please enter a six digit verification code",
       "ErrorResendingCode": "Error resending code",
-      "CodeResent": "Code resent",
+      "NewCodeSent": "New code sent. Please use the most recent code.",
       "EnterVerificationCode": "Enter your verification code",
-      "CodeSentTo": "A 6-digit verification code was just sent to",
-      "EnterCodeWithin": "Please enter the code within 5 minutes.",
-      "CantFindCode": "Can't find the code? ",
+      "CodeSentTo": "A 6-digit verification code was sent to <b>{{email}}</b>.",
+      "ArrivalTime": "It may take a few minutes to arrive in your inbox.",
+      "CantFindCode": "Can't find the code?",
       "SendNewCode": "Send a new code",
+      "RateLimited_one": "Too many codes sent. Please retry in {{count}} minute.",
+      "RateLimited_other": "Too many codes sent. Please retry in {{count}} minutes.",
       "GoToMyEmail": "Go to my email",
     },
     "EmailVerified": {
@@ -1251,6 +1271,9 @@ const translation = {
     "BirthdateLockout": {
       "Heading": "Sorry, you've tried too many times",
       "Message": "Please try again later.",
+      "WaitMinutes": "Try again in {{minutes}} minutes.",
+      "WaitOneMinute": "Try again in 1 minute.",
+      "WaitOver": "You can try again now.",
     },
     "PhotoInstructions": {
       "Heading": "Take a photo of your face. The agent will use this photo when verifying your identity.",
@@ -1285,6 +1308,13 @@ const translation = {
       "Step3": "Choose <b>‘Add device’</b> to get your QR code.",
       "Step4": "<b>Scan the QR code</b> that appears on your other device.",
       "ScanQRCode": "Scan QR code",
+      "RateLimitedTitle": "Scanning is temporarily blocked",
+      "RateLimited": "You've tried scanning too many times. For security reasons, scanning is temporarily blocked.",
+      "RateLimitedTryAgainIn": "You can try again in:",
+      "RateLimitedMinutes_one": "{{count}} minute",
+      "RateLimitedMinutes_other": "{{count}} minutes",
+      "RateLimitedCheckQRCode": "Check that the QR code is intended for the BC Services Card app or hasn't expired.",
+      "RateLimitedHelp": "For help, please read our support guides on how to <computerLogin>log in from a computer using the app</computerLogin> or <contactUs>contact us</contactUs>.",
     },
     "QRDisplay": {
       "SharingDescription": "Sharing this QR code with someone will add them as a Contact.",
@@ -1593,6 +1623,11 @@ const translation = {
       "Title": "Something went wrong",
       "Description": "We couldn't complete your request at this time. Please try again later.\n\nIf the issue persists, close and re-open the app to try again."
     },
+    "AccountTransferUnavailable": {
+      "Title": "Something went wrong",
+      "Description": "Unable to add a new device. Please try again. If the problem continues,",
+      "ContactUsLink": "contact us."
+    },
     "SomethingWentWrong": {
       "Title": "Something went wrong",
       "Description": "We're having trouble with the app. Please try again later.\n\nIf the issue persists, close and re-open the app, then try again."
@@ -1702,11 +1737,6 @@ const translation = {
       "Title": "Having trouble?",
       "Description": "Please end your call to get additional help and troubleshooting tips.",
       "Action1": "End Call",
-    },
-    "ClockSkewError": {
-      "Title": "Date and Time on This Device Is Incorrect",
-      "Description": "You must correct it before you can use this app. Go to your Settings to update the date and time, or change it to be set automatically.",
-      "Action1": "Open Settings",
     },
     "AlreadyVerified": {
       "Title": "Problem Checking Status",

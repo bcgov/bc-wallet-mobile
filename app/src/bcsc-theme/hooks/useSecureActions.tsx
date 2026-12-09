@@ -909,6 +909,9 @@ export const useSecureActions = () => {
    * Updates the in-memory store immediately, then writes through to native storage
    * to maintain v3 compatibility.
    *
+   * @deprecated Use `toggleBookmark` from `useSavedServices` instead.
+   * Removed once saved services move out of bcsc-core native storage and into the store.
+   *
    * @param clientRefId - The service client_ref_id
    * @param bookmarked - Whether to bookmark (true) or unbookmark (false)
    * @param metadata - Optional additional metadata about the service (clientName, etc.)

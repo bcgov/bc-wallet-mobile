@@ -47,6 +47,7 @@ import EditContactNameScreen from '../features/contacts/EditContactNameScreen'
 import RemoveContactScreen from '../features/contacts/RemoveContactScreen'
 import WhatAreContactsScreen from '../features/contacts/WhatAreContactsScreen'
 import CredentialJSONDetailsScreen from '../features/credentials/CredentialJSONDetailsScreen'
+import { ClockSkew } from '../features/modal/ClockSkew'
 import { DeviceInvalidated } from '../features/modal/DeviceInvalidated'
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
 import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
@@ -577,7 +578,7 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.MainDeveloper}
             component={Developer}
             options={() => ({
-              title: t('Developer.DeveloperMode'),
+              title: t('Developer.Title'),
               headerShown: true,
             })}
           />
@@ -664,6 +665,16 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             options={{
               ...getDefaultModalOptions(t('BCSC.Title')),
               gestureEnabled: false,
+            }}
+          />
+
+          <Stack.Screen
+            name={BCSCModals.ClockSkew}
+            component={ClockSkew}
+            options={{
+              ...getDefaultModalOptions(''),
+              gestureEnabled: false,
+              headerRight: createFloatingHelpMenuButton({ webViewScreen: BCSCScreens.MainWebView }),
             }}
           />
 

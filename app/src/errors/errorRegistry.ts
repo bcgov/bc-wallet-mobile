@@ -573,6 +573,13 @@ export const ErrorRegistry = {
     category: ErrorCategory.VERIFICATION,
     message: 'Account transfer failed — error during transfer process',
   },
+  ACCOUNT_TRANSFER_UNAVAILABLE: {
+    statusCode: 2415,
+    appEvent: AppEventCode.ACCOUNT_TRANSFER_UNAVAILABLE,
+    severity: ErrorSeverity.WARNING,
+    category: ErrorCategory.VERIFICATION,
+    message: 'Account transfer unavailable — this device is not active (e.g. suspended)',
+  },
   EVIDENCE_SUBMIT_ALREADY_RECORDED: {
     statusCode: 2414,
     appEvent: AppEventCode.EVIDENCE_SUBMIT_ALREADY_RECORDED,
@@ -1111,13 +1118,6 @@ export const ErrorRegistry = {
     severity: ErrorSeverity.ERROR,
     category: ErrorCategory.GENERAL,
     message: 'Failed to build the dynamic client registration request body (native)',
-  },
-  DEVICE_CODE_REQUEST_FAILED: {
-    statusCode: 2828,
-    appEvent: AppEventCode.DEVICE_CODE_REQUEST_FAILED,
-    severity: ErrorSeverity.ERROR,
-    category: ErrorCategory.GENERAL,
-    message: 'Failed to build the device code request body (native)',
   },
   PIN_SET_FAILED: {
     statusCode: 2829,

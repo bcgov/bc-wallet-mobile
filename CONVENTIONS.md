@@ -446,6 +446,22 @@ startup and cleared by hand, so a failed account load or a missed reset left a s
 
 How to apply this to other state: [`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md).
 
+## Rate limits: pause for exactly what the server sends
+
+When the server rate-limits an action, the app waits for the `Retry-After` it sent, never a duration of its own
+(`bcsc-theme/state/rate-limit/`, card add first):
+
+- `useRateLimit().recordRateLimit` is the only writer. It stores one absolute ISO time per action in
+  `bcsc.rateLimitRetryAt`, and only when `Retry-After` is delay-seconds. With no usable header it stores nothing
+  and the action is not paused; the screen shows the untimed copy.
+- "Waiting" is derived, never stored: `getRateLimitWait` is the only definition. Check `useRateLimit().getWait`
+  immediately before the request, so a stale render cannot let one through.
+- Show the wait rounded up to whole minutes ("Try again in N minutes"), never a second-by-second countdown.
+  The display hook (`useRateLimitWait`) refreshes once a minute, at the retry time and on app foreground, and the
+  screen then says "You can try again now." without navigating. This is deliberate and differs from the card
+  expiry phase above, which does not refresh on a timer.
+- The wait is persisted best effort, like other `bcsc` fields.
+
 ## Server keys: build them in memory, never in the keychain
 
 A server public key (the JWKS entry that verifies the ID token, user info and login challenge, and
@@ -483,6 +499,33 @@ TypeScript assembles the claims; native code reads the device values and does th
 random `device_id` every time and no `device_name`, Android pairing left out `app_set_id`, and iOS quick login
 left out `has_other_accounts`. One builder gives both tokens the same claims on both platforms.
 
+The session refresh and device code exchange bodies follow the same split, in `token-request-bodies.ts`
+(`bcsc-theme/utils/`).
+
+- The form is sent as the raw string, in a fixed parameter order, with no URL encoding. Keep it a template string:
+  `URLSearchParams` or an object handed to axios would percent-encode the `urn:` colons the server receives today.
+- The assertion's `jti` differs by platform, as it shipped: the vendor ID on iOS (constant per install), a new UUID
+  on Android. Align them once IAS confirms nothing depends on it (#4421).
+
+## Registration body: the document in TypeScript, the device key in native code
+
+The dynamic client registration body is built by `registration-body.ts` (`bcsc-theme/utils/`): for the first
+registration, nickname updates and key recovery's re-registration. Its `device_info` carries the device claims from
+`buildDeviceClaims`, plus the attestation, as an unsigned JWT.
+
+- `getRegistrationKey` is the only native call. It returns the newest device key, the one `signJWT` signs with. It
+  generates a key when there is none, and on iOS also when the newest can't be read. It rejects with the E_120_* codes
+  registration has always used.
+- The key's `n` and `e` keep each platform's encoding: iOS standard base64 with the DER sign byte, Android unpadded
+  base64url. IAS stores and echoes them as sent, so compare moduli through `jwk-modulus.ts`, never as strings.
+- The `device_info` header keeps each platform's form as well: Android's has `typ: JWT`, iOS's does not.
+- Native `getDynamicClientRegistrationBody` stays only until the two versions have been compared on a real device;
+  ESLint blocks its import.
+
+**Why:** Swift and Kotlin each assembled the same document, about 150 lines apiece around a few lines of key access.
+One builder keeps the platforms from drifting, and keeping each platform's encodings leaves every request IAS receives
+as it was.
+
 ## Device clock: no token request while it is off
 
 The `Date` header of the status call is the clock check. `ServerStatusProvider` records it on the API client
@@ -500,6 +543,25 @@ unlock recovers as for any other 401. With no usable `Date` header the clock is 
 
 **Why:** with the clock an hour ahead, every token refresh failed with a generic 2111, and unlock took it for
 a key problem and ran key recovery. Fixing the clock is the only fix.
+
+## Verification deadlines: confirm a lapsed copy with IAS
+
+The app keeps a copy of the device code's deadline (`deviceCodeExpiresAt`, and the authorization request's
+`expiry`), but IAS can move its own without telling the app: approving a request gives the device a new window
+to collect its tokens. The copy schedules reminders and says when to ask IAS; it ends a session only when there
+is no way to ask.
+
+- A device IAS has issued tokens to has only setup left: the expired-session check does not run for it
+  (`isDeviceVerifiedByIas`), and ignores a refusal that lands after the pending-review screen exchanged the code.
+- Once the copy lapses, `VerificationSessionExpiredSystemCheck` asks IAS with a request that authenticates with
+  the device code, the send-video request's status. Only a 401 ends the session. A 401 blamed on the device
+  clock, or no answer, lets the user carry on; the next mount asks again. `useEvidenceService` follows the same
+  rule for its own calls: a 401 blamed on the device clock shows the clock alert, not the expired-session modal.
+- With no send-video request (before one is made, in person, live call), the lapsed copy stands: the token
+  endpoint would exchange the code rather than just check it.
+
+**Why:** users whose send-video request was approved after the copy lapsed were sent to "Verification session
+expired", whose only button resets the app, though IAS would still have issued their tokens.
 
 ## PIN lockout: one schedule, counted before the PIN is checked
 

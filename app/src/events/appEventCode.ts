@@ -149,6 +149,7 @@ export enum AppEventCode {
   UNRECOGNIZED_QR_CODE = 'unrecognized_qr_code',
   PAIRING_CODE_SCANNED_DURING_TRANSFER = 'pairing_code_scanned_during_transfer',
   ACCOUNT_TRANSFER_ERROR = 'account_transfer_error', // Non-IAS error code
+  ACCOUNT_TRANSFER_UNAVAILABLE = 'account_transfer_unavailable', // Non-IAS error code
   CREDENTIAL_QR_SCAN_FAILED = 'credential_qr_scan_failed', // Non-IAS error code
   NON_BCSC_ACCEPT_CONDITIONS = 'non_bcsc_accept_conditions',
   NON_BCSC_HAS_BEEN_DISABLED = 'non_bcsc_has_been_disabled',
@@ -236,7 +237,6 @@ export enum AppEventCode {
   NATIVE_INVALID_PARAMETERS = 'native_invalid_parameters', // Non-IAS error code
   NATIVE_ACCOUNT_ID_NOT_FOUND = 'native_account_id_not_found', // Non-IAS error code
   DCR_BODY_BUILD_FAILED = 'dcr_body_build_failed', // Non-IAS error code
-  DEVICE_CODE_REQUEST_FAILED = 'device_code_request_failed', // Non-IAS error code
   PIN_SET_FAILED = 'pin_set_failed', // Non-IAS error code
   PIN_DELETE_FAILED = 'pin_delete_failed', // Non-IAS error code
   PIN_OPERATION_ERROR = 'pin_operation_error', // Non-IAS error code

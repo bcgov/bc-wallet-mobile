@@ -126,10 +126,8 @@ export const clearAllKeychainData = jest.fn().mockResolvedValue(undefined)
 export const getDeviceId = jest.fn().mockResolvedValue('mock-device-id')
 
 // Request Body Construction
-export const getRefreshTokenRequestBody = jest.fn().mockResolvedValue('mock-request-body')
 export const signPairingCode = jest.fn().mockResolvedValue('mock-signature')
 export const getDynamicClientRegistrationBody = jest.fn().mockResolvedValue('mock-registration-body')
-export const getDeviceCodeRequestBody = jest.fn().mockResolvedValue('mock-device-code-body')
 
 // JWT and Cryptography
 export const decodePayload = jest.fn().mockResolvedValue({ verified: true, claims: '{}' })
@@ -146,6 +144,7 @@ export const getDeviceInfo = jest.fn().mockResolvedValue({
   appBuild: '1234',
   appSetId: 'mock-app-set-id',
 })
+export const getRegistrationKey = jest.fn().mockResolvedValue({ id: 'mock-key-id', n: 'mock-modulus', e: 'AQAB' })
 export const signJWT = jest.fn().mockResolvedValue('mock-signed-jwt')
 export const encryptJWE = jest.fn().mockResolvedValue('mock-encrypted-jwt')
 export const hashBase64 = jest.fn().mockResolvedValue('mock-hash')
