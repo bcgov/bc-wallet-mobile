@@ -651,60 +651,6 @@ export const useSecureActions = () => {
   }, [dispatch])
 
   /**
-   * Update verification request data in secure state and persist to native storage.
-   * The ID is persisted as backCheckVerificationId in authorization request (matching v3).
-   * The SHA is kept in memory only (not persisted, matching v3 behavior).
-   *
-   * @deprecated Use `updateVerificationRequest` from `useVerificationRequest` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateVerificationRequest = useCallback(
-    async (verificationRequestId: string | undefined, verificationRequestSha: string | null) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_ID,
-        payload: [verificationRequestId],
-      })
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_SHA,
-        payload: [verificationRequestSha],
-      })
-
-      try {
-        // Persist ID to authorization request (SHA is not persisted in v3)
-        await persistAuthorizationRequest({ backCheckVerificationId: verificationRequestId })
-      } catch (error) {
-        logger.warn(
-          `[updateVerificationRequest] Failed to persist verification request id: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        )
-      }
-    },
-    [dispatch, persistAuthorizationRequest, logger]
-  )
-
-  /**
-   * Update verification options in secure state and persist to native storage
-   *
-   * @deprecated Use `updateVerificationOptions` from `useVerificationRequest` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateVerificationOptions = useCallback(
-    async (verificationOptions: DeviceVerificationOption[]) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_OPTIONS,
-        payload: [verificationOptions],
-      })
-
-      // Persist as space-separated string to match v3 format
-      const verificationOptionsString = verificationOptions.join(' ')
-      await persistAuthorizationRequest({ verificationOptions: verificationOptionsString })
-    },
-    [dispatch, persistAuthorizationRequest]
-  )
-
-  /**
    * Add a new evidence type to secure state and persist to native storage
    */
   const addEvidenceType = useCallback(
@@ -1511,8 +1457,6 @@ export const useSecureActions = () => {
     updateWalletKey,
     updateAccountFlags,
     clearAccountFlags,
-    updateVerificationRequest,
-    updateVerificationOptions,
     continueVerificationProcess,
     addEvidenceType,
     updateEvidenceMetadata,

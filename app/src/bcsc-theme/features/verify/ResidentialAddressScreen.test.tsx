@@ -29,7 +29,6 @@ jest.mock('react-native-keyboard-controller', () => {
 
 const mockUpdateUserMetadata = jest.fn().mockResolvedValue(undefined)
 const mockUpdateDeviceCodes = jest.fn().mockResolvedValue(undefined)
-const mockUpdateVerificationOptions = jest.fn().mockResolvedValue(undefined)
 const mockUpdateCardProcess = jest.fn().mockResolvedValue(undefined)
 const mockUpdateResidentialAddressDraft = jest.fn()
 
@@ -38,7 +37,6 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   default: jest.fn(() => ({
     updateUserMetadata: mockUpdateUserMetadata,
     updateDeviceCodes: mockUpdateDeviceCodes,
-    updateVerificationOptions: mockUpdateVerificationOptions,
     updateCardProcess: mockUpdateCardProcess,
     updateResidentialAddressDraft: mockUpdateResidentialAddressDraft,
   })),

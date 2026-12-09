@@ -15,7 +15,7 @@ jest.mock('@/bcsc-theme/api/hooks/useApi')
 jest.mock('@/bcsc-theme/services/hooks/useEvidenceService')
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
-  default: () => ({ updateVerificationRequest: jest.fn(), updateAccountFlags: jest.fn() }),
+  default: () => ({ updateAccountFlags: jest.fn() }),
 }))
 
 // The shared mock hands out a new `t` on every render, which would re-fire the focus effect on any re-render
