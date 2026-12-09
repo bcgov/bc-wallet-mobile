@@ -62,17 +62,21 @@ jest.mock('@bifold/core', () => {
 
 const mockUpdateUserSubmittedVerificationVideo = jest.fn().mockResolvedValue(undefined)
 const mockUpdateVerificationRequest = jest.fn().mockResolvedValue(undefined)
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
-    updateVerificationRequest: mockUpdateVerificationRequest,
-  })),
-}))
 jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags', () => ({
   useAccountFlags: jest.fn(() => ({
     updateUserSubmittedVerificationVideo: mockUpdateUserSubmittedVerificationVideo,
   })),
 }))
+// Keeps the real hook on the store mock and replaces only the native-backed write
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/verification-request/useVerificationRequest')
+  return {
+    useVerificationRequest: () => ({
+      ...actual.useVerificationRequest(),
+      updateVerificationRequest: mockUpdateVerificationRequest,
+    }),
+  }
+})
 
 const mockFileUploadErrorAlert = jest.fn()
 const mockAlreadyVerifiedAlert = jest.fn()
