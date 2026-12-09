@@ -3,7 +3,14 @@ import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
 import { BCSCSecureState, initialState } from '@/store'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'
-import { setAccountFlags } from 'react-native-bcsc-core'
+import {
+  AccountFlags,
+  getAccountFlags,
+  getAuthorizationRequest,
+  NativeAuthorizationRequest,
+  setAccountFlags,
+  setAuthorizationRequest,
+} from 'react-native-bcsc-core'
 import { BasicAppContext } from '../../../../__mocks__/helpers/app'
 
 const renderWithAccountFlags = (flags: Partial<BCSCSecureState> = {}) =>
@@ -139,6 +146,63 @@ describe('useAccountFlags', () => {
 
     await act(async () => {
       await expect(result.current.updateUserSubmittedVerificationVideo(true)).rejects.toThrow()
+    })
+  })
+
+  // Pins what unlock reads back from native storage; goes when the flags move into the store
+  describe('native save', () => {
+    it('saves a confirmed email as the verified email unlock reads', async () => {
+      jest
+        .mocked(getAuthorizationRequest)
+        .mockResolvedValueOnce({ deviceCode: 'device-code' } as NativeAuthorizationRequest)
+      const { result } = renderWithAccountFlags()
+
+      await act(async () => result.current.updateEmail({ emailAddress: 'user@example.com', isEmailVerified: true }))
+
+      expect(setAuthorizationRequest).toHaveBeenCalledWith({
+        deviceCode: 'device-code',
+        verifiedEmail: 'user@example.com',
+      })
+    })
+
+    it('never saves an email still awaiting its code as the verified email', async () => {
+      const { result } = renderWithAccountFlags()
+
+      await act(async () => result.current.updateEmail({ emailAddress: 'user@example.com', isEmailVerified: false }))
+
+      expect(setAuthorizationRequest).not.toHaveBeenCalled()
+    })
+
+    it('saves the email into the account flags, keeping the flags already there', async () => {
+      jest.mocked(getAccountFlags).mockResolvedValueOnce({ userSubmittedVerificationVideo: true } as AccountFlags)
+      const { result } = renderWithAccountFlags()
+
+      await act(async () => result.current.updateEmail({ emailAddress: 'user@example.com', isEmailVerified: false }))
+
+      expect(setAccountFlags).toHaveBeenCalledWith({
+        userSubmittedVerificationVideo: true,
+        emailAddress: 'user@example.com',
+        isEmailVerified: false,
+      })
+    })
+
+    it('keeps the saved address when a save carries none', async () => {
+      jest.mocked(getAccountFlags).mockResolvedValueOnce({ emailAddress: 'user@example.com' } as AccountFlags)
+      const { result } = renderWithAccountFlags()
+
+      await act(async () => result.current.updateEmail({ emailAddress: undefined, isEmailVerified: false }))
+
+      expect(setAccountFlags).toHaveBeenCalledWith({ emailAddress: 'user@example.com', isEmailVerified: false })
+    })
+
+    it('saves the skipped and video flags into the account flags', async () => {
+      const { result } = renderWithAccountFlags()
+
+      await act(async () => result.current.updateUserSkippedEmailVerification(true))
+      await act(async () => result.current.updateUserSubmittedVerificationVideo(true))
+
+      expect(setAccountFlags).toHaveBeenNthCalledWith(1, { userSkippedEmailVerification: true })
+      expect(setAccountFlags).toHaveBeenNthCalledWith(2, { userSubmittedVerificationVideo: true })
     })
   })
 })

@@ -161,16 +161,6 @@ describe('useSecureActions', () => {
       })
     })
 
-    it('groups an Android account-flags write rejection under NATIVE_STORAGE_WRITE_FAILED', async () => {
-      jest.mocked(getAccountFlags).mockResolvedValueOnce({} as any)
-      jest.mocked(setAccountFlags).mockRejectedValueOnce(nativeError('E_SET_ACCOUNT_FLAGS_ERROR'))
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.updateAccountFlags({ isEmailVerified: true })).rejects.toMatchObject({
-        appEvent: AppEventCode.NATIVE_STORAGE_WRITE_FAILED,
-      })
-    })
-
     it('maps an authorization-request write rejection to NATIVE_STORAGE_WRITE_FAILED', async () => {
       jest.mocked(getAuthorizationRequest).mockResolvedValueOnce(undefined as any)
       jest.mocked(setAuthorizationRequest).mockRejectedValueOnce(nativeError('E_SET_AUTH_REQUEST_ERROR'))
@@ -2185,112 +2175,6 @@ describe('useSecureActions', () => {
 
       expect(setAuthorizationRequest).not.toHaveBeenCalled()
       expect(setAccountFlags).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('updateEmail', () => {
-    beforeEach(() => {
-      jest.mocked(getAuthorizationRequest).mockResolvedValue(null as any)
-      jest.mocked(getAccountFlags).mockResolvedValue({} as any)
-    })
-
-    it('persists verifiedEmail to authorization request when email and isEmailVerified are both truthy', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateEmail({ emailAddress: 'user@example.com', isEmailVerified: true })
-      })
-
-      expect(setAuthorizationRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ verifiedEmail: 'user@example.com' })
-      )
-    })
-
-    it('does NOT persist verifiedEmail when email is provided but isEmailVerified is false (auto-lock bug)', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateEmail({ emailAddress: 'user@example.com', isEmailVerified: false })
-      })
-
-      expect(setAuthorizationRequest).not.toHaveBeenCalledWith(
-        expect.objectContaining({ verifiedEmail: expect.anything() })
-      )
-    })
-
-    it('does NOT persist verifiedEmail when isEmailVerified is omitted', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateEmail({ emailAddress: 'user@example.com' })
-      })
-
-      expect(setAuthorizationRequest).not.toHaveBeenCalledWith(
-        expect.objectContaining({ verifiedEmail: expect.anything() })
-      )
-    })
-
-    it('persists emailAddress to accountFlags whenever email is provided, even if unverified', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateEmail({ emailAddress: 'user@example.com', isEmailVerified: false })
-      })
-
-      expect(setAccountFlags).toHaveBeenCalledWith(
-        expect.objectContaining({ emailAddress: 'user@example.com', isEmailVerified: false })
-      )
-    })
-
-    it('persists isEmailVerified=true to accountFlags when verification completes', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateEmail({ emailAddress: 'user@example.com', isEmailVerified: true })
-      })
-
-      expect(setAccountFlags).toHaveBeenCalledWith(
-        expect.objectContaining({ emailAddress: 'user@example.com', isEmailVerified: true })
-      )
-    })
-
-    it('dispatches email and isEmailVerified to the in-memory store', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateEmail({ emailAddress: 'user@example.com', isEmailVerified: false })
-      })
-
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_SECURE_EMAIL_ADDRESS,
-        payload: ['user@example.com'],
-      })
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_SECURE_IS_EMAIL_VERIFIED,
-        payload: [false],
-      })
-    })
-
-    it('merges with existing account flags when persisting email fields', async () => {
-      jest.mocked(getAccountFlags).mockResolvedValue({
-        userSkippedEmailVerification: false,
-        userSubmittedVerificationVideo: true,
-      } as any)
-
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateEmail({ emailAddress: 'user@example.com', isEmailVerified: true })
-      })
-
-      expect(setAccountFlags).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userSkippedEmailVerification: false,
-          userSubmittedVerificationVideo: true,
-          emailAddress: 'user@example.com',
-          isEmailVerified: true,
-        })
-      )
     })
   })
 
