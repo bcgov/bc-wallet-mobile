@@ -866,7 +866,7 @@ describe('useEvidenceUploadModel', () => {
         await pending
       })
 
-      expect(mockEvidenceApi.uploadPhotoEvidenceBinary).toHaveBeenCalledTimes(2)
+      expect(mockEvidenceApi.uploadPhotoEvidenceBinary).toHaveBeenCalledTimes(3)
       expect(mockFileUploadErrorAlert).toHaveBeenCalled()
       expect(result.current.canRetry).toBe(true)
       expect((mockFileUploadErrorAlert.mock.calls[0][0] as AppError).toJSON().context).toEqual(
@@ -963,12 +963,12 @@ describe('useEvidenceUploadModel', () => {
 
         await act(async () => {
           const pending = result.current.handleSend()
-          // One retry: a full offline wait plus the retry delay
-          await jest.advanceTimersByTimeAsync(5_000 + 2_000)
+          // Two retries, each a full offline wait plus the retry delay
+          await jest.advanceTimersByTimeAsync(2 * (5_000 + 2_000))
           await pending
         })
 
-        expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(2)
+        expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(3)
         expect(mockEvidenceApi.sendVerificationRequest).not.toHaveBeenCalled()
         expect(mockFileUploadErrorAlert).toHaveBeenCalledTimes(1)
         expect(result.current.canRetry).toBe(true)
@@ -1131,7 +1131,7 @@ describe('useEvidenceUploadModel', () => {
           const { result } = renderHook(() => useEvidenceUploadModel(mockNavigation))
           await send(result)
 
-          expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(2)
+          expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(3)
           expect(mockEvidenceApi.sendVerificationRequest).not.toHaveBeenCalled()
           expect(mockFileUploadErrorAlert).toHaveBeenCalledTimes(1)
           expect(result.current.canRetry).toBe(true)
@@ -1145,6 +1145,7 @@ describe('useEvidenceUploadModel', () => {
           mockEvidenceApi.uploadVideoEvidenceBinary
             .mockRejectedValueOnce(networkError())
             .mockRejectedValueOnce(networkError())
+            .mockRejectedValueOnce(networkError())
 
           const { result } = renderHook(() => useEvidenceUploadModel(mockNavigation))
           await send(result)
@@ -1152,7 +1153,7 @@ describe('useEvidenceUploadModel', () => {
 
           await send(result)
 
-          expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(3)
+          expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(4)
           expect(mockEvidenceApi.uploadPhotoEvidenceMetadata).toHaveBeenCalledTimes(1)
           expect(mockEvidenceApi.uploadVideoEvidenceMetadata).toHaveBeenCalledTimes(1)
           expect(mockEvidenceApi.uploadPhotoEvidenceBinary).toHaveBeenCalledTimes(1)
@@ -1170,6 +1171,7 @@ describe('useEvidenceUploadModel', () => {
           mockEvidenceApi.sendVerificationRequest
             .mockRejectedValueOnce(networkError())
             .mockRejectedValueOnce(httpError(502))
+            .mockRejectedValueOnce(httpError(503))
 
           const { result } = renderHook(() => useEvidenceUploadModel(mockNavigation))
           await send(result)
@@ -1177,7 +1179,7 @@ describe('useEvidenceUploadModel', () => {
 
           await send(result)
 
-          expect(mockEvidenceApi.sendVerificationRequest).toHaveBeenCalledTimes(3)
+          expect(mockEvidenceApi.sendVerificationRequest).toHaveBeenCalledTimes(4)
           expect(mockEvidenceApi.uploadPhotoEvidenceMetadata).toHaveBeenCalledTimes(1)
           expect(mockEvidenceApi.uploadVideoEvidenceMetadata).toHaveBeenCalledTimes(1)
           expect(mockEvidenceApi.uploadPhotoEvidenceBinary).toHaveBeenCalledTimes(1)
@@ -1197,6 +1199,7 @@ describe('useEvidenceUploadModel', () => {
             { label: 'FRONT_SIDE', upload_uri: 'evidence-uri-front' },
           ])
           mockEvidenceApi.uploadVideoEvidenceBinary
+            .mockRejectedValueOnce(networkError())
             .mockRejectedValueOnce(networkError())
             .mockRejectedValueOnce(networkError())
 
@@ -1221,6 +1224,7 @@ describe('useEvidenceUploadModel', () => {
         it('hides Try again while the retry is running', async () => {
           const retriedUpload = deferred<void>()
           mockEvidenceApi.uploadVideoEvidenceBinary
+            .mockRejectedValueOnce(networkError())
             .mockRejectedValueOnce(networkError())
             .mockRejectedValueOnce(networkError())
             .mockReturnValueOnce(retriedUpload.promise)
@@ -1252,7 +1256,7 @@ describe('useEvidenceUploadModel', () => {
           await send(result)
           await send(result)
 
-          expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(4)
+          expect(mockEvidenceApi.uploadVideoEvidenceBinary).toHaveBeenCalledTimes(6)
           expect(mockEvidenceApi.uploadPhotoEvidenceBinary).toHaveBeenCalledTimes(1)
           expect(mockFileUploadErrorAlert).toHaveBeenCalledTimes(2)
           expect(result.current.canRetry).toBe(true)
@@ -1260,6 +1264,7 @@ describe('useEvidenceUploadModel', () => {
 
         it('starts over after Cancel instead of reusing the finished uploads', async () => {
           mockEvidenceApi.uploadVideoEvidenceBinary
+            .mockRejectedValueOnce(networkError())
             .mockRejectedValueOnce(networkError())
             .mockRejectedValueOnce(networkError())
 

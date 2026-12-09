@@ -14,8 +14,6 @@ import { getVideoMetadata, removeFileSafely } from '@/bcsc-theme/utils/file-info
 import type { MediaFormat } from '@/bcsc-theme/utils/media-format'
 import { normalizeMp4MajorBrand, sniffMediaFormat } from '@/bcsc-theme/utils/media-format'
 import { getResumeStepRoute } from '@/bcsc-theme/utils/resume-step-route'
-import { retryAsync } from '@/bcsc-theme/utils/retry'
-import { waitForConnection } from '@/bcsc-theme/utils/wait-for-connection'
 import { VerificationRequestStatus } from '@/constants'
 import { isAxiosAppError } from '@/errors/appError'
 import { ensureAppError } from '@/errors/errorHandler'
@@ -30,11 +28,8 @@ import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import RNFS from 'react-native-fs'
+import { allUploads, clearFinishedUploads, uploadOnce } from './evidence-uploads'
 import { VerificationVideoCache } from './VideoReviewScreen'
-
-const UPLOAD_ATTEMPTS = 2
-const UPLOAD_RETRY_DELAY_MS = 2 * 1000 // 2 seconds
-const OFFLINE_WAIT_MS = 5 * 1000 // 5 seconds
 
 enum UploadStage {
   PreparingVideo = 'preparingVideo',
@@ -95,39 +90,8 @@ let inFlightSubmit: SubmitRun | null = null
 export const resetInFlightSubmitForTests = (): { wasInFlight: boolean } => {
   const wasInFlight = inFlightSubmit !== null
   inFlightSubmit = null
+  clearFinishedUploads()
   return { wasInFlight }
-}
-
-/**
- * Wraps an upload function with retry logic for transient errors, waiting for network connectivity between attempts.
- */
-const withUploadRetry = <T,>(upload: () => Promise<T>) => {
-  return retryAsync(upload, {
-    attempts: UPLOAD_ATTEMPTS,
-    retryDelayMs: UPLOAD_RETRY_DELAY_MS,
-    shouldRetry: isTransientRequestError,
-    onRetry: async () => {
-      // Wait for a network connection before retrying (or until the timeout passes)
-      await waitForConnection(OFFLINE_WAIT_MS)
-    },
-  })
-}
-
-/**
- * Runs an upload once, with retries, saving its result so a later call with the same key returns it without uploading again.
- *
- * @param key - Unique key for the upload, e.g. the sha256 of the metadata or the upload URI of the file.
- * @param completed - Results of uploads that already finished, keyed by upload.
- * @param upload - Performs the upload; only called if `key` is not already in `completed`.
- * @returns The upload's result, either saved from an earlier call or from running it now.
- */
-const uploadOnce = async <T,>(key: string, completed: Map<string, unknown>, upload: () => Promise<T>): Promise<T> => {
-  if (!completed.has(key)) {
-    const result = await withUploadRetry(upload)
-    completed.set(key, result)
-  }
-
-  return completed.get(key) as T
 }
 
 const useEvidenceUploadModel = (
@@ -146,8 +110,6 @@ const useEvidenceUploadModel = (
   const [retryable, setRetryable] = useState(false)
   const { fileUploadErrorAlert, alreadyVerifiedAlert } = useAlerts(navigation)
   const { recoverFromAlreadyVerified } = useAlreadyVerifiedRecovery()
-
-  const completedUploads = useRef(new Map<string, unknown>()).current
 
   const { photoPath, videoPath, videoThumbnailPath, videoDuration, prompts, photoMetadata } = store.bcsc
   const { verificationRequestId, verificationRequestSha } = store.bcscSecure
@@ -200,16 +162,21 @@ const useEvidenceUploadModel = (
 
   const uploadEvidenceMetadata = useCallback(
     async (
+      isCancelled: () => boolean,
       photoMetadata: VerificationPhotoUploadPayload,
       videoMetadata: VerificationVideoUploadPayload,
       formats: { photo?: MediaFormat; video?: MediaFormat }
     ) => {
-      const [photoMetadataResponse, videoMetadataResponse] = await Promise.all([
-        uploadOnce(photoMetadata.sha256, completedUploads, () =>
-          evidence.uploadPhotoEvidenceMetadata(photoMetadata, formats.photo)
+      const [photoMetadataResponse, videoMetadataResponse] = await allUploads([
+        uploadOnce(
+          photoMetadata.sha256,
+          () => evidence.uploadPhotoEvidenceMetadata(photoMetadata, formats.photo),
+          isCancelled
         ),
-        uploadOnce(videoMetadata.sha256, completedUploads, () =>
-          evidence.uploadVideoEvidenceMetadata(videoMetadata, formats.video)
+        uploadOnce(
+          videoMetadata.sha256,
+          () => evidence.uploadVideoEvidenceMetadata(videoMetadata, formats.video),
+          isCancelled
         ),
       ])
 
@@ -217,37 +184,41 @@ const useEvidenceUploadModel = (
 
       return { photoMetadataResponse, videoMetadataResponse }
     },
-    [evidence, logger, completedUploads]
+    [evidence, logger]
   )
 
   const uploadEvidenceFiles = useCallback(
     async (
+      isCancelled: () => boolean,
       photoUploadUri: string,
       photoBytes: Buffer,
       videoUploadUri: string,
       videoBytes: Buffer,
       additionalUploads: { uploadUri: string; imageBytes: Buffer }[]
     ) => {
-      await Promise.all([
-        uploadOnce(photoUploadUri, completedUploads, () =>
-          evidence.uploadPhotoEvidenceBinary(photoUploadUri, photoBytes, 'image')
+      await allUploads([
+        uploadOnce(
+          photoUploadUri,
+          () => evidence.uploadPhotoEvidenceBinary(photoUploadUri, photoBytes, 'image'),
+          isCancelled
         ),
-        uploadOnce(videoUploadUri, completedUploads, () =>
-          evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes)
-        ),
+        uploadOnce(videoUploadUri, () => evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes), isCancelled),
         ...additionalUploads.map(({ uploadUri, imageBytes }) =>
-          uploadOnce(uploadUri, completedUploads, () =>
-            evidence.uploadPhotoEvidenceBinary(uploadUri, imageBytes, 'document')
+          uploadOnce(
+            uploadUri,
+            () => evidence.uploadPhotoEvidenceBinary(uploadUri, imageBytes, 'document'),
+            isCancelled
           )
         ),
       ])
       logger.debug('Uploaded all evidence files')
     },
-    [evidence, logger, completedUploads]
+    [evidence, logger]
   )
 
   const finalizeVerification = useCallback(
     async (
+      isCancelled: () => boolean,
       photoUploadUri: string,
       videoUploadUri: string,
       additionalUploadUris: string[],
@@ -255,20 +226,23 @@ const useEvidenceUploadModel = (
       requestSha: string
     ) => {
       const allUploadUris = [photoUploadUri, videoUploadUri, ...additionalUploadUris]
-      const response = await uploadOnce(requestId, completedUploads, () =>
-        evidence.sendVerificationRequest(requestId, {
-          upload_uris: allUploadUris,
-          sha256: requestSha,
-        })
+      const response = await uploadOnce(
+        requestId,
+        () =>
+          evidence.sendVerificationRequest(requestId, {
+            upload_uris: allUploadUris,
+            sha256: requestSha,
+          }),
+        isCancelled
       )
       logger.debug('Completed verification request')
       return response
     },
-    [evidence, logger, completedUploads]
+    [evidence, logger]
   )
 
   const cleanupFilesAndState = useCallback(async () => {
-    completedUploads.clear()
+    clearFinishedUploads()
     await Promise.allSettled([
       removeFileSafely(photoPath, logger),
       removeFileSafely(videoPath, logger),
@@ -276,7 +250,7 @@ const useEvidenceUploadModel = (
     ])
     VerificationVideoCache.clearCache()
     dispatch({ type: BCDispatchAction.RESET_SEND_VIDEO })
-  }, [completedUploads, dispatch, logger, photoPath, videoPath, videoThumbnailPath])
+  }, [dispatch, logger, photoPath, videoPath, videoThumbnailPath])
 
   /**
    * Uploads the evidence and submits the verification request. Server and store effects only: every way it can
@@ -316,13 +290,14 @@ const useEvidenceUploadModel = (
           throw new Error('Missing photo metadata')
         }
 
+        const isCancelled = () => progress.cancelled
         const localFiles = await prepareLocalFiles(photoPath, videoPath, videoDuration, prompts)
         if (progress.cancelled) {
           return { kind: 'cancelled' }
         }
 
         setStage(UploadStage.PreparingDocuments)
-        const additionalEvidence = await uploadOnce('additionalEvidence', completedUploads, processAdditionalEvidence)
+        const additionalEvidence = await uploadOnce('additionalEvidence', processAdditionalEvidence, isCancelled)
         if (progress.cancelled) {
           return { kind: 'cancelled' }
         }
@@ -334,7 +309,7 @@ const useEvidenceUploadModel = (
         // is busy or closed, so it needs its own.
         const selfieMetadata = await withPlausibleCaptureDate(photoMetadata, logger)
 
-        const evidenceMetadata = await uploadEvidenceMetadata(selfieMetadata, localFiles.videoMetadata, {
+        const evidenceMetadata = await uploadEvidenceMetadata(isCancelled, selfieMetadata, localFiles.videoMetadata, {
           photo: sniffMediaFormat(localFiles.photoBytes),
           video: sniffMediaFormat(localFiles.videoBytes),
         })
@@ -343,6 +318,7 @@ const useEvidenceUploadModel = (
         }
 
         await uploadEvidenceFiles(
+          isCancelled,
           evidenceMetadata.photoMetadataResponse.upload_uri,
           localFiles.photoBytes,
           evidenceMetadata.videoMetadataResponse.upload_uri,
@@ -356,6 +332,7 @@ const useEvidenceUploadModel = (
         setStage(UploadStage.FinalizingVerification)
         const additionalUploadUris = additionalEvidence.map(({ uploadUri }) => uploadUri)
         const verificationResponse = await finalizeVerification(
+          isCancelled,
           evidenceMetadata.photoMetadataResponse.upload_uri,
           evidenceMetadata.videoMetadataResponse.upload_uri,
           additionalUploadUris,
@@ -399,7 +376,6 @@ const useEvidenceUploadModel = (
     },
     [
       cleanupFilesAndState,
-      completedUploads,
       dispatch,
       finalizeVerification,
       logger,

@@ -52,6 +52,8 @@ export const CancellableWaitingScreen = ({
     if (cancelledRef.current || !retry) {
       return
     }
+    // Pressing Try again ends the Cancel delay, so Cancel stays while the retry runs
+    setDelayReached(true)
     await retry.onPress()
   }, [retry])
 
