@@ -500,8 +500,7 @@ random `device_id` every time and no `device_name`, Android pairing left out `ap
 left out `has_other_accounts`. One builder gives both tokens the same claims on both platforms.
 
 The session refresh and device code exchange bodies follow the same split, in `token-request-bodies.ts`
-(`bcsc-theme/utils/`). The native `getRefreshTokenRequestBody` and `getDeviceCodeRequestBody` stay only until
-the two versions have been compared on a real device; ESLint blocks their import.
+(`bcsc-theme/utils/`).
 
 - The form is sent as the raw string, in a fixed parameter order, with no URL encoding. Keep it a template string:
   `URLSearchParams` or an object handed to axios would percent-encode the `urn:` colons the server receives today.

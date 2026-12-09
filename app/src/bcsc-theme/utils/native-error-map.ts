@@ -139,8 +139,6 @@ export const nativeBcscErrorMap: ReadonlyMap<string, ErrorDefinition> = new Map<
 
   ['E_DCR_ERROR', ErrorRegistry.DCR_BODY_BUILD_FAILED],
   ['E_BCSC_DCR_ERROR', ErrorRegistry.DCR_BODY_BUILD_FAILED],
-  ['E_DEVICE_CODE_ERROR', ErrorRegistry.DEVICE_CODE_REQUEST_FAILED],
-  ['E_BCSC_DEVICE_CODE_ERROR', ErrorRegistry.DEVICE_CODE_REQUEST_FAILED],
 
   ['E_SET_PIN_FAILED', ErrorRegistry.PIN_SET_FAILED],
   ['E_DELETE_PIN_FAILED', ErrorRegistry.PIN_DELETE_FAILED],

@@ -1119,13 +1119,6 @@ export const ErrorRegistry = {
     category: ErrorCategory.GENERAL,
     message: 'Failed to build the dynamic client registration request body (native)',
   },
-  DEVICE_CODE_REQUEST_FAILED: {
-    statusCode: 2828,
-    appEvent: AppEventCode.DEVICE_CODE_REQUEST_FAILED,
-    severity: ErrorSeverity.ERROR,
-    category: ErrorCategory.GENERAL,
-    message: 'Failed to build the device code request body (native)',
-  },
   PIN_SET_FAILED: {
     statusCode: 2829,
     appEvent: AppEventCode.PIN_SET_FAILED,

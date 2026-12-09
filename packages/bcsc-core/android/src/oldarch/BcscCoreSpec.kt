@@ -56,13 +56,6 @@ abstract class BcscCoreSpec internal constructor(
 
     abstract fun getDeviceId(promise: Promise)
 
-    abstract fun getRefreshTokenRequestBody(
-        issuer: String,
-        clientID: String,
-        refreshToken: String,
-        promise: Promise,
-    )
-
     abstract fun signPairingCode(
         code: String,
         issuer: String,
@@ -78,14 +71,6 @@ abstract class BcscCoreSpec internal constructor(
         deviceToken: String?,
         attestation: String?,
         nickname: String?,
-        promise: Promise,
-    )
-
-    abstract fun getDeviceCodeRequestBody(
-        deviceCode: String,
-        clientId: String,
-        issuer: String,
-        confirmationCode: String,
         promise: Promise,
     )
 
