@@ -1,3 +1,4 @@
+import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
@@ -139,23 +140,8 @@ export const useSecureActions = () => {
     [logger]
   )
 
-  /**
-   * Persists authorization request data to native secure storage.
-   * This includes PII like birthdate, serial, email, and device codes.
-   * Merges with existing data to avoid overwriting previously saved fields.
-   */
   const persistAuthorizationRequest = useCallback(
-    async (data: Partial<NativeAuthorizationRequest>) => {
-      try {
-        const existingData = await getAuthorizationRequest()
-        const mergedData = { ...existingData, ...data }
-        await setAuthorizationRequest(mergedData as NativeAuthorizationRequest)
-        logger.info('Authorization request persisted to native storage')
-      } catch (error) {
-        logger.error('Failed to persist authorization request:', error as Error)
-        throwNativeBcscError(error)
-      }
-    },
+    (data: Partial<NativeAuthorizationRequest>) => saveAuthorizationRequestFields(data, logger),
     [logger]
   )
 
