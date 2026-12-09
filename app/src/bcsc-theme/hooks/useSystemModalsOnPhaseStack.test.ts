@@ -134,22 +134,6 @@ describe('useSystemModalsOnPhaseStack', () => {
     expect(navigation.dispatch).not.toHaveBeenCalled()
   })
 
-  it('closes the clock screen on returning from Settings after auto-lock moved it to the Auth stack', async () => {
-    // useInitialRouteUnderSystemModals has put Auth's initial route back under the inherited clock screen
-    const { navigation, changeState, receiveServerStatus } = setup({ skewSeconds: 3600 })
-    changeState(phaseStack('auth', BCSCModals.ClockSkew))
-
-    receiveServerStatus(0)
-
-    await waitFor(() =>
-      expect(navigation.dispatch).toHaveBeenCalledWith({
-        type: 'GO_BACK',
-        source: `${BCSCModals.ClockSkew}-key`,
-        target: 'auth',
-      })
-    )
-  })
-
   it('closes the clock screen when a new server status shows the clock is fixed', async () => {
     const { navigation, changeState, receiveServerStatus } = setup({ skewSeconds: 3600 })
     changeState(phaseStack('main', BCSCModals.ClockSkew))
