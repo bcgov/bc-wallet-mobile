@@ -17,8 +17,8 @@
             <!-- Entrust Root Certificate G2, required for compatibility with modern Entrust services -->
             <certificates src="@raw/entrust_g2"/>
             <!-- SwissSign RSA TLS Root CA 2022 - 1 is in no Android system store, and Android does not fetch
-                 missing intermediates. Both forms share one key; anchoring both trusts the chain whether or
-                 not the server sends the Gold G2 cross-certificate. -->
+                 missing intermediates. The self-signed and Gold G2 cross-signed forms share one key, so
+                 either ends the chain; both are bundled by decision on #5243. -->
             <certificates src="@raw/swisssign_rsa_tls_root_ca_2022_1"/>
             <certificates src="@raw/swisssign_rsa_tls_root_ca_2022_1_cross_gold_g2"/>
             <!-- System certificates, included to trust default Android system CAs -->

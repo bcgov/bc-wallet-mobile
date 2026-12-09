@@ -16,7 +16,11 @@
         <domain includeSubdomains="true">idsit.gov.bc.ca</domain>
         <domain includeSubdomains="true">iddev.gov.bc.ca</domain>
         <domain includeSubdomains="true">idqa.gov.bc.ca</domain>
+        <domain includeSubdomains="true">idpreprod.gov.bc.ca</domain>
+        <domain includeSubdomains="true">iddev2.gov.bc.ca</domain>
         <trust-anchors>
+            <certificates src="@raw/swisssign_rsa_tls_root_ca_2022_1" />
+            <certificates src="@raw/swisssign_rsa_tls_root_ca_2022_1_cross_gold_g2" />
             <certificates src="system" />
             <certificates src="user" />
         </trust-anchors>
