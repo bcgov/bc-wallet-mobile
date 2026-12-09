@@ -13,9 +13,6 @@ export interface VerificationRequest {
 // One shared identity, so a request with no stored options never looks changed to a memo or effect
 const NO_VERIFICATION_OPTIONS: readonly DeviceVerificationOption[] = Object.freeze([])
 
-/**
- * Selects the current verification request from the state.
- */
 export const selectVerificationRequest = (state: BCState): VerificationRequest => {
   const { verificationRequestId, verificationRequestSha, verificationRequestStatus, verificationRequestStatusMessage } =
     state.bcscSecure

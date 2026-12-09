@@ -7,8 +7,7 @@ import { useCallback, useMemo } from 'react'
 import { selectVerificationRequest, VerificationRequest } from './selectors'
 
 /**
- * Single source of truth for the current verification request: its ID, SHA, status, status message and
- * verification options. Acts as the authoritative source for reading and writing the request.
+ * Single source of truth for reading and writing the current verification request.
  *
  * Changing the request ID clears the previous status, and a late pending status never replaces a decision.
  *
@@ -27,13 +26,6 @@ export const useVerificationRequest = () => {
     verificationOptions,
   } = selectVerificationRequest(store)
 
-  /**
-   * Records a status received from IAS. A pending status is ignored once a decision is held, and only a
-   * cancelled status keeps its message.
-   *
-   * @param status - The status IAS reported.
-   * @param statusMessage - The reason IAS gave, if any.
-   */
   const recordVerificationRequestStatus = useCallback(
     (status: VerificationRequestStatus, statusMessage?: string) => {
       dispatch({
@@ -44,10 +36,6 @@ export const useVerificationRequest = () => {
     [dispatch]
   )
 
-  /**
-   * Clears the status and its message, and keeps the request ID. A status can be held with no request ID,
-   * which a change of ID does not clear.
-   */
   const clearVerificationRequestStatus = useCallback(() => {
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: [undefined] })
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
@@ -76,7 +64,18 @@ export const useVerificationRequest = () => {
        * @param verificationOptions - The options the user can verify with.
        */
       updateVerificationOptions: (verificationOptions: DeviceVerificationOption[]) => Promise<void>
+      /**
+       * Records a status received from IAS. A pending status is ignored once a decision is held, and only a
+       * cancelled status keeps its message.
+       *
+       * @param status - The status IAS reported.
+       * @param statusMessage - The reason IAS gave, if any.
+       */
       recordVerificationRequestStatus: typeof recordVerificationRequestStatus
+      /**
+       * Clears the status and its message, and keeps the request ID. A status can be held with no request ID,
+       * which a change of ID does not clear.
+       */
       clearVerificationRequestStatus: typeof clearVerificationRequestStatus
     } => ({
       verificationRequestId,
