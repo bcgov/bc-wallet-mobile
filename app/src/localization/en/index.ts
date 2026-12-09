@@ -1160,7 +1160,8 @@ const translation = {
         "PreparingDocuments": "Preparing additional documents",
         "UploadingInformation": "Uploading your documents securely",
         "UploadingFiles": "Uploading your files",
-        "FinalizingVerification": "Finalizing your request"
+        "FinalizingVerification": "Finalizing your request",
+        "TryAgain": "Try again"
       }
     },
     "MismatchedSerial": {

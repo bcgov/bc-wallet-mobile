@@ -12,7 +12,7 @@ type UploadingScreenProps = {
 }
 
 const UploadingScreen = ({ navigation }: UploadingScreenProps) => {
-  const { handleSend, handleCancel, uploadMessage, progressPercent } = useEvidenceUploadModel(navigation)
+  const { handleSend, handleCancel, canRetry, uploadMessage, progressPercent } = useEvidenceUploadModel(navigation)
   const { t } = useTranslation()
 
   useEffect(() => {
@@ -28,6 +28,15 @@ const UploadingScreen = ({ navigation }: UploadingScreenProps) => {
       testIDKey={TestIds.verify.evidenceUploading.screen}
       onCancel={handleCancel}
       cancelTestID={testIdWithKey(TestIds.verify.evidenceUploading.cancelUpload)}
+      retry={
+        canRetry
+          ? {
+              title: t('BCSC.SendVideo.UploadProgress.TryAgain'),
+              testID: testIdWithKey(TestIds.verify.evidenceUploading.retryUpload),
+              onPress: handleSend,
+            }
+          : undefined
+      }
     />
   )
 }

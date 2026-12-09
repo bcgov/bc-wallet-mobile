@@ -22,6 +22,7 @@ const defaultModelReturn = {
   progressPercent: 0,
   isReady: true,
   isUploading: false,
+  canRetry: false,
 }
 
 describe('UploadingScreen', () => {

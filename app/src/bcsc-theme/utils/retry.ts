@@ -14,7 +14,7 @@ export type RetryOptions = {
    * Called once per retry that is actually going to happen (never after the final attempt, or when
    * shouldRetry declines), before the delay. Use it for per-retry logging.
    */
-  onRetry?: (info: RetryInfo) => void
+  onRetry?: (info: RetryInfo) => void | Promise<void>
 }
 
 /**
@@ -50,7 +50,7 @@ export const retryAsync = async <T>(callback: () => Promise<T>, options: RetryOp
     }
 
     // Outside the try so an onRetry failure isn't mistaken for a callback failure
-    onRetry?.({ attempt, error: retryError })
+    await onRetry?.({ attempt, error: retryError })
     await new Promise((resolve) => setTimeout(resolve, retryDelayMs))
   }
 }

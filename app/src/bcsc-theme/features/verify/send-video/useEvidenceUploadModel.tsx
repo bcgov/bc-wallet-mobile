@@ -24,7 +24,6 @@ import { useAlerts } from '@/hooks/useAlerts'
 import { BCDispatchAction, BCState } from '@/store'
 import readFileInChunks from '@/utils/read-file'
 import { TOKENS, useServices, useStore } from '@bifold/core'
-import { useNetInfo } from '@react-native-community/netinfo'
 import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef, useState } from 'react'
@@ -32,9 +31,9 @@ import { useTranslation } from 'react-i18next'
 import RNFS from 'react-native-fs'
 import { VerificationVideoCache } from './VideoReviewScreen'
 
-const UPLOAD_ATTEMPTS = 3
-const UPLOAD_RETRY_DELAY_MS = 3 * 1000 // 3 seconds
-const OFFLINE_WAIT_MS = 30 * 1000 // 30 seconds
+const UPLOAD_ATTEMPTS = 2
+const UPLOAD_RETRY_DELAY_MS = 2 * 1000 // 2 seconds
+const OFFLINE_WAIT_MS = 5 * 1000 // 5 seconds
 
 enum UploadStage {
   PreparingVideo = 'preparingVideo',
@@ -57,6 +56,7 @@ type SubmitOutcome =
   | { kind: 'submitted'; avgTurnaroundTimeMessage?: string }
   | { kind: 'reviewCancelled'; agentReason?: string }
   | { kind: 'requestMissing'; error: Error }
+  | { kind: 'retryableError'; error: unknown }
   | { kind: 'cancelled' }
   | { kind: 'failed'; error: unknown }
 
@@ -101,21 +101,32 @@ export const resetInFlightSubmitForTests = (): { wasInFlight: boolean } => {
  * Wraps an upload function with retry logic for transient errors, waiting for network connectivity between attempts.
  */
 const withUploadRetry = <T,>(upload: () => Promise<T>) => {
-  let attempts = 0
-  return retryAsync(
-    async () => {
-      if (attempts > 0) {
-        await waitForConnection(OFFLINE_WAIT_MS)
-      }
-      attempts++
-      return upload()
+  return retryAsync(upload, {
+    attempts: UPLOAD_ATTEMPTS,
+    retryDelayMs: UPLOAD_RETRY_DELAY_MS,
+    shouldRetry: isTransientRequestError,
+    onRetry: async () => {
+      // Wait for a network connection before retrying (or until the timeout passes)
+      await waitForConnection(OFFLINE_WAIT_MS)
     },
-    {
-      attempts: UPLOAD_ATTEMPTS,
-      retryDelayMs: UPLOAD_RETRY_DELAY_MS,
-      shouldRetry: isTransientRequestError,
-    }
-  )
+  })
+}
+
+/**
+ * Runs an upload once, with retries, saving its result so a later call with the same key returns it without uploading again.
+ *
+ * @param key - Unique key for the upload, e.g. the sha256 of the metadata or the upload URI of the file.
+ * @param completed - Results of uploads that already finished, keyed by upload.
+ * @param upload - Performs the upload; only called if `key` is not already in `completed`.
+ * @returns The upload's result, either saved from an earlier call or from running it now.
+ */
+const uploadOnce = async <T,>(key: string, completed: Map<string, unknown>, upload: () => Promise<T>): Promise<T> => {
+  if (!completed.has(key)) {
+    const result = await withUploadRetry(upload)
+    completed.set(key, result)
+  }
+
+  return completed.get(key) as T
 }
 
 const useEvidenceUploadModel = (
@@ -131,9 +142,11 @@ const useEvidenceUploadModel = (
   const { t } = useTranslation()
   const [isUploading, setIsUploading] = useState(false)
   const [uploadStage, setUploadStage] = useState(UploadStage.PreparingVideo)
+  const [retryable, setRetryable] = useState(false)
   const { fileUploadErrorAlert, alreadyVerifiedAlert } = useAlerts(navigation)
   const { recoverFromAlreadyVerified } = useAlreadyVerifiedRecovery()
-  const netInfo = useNetInfo()
+
+  const completedUploads = useRef(new Map<string, unknown>()).current
 
   const { photoPath, videoPath, videoThumbnailPath, videoDuration, prompts, photoMetadata } = store.bcsc
   const { verificationRequestId, verificationRequestSha } = store.bcscSecure
@@ -191,15 +204,19 @@ const useEvidenceUploadModel = (
       formats: { photo?: MediaFormat; video?: MediaFormat }
     ) => {
       const [photoMetadataResponse, videoMetadataResponse] = await Promise.all([
-        withUploadRetry(() => evidence.uploadPhotoEvidenceMetadata(photoMetadata, formats.photo)),
-        withUploadRetry(() => evidence.uploadVideoEvidenceMetadata(videoMetadata, formats.video)),
+        uploadOnce(photoMetadata.sha256, completedUploads, () =>
+          evidence.uploadPhotoEvidenceMetadata(photoMetadata, formats.photo)
+        ),
+        uploadOnce(videoMetadata.sha256, completedUploads, () =>
+          evidence.uploadVideoEvidenceMetadata(videoMetadata, formats.video)
+        ),
       ])
 
       logger.debug('Photo/Video metadata responded')
 
       return { photoMetadataResponse, videoMetadataResponse }
     },
-    [evidence, logger]
+    [evidence, logger, completedUploads]
   )
 
   const uploadEvidenceFiles = useCallback(
@@ -211,15 +228,21 @@ const useEvidenceUploadModel = (
       additionalUploads: { uploadUri: string; imageBytes: Buffer }[]
     ) => {
       await Promise.all([
-        withUploadRetry(() => evidence.uploadPhotoEvidenceBinary(photoUploadUri, photoBytes, 'image')),
-        withUploadRetry(() => evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes)),
+        uploadOnce(photoUploadUri, completedUploads, () =>
+          evidence.uploadPhotoEvidenceBinary(photoUploadUri, photoBytes, 'image')
+        ),
+        uploadOnce(videoUploadUri, completedUploads, () =>
+          evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes)
+        ),
         ...additionalUploads.map(({ uploadUri, imageBytes }) =>
-          withUploadRetry(() => evidence.uploadPhotoEvidenceBinary(uploadUri, imageBytes, 'document'))
+          uploadOnce(uploadUri, completedUploads, () =>
+            evidence.uploadPhotoEvidenceBinary(uploadUri, imageBytes, 'document')
+          )
         ),
       ])
       logger.debug('Uploaded all evidence files')
     },
-    [evidence, logger]
+    [evidence, logger, completedUploads]
   )
 
   const finalizeVerification = useCallback(
@@ -231,7 +254,7 @@ const useEvidenceUploadModel = (
       requestSha: string
     ) => {
       const allUploadUris = [photoUploadUri, videoUploadUri, ...additionalUploadUris]
-      const response = await withUploadRetry(() =>
+      const response = await uploadOnce(requestId, completedUploads, () =>
         evidence.sendVerificationRequest(requestId, {
           upload_uris: allUploadUris,
           sha256: requestSha,
@@ -240,10 +263,11 @@ const useEvidenceUploadModel = (
       logger.debug('Completed verification request')
       return response
     },
-    [evidence, logger]
+    [evidence, logger, completedUploads]
   )
 
   const cleanupFilesAndState = useCallback(async () => {
+    completedUploads.clear()
     await Promise.allSettled([
       removeFileSafely(photoPath, logger),
       removeFileSafely(videoPath, logger),
@@ -251,7 +275,7 @@ const useEvidenceUploadModel = (
     ])
     VerificationVideoCache.clearCache()
     dispatch({ type: BCDispatchAction.RESET_SEND_VIDEO })
-  }, [dispatch, logger, photoPath, videoPath, videoThumbnailPath])
+  }, [completedUploads, dispatch, logger, photoPath, videoPath, videoThumbnailPath])
 
   /**
    * Uploads the evidence and submits the verification request. Server and store effects only: every way it can
@@ -297,7 +321,7 @@ const useEvidenceUploadModel = (
         }
 
         setStage(UploadStage.PreparingDocuments)
-        const additionalEvidence = await processAdditionalEvidence()
+        const additionalEvidence = await uploadOnce('additionalEvidence', completedUploads, processAdditionalEvidence)
         if (progress.cancelled) {
           return { kind: 'cancelled' }
         }
@@ -361,11 +385,20 @@ const useEvidenceUploadModel = (
         return { kind: 'submitted', avgTurnaroundTimeMessage: verificationResponse?.avg_turnaround_time_message }
       } catch (error) {
         // Cancel removes the media out from under the run, so a failure after it is the cancel, not news
-        return progress.cancelled ? { kind: 'cancelled' } : { kind: 'failed', error }
+        if (progress.cancelled) {
+          return { kind: 'cancelled' }
+        }
+
+        if (isTransientRequestError(error)) {
+          return { kind: 'retryableError', error }
+        }
+
+        return { kind: 'failed', error }
       }
     },
     [
       cleanupFilesAndState,
+      completedUploads,
       dispatch,
       finalizeVerification,
       logger,
@@ -401,25 +434,11 @@ const useEvidenceUploadModel = (
 
       logger.error('[useEvidenceUploadModel] Error during evidence upload process', appError)
 
-      appError.addContext({
-        connectionType: netInfo.type,
-        isConnected: netInfo.isConnected,
-        isInternetReachable: netInfo.isInternetReachable,
-      })
-
       if (!appError.handled) {
         fileUploadErrorAlert(appError)
       }
     },
-    [
-      alreadyVerifiedAlert,
-      fileUploadErrorAlert,
-      logger,
-      netInfo.isConnected,
-      netInfo.isInternetReachable,
-      netInfo.type,
-      recoverFromAlreadyVerified,
-    ]
+    [alreadyVerifiedAlert, fileUploadErrorAlert, logger, recoverFromAlreadyVerified]
   )
 
   /** Applies a settled run to the screen — navigation and alerts — once, from the most recent caller. */
@@ -465,6 +484,10 @@ const useEvidenceUploadModel = (
         case 'failed':
           await surfaceFailure(outcome.error)
           return
+        case 'retryableError':
+          setRetryable(true)
+          await surfaceFailure(outcome.error)
+          return
         case 'cancelled':
           return
       }
@@ -474,6 +497,7 @@ const useEvidenceUploadModel = (
 
   const handleSend = useCallback(async () => {
     setIsUploading(true)
+    setRetryable(false)
 
     let run = inFlightSubmit
     // A cancelled run is draining, not submitting (see SubmitProgress.cancelled)
@@ -521,14 +545,18 @@ const useEvidenceUploadModel = (
     navigation.goBack()
   }, [cleanupFilesAndState, navigation])
 
-  return {
-    handleSend,
-    handleCancel,
-    isReady,
-    isUploading,
-    uploadMessage,
-    progressPercent: UPLOAD_PROGRESS[uploadStage],
-  }
+  return useMemo(
+    () => ({
+      handleSend,
+      handleCancel,
+      isReady,
+      isUploading,
+      uploadMessage,
+      progressPercent: UPLOAD_PROGRESS[uploadStage],
+      canRetry: retryable && !isUploading,
+    }),
+    [handleCancel, handleSend, isReady, isUploading, retryable, uploadMessage, uploadStage]
+  )
 }
 
 export default useEvidenceUploadModel

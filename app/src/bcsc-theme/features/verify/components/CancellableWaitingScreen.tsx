@@ -14,6 +14,8 @@ type CancellableWaitingScreenProps = Omit<
   cancelTestID: string
   cancelDelayMs?: number
   delayedMessage?: string
+  /** Shown above Cancel as soon as it is set, revealing Cancel with it. */
+  retry?: { title: string; testID: string; onPress: () => void | Promise<void> }
 }
 
 export const CancellableWaitingScreen = ({
@@ -21,12 +23,16 @@ export const CancellableWaitingScreen = ({
   cancelTestID,
   delayedMessage,
   cancelDelayMs = CANCEL_DELAY_MS,
+  retry,
   ...contentProps
 }: CancellableWaitingScreenProps) => {
   const { t } = useTranslation()
   const [delayReached, setDelayReached] = useState(false)
   const cancelledRef = useRef(false)
   const [cancelled, setCancelled] = useState(false)
+  const retryingRef = useRef(false)
+  const [retrying, setRetrying] = useState(false)
+  const showControls = delayReached || Boolean(retry)
 
   useEffect(() => {
     const timeout = setTimeout(() => setDelayReached(true), cancelDelayMs)
@@ -43,18 +49,43 @@ export const CancellableWaitingScreen = ({
     await onCancel()
   }, [onCancel])
 
+  // Same guard as cancel, released when the retry settles; cancel stays available while it runs.
+  const handleRetry = useCallback(async () => {
+    if (retryingRef.current || cancelledRef.current || !retry) {
+      return
+    }
+    retryingRef.current = true
+    setRetrying(true)
+    try {
+      await retry.onPress()
+    } finally {
+      retryingRef.current = false
+      setRetrying(false)
+    }
+  }, [retry])
+
   // Reserve space so revealing Cancel does not shift the waiting layout (#4513, #4585).
   const controls = (
     <View
-      style={{ opacity: delayReached ? 1 : 0 }}
-      pointerEvents={delayReached ? 'auto' : 'none'}
-      accessibilityElementsHidden={!delayReached}
-      importantForAccessibility={delayReached ? 'auto' : 'no-hide-descendants'}
+      style={{ opacity: showControls ? 1 : 0, gap: 16 }}
+      pointerEvents={showControls ? 'auto' : 'none'}
+      accessibilityElementsHidden={!showControls}
+      importantForAccessibility={showControls ? 'auto' : 'no-hide-descendants'}
     >
+      {retry && (
+        <Button
+          buttonType={ButtonType.Primary}
+          onPress={handleRetry}
+          disabled={retrying || cancelled}
+          title={retry.title}
+          accessibilityLabel={retry.title}
+          testID={retry.testID}
+        />
+      )}
       <Button
         buttonType={ButtonType.Secondary}
         onPress={handleCancel}
-        disabled={!delayReached || cancelled}
+        disabled={!showControls || cancelled}
         title={t('Global.Cancel')}
         accessibilityLabel={t('Global.Cancel')}
         testID={cancelTestID}
