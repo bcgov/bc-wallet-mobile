@@ -7,6 +7,7 @@ import AuthStack from './AuthStack'
 let capturedNavigatorProps: any
 
 jest.mock('@bifold/core')
+jest.mock('../hooks/useInitialRouteUnderSystemModals', () => ({ useInitialRouteUnderSystemModals: jest.fn() }))
 jest.mock('@react-navigation/stack', () => {
   const Screen = () => null
   Screen.displayName = 'Screen'
@@ -107,6 +108,7 @@ describe('AuthStack', () => {
       BCSCScreens.EditNickname,
       BCSCModals.InternetDisconnected,
       BCSCModals.MandatoryUpdate,
+      BCSCModals.ClockSkew,
       BCSCModals.ServiceOutage,
     ])
   })

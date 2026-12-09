@@ -14,7 +14,6 @@ import { InstallIdSystemCheck } from '@/services/system-checks/InstallIdSystemCh
 import { KeyRotationSystemCheck } from '@/services/system-checks/KeyRotationSystemCheck'
 import { PendingVerificationRecoverySystemCheck } from '@/services/system-checks/PendingVerificationRecoverySystemCheck'
 import { RefreshTokenExpiredSystemCheck } from '@/services/system-checks/RefreshTokenExpiredSystemCheck'
-import { ServerClockSkewSystemCheck } from '@/services/system-checks/ServerClockSkewSystemCheck'
 import { TermsOfUseSystemCheck } from '@/services/system-checks/TermsOfUseSystemCheck'
 import { UpdateAppSystemCheck } from '@/services/system-checks/UpdateAppSystemCheck'
 import { UpdateDeviceRegistrationSystemCheck } from '@/services/system-checks/UpdateDeviceRegistrationSystemCheck'
@@ -121,15 +120,11 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
       ),
     ]
 
-    // Clock-skew and update checks both need the server payload; skip them (rather than aborting
-    // the whole batch) if the status fetch failed.
-    if (serverStatus) {
-      systemChecks.push(new ServerClockSkewSystemCheck(serverStatus.serverTimestamp, new Date(), emitAlert, utils))
-
-      // Only run update check for BCSC builds (ie: bundleId ca.bc.gov.id.servicescard)
-      if (isBCServicesCardBundle) {
-        systemChecks.push(new UpdateAppSystemCheck(serverStatus, navigation, utils))
-      }
+    // The update check needs the server payload; skip it (rather than aborting the whole batch) if the
+    // status fetch failed. The clock check runs in useSystemModalsOnPhaseStack.
+    // Only run update check for BCSC builds (ie: bundleId ca.bc.gov.id.servicescard)
+    if (serverStatus && isBCServicesCardBundle) {
+      systemChecks.push(new UpdateAppSystemCheck(serverStatus, navigation, utils))
     }
 
     return systemChecks
@@ -137,7 +132,6 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     cachedServerStatus,
     refreshServerStatus,
     dispatch,
-    emitAlert,
     isBCServicesCardBundle,
     logger,
     navigation,

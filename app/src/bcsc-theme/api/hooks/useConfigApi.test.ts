@@ -40,7 +40,11 @@ describe('useConfigApi', () => {
           skipOnErrorHandler: true,
         }
       )
-      expect(response).toEqual({ status: 'ok', serverTimestamp: new Date('Wed, 01 Jan 2025 00:00:00 GMT') })
+      expect(response).toEqual({
+        status: 'ok',
+        serverTimestamp: new Date('Wed, 01 Jan 2025 00:00:00 GMT'),
+        deviceTimestamp: expect.any(Date),
+      })
     })
 
     it('calls the correct endpoint for ios', async () => {
@@ -55,7 +59,11 @@ describe('useConfigApi', () => {
         skipBearerAuth: true,
         skipOnErrorHandler: true,
       })
-      expect(response).toEqual({ status: 'ok', serverTimestamp: new Date('Wed, 01 Jan 2025 00:00:00 GMT') })
+      expect(response).toEqual({
+        status: 'ok',
+        serverTimestamp: new Date('Wed, 01 Jan 2025 00:00:00 GMT'),
+        deviceTimestamp: expect.any(Date),
+      })
     })
 
     it('handles API errors gracefully', async () => {
@@ -77,6 +85,7 @@ describe('useConfigApi', () => {
         status: 'unavailable',
         statusMessage: 'Down for maintenance',
         serverTimestamp: new Date('Wed, 01 Jan 2025 00:00:00 GMT'),
+        deviceTimestamp: expect.any(Date),
       })
     })
   })

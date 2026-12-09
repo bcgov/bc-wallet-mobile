@@ -19,6 +19,7 @@ import { InvalidEnvironment } from '../features/modal/InvalidEnvironment'
 import { useBCSCApiClientState } from '../hooks/useBCSCApiClient'
 import { useCardStatus } from '../hooks/useCardStatus'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
+import { useSystemModalsOnPhaseStack } from '../hooks/useSystemModalsOnPhaseStack'
 import { useAccountPhase } from '../state/account/useAccountPhase'
 import { useVerificationState } from '../state/verification/useVerificationState'
 import { toAppError } from '../utils/native-error-map'
@@ -157,6 +158,7 @@ const BCSCRootStack: React.FC = () => {
   const { initializingAccount } = useInitializeAccountStatus()
   const { isVerified } = useVerificationState()
   useSystemChecks(SystemCheckScope.STARTUP)
+  useSystemModalsOnPhaseStack()
   useThirdPartyKeyboardWarning()
 
   // State, API client, account and navigation are all ready

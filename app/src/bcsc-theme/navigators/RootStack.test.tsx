@@ -40,6 +40,9 @@ jest.mock('../hooks/useSystemChecks', () => ({
   SystemCheckScope: { STARTUP: 'STARTUP' },
   useSystemChecks: jest.fn(),
 }))
+jest.mock('../hooks/useSystemModalsOnPhaseStack', () => ({
+  useSystemModalsOnPhaseStack: jest.fn(),
+}))
 jest.mock('../contexts/BCSCLoadingContext', () => ({
   LoadingScreen: 'LoadingScreen',
 }))

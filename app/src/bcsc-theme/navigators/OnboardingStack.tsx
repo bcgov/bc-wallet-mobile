@@ -10,6 +10,7 @@ import { createStackHeader } from '../components/NavigationHeaders'
 import { createOnboardingSettingsHeaderButton } from '../components/SettingsHeaderButton'
 import { useBCSCStack } from '../contexts/BCSCStackContext'
 import { OnboardingRemoveAccountConfirmationScreen } from '../features/account/RemoveAccountConfirmationScreen'
+import { ClockSkew } from '../features/modal/ClockSkew'
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
 import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { ServiceOutage } from '../features/modal/ServiceOutage'
@@ -23,6 +24,7 @@ import { TermsOfUseScreen } from '../features/onboarding/TermsOfUseScreen'
 import { OnboardingPrivacyInformationScreen } from '../features/settings/OnboardingPrivacyInformationScreen'
 import { OnboardingSettingsScreen } from '../features/settings/OnboardingSettingsScreen'
 import { WebViewScreen } from '../features/webview/WebViewScreen'
+import { useInitialRouteUnderSystemModals } from '../hooks/useInitialRouteUnderSystemModals'
 import { BCSCModals, BCSCOnboardingStackParams, BCSCScreens, BCSCStacks } from '../types/navigators'
 import { getDefaultModalOptions } from './stack-utils'
 
@@ -39,6 +41,7 @@ const OnboardingStack = (): React.ReactElement => {
   const Stack = createStackNavigator<BCSCOnboardingStackParams>()
   const defaultStackOptions = useDefaultStackOptions(theme)
   useBCSCStack(BCSCStacks.Onboarding)
+  useInitialRouteUnderSystemModals(BCSCScreens.OnboardingIntro)
 
   return (
     <Stack.Navigator
@@ -173,6 +176,16 @@ const OnboardingStack = (): React.ReactElement => {
         options={{
           ...getDefaultModalOptions(t('BCSC.Title')),
           gestureEnabled: false,
+        }}
+      />
+
+      <Stack.Screen
+        name={BCSCModals.ClockSkew}
+        component={ClockSkew}
+        options={{
+          ...getDefaultModalOptions(''),
+          gestureEnabled: false,
+          headerRight: createFloatingHelpMenuButton({ webViewScreen: BCSCScreens.OnboardingWebView }),
         }}
       />
 

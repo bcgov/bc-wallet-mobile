@@ -31,6 +31,7 @@ const makePairingService = () => ({
 
 jest.mock('@bifold/core')
 jest.mock('@react-navigation/native')
+jest.mock('../hooks/useInitialRouteUnderSystemModals', () => ({ useInitialRouteUnderSystemModals: jest.fn() }))
 jest.mock('@react-navigation/stack', () => {
   const Screen = ({ children }: any) => children
   Screen.displayName = 'Screen'

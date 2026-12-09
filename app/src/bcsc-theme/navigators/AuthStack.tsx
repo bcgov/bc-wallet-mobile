@@ -16,6 +16,7 @@ import { ConfirmDeviceAuthInfoScreen } from '../features/auth/ConfirmDeviceAuthI
 import { DeviceAuthAppResetScreen } from '../features/auth/DeviceAuthAppResetScreen'
 import { EnterPINScreen } from '../features/auth/EnterPINScreen'
 import { LockoutScreen } from '../features/auth/LockoutScreen'
+import { ClockSkew } from '../features/modal/ClockSkew'
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
 import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { ServiceOutage } from '../features/modal/ServiceOutage'
@@ -24,6 +25,7 @@ import { ServiceNoticeScreen } from '../features/service-notice/ServiceNoticeScr
 import { AuthPrivacyPolicyScreen } from '../features/settings/AuthPrivacyPolicyScreen'
 import { AuthSettingsScreen } from '../features/settings/AuthSettingsScreen'
 import { WebViewScreen } from '../features/webview/WebViewScreen'
+import { useInitialRouteUnderSystemModals } from '../hooks/useInitialRouteUnderSystemModals'
 import { BCSCAuthStackParams, BCSCModals, BCSCScreens, BCSCStacks } from '../types/navigators'
 
 import PairingConfirmation from '../features/pairing/PairingConfirmation'
@@ -53,11 +55,13 @@ const AuthStack = (): React.ReactElement => {
   // Returning users see the one-time welcome/intro before unlocking; once seen, AuthStack opens
   // straight on the unlock (account landing) screen.
   const showIntro = !store.bcsc.hasSeenOnboardingIntro
+  const initialRouteName = showIntro ? BCSCScreens.AuthIntro : BCSCScreens.AccountLanding
   useBCSCStack(BCSCStacks.Auth)
+  useInitialRouteUnderSystemModals(initialRouteName)
 
   return (
     <Stack.Navigator
-      initialRouteName={showIntro ? BCSCScreens.AuthIntro : BCSCScreens.AccountLanding}
+      initialRouteName={initialRouteName}
       screenOptions={{
         ...defaultStackOptions,
         headerShadowVisible: false,
@@ -179,6 +183,16 @@ const AuthStack = (): React.ReactElement => {
         options={{
           ...getDefaultModalOptions(t('BCSC.Title')),
           gestureEnabled: false,
+        }}
+      />
+
+      <Stack.Screen
+        name={BCSCModals.ClockSkew}
+        component={ClockSkew}
+        options={{
+          ...getDefaultModalOptions(''),
+          gestureEnabled: false,
+          headerRight: createFloatingHelpMenuButton({ webViewScreen: BCSCScreens.AuthWebView }),
         }}
       />
       <Stack.Screen

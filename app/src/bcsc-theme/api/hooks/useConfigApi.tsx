@@ -10,6 +10,8 @@ export interface ServerStatusResponseData {
   service: string
   status: 'ok' | 'unavailable'
   serverTimestamp: Date
+  // The device time when the response arrived, to compare with serverTimestamp
+  deviceTimestamp: Date
   statusMessage?: string
   contactLink: string
   controlNumber: number
@@ -44,6 +46,7 @@ const useConfigApi = (apiClient: BCSCApiClient) => {
     return {
       ...data,
       serverTimestamp: new Date(headers.date),
+      deviceTimestamp: new Date(),
     }
   }, [apiClient])
 
