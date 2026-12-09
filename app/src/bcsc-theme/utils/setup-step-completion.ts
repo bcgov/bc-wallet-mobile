@@ -1,5 +1,6 @@
 import { AccountSetupType, BCState } from '@/store'
 import { BCSCCardProcess, EvidenceMetadata } from 'react-native-bcsc-core'
+import { selectDeviceCodes } from '../state/device-codes/selectors'
 import { selectVerificationState } from '../state/verification/selectors'
 
 /**
@@ -102,8 +103,9 @@ export interface StepCompletionResult {
  * to compute the next step before React commits the dispatched updates.
  */
 export const computeSetupStepCompletion = (store: BCState): StepCompletionResult => {
-  const { emailAddress, isEmailVerified, userSkippedEmailVerification, deviceCode, userSubmittedVerificationVideo } =
+  const { emailAddress, isEmailVerified, userSkippedEmailVerification, userSubmittedVerificationVideo } =
     store.bcscSecure
+  const { deviceCode } = selectDeviceCodes(store)
 
   const idStatus = computeIdStepStatus(store)
 
