@@ -1,4 +1,5 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { VerificationRequestStatus } from '@/constants'
 import { AppEventCode } from '@/events/appEventCode'
@@ -16,6 +17,9 @@ jest.mock('@/bcsc-theme/api/hooks/useApi')
 jest.mock('./useSecureActions')
 jest.mock('@/hooks/useAlerts')
 jest.mock('../services/hooks/useEvidenceService')
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => ({
+  useVerificationRequest: jest.fn(),
+}))
 
 const navigation = { navigate: jest.fn(), reset: jest.fn() } as any
 
@@ -43,9 +47,14 @@ describe('useVerificationPendingActions', () => {
     jest.mocked(Bifold).useServices.mockReturnValue([loggerMock] as any)
     jest.mocked(useApi).mockReturnValue({ token: { checkDeviceCodeStatus: checkDeviceCodeStatusMock } } as any)
     jest.mocked(useSecureActions).mockReturnValue({
-      updateVerificationRequest: updateVerificationRequestMock,
       updateAccountFlags: updateAccountFlagsMock,
     } as any)
+    // Keeps the real hook on the store mock and replaces only the native-backed write
+    const actualHook = jest.requireActual('@/bcsc-theme/state/verification-request/useVerificationRequest')
+    jest.mocked(useVerificationRequest).mockImplementation(() => ({
+      ...actualHook.useVerificationRequest(),
+      updateVerificationRequest: updateVerificationRequestMock,
+    }))
     jest.mocked(useEvidenceService).mockReturnValue({
       cancelVerificationRequest: cancelVerificationRequestMock,
       getVerificationRequestStatus: getVerificationRequestStatusMock,
