@@ -1,7 +1,8 @@
 # Checks that a PR asking for review is linked to an issue and has its template
-# sections filled in. Deterministic — no judgement calls, and one GraphQL query
-# unless it has to wait for GitHub to register the issue link. A second job
-# copies the linked issue's milestone onto the PR.
+# sections filled in. Deterministic — no judgement calls. Closing keywords in the
+# body count even when GitHub hasn't linked them (it never does on PRs into a
+# non-default branch); a second job creates those links and copies the linked
+# issue's milestone onto the PR.
 #
 # Lands non-blocking. Make it a required check on `main` and `release/**` only
 # after it has run quietly for a week (see the rollout plan).
@@ -37,9 +38,9 @@ jobs:
             const script = require('./scripts/pr-hygiene/check.js')
             await script({ github, context, core })
 
-  milestone:
-    name: Sync milestone
-    if: github.event_name == 'pull_request' && !contains(fromJSON('["labeled","unlabeled","synchronize"]'), github.event.action)
+  sync-issue:
+    name: Link issue & sync milestone
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -52,5 +53,5 @@ jobs:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const script = require('./scripts/pr-hygiene/sync-milestone.js')
+            const script = require('./scripts/pr-hygiene/sync-issue.js')
             await script({ github, context, core })
