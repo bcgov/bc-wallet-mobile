@@ -96,6 +96,15 @@
     },
     "@2060.io/ref-napi": {
       "built": false
+    },
+    "@hyperledger/anoncreds-react-native": {
+      "built": true
+    },
+    "@hyperledger/indy-vdr-react-native": {
+      "built": true
+    },
+    "@openwallet-foundation/askar-react-native": {
+      "built": true
     }
   }
 }

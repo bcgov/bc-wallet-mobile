@@ -194,13 +194,6 @@ export default [
               message:
                 'Use createRegistrationBody or createRegistrationUpdateBody (bcsc-theme/utils/registration-body); native code only provides the device key.',
             },
-            // Token request bodies are built in TypeScript; the native builders remain only for a device comparison.
-            {
-              group: ['react-native-bcsc-core'],
-              importNames: ['getRefreshTokenRequestBody', 'getDeviceCodeRequestBody'],
-              message:
-                'Use createRefreshTokenRequestBody or createDeviceCodeRequestBody (bcsc-theme/utils/token-request-bodies); native code only signs.',
-            },
           ],
           paths: [
             // Large OS font sizes (#4401): a raw react-native Text scales without limit (3.57x on iOS).

@@ -581,32 +581,6 @@ export const getDeviceId = async (): Promise<string> => {
   return BcscCore.getDeviceId();
 };
 
-/**
- * Constructs the body for a refresh token request.
- * This involves creating a JWT, signing it with the latest private key,
- * and then formatting it along with the provided refresh token and other
- * necessary OAuth parameters.
- * @deprecated The app builds this body in TypeScript (`createRefreshTokenRequestBody`), and native code only signs the
- * assertion with {@link signJWT}. Kept until both versions have been compared on a real device.
- * @param issuer - The issuer URL for the OAuth provider.
- * @param clientID - The client ID for the OAuth application.
- * @param refreshToken - The refresh token to include in the request.
- * @returns A promise that resolves to a string containing the full
- *          refresh token request body, or null if an error occurs.
- */
-export const getRefreshTokenRequestBody = async (
-  issuer: string,
-  clientID: string,
-  refreshToken: string
-): Promise<string | null> => {
-  // Validate all parameters are provided
-  if (!issuer || !clientID || !refreshToken) {
-    throw new Error('All parameters (issuer, clientID, refreshToken) are required');
-  }
-
-  return BcscCore.getRefreshTokenRequestBody(issuer, clientID, refreshToken);
-};
-
 /** IAS `challenge_source` claim values; stored with the login transaction for Support Tools reporting. */
 export enum ChallengeSource {
   LocalAppSwitch = 'local_app_switch',
@@ -655,33 +629,6 @@ export const getDynamicClientRegistrationBody = async (
   nickname?: string | null
 ): Promise<string | null> => {
   return BcscCore.getDynamicClientRegistrationBody(fcmDeviceToken, deviceToken, attestation, nickname);
-};
-
-/**
- * Constructs the body for a device code request.
- * This involves creating a JWT, signing it with the latest private key,
- * and constructing the full OAuth device code request body.
- * @deprecated The app builds this body in TypeScript (`createDeviceCodeRequestBody`), and native code only signs the
- * assertion with {@link signJWT}. Kept until both versions have been compared on a real device.
- * @param deviceCode - The device code received from the authorization server.
- * @param clientId - The client ID for the OAuth application.
- * @param issuer - The issuer URL for the OAuth provider.
- * @param confirmationCode - The confirmation code to include in the request.
- * @returns A promise that resolves to a string containing the full
- *          device code request body, or null if an error occurs.
- */
-export const getDeviceCodeRequestBody = async (
-  deviceCode: string,
-  clientId: string,
-  issuer: string,
-  confirmationCode: string
-): Promise<string | null> => {
-  // Validate all parameters are provided
-  if (!deviceCode || !clientId || !issuer || !confirmationCode) {
-    throw new Error('All parameters (deviceCode, clientId, issuer, confirmationCode) are required');
-  }
-
-  return BcscCore.getDeviceCodeRequestBody(deviceCode, clientId, issuer, confirmationCode);
 };
 
 export const decodePayload = async (jweString: string, key?: JWK | null): Promise<DecodePayloadResult> => {

@@ -1,5 +1,6 @@
 import { logout, switchClient, token } from './auth.ts'
 import { login } from './login.ts'
+import { setExpiry, setStatus } from './mobile-app.ts'
 import type { ArgSpec, FlagSpec, GroupSpec } from './spec.ts'
 import { status, STATUS_JSON_FIELDS } from './status.ts'
 import { approve, decline } from './verification.ts'
@@ -250,18 +251,32 @@ Needs the test-idv-accounts scope.`,
         summary: 'Set when a mobile app registration expires',
         description: `Set when a mobile app registration expires.
 
-The date is ISO-8601 and must include a UTC offset. Past dates are allowed and
-are how you force the expired state.`,
-        args: [usercode, { name: 'iso-date', description: 'The new expiry, e.g. 2026-12-01T00:00:00-08:00' }],
-        flags: [dryRun],
+The date is ISO-8601 with whole seconds and a UTC offset (Z is accepted), and is
+checked before anything is sent. Past dates are allowed and are how you force the
+expired state: any date at or before the IAS server's current time marks the
+mobile app Expired, and nothing in the test API reverses that. A future date only
+moves the expiry, until that date is reached.
+
+IAS accepts an expiry only while the mobile app is Activated, so a usercode that
+is unknown, not yet verified, already expired or suspended is rejected.`,
+        args: [
+          usercode,
+          { name: 'iso-date', description: 'The new expiry, with a UTC offset, e.g. 2099-12-01T00:00:00-08:00' },
+        ],
+        flags: [hostname, dryRun],
+        handler: setExpiry,
         examples: [
           {
             comment: 'Extend a registration',
-            command: 'bcsc-test mobile-app set-expiry NCNF-ZNTB 2026-12-01T00:00:00-08:00',
+            command: 'bcsc-test mobile-app set-expiry NCNF-ZNTB 2099-12-01T00:00:00-08:00',
           },
           {
-            comment: 'Force the expired state with a past date',
+            comment: 'Force the expired state with a past date (cannot be undone)',
             command: 'bcsc-test mobile-app set-expiry NCNF-ZNTB 2026-11-01T00:00:00-08:00',
+          },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test mobile-app set-expiry NCNF-ZNTB 2099-12-01T00:00:00-08:00 --dry-run',
           },
         ],
       },
@@ -272,7 +287,18 @@ are how you force the expired state.`,
 
 IAS picks the new status; you do not send one. An Activated mobile app becomes
 Suspended and a Suspended one becomes Activated, so running the command again
-reverses it.
+reverses it. Any other status, such as not yet verified, Expired or Deactivated,
+is rejected. IAS returns nothing on success, so check the device to see which
+way it went.
+
+A Suspended mobile app keeps its device key and expiry. A fresh quick login is
+refused, and the app shows its Problem with Account message the next time it
+requests a person credential. Card tap with a newly generated pairing code shows
+"There is a problem with your account" while the registration is unexpired; an
+expired registration shows the expired message instead. No push notification is
+sent, so the app learns of the change only when it next calls IAS. An already
+open digital card or an earlier pairing code is not a reliable check. set-expiry
+is rejected until the mobile app is Activated again.
 
 --reason is a ticket reference of 1 to 25 letters or digits, with no spaces or
 punctuation. IAS stores it in the status comment; it does not choose the status.`,
@@ -283,12 +309,18 @@ punctuation. IAS stores it in the status comment; it does not choose the status.
             value: 'string',
             description: 'A ticket reference stored with the change: 1 to 25 letters or digits (required)',
           },
+          hostname,
           dryRun,
         ],
+        handler: setStatus,
         examples: [
           {
             comment: 'Suspend an Activated mobile app, or unsuspend a Suspended one',
             command: 'bcsc-test mobile-app set-status NCNF-ZNTB --reason E2E1',
+          },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test mobile-app set-status NCNF-ZNTB --reason E2E1 --dry-run',
           },
         ],
       },

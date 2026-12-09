@@ -1,7 +1,11 @@
+import { useDebounce } from '@/hooks/useDebounce'
 import { testIdWithKey, ThemedText, useTheme } from '@bifold/core'
 import { a11yLabel } from '@utils/accessibility'
-import { StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native'
+import { ActivityIndicator, StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
+
+// Fast presses finish before this, so they never flash a spinner
+const SPINNER_DELAY_MS = 500
 
 type VerifyMethodActionButtonProps = {
   style?: ViewStyle
@@ -12,6 +16,7 @@ type VerifyMethodActionButtonProps = {
   testIDKey: string
   onPress: () => void
   disabled?: boolean
+  loading?: boolean
 }
 
 const iconSize = 36
@@ -24,8 +29,11 @@ const VerifyMethodActionButton = ({
   icon,
   onPress,
   disabled = false,
+  loading = false,
 }: VerifyMethodActionButtonProps) => {
   const { ColorPalette, Spacing } = useTheme()
+  const debouncedLoading = useDebounce(loading, SPINNER_DELAY_MS)
+  const showSpinner = debouncedLoading && loading
 
   const styles = StyleSheet.create({
     container: {
@@ -35,6 +43,10 @@ const VerifyMethodActionButton = ({
       borderColor: ColorPalette.grayscale.veryLightGrey,
       flexDirection: 'row',
       alignItems: 'center',
+      backgroundColor: ColorPalette.brand.tertiaryBackground,
+      borderRadius: Spacing.sm,
+      // The loading option stays at full opacity so its spinner reads clearly
+      opacity: disabled && !loading ? 0.5 : 1,
       ...style,
     },
     titleContainer: {
@@ -58,23 +70,38 @@ const VerifyMethodActionButton = ({
     chevronContainer: {
       justifyContent: 'center',
     },
+    iconAlignment: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      minWidth: 0,
+    },
+    iconContainer: {
+      width: iconSize,
+      height: iconSize,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: Spacing.md,
+    },
   })
 
   return (
     <TouchableOpacity
-      style={{ ...styles.container, backgroundColor: ColorPalette.brand.tertiaryBackground, borderRadius: Spacing.sm }}
-      onPress={() => {
-        if (!disabled) {
-          onPress()
-        }
-      }}
+      style={styles.container}
+      onPress={onPress}
+      disabled={disabled || loading}
       testID={testIdWithKey(testIDKey)}
       accessibilityRole="button"
       accessibilityLabel={a11yLabel(title)}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
     >
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
-        <View style={{ marginRight: Spacing.md }}>
-          <Icon name={icon} size={iconSize} color={ColorPalette.brand.headerText} />
+      <View style={styles.iconAlignment}>
+        <View style={styles.iconContainer}>
+          {showSpinner ? (
+            <ActivityIndicator color={ColorPalette.brand.headerText} size={iconSize} />
+          ) : (
+            <Icon name={icon} size={iconSize} color={ColorPalette.brand.headerText} />
+          )}
         </View>
         <View style={styles.contentContainer}>
           <ThemedText style={{ color: ColorPalette.brand.headerText, fontWeight: 'bold' }}>{title}</ThemedText>
