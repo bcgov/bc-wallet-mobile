@@ -1,6 +1,6 @@
 # Derived-State Refactor Guide
 
-Read before adding or refactoring app state: reading it, computing from it, or writing it. Each domain in `bcsc-theme/state/<domain>/` has a rule, a selector and one hook; the hook serves the derived data and owns the domain's writes. `store-hooks.md` covers owning stored data and moving it off native storage. Reference implementations: PR #4882 (card expiry phase, `state/account/`), PR #4977 (Home notice, `state/home/`), PR #4981 (refresh token expiry, `state/account/refresh-token.ts`), PR #5255 (saved services, `state/saved-services/`).
+Read before adding or refactoring app state: reading it, computing from it, or writing it. Each domain in `bcsc-theme/state/<domain>/` has a selector and one hook, plus a rule when it derives conclusions (a domain that only owns stored data, such as saved services, has none); the hook serves the domain's data and owns its writes. `store-hooks.md` covers owning stored data and moving it off native storage. Reference implementations: PR #4882 (card expiry phase, `state/account/`), PR #4977 (Home notice, `state/home/`), PR #4981 (refresh token expiry, `state/account/refresh-token.ts`), PRs #5255 and #5276 (saved services, `state/saved-services/`).
 
 ## Core rule: derive, don't store
 
@@ -27,8 +27,8 @@ write:  UI  →  hook  →  dispatch  →  reducer  →  facts (store)
 
 ## Writes
 
-- The domain's hook is the only code that dispatches its actions; the reducer is the only code that changes its fields.
-- Writes take the caller's intent (`toggleBookmark(id)`), not new field values; the hook works out the new facts from the selector.
+- The domain's hook is the only code that dispatches its actions; the reducer is the only code that changes its fields. The exceptions are whole-slice resets and flows that write several domains (`store-hooks.md` § Outside the hook).
+- When the new facts depend on the current ones, the write takes the caller's intent (`toggleBookmark(id)`) and the hook works out the new facts from the selector, so callers never read, modify and write back. A write that records new data from the server or the user takes that data (`updateDeviceCodes(codes)`).
 - Writes store facts, never a derived result.
 - While the facts still live in native storage, the write delegates to the existing write path (see `store-hooks.md`).
 
@@ -47,7 +47,7 @@ Reference: PR #5128 (PIN lockout).
 
 - Raw-input types end in `Fact`/`Facts`: `ExpiryFacts`. Readers know it is unprocessed data.
 - Selectors use the Redux-style `select<Concept>` prefix (`selectAccountPhase`).
-- Rule, selector and hook live together in `bcsc-theme/state/<domain>/` (`saved-services.ts`, `selectors.ts`, `useSavedServices.tsx`).
+- Rule, selector and hook live together in `bcsc-theme/state/<domain>/` (`account-phase.ts`, `selectors.ts`, `useAccountPhase.ts`).
 - Rules are `get<Concept>`: `getAccountPhase`. Hooks are `use<Concept>`: `useAccountPhase`.
 - When the facts live outside the store, the async reader that gathers them and calls the rule is `read<Concept>` (`readPinLockout`), not `select…`: it can throw.
 - A rule whose callers only need yes/no is an `is<Concept>` predicate returning `boolean` (`isRefreshTokenExpired`). Switch it to an enum result once a caller needs a third state.
@@ -82,6 +82,6 @@ Reference: PR #5128 (PIN lockout).
 
 - Refactor is behaviour-preserving unless a change is explicitly agreed; list any behaviour change in the PR.
 - Remove now-dead code (system checks, scopes, flags) in the same PR; grep for log lines or queries that referenced it.
-- Once a rule exists, move every reader of its raw inputs onto the rule or its selector and delete the helpers it replaces (`isUserVerified`, `useVerificationStatus`). Grep the store fields to prove it: only diagnostics (problem reports, logs) still read them directly.
+- Once a rule exists, move every reader of its raw inputs onto the rule or its selector and delete the helpers it replaces (`isUserVerified`, `useVerificationStatus`). Grep the store fields to prove it: only diagnostics (problem reports, logs) still read them directly. A store hook that takes over existing write functions follows the PR sequence in `store-hooks.md` instead.
 - Don't add re-render triggers (e.g. midnight timers) speculatively; recompute on store/context change until a need is shown.
 - Comments say why, 1–3 lines; enum variants with non-obvious meaning get one.
