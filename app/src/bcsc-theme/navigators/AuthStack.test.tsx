@@ -107,6 +107,7 @@ describe('AuthStack', () => {
       BCSCScreens.EditNickname,
       BCSCModals.InternetDisconnected,
       BCSCModals.MandatoryUpdate,
+      BCSCModals.ClockSkew,
       BCSCModals.ServiceOutage,
     ])
   })

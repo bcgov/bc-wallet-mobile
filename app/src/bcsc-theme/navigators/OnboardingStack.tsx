@@ -10,6 +10,7 @@ import { createStackHeader } from '../components/NavigationHeaders'
 import { createOnboardingSettingsHeaderButton } from '../components/SettingsHeaderButton'
 import { useBCSCStack } from '../contexts/BCSCStackContext'
 import { OnboardingRemoveAccountConfirmationScreen } from '../features/account/RemoveAccountConfirmationScreen'
+import { ClockSkew } from '../features/modal/ClockSkew'
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
 import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { ServiceOutage } from '../features/modal/ServiceOutage'
@@ -173,6 +174,16 @@ const OnboardingStack = (): React.ReactElement => {
         options={{
           ...getDefaultModalOptions(t('BCSC.Title')),
           gestureEnabled: false,
+        }}
+      />
+
+      <Stack.Screen
+        name={BCSCModals.ClockSkew}
+        component={ClockSkew}
+        options={{
+          ...getDefaultModalOptions(''),
+          gestureEnabled: false,
+          headerRight: createFloatingHelpMenuButton({ webViewScreen: BCSCScreens.OnboardingWebView }),
         }}
       />
 

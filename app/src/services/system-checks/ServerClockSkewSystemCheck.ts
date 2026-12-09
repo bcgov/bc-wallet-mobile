@@ -1,61 +1,73 @@
+import { ServerStatusResponseData } from '@/bcsc-theme/api/hooks/useConfigApi'
+import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { FIVE_MINUTES_IN_SECONDS } from '@/constants'
-import { ErrorAlertContextType } from '@/contexts/ErrorAlertContext'
-import { AppEventCode } from '@/events/appEventCode'
-import { Linking } from 'react-native'
-import { SystemCheckStrategy, SystemCheckUtils } from './system-checks'
+import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './system-checks'
+import { closeSystemModal, openSystemModal } from './system-modal'
+
+/** The device clock against the server's, from the last status check */
+export interface ClockReading {
+  isClockSkewed: boolean
+  clockSkewSeconds: number | null
+}
 
 /**
- * System check to detect server clock skew issues by comparing the server timestamp with the device timestamp.
+ * Reads the clock from a status response: the server's Date header against the device time it arrived at.
  *
- * @class ServerClockSkewSystemCheck
- * @implements {SystemCheckStrategy}
+ * @param serverStatus - The last status response, or null when there is none.
+ * @returns Seconds the server is ahead of the device (negative when behind), null without a response.
+ */
+export const getClockReading = (serverStatus: ServerStatusResponseData | null): ClockReading => {
+  if (!serverStatus) {
+    return { isClockSkewed: false, clockSkewSeconds: null }
+  }
+
+  const clockSkewSeconds = (serverStatus.serverTimestamp.getTime() - serverStatus.deviceTimestamp.getTime()) / 1000
+
+  return { isClockSkewed: Math.abs(clockSkewSeconds) >= FIVE_MINUTES_IN_SECONDS, clockSkewSeconds }
+}
+
+/**
+ * Opens the blocking clock screen. Skipped on the startup LoadingScreen; the check runs again once a phase
+ * stack is up (see `useSystemModalsOnPhaseStack`).
+ *
+ * @param navigation - Navigation whose `getState()` is the phase stack's state.
+ */
+export const showClockSkewModal = (navigation: SystemCheckNavigation): void => {
+  openSystemModal(navigation, BCSCModals.ClockSkew)
+}
+
+/**
+ * System check that blocks the app while the device clock is too far off the server's for signed requests,
+ * and lifts the block once it is back in sync.
  */
 export class ServerClockSkewSystemCheck implements SystemCheckStrategy {
   constructor(
-    private readonly serverTimestamp: Date,
-    private readonly deviceTimestamp: Date,
-    private readonly emitAlert: ErrorAlertContextType['emitAlert'],
+    private readonly clock: ClockReading,
+    private readonly navigation: SystemCheckNavigation,
     private readonly utils: SystemCheckUtils
   ) {}
 
-  private getClockSkewInSeconds() {
-    return Math.abs((this.serverTimestamp.getTime() - this.deviceTimestamp.getTime()) / 1000)
-  }
-
   runCheck() {
-    return this.getClockSkewInSeconds() < FIVE_MINUTES_IN_SECONDS
+    return !this.clock.isClockSkewed
   }
 
   onFail() {
+    const skewSeconds = this.clock.clockSkewSeconds ?? 0
     this.utils.logger.warn('[ServerClockSkewSystemCheck] Server clock skew detected', {
-      serverTimestamp: this.serverTimestamp.toISOString(),
-      deviceTimestamp: this.deviceTimestamp.toISOString(),
+      observedSkewSeconds: Math.abs(skewSeconds),
+      deviceClock: skewSeconds > 0 ? 'behind' : 'ahead',
       maxAllowedSkewSeconds: FIVE_MINUTES_IN_SECONDS,
-      observedSkewSeconds: this.getClockSkewInSeconds(),
     })
 
-    // Emit an alert to the user about the clock skew issue with an option to open device settings
-    this.emitAlert(
-      this.utils.translation('Alerts.ClockSkewError.Title'),
-      this.utils.translation('Alerts.ClockSkewError.Description'),
-      {
-        event: AppEventCode.CLOCK_SKEW_ERROR,
-        actions: [
-          {
-            text: this.utils.translation('Global.Close'),
-          },
-          {
-            text: this.utils.translation('Alerts.ClockSkewError.Action1'),
-            onPress: async () => {
-              try {
-                await Linking.openSettings()
-              } catch (error) {
-                this.utils.logger.error(`[ServerClockSkewSystemCheck] Error opening device settings: ${error}`)
-              }
-            },
-          },
-        ],
-      }
-    )
+    showClockSkewModal(this.navigation)
+  }
+
+  onSuccess() {
+    // No reading (a failed status check) doesn't show the clock is fixed
+    if (this.clock.clockSkewSeconds === null) {
+      return
+    }
+
+    closeSystemModal(this.navigation, BCSCModals.ClockSkew)
   }
 }

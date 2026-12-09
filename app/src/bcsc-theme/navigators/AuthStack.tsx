@@ -16,6 +16,7 @@ import { ConfirmDeviceAuthInfoScreen } from '../features/auth/ConfirmDeviceAuthI
 import { DeviceAuthAppResetScreen } from '../features/auth/DeviceAuthAppResetScreen'
 import { EnterPINScreen } from '../features/auth/EnterPINScreen'
 import { LockoutScreen } from '../features/auth/LockoutScreen'
+import { ClockSkew } from '../features/modal/ClockSkew'
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
 import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { ServiceOutage } from '../features/modal/ServiceOutage'
@@ -179,6 +180,16 @@ const AuthStack = (): React.ReactElement => {
         options={{
           ...getDefaultModalOptions(t('BCSC.Title')),
           gestureEnabled: false,
+        }}
+      />
+
+      <Stack.Screen
+        name={BCSCModals.ClockSkew}
+        component={ClockSkew}
+        options={{
+          ...getDefaultModalOptions(''),
+          gestureEnabled: false,
+          headerRight: createFloatingHelpMenuButton({ webViewScreen: BCSCScreens.AuthWebView }),
         }}
       />
       <Stack.Screen

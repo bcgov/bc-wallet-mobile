@@ -121,10 +121,6 @@ jest.mock('@/services/system-checks/InstallIdSystemCheck', () => ({
   InstallIdSystemCheck: class InstallIdSystemCheck {},
 }))
 
-jest.mock('@/services/system-checks/ServerClockSkewSystemCheck', () => ({
-  ServerClockSkewSystemCheck: class ServerClockSkewSystemCheck {},
-}))
-
 jest.mock('@/services/system-checks/TermsOfUseSystemCheck', () => ({
   TermsOfUseSystemCheck: class TermsOfUseSystemCheck {},
 }))
@@ -235,7 +231,7 @@ describe('useGetSystemChecks', () => {
 
     describe('getSystemChecks', () => {
       beforeEach(() => {
-        // Provider has a status cached, so the clock-skew / update checks are included.
+        // Provider has a status cached, so the update check is included.
         mockUseServerStatus.mockReturnValue({
           serverStatus: { serverTimestamp: new Date() },
           refresh: jest.fn(),
@@ -280,11 +276,10 @@ describe('useGetSystemChecks', () => {
 
         const systemChecks = await result.current[SystemCheckScope.STARTUP].getSystemChecks()
 
-        expect(systemChecks).toHaveLength(4) // InstallIdSystemCheck, AnalyticsSystemCheck, ServerClockSkewSystemCheck, UpdateAppSystemCheck
+        expect(systemChecks).toHaveLength(3) // InstallIdSystemCheck, AnalyticsSystemCheck, UpdateAppSystemCheck
         expect(systemChecks[0].constructor.name).toBe('InstallIdSystemCheck')
         expect(systemChecks[1].constructor.name).toBe('AnalyticsSystemCheck')
-        expect(systemChecks[2].constructor.name).toBe('ServerClockSkewSystemCheck')
-        expect(systemChecks[3].constructor.name).toBe('UpdateAppSystemCheck')
+        expect(systemChecks[2].constructor.name).toBe('UpdateAppSystemCheck')
       })
 
       it('should not include UpdateAppSystemCheck for non-BCSC builds', async () => {
@@ -325,13 +320,12 @@ describe('useGetSystemChecks', () => {
 
         const systemChecks = await result.current[SystemCheckScope.STARTUP].getSystemChecks()
 
-        expect(systemChecks).toHaveLength(3) // InstallIdSystemCheck, AnalyticsSystemCheck, ServerClockSkewSystemCheck
+        expect(systemChecks).toHaveLength(2) // InstallIdSystemCheck, AnalyticsSystemCheck
         expect(systemChecks[0].constructor.name).toBe('InstallIdSystemCheck')
         expect(systemChecks[1].constructor.name).toBe('AnalyticsSystemCheck')
-        expect(systemChecks[2].constructor.name).toBe('ServerClockSkewSystemCheck')
       })
 
-      it('omits the clock-skew and update checks when the server status is unknown', async () => {
+      it('omits the update check when the server status is unknown', async () => {
         mockUseServerStatus.mockReturnValue({
           serverStatus: null,
           refresh: jest.fn().mockResolvedValue({ serverStatus: null }),
@@ -353,7 +347,7 @@ describe('useGetSystemChecks', () => {
         expect(systemChecks.map((c) => c.constructor.name)).toEqual(['InstallIdSystemCheck', 'AnalyticsSystemCheck'])
       })
 
-      it('forces a fresh fetch when no status is cached yet, instead of skipping the update/clock-skew checks', async () => {
+      it('forces a fresh fetch when no status is cached yet, instead of skipping the update check', async () => {
         // Simulates the provider's own initial fetch not having resolved yet: refresh({ force:
         // true }) is what actually waits for the network call. Without `force`, refresh() would
         // just hand back the same null it started with and these checks would be silently skipped
@@ -378,7 +372,6 @@ describe('useGetSystemChecks', () => {
         expect(systemChecks.map((c) => c.constructor.name)).toEqual([
           'InstallIdSystemCheck',
           'AnalyticsSystemCheck',
-          'ServerClockSkewSystemCheck',
           'UpdateAppSystemCheck',
         ])
       })

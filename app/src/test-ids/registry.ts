@@ -82,8 +82,8 @@ export const TestIds = {
 
   /**
    * App-wide system modals (`features/modal/`) — like `errorModal`, overlays any screen can raise.
-   * `shared.button` is `SystemModal`'s generic CTA, used as-is by DeviceInvalidated, MandatoryUpdate
-   * and InternetDisconnected; screens that pass their own testID get their own key below.
+   * `shared.button` is `SystemModal`'s generic CTA, used as-is by DeviceInvalidated, MandatoryUpdate,
+   * ClockSkew and InternetDisconnected; screens that pass their own testID get their own key below.
    */
   systemModal: {
     shared: {
