@@ -67,9 +67,11 @@ describe('useVerificationRequest', () => {
           settled = true
         })
       })
-      await act(async () => {})
 
       expectNewValues(result.current.request)
+
+      await act(async () => {})
+
       expect(settled).toBe(false)
 
       releaseSave(true)
