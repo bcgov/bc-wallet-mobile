@@ -20,9 +20,47 @@ const stripComments = (text = '') => {
   return body
 }
 
-// GitHub ignores references inside code, so examples like `Closes #1234` don't count.
-const stripCode = (text) =>
-  text.replace(/^ {0,3}(`{3,}|~{3,})[\s\S]*?(?:^ {0,3}\1|(?![\s\S]))/gm, '').replace(/(`+)[^`][\s\S]*?\1(?!`)/g, '')
+// GitHub ignores references inside code, so examples like `Closes #1234` don't
+// count. Scanned by hand: a single regex for this backtracks super-linearly.
+const stripFences = (text) => {
+  const kept = []
+  let fence = ''
+  for (const line of text.split('\n')) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    if (fence) {
+      if (marker?.[0] === fence[0] && marker.length >= fence.length) fence = ''
+    } else if (marker) {
+      fence = marker
+    } else {
+      kept.push(line)
+    }
+  }
+  return kept.join('\n')
+}
+
+// A code span closes at the next backtick run of the same length; an opener
+// with no match is literal text.
+const stripCodeSpans = (text) => {
+  const runs = [...text.matchAll(/`+/g)]
+  let out = ''
+  let from = 0
+  let i = 0
+  while (i < runs.length) {
+    const length = runs[i][0].length
+    let j = i + 1
+    while (j < runs.length && runs[j][0].length !== length) j++
+    if (j === runs.length) {
+      i++
+      continue
+    }
+    out += text.slice(from, runs[i].index)
+    from = runs[j].index + length
+    i = j + 1
+  }
+  return out + text.slice(from)
+}
+
+const stripCode = (text) => stripCodeSpans(stripFences(text))
 
 const keywordNumbers = (body, { owner, repo }) => {
   const here = `${escape(owner)}/${escape(repo)}`

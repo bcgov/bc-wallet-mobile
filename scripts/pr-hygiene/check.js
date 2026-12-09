@@ -54,7 +54,7 @@ const checkPrHygiene = async ({ github, context, core }) => {
 
   for (const heading of SECTIONS) {
     const re = new RegExp(String.raw`^#{1,6}\s*${heading}\s*$([\s\S]*?)(?=^#{1,6}\s|$(?![\s\S]))`, 'im')
-    const match = body.match(re)
+    const match = re.exec(body)
     if (!match) {
       problems.push(`Missing section: **${heading}**`)
     } else if (match[1].trim().length < MIN) {
