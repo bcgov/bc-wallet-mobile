@@ -9,22 +9,23 @@ const isForbidden = (error) =>
   error.errors?.some((e) => e.type === 'FORBIDDEN') ||
   /not accessible by integration/i.test(error.message ?? '')
 
-const linkUntracked = async ({ github, core }, pr, untracked) => {
-  for (const issue of untracked) {
-    try {
-      await github.graphql(
-        `mutation($issue:ID!, $pr:ID!) {
-           addCloseIssueReferences(input: { issueId: $issue, pullRequestIds: [$pr] }) { clientMutationId }
-         }`,
-        { issue: issue.id, pr: pr.node_id }
-      )
-      core.info(`Linked #${issue.number}.`)
-    } catch (error) {
-      if (!isForbidden(error)) throw error
-      core.notice(`No write access from this PR — link #${issue.number} in the Development sidebar.`)
-    }
-  }
-}
+const linkUntracked = ({ github, core }, pr, untracked) =>
+  Promise.all(
+    untracked.map(async (issue) => {
+      try {
+        await github.graphql(
+          `mutation($issue:ID!, $pr:ID!) {
+             addCloseIssueReferences(input: { issueId: $issue, pullRequestIds: [$pr] }) { clientMutationId }
+           }`,
+          { issue: issue.id, pr: pr.node_id }
+        )
+        core.info(`Linked #${issue.number}.`)
+      } catch (error) {
+        if (!isForbidden(error)) throw error
+        core.notice(`No write access from this PR — link #${issue.number} in the Development sidebar.`)
+      }
+    })
+  )
 
 const syncMilestone = async ({ github, context, core }, pr, linked) => {
   if (pr.milestone) return core.info(`PR already in milestone "${pr.milestone.title}" — leaving it.`)

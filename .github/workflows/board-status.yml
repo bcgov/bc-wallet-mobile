@@ -9,7 +9,8 @@
 # starts to hurt.
 #
 # Known gap: linking a PR through the Development sidebar emits no webhook, so
-# the demote misses it until some other PR event fires.
+# the demote misses it until some other PR event fires. That includes the links
+# PR Hygiene creates for keywords on PRs into non-default branches.
 #
 # Plain `pull_request`: GitHub blocks `pull_request_target` on public repos by
 # default since 2026-12-02. Fork and Dependabot PRs get no secrets, so they skip

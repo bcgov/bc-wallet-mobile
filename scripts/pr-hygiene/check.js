@@ -50,7 +50,7 @@ const checkPrHygiene = async ({ github, context, core }) => {
     )
   }
 
-  const body = stripComments(pr.body)
+  const body = stripComments(pr.body ?? '')
 
   for (const heading of SECTIONS) {
     const re = new RegExp(String.raw`^#{1,6}\s*${heading}\s*$([\s\S]*?)(?=^#{1,6}\s|$(?![\s\S]))`, 'im')
