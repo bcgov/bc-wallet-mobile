@@ -357,6 +357,22 @@ describe('useVerificationPendingActions', () => {
   })
 
   describe('handleCancelVerification', () => {
+    const staleDecision = {
+      verificationRequestStatus: VerificationRequestStatus.CANCELLED,
+      verificationRequestStatusMessage: 'Video too dark',
+    }
+
+    const expectStatusAndMessageCleared = () => {
+      expect(dispatchMock).toHaveBeenCalledWith({
+        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS,
+        payload: [undefined],
+      })
+      expect(dispatchMock).toHaveBeenCalledWith({
+        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE,
+        payload: [undefined],
+      })
+    }
+
     it('cancels the request, clears verification state, and navigates back on success', async () => {
       const { result } = renderHook(() => useVerificationPendingActions(navigation))
 
@@ -391,7 +407,7 @@ describe('useVerificationPendingActions', () => {
     })
 
     it('still clears verification state and navigates back when there is no pending request id', async () => {
-      jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: {} } as any, dispatchMock])
+      jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: staleDecision } as any, dispatchMock])
 
       const { result } = renderHook(() => useVerificationPendingActions(navigation))
 
@@ -401,6 +417,7 @@ describe('useVerificationPendingActions', () => {
 
       expect(cancelVerificationRequestMock).not.toHaveBeenCalled()
       expect(updateVerificationRequestMock).toHaveBeenCalledWith(undefined, null)
+      expectStatusAndMessageCleared()
       expect(updateUserSubmittedVerificationVideoMock).toHaveBeenCalledWith(false)
       expect(navigation.reset).toHaveBeenCalledWith({
         index: 0,
@@ -410,6 +427,12 @@ describe('useVerificationPendingActions', () => {
 
     it('still clears verification state and navigates back when cancelling the request fails', async () => {
       cancelVerificationRequestMock.mockRejectedValue(new Error('cancel boom'))
+      jest
+        .mocked(Bifold)
+        .useStore.mockReturnValue([
+          { bcsc: {}, bcscSecure: { ...pendingRequest, ...staleDecision } } as any,
+          dispatchMock,
+        ])
 
       const { result } = renderHook(() => useVerificationPendingActions(navigation))
 
@@ -420,6 +443,7 @@ describe('useVerificationPendingActions', () => {
       expect(loggerMock.error).toHaveBeenCalledWith(expect.stringContaining('Error cancelling verification request'))
       expect(updateVerificationRequestMock).toHaveBeenCalledWith(undefined, null)
       expect(dispatchMock).toHaveBeenCalledWith({ type: BCDispatchAction.RESET_SEND_VIDEO })
+      expectStatusAndMessageCleared()
       expect(updateUserSubmittedVerificationVideoMock).toHaveBeenCalledWith(false)
       expect(navigation.reset).toHaveBeenCalledWith({
         index: 0,

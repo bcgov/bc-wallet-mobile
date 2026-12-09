@@ -3,6 +3,7 @@ import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrat
 import { useTokenService } from '@/bcsc-theme/services/hooks/useTokenService'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { getShortDisplayName } from '@/bcsc-theme/utils/account-utils'
 import { BCDispatchAction, BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
@@ -16,6 +17,7 @@ const useVerificationResponseViewModel = () => {
   const { getCachedIdTokenMetadata } = useTokenService()
   const { completeVerification, clearAuthorizationRequest } = useSecureActions()
   const { clearUserMetadata } = useNonBCSCIdentity()
+  const { clearVerificationRequestStatus } = useVerificationRequest()
   const [isSettingUpAccount, setIsSettingUpAccount] = useState(false)
 
   const handleUpdateRegistration = useCallback(
@@ -53,8 +55,7 @@ const useVerificationResponseViewModel = () => {
       await completeVerification()
       await clearAuthorizationRequest()
 
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: [undefined] })
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
+      clearVerificationRequestStatus()
       updateVerificationVideoSubmittedAt(undefined)
       setIsSettingUpAccount(false)
       // No imperative navigate: saving the record swaps VerifyStack for MainStack (#4368), and MainStack
@@ -72,7 +73,7 @@ const useVerificationResponseViewModel = () => {
     getCachedIdTokenMetadata,
     logger,
     updateNicknameInLocalStorage,
-    dispatch,
+    clearVerificationRequestStatus,
     updateVerificationVideoSubmittedAt,
   ])
   return {

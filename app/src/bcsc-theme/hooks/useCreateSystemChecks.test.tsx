@@ -159,15 +159,18 @@ jest.mock('@/services/system-checks/VerificationRequestStatusSystemCheck', () =>
   VerificationRequestStatusSystemCheck: class VerificationRequestStatusSystemCheck {
     getVerificationRequestStatus: () => Promise<unknown>
     checkDeviceCodeStatus: () => Promise<unknown>
+    recordVerificationRequestStatus: (status: string, statusMessage?: string) => void
     utils: unknown
 
     constructor(
       getVerificationRequestStatus: () => Promise<unknown>,
       checkDeviceCodeStatus: () => Promise<unknown>,
+      recordVerificationRequestStatus: (status: string, statusMessage?: string) => void,
       utils: unknown
     ) {
       this.getVerificationRequestStatus = getVerificationRequestStatus
       this.checkDeviceCodeStatus = checkDeviceCodeStatus
+      this.recordVerificationRequestStatus = recordVerificationRequestStatus
       this.utils = utils
     }
   },
@@ -176,10 +179,16 @@ jest.mock('@/services/system-checks/VerificationRequestStatusSystemCheck', () =>
 jest.mock('@/services/system-checks/PendingVerificationRecoverySystemCheck', () => ({
   PendingVerificationRecoverySystemCheck: class PendingVerificationRecoverySystemCheck {
     checkVerificationStatus: () => Promise<boolean>
+    recordVerificationRequestStatus: (status: string, statusMessage?: string) => void
     utils: unknown
 
-    constructor(checkVerificationStatus: () => Promise<boolean>, utils: unknown) {
+    constructor(
+      checkVerificationStatus: () => Promise<boolean>,
+      recordVerificationRequestStatus: (status: string, statusMessage?: string) => void,
+      utils: unknown
+    ) {
       this.checkVerificationStatus = checkVerificationStatus
+      this.recordVerificationRequestStatus = recordVerificationRequestStatus
       this.utils = utils
     }
   },
@@ -195,6 +204,7 @@ jest.mock('@/bcsc-theme/components/AppBanner', () => ({
 jest.mock('@/store', () => ({
   BCDispatchAction: {
     SET_INSTALL_ID: 'bcsc/setInstallId',
+    VERIFICATION_STATUS_RECEIVED: 'bcsc/verificationStatusReceived',
   },
 }))
 
@@ -1221,7 +1231,7 @@ describe('useGetSystemChecks', () => {
     })
 
     describe('VerificationRequestStatusSystemCheck', () => {
-      const mockStoreWith = (bcscSecureOverrides: Record<string, unknown>) => {
+      const mockStoreWith = (bcscSecureOverrides: Record<string, unknown>, dispatch = jest.fn()) => {
         jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.bad')
         mockUseStore.mockReturnValue([
           {
@@ -1230,7 +1240,7 @@ describe('useGetSystemChecks', () => {
             bcsc: { analyticsOptIn: true },
             bcscSecure: { isHydrated: true, hasCredentialRecord: false, ...bcscSecureOverrides },
           },
-          jest.fn(),
+          dispatch,
         ])
         mockUseServices.mockReturnValue([{ info: jest.fn(), error: jest.fn() }])
         mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
@@ -1320,6 +1330,24 @@ describe('useGetSystemChecks', () => {
         expect(checkDeviceCodeStatus).toHaveBeenCalledWith('device-1', 'user-1')
       })
 
+      it('wires its recorder to the store, so the status it records lands as a status-received action', async () => {
+        const dispatch = jest.fn()
+        mockStoreWith({ verificationRequestId: 'req-1', deviceCode: 'device-1', userCode: 'user-1' }, dispatch)
+        mockUseTokenApi.mockReturnValue({ getCachedIdTokenMetadata: jest.fn(), checkDeviceCodeStatus: jest.fn() })
+        mockUseEvidenceService.mockReturnValue({ getVerificationRequestStatus: jest.fn() })
+
+        const { result } = renderHook(() => useCreateSystemChecks())
+        const systemChecks = await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
+        const check = systemChecks.find((c) => c.constructor.name === 'VerificationRequestStatusSystemCheck') as any
+
+        check.recordVerificationRequestStatus('cancelled', 'Video too dark')
+
+        expect(dispatch).toHaveBeenCalledWith({
+          type: 'bcsc/verificationStatusReceived',
+          payload: [{ status: 'cancelled', status_message: 'Video too dark' }],
+        })
+      })
+
       it('skips the token exchange when a refreshToken already exists (device code already redeemed)', async () => {
         mockStoreWith({
           verificationRequestId: 'req-1',
@@ -1341,7 +1369,7 @@ describe('useGetSystemChecks', () => {
     })
 
     describe('PendingVerificationRecoverySystemCheck', () => {
-      const mockStoreWith = (bcscSecureOverrides: Record<string, unknown>) => {
+      const mockStoreWith = (bcscSecureOverrides: Record<string, unknown>, dispatch = jest.fn()) => {
         jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.bad')
         mockUseStore.mockReturnValue([
           {
@@ -1350,7 +1378,7 @@ describe('useGetSystemChecks', () => {
             bcsc: { analyticsOptIn: true },
             bcscSecure: { isHydrated: true, hasCredentialRecord: false, ...bcscSecureOverrides },
           },
-          jest.fn(),
+          dispatch,
         ])
         mockUseServices.mockReturnValue([{ info: jest.fn(), error: jest.fn() }])
         mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
@@ -1402,6 +1430,23 @@ describe('useGetSystemChecks', () => {
         const systemChecks = await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
 
         expect(systemChecks.map((c) => c.constructor.name)).toContain('PendingVerificationRecoverySystemCheck')
+      })
+
+      it('wires its recorder to the store, so the status it records lands as a status-received action', async () => {
+        const dispatch = jest.fn()
+        mockStoreWith({ deviceCode: 'device-2', userCode: 'user-2' }, dispatch)
+        mockUseTokenApi.mockReturnValue({ getCachedIdTokenMetadata: jest.fn(), checkDeviceCodeStatus: jest.fn() })
+
+        const { result } = renderHook(() => useCreateSystemChecks())
+        const systemChecks = await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
+        const check = systemChecks.find((c) => c.constructor.name === 'PendingVerificationRecoverySystemCheck') as any
+
+        check.recordVerificationRequestStatus('verified')
+
+        expect(dispatch).toHaveBeenCalledWith({
+          type: 'bcsc/verificationStatusReceived',
+          payload: [{ status: 'verified' }],
+        })
       })
 
       it('wires checkVerificationStatus to the token service using the pending device/user code', async () => {

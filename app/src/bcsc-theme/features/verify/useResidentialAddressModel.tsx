@@ -7,6 +7,7 @@ import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { ProvinceCode } from '@/bcsc-theme/utils/address-utils'
 import { formatBirthdateForApi } from '@/bcsc-theme/utils/birthdate'
@@ -51,10 +52,11 @@ const useResidentialAddressModel = ({ navigation, onInvalidSubmit }: useResident
   const authorizationService = useAuthorizationService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { emitErrorModal } = useErrorAlert()
-  const { updateCardProcess, updateVerificationOptions } = useSecureActions()
+  const { updateCardProcess } = useSecureActions()
   const { deviceCode, deviceCodeExpiresAt, updateDeviceCodes } = useDeviceCodes()
   const { userMetadata, residentialAddressDraft, updateUserMetadata, updateResidentialAddressDraft } =
     useNonBCSCIdentity()
+  const { updateVerificationOptions } = useVerificationRequest()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
   const isRecovering = useIsDeviceAuthorizationRecovering()
 
