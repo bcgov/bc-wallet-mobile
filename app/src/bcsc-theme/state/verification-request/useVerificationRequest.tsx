@@ -73,8 +73,8 @@ export const useVerificationRequest = () => {
        */
       recordVerificationRequestStatus: typeof recordVerificationRequestStatus
       /**
-       * Clears the status and its message, and keeps the request ID. A status can be held with no request ID,
-       * which a change of ID does not clear.
+       * Clears the status and its message, and keeps the request ID. Needed while no request ID is held;
+       * setting an ID clears the status anyway.
        */
       clearVerificationRequestStatus: typeof clearVerificationRequestStatus
     } => ({
