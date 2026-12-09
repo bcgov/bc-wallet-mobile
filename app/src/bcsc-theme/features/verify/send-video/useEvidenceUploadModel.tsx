@@ -24,6 +24,7 @@ import { useAlerts } from '@/hooks/useAlerts'
 import { BCDispatchAction, BCState } from '@/store'
 import readFileInChunks from '@/utils/read-file'
 import { TOKENS, useServices, useStore } from '@bifold/core'
+import NetInfo from '@react-native-community/netinfo'
 import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef, useState } from 'react'
@@ -433,6 +434,15 @@ const useEvidenceUploadModel = (
       const appError = ensureAppError(error, AppEventCode.FILE_UPLOAD_ERROR)
 
       logger.error('[useEvidenceUploadModel] Error during evidence upload process', appError)
+
+      if (isTransientRequestError(error)) {
+        const { type, isConnected, isInternetReachable } = await NetInfo.fetch()
+        appError.addContext({
+          networkType: type,
+          isConnected,
+          isInternetReachable,
+        })
+      }
 
       if (!appError.handled) {
         fileUploadErrorAlert(appError)

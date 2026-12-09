@@ -30,8 +30,6 @@ export const CancellableWaitingScreen = ({
   const [delayReached, setDelayReached] = useState(false)
   const cancelledRef = useRef(false)
   const [cancelled, setCancelled] = useState(false)
-  const retryingRef = useRef(false)
-  const [retrying, setRetrying] = useState(false)
   const showControls = delayReached || Boolean(retry)
 
   useEffect(() => {
@@ -49,19 +47,12 @@ export const CancellableWaitingScreen = ({
     await onCancel()
   }, [onCancel])
 
-  // Same guard as cancel, released when the retry settles; cancel stays available while it runs.
+  // Button already ignores a second tap while the retry runs; this only blocks a retry after cancel.
   const handleRetry = useCallback(async () => {
-    if (retryingRef.current || cancelledRef.current || !retry) {
+    if (cancelledRef.current || !retry) {
       return
     }
-    retryingRef.current = true
-    setRetrying(true)
-    try {
-      await retry.onPress()
-    } finally {
-      retryingRef.current = false
-      setRetrying(false)
-    }
+    await retry.onPress()
   }, [retry])
 
   // Reserve space so revealing Cancel does not shift the waiting layout (#4513, #4585).
@@ -76,7 +67,7 @@ export const CancellableWaitingScreen = ({
         <Button
           buttonType={ButtonType.Primary}
           onPress={handleRetry}
-          disabled={retrying || cancelled}
+          disabled={cancelled}
           title={retry.title}
           accessibilityLabel={retry.title}
           testID={retry.testID}
