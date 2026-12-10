@@ -11,7 +11,6 @@ import useTokenApi, { TokenResponse } from './useTokens'
 import { withAccount } from './withAccountGuard'
 
 // Prettier automatically adds a ; at the start of some lines, which causes eslint no-extra-semi to complain
-/* eslint-disable no-extra-semi */
 
 // Mock dependencies
 jest.mock('react-native-bcsc-core', () => ({

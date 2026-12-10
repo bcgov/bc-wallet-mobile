@@ -54,7 +54,6 @@ describe('VideoInstructions', () => {
     // Emulate React Navigation's focus lifecycle: run on mount, and stay registered so `refocus` can
     // fire the callback again on a screen that never unmounted.
     focusEffectMock.mockImplementation((callback: () => void | (() => void)) => {
-      // eslint-disable-next-line react-hooks/rules-of-hooks
       useEffect(() => {
         const cleanup = callback()
         focusCallbacks.add(callback)

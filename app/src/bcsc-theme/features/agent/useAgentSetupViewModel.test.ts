@@ -45,7 +45,6 @@ const mockAgent = () =>
     modules: {
       askar: { deleteStore: jest.fn().mockResolvedValue(undefined) },
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   }) as any
 
 const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn(), trace: jest.fn() }

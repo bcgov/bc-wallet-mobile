@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import React from 'react'
 
@@ -16,7 +15,7 @@ jest.mock('./services/useContactChat', () => ({
 }))
 
 jest.mock('@bifold/core', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     ThemedText: ({ children, style }: any) => ReactInFactory.createElement('Text', { style }, children),
@@ -52,7 +51,7 @@ jest.mock('@react-navigation/elements', () => ({
 // Pass-through stand-ins that surface props (testID etc.) and invoke the
 // screen's render callbacks the way GiftedChat would.
 jest.mock('react-native-gifted-chat', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     GiftedChat: (props: any) =>

@@ -41,14 +41,12 @@ const makeAgent = () => {
   }))
   const agent = {
     modules: { didcomm: { oob: { createInvitation } } },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any
   return { agent, createInvitation }
 }
 
 describe('QRDisplay', () => {
   let mockNavigation: ReturnType<typeof useNavigation>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let agentHandle: ReturnType<typeof makeAgent>
 
   beforeEach(() => {

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import React from 'react'
@@ -23,7 +22,7 @@ jest.mock('./services/usePinnedContacts', () => ({
 }))
 
 jest.mock('@bifold/core', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     ScreenWrapper: ({ children }: any) => ReactInFactory.createElement('View', null, children),
@@ -45,7 +44,7 @@ jest.mock('@bifold/core', () => {
 
 // Lightweight ListButton stand-ins: expose testID/onPress so presses can be asserted.
 jest.mock('@/bcsc-theme/components/ListButton', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     ListButtonGroup: ({ children }: any) => ReactInFactory.createElement('View', null, children),

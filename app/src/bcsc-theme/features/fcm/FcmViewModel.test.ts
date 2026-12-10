@@ -339,7 +339,6 @@ describe('FcmViewModel', () => {
     it('emits ERR_111 when verified is false and server JWK is unavailable', async () => {
       // Create a fresh viewModel where JWK fetch returns null
       mockFetchJwk.mockResolvedValue(null)
-      // eslint-disable-next-line prefer-const
       let localHandler: ((message: FcmMessage) => void) | undefined
       const localFcmService = {
         init: jest.fn(),

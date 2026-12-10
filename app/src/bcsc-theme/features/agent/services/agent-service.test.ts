@@ -89,7 +89,6 @@ const logger = {
   error: jest.fn(),
   debug: jest.fn(),
   trace: jest.fn(),
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 } as any
 
 const walletSecret: AgentWalletSecret = { id: 'bc-wallet-bcsc', key: 'test-key' }
@@ -213,7 +212,6 @@ describe('restartAgent', () => {
   const makeAgent = () =>
     ({
       initialize: jest.fn(),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     }) as any
 
   it('returns the agent when initialize succeeds', async () => {
@@ -241,7 +239,6 @@ describe('warmCache', () => {
     ({
       dependencyManager: { resolve: jest.fn(() => mockPoolService) },
       context: {},
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
     }) as any
 
   const credDefs = [
@@ -286,7 +283,6 @@ describe('warmCache', () => {
     const agent = makeAgent()
     mockPoolService.getPoolForDid.mockResolvedValue({ pool: { submitRequest: jest.fn() } })
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await warmCache(agent, credDefs, schemas, [{ id: 'cached' } as any], logger, new AbortController().signal)
 
     expect(mockPoolService.refreshPoolConnections).not.toHaveBeenCalled()
@@ -461,7 +457,6 @@ describe('shutdownAgent', () => {
   it('calls agent.shutdown() when the agent is initialized', async () => {
     const agent = makeAgent({ isInitialized: true })
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await shutdownAgent(agent as any, logger)
 
     expect(agent.shutdown).toHaveBeenCalled()
@@ -472,7 +467,6 @@ describe('shutdownAgent', () => {
     // it open with isInitialized still false.
     const agent = makeAgent({ isInitialized: false, storeOpen: true })
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await shutdownAgent(agent as any, logger)
 
     expect(agent.shutdown).toHaveBeenCalled()
@@ -484,7 +478,6 @@ describe('shutdownAgent', () => {
     // shutdownAgent again. A second shutdown() would throw in askar onCloseContext.
     const agent = makeAgent({ isInitialized: false, storeOpen: false })
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await shutdownAgent(agent as any, logger)
 
     expect(agent.shutdown).not.toHaveBeenCalled()
@@ -495,7 +488,6 @@ describe('shutdownAgent', () => {
   it('does not close the store a second time after a clean shutdown', async () => {
     const agent = makeAgent({ isInitialized: true })
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await shutdownAgent(agent as any, logger)
 
     expect(agent.modules.askar.closeStore).not.toHaveBeenCalled()
@@ -505,7 +497,6 @@ describe('shutdownAgent', () => {
     const agent = makeAgent({ isInitialized: true })
     agent.shutdown.mockRejectedValue(new Error('shutdown boom'))
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await expect(shutdownAgent(agent as any, logger)).resolves.toBeUndefined()
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('shutdown boom'))
   })
@@ -514,7 +505,6 @@ describe('shutdownAgent', () => {
     const agent = makeAgent({ isInitialized: true })
     agent.shutdown.mockRejectedValue(new Error('shutdown boom'))
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await expect(shutdownAgent(agent as any, logger)).resolves.toBeUndefined()
 
     expect(agent.modules.askar.closeStore).toHaveBeenCalledTimes(1)
@@ -526,7 +516,6 @@ describe('shutdownAgent', () => {
     agent.shutdown.mockRejectedValue(new Error('shutdown boom'))
     agent.modules.askar.closeStore.mockRejectedValue(new Error('close boom'))
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await expect(shutdownAgent(agent as any, logger)).resolves.toBeUndefined()
 
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('shutdown boom'))
@@ -537,7 +526,6 @@ describe('shutdownAgent', () => {
     const agent = makeAgent({ isInitialized: true })
     const beforeClose = jest.fn().mockRejectedValue(new Error('drain boom'))
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await shutdownAgent(agent as any, logger, beforeClose)
 
     expect(agent.shutdown).toHaveBeenCalled()
@@ -550,7 +538,6 @@ describe('initializeAgent', () => {
   it('rethrows when initialize fails (so callers can surface init errors)', async () => {
     const agent = { initialize: jest.fn().mockRejectedValue(new Error('open failed')) }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await expect(initializeAgent(agent as any)).rejects.toThrow('open failed')
   })
 })
@@ -560,7 +547,6 @@ describe('deleteWalletStore', () => {
     const deleteStore = jest.fn().mockResolvedValue(undefined)
     const agent = { modules: { askar: { deleteStore } } }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await deleteWalletStore(agent as any)
 
     expect(deleteStore).toHaveBeenCalled()
@@ -569,7 +555,6 @@ describe('deleteWalletStore', () => {
   it('rethrows when deleteStore fails so callers can decide how to handle it', async () => {
     const agent = { modules: { askar: { deleteStore: jest.fn().mockRejectedValue(new Error('delete boom')) } } }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await expect(deleteWalletStore(agent as any)).rejects.toThrow('delete boom')
   })
 })
@@ -623,10 +608,8 @@ describe('wallet lifecycle serialization', () => {
     }
 
     // Sign-out teardown begins (not awaited — fire-and-forget like the unmount path).
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const shutdownPromise = shutdownAgent(oldAgent as any, logger)
     // Sign-in build immediately tries to open the same wallet.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const initPromise = initializeAgent(newAgent as any)
 
     // Flush microtasks/timers: the open must still be queued behind the close.
@@ -660,9 +643,7 @@ describe('wallet lifecycle serialization', () => {
     }
     const drain = () => drainGate.then(() => void order.push('drain'))
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const shutdownPromise = shutdownAgent(oldAgent as any, logger, drain)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const initPromise = initializeAgent(newAgent as any)
 
     // Flush microtasks/timers: the drain is still in flight, so nothing has touched the wallet.
@@ -684,9 +665,7 @@ describe('wallet lifecycle serialization', () => {
     })
     const next = { initialize: jest.fn().mockResolvedValue(undefined) }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await shutdownAgent(failing as any, logger)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await initializeAgent(next as any)
 
     expect(next.initialize).toHaveBeenCalled()
@@ -709,9 +688,7 @@ describe('wallet lifecycle serialization', () => {
       modules: { askar: { deleteStore: jest.fn(async () => void order.push('delete')) } },
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const shutdownPromise = shutdownAgent(oldAgent as any, logger)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const deletePromise = deleteWalletStore(agent as any)
 
     await new Promise((r) => setTimeout(r, 0))

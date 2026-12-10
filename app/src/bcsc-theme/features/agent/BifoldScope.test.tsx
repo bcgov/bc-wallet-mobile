@@ -45,7 +45,6 @@ describe('BifoldScope', () => {
   })
 
   it('mounts AgentProvider with the live agent when ready', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const agent = {} as Agent
     mockUseBCSCAgent.mockReturnValue({
       agent,
