@@ -15,20 +15,28 @@ const finishedUploads = new Map<string, unknown>()
 /**
  * Runs an upload with retries, or returns its saved result if it already finished.
  *
- * @param key - Stable ID for the upload, e.g. its sha256 or upload URI.
- * @param upload - Sends the request; skipped when `key` already has a result.
+ * @param requestId - The verification request the upload belongs to, so a new request never reuses old results.
+ * @param key - Stable ID for the upload within the request, e.g. its sha256 or upload URI.
+ * @param upload - Sends the request; skipped when the upload already has a result.
  * @param isCancelled - Stops further attempts once it returns `true`.
  * @returns The upload's result.
  */
-export const uploadOnce = async <T>(key: string, upload: () => Promise<T>, isCancelled: () => boolean): Promise<T> => {
-  if (finishedUploads.has(key)) {
-    return finishedUploads.get(key) as T
+export const uploadOnce = async <T>(
+  requestId: string,
+  key: string,
+  upload: () => Promise<T>,
+  isCancelled: () => boolean
+): Promise<T> => {
+  const cacheKey = `${requestId}:${key}`
+
+  if (finishedUploads.has(cacheKey)) {
+    return finishedUploads.get(cacheKey) as T
   }
 
   const result = await withUploadRetry(upload, isCancelled)
   // A cancel clears the cache; saving afterwards would leak this result into the next submit
   if (!isCancelled()) {
-    finishedUploads.set(key, result)
+    finishedUploads.set(cacheKey, result)
   }
   return result
 }

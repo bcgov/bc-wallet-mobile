@@ -162,6 +162,7 @@ const useEvidenceUploadModel = (
 
   const uploadEvidenceMetadata = useCallback(
     async (
+      requestId: string,
       isCancelled: () => boolean,
       photoMetadata: VerificationPhotoUploadPayload,
       videoMetadata: VerificationVideoUploadPayload,
@@ -169,11 +170,13 @@ const useEvidenceUploadModel = (
     ) => {
       const [photoMetadataResponse, videoMetadataResponse] = await allUploads([
         uploadOnce(
+          requestId,
           photoMetadata.sha256,
           () => evidence.uploadPhotoEvidenceMetadata(photoMetadata, formats.photo),
           isCancelled
         ),
         uploadOnce(
+          requestId,
           videoMetadata.sha256,
           () => evidence.uploadVideoEvidenceMetadata(videoMetadata, formats.video),
           isCancelled
@@ -189,6 +192,7 @@ const useEvidenceUploadModel = (
 
   const uploadEvidenceFiles = useCallback(
     async (
+      requestId: string,
       isCancelled: () => boolean,
       photoUploadUri: string,
       photoBytes: Buffer,
@@ -198,13 +202,20 @@ const useEvidenceUploadModel = (
     ) => {
       await allUploads([
         uploadOnce(
+          requestId,
           photoUploadUri,
           () => evidence.uploadPhotoEvidenceBinary(photoUploadUri, photoBytes, 'image'),
           isCancelled
         ),
-        uploadOnce(videoUploadUri, () => evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes), isCancelled),
+        uploadOnce(
+          requestId,
+          videoUploadUri,
+          () => evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes),
+          isCancelled
+        ),
         ...additionalUploads.map(({ uploadUri, imageBytes }) =>
           uploadOnce(
+            requestId,
             uploadUri,
             () => evidence.uploadPhotoEvidenceBinary(uploadUri, imageBytes, 'document'),
             isCancelled
@@ -228,6 +239,7 @@ const useEvidenceUploadModel = (
       const allUploadUris = [photoUploadUri, videoUploadUri, ...additionalUploadUris]
       const response = await uploadOnce(
         requestId,
+        'finalizeVerification',
         () =>
           evidence.sendVerificationRequest(requestId, {
             upload_uris: allUploadUris,
@@ -297,7 +309,12 @@ const useEvidenceUploadModel = (
         }
 
         setStage(UploadStage.PreparingDocuments)
-        const additionalEvidence = await uploadOnce('additionalEvidence', processAdditionalEvidence, isCancelled)
+        const additionalEvidence = await uploadOnce(
+          verificationRequestId,
+          'additionalEvidence',
+          processAdditionalEvidence,
+          isCancelled
+        )
         if (progress.cancelled) {
           return { kind: 'cancelled' }
         }
@@ -309,15 +326,22 @@ const useEvidenceUploadModel = (
         // is busy or closed, so it needs its own.
         const selfieMetadata = await withPlausibleCaptureDate(photoMetadata, logger)
 
-        const evidenceMetadata = await uploadEvidenceMetadata(isCancelled, selfieMetadata, localFiles.videoMetadata, {
-          photo: sniffMediaFormat(localFiles.photoBytes),
-          video: sniffMediaFormat(localFiles.videoBytes),
-        })
+        const evidenceMetadata = await uploadEvidenceMetadata(
+          verificationRequestId,
+          isCancelled,
+          selfieMetadata,
+          localFiles.videoMetadata,
+          {
+            photo: sniffMediaFormat(localFiles.photoBytes),
+            video: sniffMediaFormat(localFiles.videoBytes),
+          }
+        )
         if (progress.cancelled) {
           return { kind: 'cancelled' }
         }
 
         await uploadEvidenceFiles(
+          verificationRequestId,
           isCancelled,
           evidenceMetadata.photoMetadataResponse.upload_uri,
           localFiles.photoBytes,
