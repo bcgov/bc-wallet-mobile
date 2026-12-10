@@ -6,7 +6,7 @@ import {
   cancelVerificationReminders,
   scheduleVerificationReminders,
 } from '@/services/notifications/verificationReminders'
-import { BCDispatchAction, BCSCSecureState, BCState, NonBCSCUserMetadata, ResidentialAddressDraft } from '@/store'
+import { BCDispatchAction, BCSCSecureState, BCState, NonBCSCUserMetadata } from '@/store'
 import { throwNativeBcscError } from '@bcsc-theme/utils/native-error-map'
 import { DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback } from 'react'
@@ -414,72 +414,6 @@ export const useSecureActions = () => {
       })
     },
     [dispatch, persistAuthorizationRequest]
-  )
-
-  /**
-   * Update user metadata (for non-BCSC verification) in state and persist to native storage.
-   * Stores address data in authorizationRequest to match IAS apps behavior.
-   *
-   * @deprecated Use `updateUserMetadata` or `clearUserMetadata` from `useNonBCSCIdentity` instead. The hook's
-   * save keeps the parts it is not given; to drop one from memory, as leaving it out here does, give it as
-   * `undefined`.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateUserMetadata = useCallback(
-    async (userMetadata: NonBCSCUserMetadata | null) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_USER_METADATA,
-        payload: [userMetadata],
-      })
-
-      // Persist address to authorizationRequest to match IAS apps
-      // This ensures data survives app restarts during verification
-      const authRequestData: Partial<NativeAuthorizationRequest> = {}
-
-      if (userMetadata?.address) {
-        const mergedStreetAddress = userMetadata.address.streetAddress2
-          ? `${userMetadata.address.streetAddress}\n${userMetadata.address.streetAddress2}`
-          : userMetadata.address.streetAddress
-
-        authRequestData.address = {
-          streetAddress: mergedStreetAddress,
-          locality: userMetadata.address.city,
-          postalCode: userMetadata.address.postalCode,
-          country: userMetadata.address.country,
-          region: userMetadata.address.province,
-        }
-      }
-
-      if (userMetadata?.name) {
-        authRequestData.firstName = userMetadata.name.first
-        authRequestData.lastName = userMetadata.name.last
-        authRequestData.middleNames = userMetadata.name.middle
-      }
-
-      if (Object.keys(authRequestData).length > 0) {
-        await persistAuthorizationRequest(authRequestData)
-      }
-    },
-    [dispatch, persistAuthorizationRequest]
-  )
-
-  /**
-   * Keep the residential address form as the user left it, in memory only. Unlike the other
-   * updates here nothing is written to native storage: the draft lives for the signed-in session and
-   * is dropped with the rest of the secure state on lock, logout or a verification reset, so only a
-   * submitted address (see updateUserMetadata) survives. Pass undefined to discard it.
-   *
-   * @deprecated Use `updateResidentialAddressDraft` from `useNonBCSCIdentity` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateResidentialAddressDraft = useCallback(
-    (draft: ResidentialAddressDraft | undefined) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_RESIDENTIAL_ADDRESS_DRAFT,
-        payload: [draft],
-      })
-    },
-    [dispatch]
   )
 
   /**
@@ -1394,8 +1328,6 @@ export const useSecureActions = () => {
     clearDeviceCodes,
     clearAuthorizationRequest,
     updateCardProcess,
-    updateUserMetadata,
-    updateResidentialAddressDraft,
     completeVerification,
     updateWalletKey,
     updateVerificationRequest,
