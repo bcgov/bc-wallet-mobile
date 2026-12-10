@@ -3,12 +3,13 @@ import DateInput from '@/bcsc-theme/components/DateInput'
 import { InputWithValidation } from '@/bcsc-theme/components/InputWithValidation'
 import useFocusFirstInvalidField from '@/bcsc-theme/hooks/useFocusFirstInvalidField'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { formatBirthdateForApi, parseBirthdateToLocalDate } from '@/bcsc-theme/utils/birthdate'
 import { getResumeStepRoute } from '@/bcsc-theme/utils/resume-step-route'
 import { normalizeForSubmission } from '@/bcsc-theme/utils/validation'
 import { MAXIMUM_VERIFICATION_AGE, MINIMUM_VERIFICATION_AGE } from '@/constants'
-import { BCState, NonBCSCUserMetadata } from '@/store'
+import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import {
   Button,
@@ -55,7 +56,8 @@ type EvidenceIDCollectionScreenProps = {
  */
 const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionScreenProps) => {
   const [store] = useStore<BCState>()
-  const { updateUserInfo, updateUserMetadata, updateEvidenceDocumentNumber } = useSecureActions()
+  const { updateUserInfo, updateEvidenceDocumentNumber } = useSecureActions()
+  const { userMetadata, updateUserMetadata } = useNonBCSCIdentity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { t } = useTranslation()
   const { Spacing } = useTheme()
@@ -88,9 +90,9 @@ const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionS
 
   const [formState, setFormState] = useState<EvidenceCollectionFormState>({
     documentNumber: initialDocumentNumber,
-    firstName: store.bcscSecure.userMetadata?.name?.first ?? '',
-    middleNames: store.bcscSecure.userMetadata?.name?.middle ?? '',
-    lastName: store.bcscSecure.userMetadata?.name?.last ?? '',
+    firstName: userMetadata?.name?.first ?? '',
+    middleNames: userMetadata?.name?.middle ?? '',
+    lastName: userMetadata?.name?.last ?? '',
     birthDate: store.bcscSecure.birthdate ? formatBirthdateForApi(store.bcscSecure.birthdate) : '',
   })
   const [formErrors, setFormErrors] = useState<EvidenceCollectionFormErrors>({})
@@ -132,20 +134,14 @@ const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionS
           birthdate: parseBirthdateToLocalDate(canonicalBirthDate),
         })
 
-        const newUserMetadata: NonBCSCUserMetadata = {
+        // The hook keeps an address saved earlier, such as one read from a licence barcode
+        await updateUserMetadata({
           name: {
             first: normalizeForSubmission(formState.firstName),
             last: normalizeForSubmission(formState.lastName),
             middle: normalizeForSubmission(formState.middleNames),
           },
-        }
-
-        // Preserve address data if it has already been set (eg. from a barcode scan)
-        if (store.bcscSecure.userMetadata?.address) {
-          newUserMetadata.address = store.bcscSecure.userMetadata.address
-        }
-
-        await updateUserMetadata(newUserMetadata)
+        })
       }
 
       await updateEvidenceDocumentNumber(route.params.cardType, documentNumber)

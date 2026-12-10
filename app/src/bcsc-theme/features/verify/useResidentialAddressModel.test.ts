@@ -39,12 +39,21 @@ const mockUpdateResidentialAddressDraft = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
-    updateUserMetadata: mockUpdateUserMetadata,
     updateVerificationOptions: mockUpdateVerificationOptions,
     updateCardProcess: mockUpdateCardProcess,
-    updateResidentialAddressDraft: mockUpdateResidentialAddressDraft,
   })),
 }))
+// The real hook reads the name, address and draft from the seeded store; only its writes are replaced
+jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity')
+  return {
+    useNonBCSCIdentity: () => ({
+      ...actual.useNonBCSCIdentity(),
+      updateUserMetadata: mockUpdateUserMetadata,
+      updateResidentialAddressDraft: mockUpdateResidentialAddressDraft,
+    }),
+  }
+})
 // The real hook reads the codes from the seeded store; only its write is replaced
 jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {
   const actual = jest.requireActual('@/bcsc-theme/state/device-codes/useDeviceCodes')
@@ -391,11 +400,6 @@ describe('useResidentialAddressModel', () => {
           postalCode: 'V6B 1A1',
           country: 'CA',
         },
-        name: {
-          first: 'John',
-          last: 'Doe',
-          middle: 'M',
-        },
       })
       expect(mockNavigation.dispatch).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -486,11 +490,6 @@ describe('useResidentialAddressModel', () => {
           province: 'BC',
           postalCode: 'V6B 1A1',
           country: 'CA',
-        },
-        name: {
-          first: 'John',
-          last: 'Doe',
-          middle: 'M',
         },
       })
       expect(mockUpdateDeviceCodes).toHaveBeenCalledWith({
@@ -877,11 +876,6 @@ describe('useResidentialAddressModel', () => {
           city: 'Vancouver',
           province: 'BC',
           country: 'CA',
-        },
-        name: {
-          first: 'John',
-          last: 'Doe',
-          middle: 'M',
         },
       })
     })
