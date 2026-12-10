@@ -22,7 +22,11 @@ const UploadingScreen = ({ navigation }: UploadingScreenProps) => {
 
   return (
     <CancellableWaitingScreen
-      message={t('BCSC.SendVideo.UploadProgress.UploadingInformation')}
+      message={
+        canRetry
+          ? t('BCSC.SendVideo.UploadProgress.UploadInterrupted')
+          : t('BCSC.SendVideo.UploadProgress.UploadingInformation')
+      }
       statusMessage={uploadMessage}
       progressPercent={progressPercent}
       testIDKey={TestIds.verify.evidenceUploading.screen}

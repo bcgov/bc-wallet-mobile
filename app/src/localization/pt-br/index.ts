@@ -1156,7 +1156,8 @@ const translation = {
         "UploadingInformation": "Uploading your documents securely (PT-BR)",
         "UploadingFiles": "Uploading your files (PT-BR)",
         "FinalizingVerification": "Finalizing your request (PT-BR)",
-        "TryAgain": "Try again (PT-BR)"
+        "TryAgain": "Try again (PT-BR)",
+        "UploadInterrupted": "Upload interrupted (PT-BR)"
       }
     },
     "MismatchedSerial": {
