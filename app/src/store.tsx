@@ -236,8 +236,6 @@ export interface BCSCSecureState {
    * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
    */
   emailAddress?: string
-  /** Temporary email ID for pending verification */
-  temporaryEmailId?: string
   /**
    * Whether user has submitted a verification video
    * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
@@ -345,7 +343,6 @@ enum BCSCDispatchAction {
   UPDATE_SECURE_IS_EMAIL_VERIFIED = 'bcsc/updateSecureIsEmailVerified',
   UPDATE_SECURE_USER_SKIPPED_EMAIL_VERIFICATION = 'bcsc/updateSecureUserSkippedEmailVerification',
   UPDATE_SECURE_EMAIL_ADDRESS = 'bcsc/updateSecureEmailAddress',
-  UPDATE_SECURE_TEMPORARY_EMAIL_ID = 'bcsc/updateSecureTemporaryEmailId',
   UPDATE_SECURE_USER_SUBMITTED_VERIFICATION_VIDEO = 'bcsc/updateSecureUserSubmittedVerificationVideo',
   UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT = 'bcsc/updateSecureVerificationVideoSubmittedAt',
   UPDATE_SECURE_VERIFICATION_REQUEST_ID = 'bcsc/updateSecureVerificationRequestId',
@@ -845,11 +842,6 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     case BCSCDispatchAction.UPDATE_SECURE_EMAIL_ADDRESS: {
       const emailAddress = (action?.payload || []).pop() ?? undefined
       const bcscSecure = { ...state.bcscSecure, emailAddress }
-      return { ...state, bcscSecure }
-    }
-    case BCSCDispatchAction.UPDATE_SECURE_TEMPORARY_EMAIL_ID: {
-      const temporaryEmailId = (action?.payload || []).pop() ?? undefined
-      const bcscSecure = { ...state.bcscSecure, temporaryEmailId }
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_USER_SUBMITTED_VERIFICATION_VIDEO: {

@@ -1,3 +1,4 @@
+import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
@@ -12,7 +13,6 @@ import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Platform } from 'react-native'
 import {
-  AccountFlags,
   BarcodePayload,
   BCSCCardProcess,
   CredentialInfo,
@@ -35,7 +35,6 @@ import {
   NativeAuthorizationRequest,
   NativeSavedService,
   PhotoMetadata,
-  setAccountFlags,
   setAuthorizationRequest,
   setCredential,
   setEvidence,
@@ -139,43 +138,8 @@ export const useSecureActions = () => {
     [logger]
   )
 
-  /**
-   * Persists authorization request data to native secure storage.
-   * This includes PII like birthdate, serial, email, and device codes.
-   * Merges with existing data to avoid overwriting previously saved fields.
-   */
   const persistAuthorizationRequest = useCallback(
-    async (data: Partial<NativeAuthorizationRequest>) => {
-      try {
-        const existingData = await getAuthorizationRequest()
-        const mergedData = { ...existingData, ...data }
-        await setAuthorizationRequest(mergedData as NativeAuthorizationRequest)
-        logger.info('Authorization request persisted to native storage')
-      } catch (error) {
-        logger.error('Failed to persist authorization request:', error as Error)
-        throwNativeBcscError(error)
-      }
-    },
-    [logger]
-  )
-
-  /**
-   * Persists account flags to native secure storage.
-   * This includes user preferences and verification flags.
-   * Merges with existing data to avoid overwriting previously saved fields.
-   */
-  const persistAccountFlags = useCallback(
-    async (flags: AccountFlags) => {
-      try {
-        const existingFlags = await getAccountFlags()
-        const mergedFlags = { ...existingFlags, ...flags }
-        await setAccountFlags(mergedFlags)
-        logger.info('Account flags persisted to native storage')
-      } catch (error) {
-        logger.error('Failed to persist account flags:', error as Error)
-        throwNativeBcscError(error)
-      }
-    },
+    (data: Partial<NativeAuthorizationRequest>) => saveAuthorizationRequestFields(data, logger),
     [logger]
   )
 
@@ -279,55 +243,9 @@ export const useSecureActions = () => {
   }, [dispatch, logger, removeCarriedOverClientId])
 
   /**
-   * Update the email address and whether it is verified in state, then persist both to native storage.
-   *
-   * @deprecated Use `updateEmail` from `useAccountFlags` instead.
-   * Removed once the account flags move out of bcsc-core native storage and into the store.
-   *
-   * @param email - The fields to save; an undefined field keeps its saved value.
-   * @returns A promise that resolves once both are saved, and rejects if native storage fails.
-   */
-  const updateEmail = useCallback(
-    async (email: { emailAddress?: string; isEmailVerified?: boolean }) => {
-      if (email.emailAddress !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_EMAIL_ADDRESS,
-          payload: [email.emailAddress],
-        })
-      }
-
-      if (email.isEmailVerified !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_IS_EMAIL_VERIFIED,
-          payload: [email.isEmailVerified],
-        })
-      }
-
-      // Only persist as verifiedEmail when the email has actually been verified.
-      // Otherwise an unverified email captured mid-flow would look verified after re-auth (see hydrateSecureState).
-      if (email.emailAddress && email.isEmailVerified) {
-        await persistAuthorizationRequest({ verifiedEmail: email.emailAddress })
-      }
-
-      // Persist email + verification flag to accountFlags so they survive auto-lock during verification.
-      const accountFlagsData: AccountFlags = {}
-      if (email.emailAddress !== undefined) {
-        accountFlagsData.emailAddress = email.emailAddress
-      }
-      if (email.isEmailVerified !== undefined) {
-        accountFlagsData.isEmailVerified = email.isEmailVerified
-      }
-      if (Object.keys(accountFlagsData).length > 0) {
-        await persistAccountFlags(accountFlagsData)
-      }
-    },
-    [dispatch, persistAuthorizationRequest, persistAccountFlags]
-  )
-
-  /**
    * Update user info in state and persist to native storage
    *
-   * @param userInfo - The card details to save. The email is saved with `updateEmail` from `useAccountFlags`.
+   * @param userInfo - The card details to save. The email is saved through `useAccountFlags`.
    */
   const updateUserInfo = useCallback(
     async (userInfo: { birthdate?: Date; serial?: string }) => {
@@ -618,51 +536,6 @@ export const useSecureActions = () => {
       })
     },
     [dispatch]
-  )
-
-  /**
-   * Update account flags in state and persist to native storage
-   *
-   * @deprecated Use the writes of `useAccountFlags` instead (`updateEmail`, `updateUserSkippedEmailVerification`,
-   * `updateUserSubmittedVerificationVideo`).
-   * Removed once the account flags move out of bcsc-core native storage and into the store.
-   */
-  const updateAccountFlags = useCallback(
-    async (flags: AccountFlags) => {
-      if (flags.isEmailVerified !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_IS_EMAIL_VERIFIED,
-          payload: [flags.isEmailVerified],
-        })
-      }
-      if (flags.userSkippedEmailVerification !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_USER_SKIPPED_EMAIL_VERIFICATION,
-          payload: [flags.userSkippedEmailVerification],
-        })
-      }
-      if (flags.emailAddress !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_EMAIL_ADDRESS,
-          payload: [flags.emailAddress],
-        })
-      }
-      if (flags.temporaryEmailId !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_TEMPORARY_EMAIL_ID,
-          payload: [flags.temporaryEmailId],
-        })
-      }
-      if (flags.userSubmittedVerificationVideo !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_USER_SUBMITTED_VERIFICATION_VIDEO,
-          payload: [flags.userSubmittedVerificationVideo],
-        })
-      }
-
-      await persistAccountFlags(flags)
-    },
-    [dispatch, persistAccountFlags]
   )
 
   /**
@@ -1339,7 +1212,6 @@ export const useSecureActions = () => {
 
         userSkippedEmailVerification: accountFlags.userSkippedEmailVerification,
         emailAddress: accountFlags.emailAddress ?? authRequest?.verifiedEmail,
-        temporaryEmailId: accountFlags.temporaryEmailId,
         userSubmittedVerificationVideo: accountFlags.userSubmittedVerificationVideo,
 
         // Parse verificationOptions from space-separated string to array
@@ -1510,7 +1382,6 @@ export const useSecureActions = () => {
     saveRegistration,
     clearRegistration,
     updateUserInfo,
-    updateEmail,
     updateDeviceCodes,
     clearDeviceCodes,
     clearAuthorizationRequest,
@@ -1519,7 +1390,6 @@ export const useSecureActions = () => {
     updateResidentialAddressDraft,
     completeVerification,
     updateWalletKey,
-    updateAccountFlags,
     updateVerificationRequest,
     updateVerificationOptions,
     continueVerificationProcess,

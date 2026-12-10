@@ -1,6 +1,7 @@
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
-import { BCState } from '@/store'
-import { useStore } from '@bifold/core'
+import { saveAccountFlagsFields } from '@/bcsc-theme/services/account-flags'
+import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
+import { BCDispatchAction, BCState } from '@/store'
+import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
 import { selectAccountFlags } from './selectors'
 
@@ -16,24 +17,47 @@ import { selectAccountFlags } from './selectors'
  *   `updateUserSubmittedVerificationVideo` to save those flags.
  */
 export const useAccountFlags = () => {
-  const [store] = useStore<BCState>()
-  const { updateEmail: saveEmail, updateAccountFlags } = useSecureActions()
+  const [store, dispatch] = useStore<BCState>()
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { emailAddress, isEmailVerified, userSkippedEmailVerification, userSubmittedVerificationVideo } =
     selectAccountFlags(store)
 
   const updateEmail = useCallback(
-    (email: { emailAddress?: string; isEmailVerified: boolean }) => saveEmail(email),
-    [saveEmail]
+    async (email: { emailAddress?: string; isEmailVerified: boolean }) => {
+      if (email.emailAddress !== undefined) {
+        dispatch({ type: BCDispatchAction.UPDATE_SECURE_EMAIL_ADDRESS, payload: [email.emailAddress] })
+      }
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_IS_EMAIL_VERIFIED, payload: [email.isEmailVerified] })
+
+      // Unlock treats a saved verifiedEmail as verified, so an address still awaiting its code must not get there
+      if (email.emailAddress && email.isEmailVerified) {
+        await saveAuthorizationRequestFields({ verifiedEmail: email.emailAddress }, logger)
+      }
+
+      await saveAccountFlagsFields(
+        email.emailAddress === undefined
+          ? { isEmailVerified: email.isEmailVerified }
+          : { emailAddress: email.emailAddress, isEmailVerified: email.isEmailVerified },
+        logger
+      )
+    },
+    [dispatch, logger]
   )
 
   const updateUserSkippedEmailVerification = useCallback(
-    (skipped: boolean) => updateAccountFlags({ userSkippedEmailVerification: skipped }),
-    [updateAccountFlags]
+    async (skipped: boolean) => {
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_USER_SKIPPED_EMAIL_VERIFICATION, payload: [skipped] })
+      await saveAccountFlagsFields({ userSkippedEmailVerification: skipped }, logger)
+    },
+    [dispatch, logger]
   )
 
   const updateUserSubmittedVerificationVideo = useCallback(
-    (submitted: boolean) => updateAccountFlags({ userSubmittedVerificationVideo: submitted }),
-    [updateAccountFlags]
+    async (submitted: boolean) => {
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_USER_SUBMITTED_VERIFICATION_VIDEO, payload: [submitted] })
+      await saveAccountFlagsFields({ userSubmittedVerificationVideo: submitted }, logger)
+    },
+    [dispatch, logger]
   )
 
   return useMemo(
