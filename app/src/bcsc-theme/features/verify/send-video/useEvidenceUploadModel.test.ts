@@ -59,13 +59,17 @@ jest.mock('@bifold/core', () => {
   }
 })
 
-const mockUpdateAccountFlags = jest.fn().mockResolvedValue(undefined)
+const mockUpdateUserSubmittedVerificationVideo = jest.fn().mockResolvedValue(undefined)
 const mockUpdateVerificationRequest = jest.fn().mockResolvedValue(undefined)
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
-    updateAccountFlags: mockUpdateAccountFlags,
     updateVerificationRequest: mockUpdateVerificationRequest,
+  })),
+}))
+jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags', () => ({
+  useAccountFlags: jest.fn(() => ({
+    updateUserSubmittedVerificationVideo: mockUpdateUserSubmittedVerificationVideo,
   })),
 }))
 
@@ -296,7 +300,7 @@ describe('useEvidenceUploadModel', () => {
           expect(mockFileUploadErrorAlert).toHaveBeenCalled()
           expect(mockNavigation.dispatch).not.toHaveBeenCalled()
         } else {
-          mockUpdateAccountFlags.mockReturnValueOnce(accountFlags.promise)
+          mockUpdateUserSubmittedVerificationVideo.mockReturnValueOnce(accountFlags.promise)
           await act(async () => {
             submission.resolve()
           })
@@ -519,7 +523,7 @@ describe('useEvidenceUploadModel', () => {
         upload_uris: ['photo-uri', 'video-uri'],
         sha256: 'sha-456',
       })
-      expect(mockUpdateAccountFlags).toHaveBeenCalledWith({ userSubmittedVerificationVideo: true })
+      expect(mockUpdateUserSubmittedVerificationVideo).toHaveBeenCalledWith(true)
       expect(result.current.progressPercent).toBe(100)
       expect(mockStoreDispatch).toHaveBeenCalledWith({
         type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT,
@@ -904,7 +908,7 @@ describe('useEvidenceUploadModel', () => {
       })
 
       expect(mockFileUploadErrorAlert).toHaveBeenCalled()
-      expect(mockUpdateAccountFlags).not.toHaveBeenCalled()
+      expect(mockUpdateUserSubmittedVerificationVideo).not.toHaveBeenCalled()
     })
 
     describe('when the submit is reconciled against the server record (see useEvidenceService)', () => {
@@ -974,7 +978,7 @@ describe('useEvidenceUploadModel', () => {
           await result.current.handleSend()
         })
 
-        expect(mockUpdateAccountFlags).toHaveBeenCalledWith({ userSubmittedVerificationVideo: true })
+        expect(mockUpdateUserSubmittedVerificationVideo).toHaveBeenCalledWith(true)
         expect(Navigation.CommonActions.reset).toHaveBeenCalledWith(
           expect.objectContaining({
             routes: [
@@ -1004,7 +1008,7 @@ describe('useEvidenceUploadModel', () => {
             routes: [{ name: BCSCScreens.CancelledReview, params: { agentReason: 'Video too dark' } }],
           })
         )
-        expect(mockUpdateAccountFlags).not.toHaveBeenCalled()
+        expect(mockUpdateUserSubmittedVerificationVideo).not.toHaveBeenCalled()
         expect(mockFileUploadErrorAlert).not.toHaveBeenCalled()
         expect(result.current.progressPercent).toBe(100)
       })
@@ -1027,7 +1031,7 @@ describe('useEvidenceUploadModel', () => {
 
         expect(mockFileUploadErrorAlert).not.toHaveBeenCalled()
         expect(mockNavigation.dispatch).not.toHaveBeenCalled()
-        expect(mockUpdateAccountFlags).not.toHaveBeenCalled()
+        expect(mockUpdateUserSubmittedVerificationVideo).not.toHaveBeenCalled()
         expect(mockLogger.error).toHaveBeenCalledWith(
           expect.stringContaining('Error during evidence upload process'),
           surfacedError
@@ -1103,7 +1107,7 @@ describe('useEvidenceUploadModel', () => {
           await Promise.all([firstSend, secondSend])
         })
 
-        expect(mockUpdateAccountFlags).toHaveBeenCalledTimes(1)
+        expect(mockUpdateUserSubmittedVerificationVideo).toHaveBeenCalledTimes(1)
         expect(first.result.current.progressPercent).toBe(100)
         expect(second.result.current.progressPercent).toBe(100)
         expect(secondNavigation.dispatch).toHaveBeenCalledTimes(1)
@@ -1144,7 +1148,7 @@ describe('useEvidenceUploadModel', () => {
 
         expect(mockFileUploadErrorAlert).toHaveBeenCalledTimes(1)
         expect(replacedScreenAlert).not.toHaveBeenCalled()
-        expect(mockUpdateAccountFlags).not.toHaveBeenCalled()
+        expect(mockUpdateUserSubmittedVerificationVideo).not.toHaveBeenCalled()
         expect(mockNavigation.dispatch).not.toHaveBeenCalled()
         expect(secondNavigation.dispatch).not.toHaveBeenCalled()
         expect(first.result.current.isUploading).toBe(false)

@@ -1,4 +1,5 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { BCDispatchAction, BCState } from '@/store'
@@ -12,7 +13,8 @@ const useCancelledReviewViewModel = () => {
   const [, dispatch] = useStore<BCState>()
   const navigation = useNavigation<StackNavigationProp<BCSCVerifyStackParams>>()
   const { isVerificationInProgress } = useVerificationState()
-  const { updateAccountFlags, updateVerificationRequest, continueVerificationProcess } = useSecureActions()
+  const { updateVerificationRequest, continueVerificationProcess } = useSecureActions()
+  const { updateUserSubmittedVerificationVideo } = useAccountFlags()
   const cleanUpVerificationData = useCallback(async () => {
     await updateVerificationRequest(undefined, null)
     dispatch({ type: BCDispatchAction.RESET_SEND_VIDEO })
@@ -21,8 +23,8 @@ const useCancelledReviewViewModel = () => {
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT, payload: [undefined] })
     // TODO (bm): should be awaited
-    void updateAccountFlags({ userSubmittedVerificationVideo: false })
-  }, [dispatch, updateAccountFlags, updateVerificationRequest])
+    void updateUserSubmittedVerificationVideo(false)
+  }, [dispatch, updateUserSubmittedVerificationVideo, updateVerificationRequest])
   // Not named for a screen: VerifyStack picks the landing step via getResumeStepRoute
   // (AccountSetup after a full reset, which clears the saved setup choice).
   const resumeVerification = () => continueVerificationProcess()

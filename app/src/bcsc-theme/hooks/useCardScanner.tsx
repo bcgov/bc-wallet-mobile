@@ -9,6 +9,7 @@ import { BCSCCardProcess, EvidenceMetadata, EvidenceType } from 'react-native-bc
 import { BarcodeFormat } from 'react-native-vision-camera-barcode-scanner'
 import { DeviceAuthorizationResponse, DeviceVerificationOption } from '../api/hooks/useAuthorizationApi'
 import { ScannedCardAuthorizationResult, useAuthorizationService } from '../services/hooks/useAuthorizationService'
+import { useAccountFlags } from '../state/account-flags/useAccountFlags'
 import { BCSCScreens, BCSCVerifyStackParams } from '../types/navigators'
 import { buildBarcodePayload } from '../utils/barcode'
 import {
@@ -68,6 +69,7 @@ export const useCardScanner = () => {
     removeEvidenceByType,
     clearAdditionalEvidence,
   } = useSecureActions()
+  const { updateEmail } = useAccountFlags()
 
   /**
    * Applies a successful device authorization to secure storage and reroutes the
@@ -85,8 +87,8 @@ export const useCardScanner = () => {
       scanned: { serial: string; birthdate?: Date },
       additionalEvidenceData: EvidenceMetadata[] = store.bcscSecure.additionalEvidenceData
     ) => {
-      await updateUserInfo({
-        email: deviceAuth.verified_email,
+      await updateEmail({
+        emailAddress: deviceAuth.verified_email,
         isEmailVerified: !!deviceAuth.verified_email,
       })
 
@@ -119,7 +121,7 @@ export const useCardScanner = () => {
       }
       navigation.reset({ index: 0, routes: [getResumeStepRoute(predictedStore)] })
     },
-    [updateUserInfo, updateDeviceCodes, updateCardProcess, updateVerificationOptions, navigation, store]
+    [updateEmail, updateDeviceCodes, updateCardProcess, updateVerificationOptions, navigation, store]
   )
 
   /**

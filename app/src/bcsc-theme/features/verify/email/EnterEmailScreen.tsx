@@ -3,8 +3,8 @@ import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { HighlightDivider } from '@/bcsc-theme/components/HighlightDivider'
 import { InputWithValidation } from '@/bcsc-theme/components/InputWithValidation'
 import useFocusFirstInvalidField from '@/bcsc-theme/hooks/useFocusFirstInvalidField'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { useRateLimitWait } from '@/bcsc-theme/state/rate-limit/useRateLimitWait'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
@@ -12,7 +12,6 @@ import { EMAIL_MAX_LENGTH, emailSchema, parseField } from '@/bcsc-theme/utils/va
 import BulletPointList from '@/components/BulletPointList'
 import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
 import { isHandledAppError } from '@/errors/appError'
-import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import {
   Button,
@@ -23,7 +22,6 @@ import {
   TOKENS,
   useAnimatedComponents,
   useServices,
-  useStore,
   useTheme,
 } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -46,9 +44,8 @@ type EnterEmailScreenProps = {
 const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
   const { ColorPalette, Spacing } = useTheme()
   const { evidence } = useApi()
-  const { updateUserInfo, updateAccountFlags } = useSecureActions()
-  const [store] = useStore<BCState>()
-  const [email, setEmail] = useState(store.bcscSecure.emailAddress || '')
+  const { emailAddress, updateEmail, updateUserSkippedEmailVerification } = useAccountFlags()
+  const [email, setEmail] = useState(emailAddress || '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { cardProcess } = route.params
@@ -83,8 +80,8 @@ const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
       setLoading(true)
       const normalizedEmail = parsedEmail.value
       const { email_address_id } = await evidence.createEmailVerification(normalizedEmail)
-      await updateAccountFlags({ userSkippedEmailVerification: false })
-      await updateUserInfo({ email: normalizedEmail, isEmailVerified: false })
+      await updateUserSkippedEmailVerification(false)
+      await updateEmail({ emailAddress: normalizedEmail, isEmailVerified: false })
       navigation.navigate(BCSCScreens.EmailConfirmation, { emailAddressId: email_address_id })
     } catch (error: any) {
       if (recordRateLimit(RateLimitedAction.Email, error)) {
@@ -116,11 +113,8 @@ const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
       {
         text: t('BCSC.EnterEmail.EmailSkipButton2'),
         onPress: async () => {
-          await updateUserInfo({
-            email: BCSC_EMAIL_NOT_PROVIDED,
-            isEmailVerified: true,
-          })
-          await updateAccountFlags({ userSkippedEmailVerification: true })
+          await updateEmail({ emailAddress: BCSC_EMAIL_NOT_PROVIDED, isEmailVerified: true })
+          await updateUserSkippedEmailVerification(true)
           navigation.goBack()
         },
       },
