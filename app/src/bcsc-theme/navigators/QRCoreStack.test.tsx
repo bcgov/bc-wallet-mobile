@@ -300,7 +300,7 @@ describe('QRCoreStack', () => {
     })
 
     const renderTabIcon = (focused: boolean, fontScale: number) => {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const RN = require('react-native')
       const spy = jest
         .spyOn(RN, 'useWindowDimensions')

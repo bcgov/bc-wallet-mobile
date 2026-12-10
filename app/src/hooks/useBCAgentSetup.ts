@@ -39,7 +39,6 @@ const CONNECTION_COMPLETION_TIMEOUT_MS = 10000
 const loadCachedLedgers = async (): Promise<IndyVdrPoolConfig[] | undefined> => {
   let timeoutId: ReturnType<typeof setTimeout> | undefined
   const cachedTransactions = await Promise.race([
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     PersistentStorage.fetchValueForKey<any>(BCLocalStorageKeys.GenesisTransactions),
     new Promise<undefined>((resolve) => {
       timeoutId = setTimeout(() => resolve(undefined), CACHED_LEDGER_READ_TIMEOUT_MS)
@@ -149,7 +148,6 @@ const useBCAgentSetup = () => {
             }, ''),
           }))
         if (transactions) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           await PersistentStorage.storeValueForKey<any>(BCLocalStorageKeys.GenesisTransactions, {
             timestamp: moment().toISOString(),
             transactions,

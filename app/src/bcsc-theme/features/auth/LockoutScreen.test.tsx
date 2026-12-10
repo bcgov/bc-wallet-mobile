@@ -55,10 +55,8 @@ describe('LockoutScreen', () => {
 
     // Mirrors the real hook: the callback runs while the screen is focused and is cleaned up on blur
     jest.mocked(useFocusEffect).mockImplementation((callback: () => void | (() => void)) => {
-      // eslint-disable-next-line react-hooks/rules-of-hooks
       const [focused, setFocused] = useState(true)
       setScreenFocused = setFocused
-      // eslint-disable-next-line react-hooks/rules-of-hooks
       useEffect(() => (focused ? callback() : undefined), [callback, focused])
     })
   })

@@ -20,7 +20,6 @@ describe('useConfigApi', () => {
 
   describe('getServerStatus', () => {
     it('calls the correct endpoint for android', async () => {
-      // eslint-disable-next-line no-extra-semi
       ;(mockApiClient.get as jest.Mock).mockResolvedValueOnce({
         data: { status: 'ok' },
         headers: {
@@ -44,7 +43,6 @@ describe('useConfigApi', () => {
     })
 
     it('calls the correct endpoint for ios', async () => {
-      // eslint-disable-next-line no-extra-semi
       ;(mockApiClient.get as jest.Mock).mockResolvedValueOnce({
         data: { status: 'ok' },
         headers: { date: 'Wed, 01 Jan 2025 00:00:00 GMT' },
@@ -59,13 +57,11 @@ describe('useConfigApi', () => {
     })
 
     it('handles API errors gracefully', async () => {
-      // eslint-disable-next-line no-extra-semi
       ;(mockApiClient.get as jest.Mock).mockRejectedValueOnce(new Error('Network error'))
       await expect(config.getServerStatus()).rejects.toThrow('Network error')
     })
 
     it('passes through an unavailable status and message', async () => {
-      // eslint-disable-next-line no-extra-semi
       ;(mockApiClient.get as jest.Mock).mockResolvedValueOnce({
         data: { status: 'unavailable', statusMessage: 'Down for maintenance' },
         headers: { date: 'Wed, 01 Jan 2025 00:00:00 GMT' },
@@ -83,7 +79,6 @@ describe('useConfigApi', () => {
 
   describe('getTermsOfUse', () => {
     it('calls the correct endpoint', async () => {
-      // eslint-disable-next-line no-extra-semi
       ;(mockApiClient.get as jest.Mock).mockResolvedValueOnce({
         data: { version: '8', date: '2025-06-06', html: '<p>Terms content</p>' },
       })
@@ -96,7 +91,6 @@ describe('useConfigApi', () => {
     })
 
     it('handles API errors gracefully', async () => {
-      // eslint-disable-next-line no-extra-semi
       ;(mockApiClient.get as jest.Mock).mockRejectedValueOnce(new Error('Network error'))
       await expect(config.getTermsOfUse()).rejects.toThrow('Network error')
     })

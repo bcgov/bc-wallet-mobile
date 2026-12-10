@@ -18,7 +18,6 @@ jest.mock('@bifold/react-hooks', () => ({
 }))
 
 // react-i18next mock in this project echoes the key back as the translation.
-// eslint-disable-next-line import/first
 import { useContactSubtitle } from './useContactSubtitle'
 
 const basicMessage = (overrides: Partial<DidCommBasicMessageRecord>) =>

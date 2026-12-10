@@ -66,7 +66,6 @@ describe('BCSCAgentProvider', () => {
   })
 
   it('exposes the agent and loading=false when ready', () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const agent = {} as any
     mockViewModel.mockReturnValue({
       agent,

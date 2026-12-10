@@ -69,7 +69,6 @@ describe('PendingReviewScreen with the real status check', () => {
     }
     // Mirrors the real hook: the callback runs while focused, and again whenever its identity changes
     jest.mocked(useFocusEffect).mockImplementation((callback: () => void | (() => void)) => {
-      // eslint-disable-next-line react-hooks/rules-of-hooks
       useEffect(() => (focused ? callback() : undefined), [callback])
     })
     jest.mocked(useEvidenceService).mockReturnValue({ getVerificationRequestStatus } as any)

@@ -22,11 +22,11 @@ describe('crash-reporting', () => {
 
     // Loads in index.js order: React Native's handler is captured first, then RNFB installs its own on import
     jest.isolateModules(() => {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       require('@/services/rn-default-error-handler')
-      // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       crashlytics = require('@react-native-firebase/crashlytics')
-      // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       crashReporting = require('@/services/crash-reporting')
     })
   })
