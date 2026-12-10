@@ -236,8 +236,6 @@ export interface BCSCSecureState {
    * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
    */
   emailAddress?: string
-  /** Temporary email ID for pending verification */
-  temporaryEmailId?: string
   /**
    * Whether user has submitted a verification video
    * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.

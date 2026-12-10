@@ -1212,7 +1212,6 @@ export const useSecureActions = () => {
 
         userSkippedEmailVerification: accountFlags.userSkippedEmailVerification,
         emailAddress: accountFlags.emailAddress ?? authRequest?.verifiedEmail,
-        temporaryEmailId: accountFlags.temporaryEmailId,
         userSubmittedVerificationVideo: accountFlags.userSubmittedVerificationVideo,
 
         // Parse verificationOptions from space-separated string to array
