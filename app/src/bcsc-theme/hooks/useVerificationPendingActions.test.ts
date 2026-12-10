@@ -8,6 +8,7 @@ import * as Bifold from '@bifold/core'
 import { mockAppError } from '@mocks/helpers/error'
 import { act, renderHook } from '@testing-library/react-native'
 import { useEvidenceService } from '../services/hooks/useEvidenceService'
+import { useAccountFlags } from '../state/account-flags/useAccountFlags'
 import useSecureActions from './useSecureActions'
 import { useVerificationPendingActions } from './useVerificationPendingActions'
 
@@ -16,12 +17,13 @@ jest.mock('@/bcsc-theme/api/hooks/useApi')
 jest.mock('./useSecureActions')
 jest.mock('@/hooks/useAlerts')
 jest.mock('../services/hooks/useEvidenceService')
+jest.mock('../state/account-flags/useAccountFlags')
 
 const navigation = { navigate: jest.fn(), reset: jest.fn() } as any
 
 describe('useVerificationPendingActions', () => {
   const updateVerificationRequestMock = jest.fn()
-  const updateAccountFlagsMock = jest.fn()
+  const updateUserSubmittedVerificationVideoMock = jest.fn()
   const cancelVerificationRequestMock = jest.fn()
   const getVerificationRequestStatusMock = jest.fn()
   const checkDeviceCodeStatusMock = jest.fn()
@@ -34,7 +36,7 @@ describe('useVerificationPendingActions', () => {
     jest.resetAllMocks()
 
     updateVerificationRequestMock.mockResolvedValue(undefined)
-    updateAccountFlagsMock.mockResolvedValue(undefined)
+    updateUserSubmittedVerificationVideoMock.mockResolvedValue(undefined)
     cancelVerificationRequestMock.mockResolvedValue(undefined)
     getVerificationRequestStatusMock.mockResolvedValue({ status: VerificationRequestStatus.PENDING })
     checkDeviceCodeStatusMock.mockResolvedValue(undefined)
@@ -44,7 +46,9 @@ describe('useVerificationPendingActions', () => {
     jest.mocked(useApi).mockReturnValue({ token: { checkDeviceCodeStatus: checkDeviceCodeStatusMock } } as any)
     jest.mocked(useSecureActions).mockReturnValue({
       updateVerificationRequest: updateVerificationRequestMock,
-      updateAccountFlags: updateAccountFlagsMock,
+    } as any)
+    jest.mocked(useAccountFlags).mockReturnValue({
+      updateUserSubmittedVerificationVideo: updateUserSubmittedVerificationVideoMock,
     } as any)
     jest.mocked(useEvidenceService).mockReturnValue({
       cancelVerificationRequest: cancelVerificationRequestMock,
@@ -379,7 +383,7 @@ describe('useVerificationPendingActions', () => {
         type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE,
         payload: [undefined],
       })
-      expect(updateAccountFlagsMock).toHaveBeenCalledWith({ userSubmittedVerificationVideo: false })
+      expect(updateUserSubmittedVerificationVideoMock).toHaveBeenCalledWith(false)
       expect(navigation.reset).toHaveBeenCalledWith({
         index: 0,
         routes: [{ name: BCSCScreens.VerificationMethodSelection }],
@@ -397,7 +401,7 @@ describe('useVerificationPendingActions', () => {
 
       expect(cancelVerificationRequestMock).not.toHaveBeenCalled()
       expect(updateVerificationRequestMock).toHaveBeenCalledWith(undefined, null)
-      expect(updateAccountFlagsMock).toHaveBeenCalledWith({ userSubmittedVerificationVideo: false })
+      expect(updateUserSubmittedVerificationVideoMock).toHaveBeenCalledWith(false)
       expect(navigation.reset).toHaveBeenCalledWith({
         index: 0,
         routes: [{ name: BCSCScreens.VerificationMethodSelection }],
@@ -416,7 +420,7 @@ describe('useVerificationPendingActions', () => {
       expect(loggerMock.error).toHaveBeenCalledWith(expect.stringContaining('Error cancelling verification request'))
       expect(updateVerificationRequestMock).toHaveBeenCalledWith(undefined, null)
       expect(dispatchMock).toHaveBeenCalledWith({ type: BCDispatchAction.RESET_SEND_VIDEO })
-      expect(updateAccountFlagsMock).toHaveBeenCalledWith({ userSubmittedVerificationVideo: false })
+      expect(updateUserSubmittedVerificationVideoMock).toHaveBeenCalledWith(false)
       expect(navigation.reset).toHaveBeenCalledWith({
         index: 0,
         routes: [{ name: BCSCScreens.VerificationMethodSelection }],

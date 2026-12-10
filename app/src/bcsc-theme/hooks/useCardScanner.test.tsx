@@ -3,6 +3,7 @@ import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuth
 import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BC_DL_BARCODE_NO_DCN_A, BC_DL_BARCODE_S } from '@/bcsc-theme/utils/__fixtures__/barcodes'
@@ -21,10 +22,12 @@ jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes')
 jest.mock('@/bcsc-theme/hooks/useDeviceAuthorizationRecovery')
 jest.mock('@react-navigation/native')
 jest.mock('@/bcsc-theme/services/hooks/useRegistrationService')
+jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags')
 const mockEnsureRegistered = jest.fn()
 jest.mock('@bifold/core')
 
 const mockDispatch = jest.fn() // unused atp
+const mockUpdateEmail = jest.fn()
 
 describe('useCardScanner', () => {
   beforeEach(() => {
@@ -35,6 +38,7 @@ describe('useCardScanner', () => {
     jest.mocked(navigation).useRoute.mockReturnValue({ name: BCSCScreens.ScanSerial } as any)
     jest.mocked(useDeviceAuthorizationRecovery).mockReturnValue(((thunk: () => Promise<unknown>) => thunk()) as any)
     jest.mocked(useDeviceCodes).mockReturnValue({ updateDeviceCodes: jest.fn() } as any)
+    jest.mocked(useAccountFlags).mockReturnValue({ updateEmail: mockUpdateEmail } as any)
   })
 
   describe('scanCard', () => {
@@ -416,7 +420,7 @@ describe('useCardScanner', () => {
         { serial: 'S00023254', birthdate: licenseData.birthDate }
       )
       expect(updateUserInfo).toHaveBeenCalledWith({ serial: 'S00023254', birthdate: licenseData.birthDate })
-      expect(updateUserInfo).toHaveBeenCalledWith({ email: 'test@example.com', isEmailVerified: true })
+      expect(mockUpdateEmail).toHaveBeenCalledWith({ emailAddress: 'test@example.com', isEmailVerified: true })
       expect(updateDeviceCodes).toHaveBeenCalledWith({
         deviceCode: 'test-device-code',
         userCode: 'ABCD1234',

@@ -2,6 +2,7 @@ import { useEnterBirthdateViewModel } from '@/bcsc-theme/features/verify/EnterBi
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { AccountSetupType } from '@/store'
@@ -23,6 +24,7 @@ jest.mocked(useDeviceAuthorizationRecovery).mockReturnValue(mockAttemptWithRecov
 
 // Mock secure actions
 const mockUpdateUserInfo = jest.fn()
+const mockUpdateEmail = jest.fn()
 const mockUpdateDeviceCodes = jest.fn()
 const mockUpdateCardProcess = jest.fn()
 const mockUpdateVerificationOptions = jest.fn()
@@ -32,6 +34,9 @@ const mockUseSecureActions = jest.mocked(useSecureActions)
 
 jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes')
 const mockUseDeviceCodes = jest.mocked(useDeviceCodes)
+
+jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags')
+const mockUseAccountFlags = jest.mocked(useAccountFlags)
 
 jest.mock('@bifold/core', () => {
   const actual = jest.requireActual('@bifold/core')
@@ -81,6 +86,7 @@ describe('EnterBirthdateViewModel', () => {
       updateVerificationOptions: mockUpdateVerificationOptions,
     } as any)
     mockUseDeviceCodes.mockReturnValue({ updateDeviceCodes: mockUpdateDeviceCodes } as any)
+    mockUseAccountFlags.mockReturnValue({ updateEmail: mockUpdateEmail } as any)
 
     // Setup mocks
     const bifoldMock = jest.mocked(Bifold)
@@ -115,9 +121,8 @@ describe('EnterBirthdateViewModel', () => {
         // Verify updateUserInfo was called for birthdate
         expect(mockUpdateUserInfo).toHaveBeenCalledWith({ birthdate: mockBirthdate })
 
-        // Verify updateUserInfo was called for email
-        expect(mockUpdateUserInfo).toHaveBeenCalledWith({
-          email: mockDeviceAuth.verified_email,
+        expect(mockUpdateEmail).toHaveBeenCalledWith({
+          emailAddress: mockDeviceAuth.verified_email,
           isEmailVerified: true,
         })
 
@@ -183,8 +188,8 @@ describe('EnterBirthdateViewModel', () => {
       await result.current.authorizeDevice(mockSerial, mockBirthdate)
 
       await waitFor(() => {
-        expect(mockUpdateUserInfo).toHaveBeenCalledWith({
-          email: undefined,
+        expect(mockUpdateEmail).toHaveBeenCalledWith({
+          emailAddress: undefined,
           isEmailVerified: false,
         })
       })
@@ -312,11 +317,13 @@ describe('EnterBirthdateViewModel', () => {
 
       await waitFor(() => {
         // Verify call order
-        expect(mockUpdateUserInfo).toHaveBeenCalledTimes(2)
+        expect(mockUpdateUserInfo).toHaveBeenCalledTimes(1)
         expect(mockUpdateUserInfo.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
-        expect(mockUpdateUserInfo.mock.calls[1]).toEqual([
-          { email: mockDeviceAuth.verified_email, isEmailVerified: true },
-        ])
+        expect(mockUpdateEmail).toHaveBeenCalledTimes(1)
+        expect(mockUpdateEmail).toHaveBeenCalledWith({
+          emailAddress: mockDeviceAuth.verified_email,
+          isEmailVerified: true,
+        })
         expect(mockUpdateDeviceCodes).toHaveBeenCalledTimes(1)
         expect(mockUpdateCardProcess).toHaveBeenCalledTimes(1)
         expect(mockUpdateVerificationOptions).toHaveBeenCalledTimes(1)

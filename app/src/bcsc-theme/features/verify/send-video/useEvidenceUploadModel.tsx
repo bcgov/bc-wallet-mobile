@@ -7,6 +7,7 @@ import useAlreadyVerifiedRecovery from '@/bcsc-theme/hooks/useAlreadyVerifiedRec
 import useEvidenceUpload from '@/bcsc-theme/hooks/useEvidenceUpload'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useEvidenceService } from '@/bcsc-theme/services/hooks/useEvidenceService'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { withPlausibleCaptureDate } from '@/bcsc-theme/utils/capture-date'
 import { getVideoMetadata, removeFileSafely } from '@/bcsc-theme/utils/file-info'
@@ -97,7 +98,8 @@ const useEvidenceUploadModel = (
   // Identity for the settler check
   const instanceRef = useRef<object>({})
   const evidence = useEvidenceService()
-  const { updateAccountFlags, updateVerificationRequest } = useSecureActions()
+  const { updateVerificationRequest } = useSecureActions()
+  const { updateUserSubmittedVerificationVideo } = useAccountFlags()
   const { processAdditionalEvidence } = useEvidenceUpload()
   const { t } = useTranslation()
   const [isUploading, setIsUploading] = useState(false)
@@ -315,9 +317,7 @@ const useEvidenceUploadModel = (
           return { kind: 'reviewCancelled', agentReason: verificationResponse.status_message }
         }
 
-        await updateAccountFlags({
-          userSubmittedVerificationVideo: true,
-        })
+        await updateUserSubmittedVerificationVideo(true)
 
         // The server has accepted the request, so the local files and state are no longer needed
         await cleanupFilesAndState()
@@ -342,7 +342,7 @@ const useEvidenceUploadModel = (
       prepareLocalFiles,
       processAdditionalEvidence,
       prompts,
-      updateAccountFlags,
+      updateUserSubmittedVerificationVideo,
       updateVerificationRequest,
       uploadEvidenceFiles,
       uploadEvidenceMetadata,

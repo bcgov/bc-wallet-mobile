@@ -3,6 +3,7 @@ import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
@@ -42,8 +43,9 @@ export const useAccountTransferQRCodeStrategy = (
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { deviceAttestation, authorization, token } = useApi()
   const apiClient = useBCSCApiClient()
-  const { updateTokens, updateUserInfo } = useSecureActions()
+  const { updateTokens } = useSecureActions()
   const { deviceCode: savedDeviceCode, updateDeviceCodes } = useDeviceCodes()
+  const { updateEmail } = useAccountFlags()
   const [store] = useStore<BCState>()
   const { isVerified } = selectVerificationState(store)
   const { recordRateLimit, getWait } = useRateLimit()
@@ -67,9 +69,9 @@ export const useAccountTransferQRCodeStrategy = (
 
     const expiresAt = new Date(Date.now() + deviceAuth.expires_in * 1000)
 
-    updateStep('updateUserInfo')
-    await updateUserInfo({
-      email: deviceAuth.verified_email || BCSC_EMAIL_NOT_PROVIDED,
+    updateStep('updateEmail')
+    await updateEmail({
+      emailAddress: deviceAuth.verified_email || BCSC_EMAIL_NOT_PROVIDED,
       isEmailVerified: !!deviceAuth.verified_email,
     })
 
@@ -81,7 +83,7 @@ export const useAccountTransferQRCodeStrategy = (
     })
 
     deviceCodeRef.current = deviceAuth.device_code
-  }, [savedDeviceCode, attemptWithRecovery, authorization, route.name, updateDeviceCodes, updateUserInfo])
+  }, [savedDeviceCode, attemptWithRecovery, authorization, route.name, updateDeviceCodes, updateEmail])
 
   const transferAccount = useCallback(
     async (transferToken: string) => {

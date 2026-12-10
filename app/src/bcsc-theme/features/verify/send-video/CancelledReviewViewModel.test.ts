@@ -14,15 +14,20 @@ jest.mock('@bifold/core', () => {
   }
 })
 
-const mockUpdateAccountFlags = jest.fn().mockResolvedValue(undefined)
+const mockUpdateUserSubmittedVerificationVideo = jest.fn().mockResolvedValue(undefined)
 const mockUpdateVerificationRequest = jest.fn().mockResolvedValue(undefined)
 const mockContinueVerificationProcess = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
-    updateAccountFlags: mockUpdateAccountFlags,
     updateVerificationRequest: mockUpdateVerificationRequest,
     continueVerificationProcess: mockContinueVerificationProcess,
+  })),
+}))
+
+jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags', () => ({
+  useAccountFlags: jest.fn(() => ({
+    updateUserSubmittedVerificationVideo: mockUpdateUserSubmittedVerificationVideo,
   })),
 }))
 
@@ -98,7 +103,7 @@ describe('useCancelledReviewViewModel', () => {
 
       await result.current.cleanUpVerificationData()
 
-      expect(mockUpdateAccountFlags).toHaveBeenCalledWith({ userSubmittedVerificationVideo: false })
+      expect(mockUpdateUserSubmittedVerificationVideo).toHaveBeenCalledWith(false)
     })
 
     it('dispatches exactly the expected five actions', async () => {
@@ -162,7 +167,7 @@ describe('useCancelledReviewViewModel', () => {
       result.current.retryWithNewVideo()
 
       expect(mockUpdateVerificationRequest).not.toHaveBeenCalled()
-      expect(mockUpdateAccountFlags).not.toHaveBeenCalled()
+      expect(mockUpdateUserSubmittedVerificationVideo).not.toHaveBeenCalled()
     })
   })
 })
