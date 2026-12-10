@@ -33,9 +33,14 @@ jest.mock('@/contexts/NavigationContainerContext', () => ({
 }))
 
 const mockUpdateVerificationRequest = jest.fn().mockResolvedValue(undefined)
+// useEvidenceApi imports it, and the real one loads the store, which this suite's thin @bifold/core mock can't back
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
-  useSecureActions: jest.fn(() => ({
+  default: jest.fn(),
+  useSecureActions: jest.fn(),
+}))
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => ({
+  useVerificationRequest: jest.fn(() => ({
     updateVerificationRequest: mockUpdateVerificationRequest,
   })),
 }))

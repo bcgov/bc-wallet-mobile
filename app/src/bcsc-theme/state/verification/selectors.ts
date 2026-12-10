@@ -1,4 +1,5 @@
 import { BCState } from '@/store'
+import { selectVerificationRequest } from '../verification-request/selectors'
 import { isCardInactive } from './card-inactive'
 import { getVerificationRequestCheck, VerificationRequestCheck } from './verification-request-check'
 import { getVerificationState, VerificationState } from './verification-state'
@@ -26,7 +27,8 @@ export const selectVerificationState = (state: BCState): VerificationState => {
  * `isVerified` comes from `selectVerificationState`, the one definition of "verified".
  */
 export const selectVerificationRequestCheck = (state: BCState): VerificationRequestCheck => {
-  const { verificationRequestId, deviceCode, userCode, deviceCodeExpiresAt } = state.bcscSecure
+  const { deviceCode, userCode, deviceCodeExpiresAt } = state.bcscSecure
+  const { verificationRequestId } = selectVerificationRequest(state)
 
   return getVerificationRequestCheck({
     isVerified: selectVerificationState(state).isVerified,

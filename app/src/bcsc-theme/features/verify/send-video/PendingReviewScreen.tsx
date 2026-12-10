@@ -1,6 +1,7 @@
 import BulletPoint from '@/bcsc-theme/components/BulletPoint'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { useVerificationPendingActions } from '@/bcsc-theme/hooks/useVerificationPendingActions'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { isDecidedVerificationStatus } from '@/bcsc-theme/utils/verification-status'
 import { BCState } from '@/store'
@@ -28,7 +29,8 @@ const PendingReviewScreen = ({ navigation }: PendingReviewScreenProps) => {
   const { Spacing } = useTheme()
   const { t } = useTranslation()
   const [store] = useStore<BCState>()
-  const { verificationVideoSubmittedAt, verificationRequestStatus } = store.bcscSecure
+  const { verificationVideoSubmittedAt } = store.bcscSecure
+  const { verificationRequestStatus } = useVerificationRequest()
   const { handleCheckStatus, handleCancelVerification } = useVerificationPendingActions(navigation)
 
   // Check status when the screen is visible

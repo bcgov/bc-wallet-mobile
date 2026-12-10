@@ -4,10 +4,12 @@ import {
   VerificationResponseNavigationEvent,
 } from '@/bcsc-theme/features/verification-response'
 import { useEvidenceService } from '@/bcsc-theme/services/hooks/useEvidenceService'
+import { selectVerificationRequest } from '@/bcsc-theme/state/verification-request/selectors'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { interpretVerificationStatus } from '@/bcsc-theme/utils/verification-status'
 import { isVerifiedByTokenExchange } from '@/bcsc-theme/utils/verification-token-exchange'
 import { VerificationRequestStatus } from '@/constants'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useEffect, useRef } from 'react'
 
@@ -33,7 +35,8 @@ import { useCallback, useEffect, useRef } from 'react'
  */
 export const useVerificationResponseListener = () => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const [store, dispatch] = useStore<BCState>()
+  const [store] = useStore<BCState>()
+  const { verificationRequestId, recordVerificationRequestStatus } = useVerificationRequest()
   const { token } = useApi()
   const evidenceService = useEvidenceService()
   const verificationResponseService = useVerificationResponseService()
@@ -50,7 +53,7 @@ export const useVerificationResponseListener = () => {
     logger.info('[useVerificationResponseListener] Request reviewed event received (send-video/live call)')
 
     try {
-      const { verificationRequestId, deviceCode, userCode } = store.bcscSecure
+      const { deviceCode, userCode } = store.bcscSecure
 
       if (!deviceCode || !userCode || !verificationRequestId) {
         logger.error(
@@ -68,34 +71,25 @@ export const useVerificationResponseListener = () => {
 
       // "Choose another way" deleted this request while the fetch was in flight; recording its status now
       // would show a notice for a request that no longer exists
-      if (latestStoreRef.current.bcscSecure.verificationRequestId !== verificationRequestId) {
+      if (selectVerificationRequest(latestStoreRef.current).verificationRequestId !== verificationRequestId) {
         logger.info('[useVerificationResponseListener] Verification request was cancelled mid-check, dropping status')
         return
       }
 
       if (status === VerificationRequestStatus.VERIFIED) {
         await token.checkDeviceCodeStatus(deviceCode, userCode)
-        dispatch({
-          type: BCDispatchAction.VERIFICATION_STATUS_RECEIVED,
-          payload: [{ status: VerificationRequestStatus.VERIFIED }],
-        })
+        recordVerificationRequestStatus(VerificationRequestStatus.VERIFIED)
         return
       }
 
       if (status === VerificationRequestStatus.CANCELLED) {
-        dispatch({
-          type: BCDispatchAction.VERIFICATION_STATUS_RECEIVED,
-          payload: [{ status: VerificationRequestStatus.CANCELLED, status_message }],
-        })
+        recordVerificationRequestStatus(VerificationRequestStatus.CANCELLED, status_message)
         logger.info('[useVerificationResponseListener] Verification request cancelled, recorded status')
         return
       }
 
       if (status === VerificationRequestStatus.PENDING) {
-        dispatch({
-          type: BCDispatchAction.VERIFICATION_STATUS_RECEIVED,
-          payload: [{ status: VerificationRequestStatus.PENDING }],
-        })
+        recordVerificationRequestStatus(VerificationRequestStatus.PENDING)
         logger.info(`[useVerificationResponseListener] Verification status is '${status}', not navigating`)
         return
       }
@@ -104,17 +98,17 @@ export const useVerificationResponseListener = () => {
         `[useVerificationResponseListener] Unrecognised verification status '${rawStatus}'; asking the token endpoint`
       )
       const exchanged = await isVerifiedByTokenExchange(() => token.checkDeviceCodeStatus(deviceCode, userCode))
-      if (exchanged && latestStoreRef.current.bcscSecure.verificationRequestId === verificationRequestId) {
-        dispatch({
-          type: BCDispatchAction.VERIFICATION_STATUS_RECEIVED,
-          payload: [{ status: VerificationRequestStatus.VERIFIED }],
-        })
+      if (
+        exchanged &&
+        selectVerificationRequest(latestStoreRef.current).verificationRequestId === verificationRequestId
+      ) {
+        recordVerificationRequestStatus(VerificationRequestStatus.VERIFIED)
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       logger.error(`[useVerificationResponseListener] Failed to handle request reviewed: ${message}`)
     }
-  }, [logger, store.bcscSecure, evidenceService, token, dispatch])
+  }, [logger, store.bcscSecure, verificationRequestId, evidenceService, token, recordVerificationRequestStatus])
 
   const handleNavigationEvent = useCallback(
     async (event: VerificationResponseNavigationEvent) => {

@@ -1,3 +1,4 @@
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { getProvinceCode } from '@/bcsc-theme/utils/address-utils'
 import { BC_SERVICES_CARD_BARCODE, DRIVERS_LICENSE_BARCODE, OLD_BC_SERVICES_CARD_BARCODE } from '@/constants'
 import { BCState } from '@/store'
@@ -64,10 +65,10 @@ export const useCardScanner = () => {
     updateUserMetadata,
     updateDeviceCodes,
     updateCardProcess,
-    updateVerificationOptions,
     removeEvidenceByType,
     clearAdditionalEvidence,
   } = useSecureActions()
+  const { updateVerificationOptions } = useVerificationRequest()
 
   /**
    * Applies a successful device authorization to secure storage and reroutes the

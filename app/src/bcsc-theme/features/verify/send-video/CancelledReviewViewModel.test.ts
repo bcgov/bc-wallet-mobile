@@ -35,7 +35,7 @@ describe('useCancelledReviewViewModel', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    jest.mocked(Bifold).useStore.mockReturnValue([{} as any, mockDispatch])
+    jest.mocked(Bifold).useStore.mockReturnValue([{ bcscSecure: {} } as any, mockDispatch])
     jest.mocked(useVerificationState).mockReturnValue({
       isVerified: false,
       isDeviceVerifiedByIas: false,

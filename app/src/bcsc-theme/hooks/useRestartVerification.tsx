@@ -2,11 +2,11 @@ import BCSCApiClient from '@/bcsc-theme/api/client'
 import useEvidenceApi from '@/bcsc-theme/api/hooks/useEvidenceApi'
 import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { isAxiosAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
-import { BCState } from '@/store'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSecureActions } from './useSecureActions'
@@ -29,11 +29,10 @@ export const useRestartVerificationAction = () => {
   const loadingScreen = useLoadingScreen()
   const verificationReset = useVerificationReset()
   const { continueVerificationProcess } = useSecureActions()
-  const [store] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client } = useBCSCApiClientState()
   const evidenceApi = useEvidenceApi(client as BCSCApiClient)
-  const verificationRequestId = store.bcscSecure.verificationRequestId
+  const { verificationRequestId } = useVerificationRequest()
 
   const cancelPendingVerificationRequest = useCallback(async (): Promise<void> => {
     if (!verificationRequestId) {
