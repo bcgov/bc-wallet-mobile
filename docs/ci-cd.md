@@ -94,7 +94,7 @@ was expected fails that job rather than passing quietly.
 | `e2e-upgrade-weekly.yml` | Scheduled weekly upgrade matrix: every shipped version in `e2e/upgrade-sources.json` → the current build, in every state |
 | `publish-release-e2e-builds.yml` | Attaches a shipped release's e2e builds to it and copies them to Sauce storage |
 | `refresh-e2e-sauce-builds.yml` | Monthly re-upload of every upgrade-source build from its release assets |
-| `pr-hygiene.yml` | Checks a PR links an issue and fills the template |
+| `pr-hygiene.yml` | Checks a PR links an issue and fills the template; links issues named by closing keywords that GitHub left unlinked |
 | `lockfile-check.yml` | Catches lockfile drift |
 | `scanner.yml` | Scans for known malicious packages |
 | `update-ledgers.yml` | Keeps Indy ledger config current |

@@ -111,7 +111,7 @@ you ask for a human review.
 
 | Rule | Passes when |
 |---|---|
-| Linked issue | `closingIssuesReferences` is non-empty — `Closes #` or a Development-panel link |
+| Linked issue | `closingIssuesReferences` is non-empty — `Closes #` or a Development-panel link — or the body has a closing keyword (`Closes #1234` or the issue URL) outside code and HTML comments |
 | Sections filled | Each of the three has 15+ characters, ignoring HTML comments |
 
 Skipped entirely for: drafts, the merge queue, bot authors, `dependencies`,

@@ -279,7 +279,56 @@ export const useSecureActions = () => {
   }, [dispatch, logger, removeCarriedOverClientId])
 
   /**
+   * Update the email address and whether it is verified in state, then persist both to native storage.
+   *
+   * @deprecated Use `updateEmail` from `useAccountFlags` instead.
+   * Removed once the account flags move out of bcsc-core native storage and into the store.
+   *
+   * @param email - The fields to save; an undefined field keeps its saved value.
+   * @returns A promise that resolves once both are saved, and rejects if native storage fails.
+   */
+  const updateEmail = useCallback(
+    async (email: { emailAddress?: string; isEmailVerified?: boolean }) => {
+      if (email.emailAddress !== undefined) {
+        dispatch({
+          type: BCDispatchAction.UPDATE_SECURE_EMAIL_ADDRESS,
+          payload: [email.emailAddress],
+        })
+      }
+
+      if (email.isEmailVerified !== undefined) {
+        dispatch({
+          type: BCDispatchAction.UPDATE_SECURE_IS_EMAIL_VERIFIED,
+          payload: [email.isEmailVerified],
+        })
+      }
+
+      // Only persist as verifiedEmail when the email has actually been verified.
+      // Otherwise an unverified email captured mid-flow would look verified after re-auth (see hydrateSecureState).
+      if (email.emailAddress && email.isEmailVerified) {
+        await persistAuthorizationRequest({ verifiedEmail: email.emailAddress })
+      }
+
+      // Persist email + verification flag to accountFlags so they survive auto-lock during verification.
+      const accountFlagsData: AccountFlags = {}
+      if (email.emailAddress !== undefined) {
+        accountFlagsData.emailAddress = email.emailAddress
+      }
+      if (email.isEmailVerified !== undefined) {
+        accountFlagsData.isEmailVerified = email.isEmailVerified
+      }
+      if (Object.keys(accountFlagsData).length > 0) {
+        await persistAccountFlags(accountFlagsData)
+      }
+    },
+    [dispatch, persistAuthorizationRequest, persistAccountFlags]
+  )
+
+  /**
    * Update user info in state and persist to native storage
+   *
+   * @param userInfo - The card details to save. `email` and `isEmailVerified` are deprecated: save them with
+   *   `updateEmail` from `useAccountFlags`.
    */
   const updateUserInfo = useCallback(
     async (userInfo: { birthdate?: Date; serial?: string; email?: string; isEmailVerified?: boolean }) => {
@@ -297,20 +346,6 @@ export const useSecureActions = () => {
         })
       }
 
-      if (userInfo.email !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_EMAIL_ADDRESS,
-          payload: [userInfo.email],
-        })
-      }
-
-      if (userInfo.isEmailVerified !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_IS_EMAIL_VERIFIED,
-          payload: [userInfo.isEmailVerified],
-        })
-      }
-
       const authRequestData: Partial<NativeAuthorizationRequest> = {}
 
       if (userInfo.birthdate) {
@@ -319,29 +354,14 @@ export const useSecureActions = () => {
       if (userInfo.serial) {
         authRequestData.csn = userInfo.serial
       }
-      // Only persist as verifiedEmail when the email has actually been verified.
-      // Otherwise an unverified email captured mid-flow would look verified after re-auth (see hydrateSecureState).
-      if (userInfo.email && userInfo.isEmailVerified) {
-        authRequestData.verifiedEmail = userInfo.email
-      }
 
       if (Object.keys(authRequestData).length > 0) {
         await persistAuthorizationRequest(authRequestData)
       }
 
-      // Persist email + verification flag to accountFlags so they survive auto-lock during verification.
-      const accountFlagsData: AccountFlags = {}
-      if (userInfo.email !== undefined) {
-        accountFlagsData.emailAddress = userInfo.email
-      }
-      if (userInfo.isEmailVerified !== undefined) {
-        accountFlagsData.isEmailVerified = userInfo.isEmailVerified
-      }
-      if (Object.keys(accountFlagsData).length > 0) {
-        await persistAccountFlags(accountFlagsData)
-      }
+      await updateEmail({ emailAddress: userInfo.email, isEmailVerified: userInfo.isEmailVerified })
     },
-    [dispatch, persistAuthorizationRequest, persistAccountFlags]
+    [dispatch, persistAuthorizationRequest, updateEmail]
   )
 
   /**
@@ -605,6 +625,10 @@ export const useSecureActions = () => {
 
   /**
    * Update account flags in state and persist to native storage
+   *
+   * @deprecated Use the writes of `useAccountFlags` instead (`updateEmail`, `updateUserSkippedEmailVerification`,
+   * `updateUserSubmittedVerificationVideo`).
+   * Removed once the account flags move out of bcsc-core native storage and into the store.
    */
   const updateAccountFlags = useCallback(
     async (flags: AccountFlags) => {
@@ -643,32 +667,6 @@ export const useSecureActions = () => {
     },
     [dispatch, persistAccountFlags]
   )
-
-  /**
-   * Clear account flags from state and native storage
-   */
-  const clearAccountFlags = useCallback(() => {
-    dispatch({
-      type: BCDispatchAction.UPDATE_SECURE_IS_EMAIL_VERIFIED,
-      payload: [undefined],
-    })
-    dispatch({
-      type: BCDispatchAction.UPDATE_SECURE_USER_SKIPPED_EMAIL_VERIFICATION,
-      payload: [undefined],
-    })
-    dispatch({
-      type: BCDispatchAction.UPDATE_SECURE_EMAIL_ADDRESS,
-      payload: [undefined],
-    })
-    dispatch({
-      type: BCDispatchAction.UPDATE_SECURE_TEMPORARY_EMAIL_ID,
-      payload: [undefined],
-    })
-    dispatch({
-      type: BCDispatchAction.UPDATE_SECURE_USER_SUBMITTED_VERIFICATION_VIDEO,
-      payload: [undefined],
-    })
-  }, [dispatch])
 
   /**
    * Update verification request data in secure state and persist to native storage.
@@ -1515,6 +1513,7 @@ export const useSecureActions = () => {
     saveRegistration,
     clearRegistration,
     updateUserInfo,
+    updateEmail,
     updateDeviceCodes,
     clearDeviceCodes,
     clearAuthorizationRequest,
@@ -1524,7 +1523,6 @@ export const useSecureActions = () => {
     completeVerification,
     updateWalletKey,
     updateAccountFlags,
-    clearAccountFlags,
     updateVerificationRequest,
     updateVerificationOptions,
     continueVerificationProcess,
