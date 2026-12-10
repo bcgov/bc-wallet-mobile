@@ -61,6 +61,18 @@ describe('restoreInitialRoute', () => {
 
     expect(navigation.dispatch).not.toHaveBeenCalled()
   })
+
+  it('leaves the partial state a screen reset leaves behind', () => {
+    // What the container holds after CommonActions.reset({ index: 0, routes: [...] }): no key or routeNames
+    const navigation = createNavigation({
+      index: 0,
+      routes: [{ name: BCSCScreens.VerificationMethodSelection }],
+    } as unknown as NavigationState)
+
+    restoreInitialRoute(navigation, BCSCScreens.AccountLanding)
+
+    expect(navigation.dispatch).not.toHaveBeenCalled()
+  })
 })
 
 describe('openSystemModal', () => {

@@ -97,13 +97,15 @@ const MODALS = new Set<string>(Object.values(BCSCModals))
  * Navigation keeps the routes both register: a system modal that was open becomes the only route, so it has
  * nothing to go back to once its condition clears.
  *
- * @param navigation - Navigation whose `getState()` is the phase stack's state.
+ * @param navigation - Navigation whose `getState()` is the phase stack's state. From outside a screen, that is the
+ * container's raw state, which right after a screen's `CommonActions.reset` is the partial state it reset to.
  * @param initialRouteName - The route the phase stack starts on.
  */
 export const restoreInitialRoute = (navigation: SystemCheckNavigation, initialRouteName: string): void => {
   const state = navigation.getState()
 
-  if (!state?.routeNames.includes(initialRouteName) || !state.routes.every((route) => MODALS.has(route.name))) {
+  // A partial state from a reset has no routeNames, and its routes are the ones the screen chose: nothing to put back
+  if (!state?.routeNames?.includes(initialRouteName) || !state.routes.every((route) => MODALS.has(route.name))) {
     return
   }
 
