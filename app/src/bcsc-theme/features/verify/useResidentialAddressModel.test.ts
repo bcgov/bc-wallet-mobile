@@ -41,10 +41,12 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   default: jest.fn(() => ({
     updateUserMetadata: mockUpdateUserMetadata,
     updateDeviceCodes: mockUpdateDeviceCodes,
-    updateVerificationOptions: mockUpdateVerificationOptions,
     updateCardProcess: mockUpdateCardProcess,
     updateResidentialAddressDraft: mockUpdateResidentialAddressDraft,
   })),
+}))
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => ({
+  useVerificationRequest: jest.fn(() => ({ updateVerificationOptions: mockUpdateVerificationOptions })),
 }))
 
 // Transparent passthrough by default — its own recovery behavior is covered by

@@ -65,9 +65,17 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
     updateAccountFlags: mockUpdateAccountFlags,
-    updateVerificationRequest: mockUpdateVerificationRequest,
   })),
 }))
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/verification-request/useVerificationRequest')
+  return {
+    useVerificationRequest: () => ({
+      ...actual.useVerificationRequest(),
+      updateVerificationRequest: mockUpdateVerificationRequest,
+    }),
+  }
+})
 
 const mockFileUploadErrorAlert = jest.fn()
 const mockAlreadyVerifiedAlert = jest.fn()

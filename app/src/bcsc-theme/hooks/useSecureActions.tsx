@@ -1,3 +1,4 @@
+import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
@@ -139,23 +140,8 @@ export const useSecureActions = () => {
     [logger]
   )
 
-  /**
-   * Persists authorization request data to native secure storage.
-   * This includes PII like birthdate, serial, email, and device codes.
-   * Merges with existing data to avoid overwriting previously saved fields.
-   */
   const persistAuthorizationRequest = useCallback(
-    async (data: Partial<NativeAuthorizationRequest>) => {
-      try {
-        const existingData = await getAuthorizationRequest()
-        const mergedData = { ...existingData, ...data }
-        await setAuthorizationRequest(mergedData as NativeAuthorizationRequest)
-        logger.info('Authorization request persisted to native storage')
-      } catch (error) {
-        logger.error('Failed to persist authorization request:', error as Error)
-        throwNativeBcscError(error)
-      }
-    },
+    (data: Partial<NativeAuthorizationRequest>) => saveAuthorizationRequestFields(data, logger),
     [logger]
   )
 
@@ -663,60 +649,6 @@ export const useSecureActions = () => {
       payload: [undefined],
     })
   }, [dispatch])
-
-  /**
-   * Update verification request data in secure state and persist to native storage.
-   * The ID is persisted as backCheckVerificationId in authorization request (matching v3).
-   * The SHA is kept in memory only (not persisted, matching v3 behavior).
-   *
-   * @deprecated Use `updateVerificationRequest` from `useVerificationRequest` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateVerificationRequest = useCallback(
-    async (verificationRequestId: string | undefined, verificationRequestSha: string | null) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_ID,
-        payload: [verificationRequestId],
-      })
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_SHA,
-        payload: [verificationRequestSha],
-      })
-
-      try {
-        // Persist ID to authorization request (SHA is not persisted in v3)
-        await persistAuthorizationRequest({ backCheckVerificationId: verificationRequestId })
-      } catch (error) {
-        logger.warn(
-          `[updateVerificationRequest] Failed to persist verification request id: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        )
-      }
-    },
-    [dispatch, persistAuthorizationRequest, logger]
-  )
-
-  /**
-   * Update verification options in secure state and persist to native storage
-   *
-   * @deprecated Use `updateVerificationOptions` from `useVerificationRequest` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateVerificationOptions = useCallback(
-    async (verificationOptions: DeviceVerificationOption[]) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_OPTIONS,
-        payload: [verificationOptions],
-      })
-
-      // Persist as space-separated string to match v3 format
-      const verificationOptionsString = verificationOptions.join(' ')
-      await persistAuthorizationRequest({ verificationOptions: verificationOptionsString })
-    },
-    [dispatch, persistAuthorizationRequest]
-  )
 
   /**
    * Add a new evidence type to secure state and persist to native storage
@@ -1525,8 +1457,6 @@ export const useSecureActions = () => {
     updateWalletKey,
     updateAccountFlags,
     clearAccountFlags,
-    updateVerificationRequest,
-    updateVerificationOptions,
     continueVerificationProcess,
     addEvidenceType,
     updateEvidenceMetadata,

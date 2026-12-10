@@ -12,12 +12,10 @@ jest.mock('@/services/notifications/verificationReminders', () => ({
 }))
 
 const mockUpdateDeviceCodes = jest.fn().mockResolvedValue(undefined)
-const mockUpdateVerificationRequest = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
     updateDeviceCodes: mockUpdateDeviceCodes,
-    updateVerificationRequest: mockUpdateVerificationRequest,
   })),
 }))
 

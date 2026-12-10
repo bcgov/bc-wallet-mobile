@@ -2,6 +2,7 @@ import { useEnterBirthdateViewModel } from '@/bcsc-theme/features/verify/EnterBi
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { AccountSetupType } from '@/store'
 import * as Bifold from '@bifold/core'
@@ -28,6 +29,9 @@ const mockUpdateVerificationOptions = jest.fn()
 
 jest.mock('@/bcsc-theme/hooks/useSecureActions')
 const mockUseSecureActions = jest.mocked(useSecureActions)
+
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest')
+const mockUseVerificationRequest = jest.mocked(useVerificationRequest)
 
 jest.mock('@bifold/core', () => {
   const actual = jest.requireActual('@bifold/core')
@@ -75,6 +79,9 @@ describe('EnterBirthdateViewModel', () => {
       updateUserInfo: mockUpdateUserInfo,
       updateDeviceCodes: mockUpdateDeviceCodes,
       updateCardProcess: mockUpdateCardProcess,
+    } as any)
+
+    mockUseVerificationRequest.mockReturnValue({
       updateVerificationOptions: mockUpdateVerificationOptions,
     } as any)
 
