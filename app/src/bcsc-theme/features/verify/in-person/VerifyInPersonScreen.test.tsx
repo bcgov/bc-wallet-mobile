@@ -1,7 +1,11 @@
-import { initialBCSCSecureState } from '@/store'
+import useApi from '@/bcsc-theme/api/hooks/useApi'
+import { BCSCScreens } from '@/bcsc-theme/types/navigators'
+import { BCSCSecureState, initialBCSCSecureState } from '@/store'
+import { TestIds } from '@/test-ids/registry'
+import { testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
-import { render } from '@testing-library/react-native'
+import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
 import { BCSCCardProcess } from 'react-native-bcsc-core'
 import VerifyInPersonScreen from './VerifyInPersonScreen'
@@ -74,5 +78,41 @@ describe('VerifyInPerson', () => {
     )
 
     expect(tree).toMatchSnapshot()
+  })
+
+  describe('Complete', () => {
+    const renderAndComplete = async (codes: Partial<BCSCSecureState>, checkDeviceCodeStatus: jest.Mock) => {
+      jest.mocked(useApi).mockReturnValue({ token: { checkDeviceCodeStatus } } as unknown as ReturnType<typeof useApi>)
+      const tree = render(
+        <BasicAppContext initialStateOverride={{ bcscSecure: { ...initialBCSCSecureState, ...codes } }}>
+          <VerifyInPersonScreen navigation={mockNavigation as never} />
+        </BasicAppContext>
+      )
+
+      await act(async () => {
+        fireEvent.press(tree.getByTestId(testIdWithKey(TestIds.verify.verifyInPerson.complete)))
+      })
+
+      return tree
+    }
+
+    it('exchanges the saved codes and opens the success screen', async () => {
+      const checkDeviceCodeStatus = jest.fn().mockResolvedValue(undefined)
+
+      await renderAndComplete({ deviceCode: 'device-code', userCode: '12345678' }, checkDeviceCodeStatus)
+
+      expect(checkDeviceCodeStatus).toHaveBeenCalledWith('device-code', '12345678')
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.VerificationSuccess)
+    })
+
+    it('shows the not-verified message without asking IAS when no codes are saved', async () => {
+      const checkDeviceCodeStatus = jest.fn()
+
+      const tree = await renderAndComplete({}, checkDeviceCodeStatus)
+
+      expect(checkDeviceCodeStatus).not.toHaveBeenCalled()
+      expect(mockNavigation.navigate).not.toHaveBeenCalled()
+      expect(tree.getByText('BCSC.VerifyIdentity.YouHaveNotBeenVerified')).toBeTruthy()
+    })
   })
 })

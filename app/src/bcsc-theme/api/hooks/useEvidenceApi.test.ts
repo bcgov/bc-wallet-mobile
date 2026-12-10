@@ -16,10 +16,14 @@ const mockUpdateVerificationRequest = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
-    updateDeviceCodes: mockUpdateDeviceCodes,
     updateVerificationRequest: mockUpdateVerificationRequest,
   })),
 }))
+// The real hook reads the codes from the seeded store; only its write is replaced
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/device-codes/useDeviceCodes')
+  return { useDeviceCodes: () => ({ ...actual.useDeviceCodes(), updateDeviceCodes: mockUpdateDeviceCodes }) }
+})
 
 jest.mock('@bifold/core', () => {
   const actual = jest.requireActual('@bifold/core')
@@ -481,5 +485,28 @@ describe('useEvidenceApi - error handling opt-out', () => {
     })
 
     expect(apiClient.get.mock.calls[0][1]).not.toHaveProperty('holdBackgroundTime')
+  })
+})
+
+describe('useEvidenceApi - no saved device code', () => {
+  const apiClient: any = {
+    endpoints: { evidence: 'https://example.test/evidence' },
+    get: jest.fn(),
+    put: jest.fn(),
+    post: jest.fn(),
+    logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    ;(getAccount as jest.Mock).mockResolvedValue({ clientID: 'client-id', issuer: 'issuer' })
+    jest.mocked(Bifold.useStore).mockReturnValue([{ bcsc: {}, bcscSecure: {} } as unknown as Bifold.State, jest.fn()])
+  })
+
+  it('rejects a call that needs the device code without contacting IAS', async () => {
+    const result = renderHook(() => useEvidenceApi(apiClient)).result
+
+    await expect(result.current.getVerificationRequestStatus('v1')).rejects.toThrow('Device code is missing')
+    expect(apiClient.get).not.toHaveBeenCalled()
   })
 })

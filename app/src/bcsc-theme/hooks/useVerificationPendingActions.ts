@@ -1,6 +1,7 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { interpretVerificationStatus, UNKNOWN_VERIFICATION_STATUS } from '@/bcsc-theme/utils/verification-status'
@@ -137,7 +138,8 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
   const { cancelVerificationRequestAlert } = useAlerts(navigation)
   // Only these fields decide the check, so unrelated secure-state writes don't change its identity (the
   // pending screen re-checks whenever it does)
-  const { verificationRequestId, deviceCode, userCode } = store.bcscSecure
+  const { verificationRequestId } = store.bcscSecure
+  const { deviceCode, userCode } = useDeviceCodes()
   const verified = selectVerificationState(store).isDeviceVerifiedByIas
 
   /** One status check. Never throws: a failure is logged and left to the next trigger. */

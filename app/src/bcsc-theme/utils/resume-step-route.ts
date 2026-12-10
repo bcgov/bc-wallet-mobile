@@ -2,6 +2,7 @@ import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigator
 import { BCState } from '@/store'
 import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { selectAccountFlags } from '../state/account-flags/selectors'
+import { selectDeviceCodes } from '../state/device-codes/selectors'
 import { selectVerificationState } from '../state/verification/selectors'
 import { isEvidenceAwaitingDocumentNumber, isEvidenceCaptureIncomplete } from './card-utils'
 import { computeSetupStepCompletion, StepCompletionResult } from './setup-step-completion'
@@ -52,7 +53,7 @@ const getIdStepRoute = (store: BCState, idCompletion: StepCompletionResult['id']
   // cardProcess or deviceCode means the card is already authorized, or the user is in the
   // Non-BCSC evidence flow — both handled above — so this only catches the pre-authorization
   // serial state.
-  if (store.bcscSecure.serial && !store.bcscSecure.deviceCode && !store.bcscSecure.cardProcess) {
+  if (store.bcscSecure.serial && !selectDeviceCodes(store).deviceCode && !store.bcscSecure.cardProcess) {
     return { name: BCSCScreens.EnterBirthdate }
   }
   return { name: BCSCScreens.IdentitySelection }

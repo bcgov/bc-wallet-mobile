@@ -1,4 +1,5 @@
 import { VerificationResponseService } from '@/bcsc-theme/features/verification-response'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { AppEventCode } from '@/events/appEventCode'
 import { useNavigation } from '@mocks/@react-navigation/native'
 import { mockAppError } from '@mocks/helpers/error'
@@ -50,13 +51,15 @@ jest.mock('@bifold/core', () => ({
   useStore: jest.fn(() => [
     {
       bcscSecure: {
-        deviceCode: 'test-device-code',
-        userCode: 'test-user-code',
         verificationRequestId: 'test-verification-request-id',
       },
     },
     mockStoreDispatch,
   ]),
+}))
+
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => ({
+  useDeviceCodes: jest.fn(() => ({ deviceCode: 'test-device-code', userCode: 'test-user-code' })),
 }))
 
 // Mock the API
@@ -128,10 +131,7 @@ describe('useVerificationResponseListener', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { useStore } = require('@bifold/core')
     const originalUseStore = useStore.getMockImplementation()
-    useStore.mockReturnValue([
-      { bcscSecure: { deviceCode: 'test-device-code', userCode: 'test-user-code' } },
-      mockStoreDispatch,
-    ])
+    useStore.mockReturnValue([{ bcscSecure: {} }, mockStoreDispatch])
     try {
       rerender({})
       await act(async () => {
@@ -341,15 +341,7 @@ describe('useVerificationResponseListener', () => {
       // Override the store mock for this test
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useStore } = require('@bifold/core')
-      useStore.mockReturnValueOnce([
-        {
-          bcscSecure: {
-            deviceCode: 'test-device-code',
-            userCode: 'test-user-code',
-            verificationRequestId: undefined,
-          },
-        },
-      ])
+      useStore.mockReturnValueOnce([{ bcscSecure: { verificationRequestId: undefined } }])
 
       triggerReview()
 
@@ -362,18 +354,9 @@ describe('useVerificationResponseListener', () => {
     })
 
     it('should not proceed if deviceCode is missing', async () => {
-      // Override the store mock for this test
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { useStore } = require('@bifold/core')
-      useStore.mockReturnValueOnce([
-        {
-          bcscSecure: {
-            deviceCode: undefined,
-            userCode: 'test-user-code',
-            verificationRequestId: 'test-verification-request-id',
-          },
-        },
-      ])
+      jest
+        .mocked(useDeviceCodes)
+        .mockReturnValueOnce({ deviceCode: undefined, userCode: 'test-user-code' } as ReturnType<typeof useDeviceCodes>)
 
       triggerReview()
 

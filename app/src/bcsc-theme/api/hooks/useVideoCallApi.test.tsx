@@ -1,3 +1,4 @@
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { getAppErrorFromAxiosError } from '@/bcsc-theme/utils/axios-error-utils'
 import { renderHook } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
@@ -5,9 +6,7 @@ import { createPreVerificationJWT } from 'react-native-bcsc-core'
 import useVideoCallApi from './useVideoCallApi'
 import { withAccount } from './withAccountGuard'
 
-jest.mock('@bifold/core', () => ({
-  useStore: () => [{ bcscSecure: { deviceCode: 'mock-device-code' } }],
-}))
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => ({ useDeviceCodes: jest.fn() }))
 
 jest.mock('react-native-bcsc-core', () => ({
   createPreVerificationJWT: jest.fn(),
@@ -30,7 +29,26 @@ const buildAppError = (status: number, data: string) => {
 }
 
 describe('useVideoCallApi', () => {
+  beforeEach(() => {
+    jest.mocked(useDeviceCodes).mockReturnValue({ deviceCode: 'mock-device-code' } as ReturnType<typeof useDeviceCodes>)
+  })
+
   describe('endVideoSession', () => {
+    it('rejects without calling IAS when no device code is saved', async () => {
+      jest.mocked(useDeviceCodes).mockReturnValue({ deviceCode: undefined } as ReturnType<typeof useDeviceCodes>)
+      const mockApiClient = {
+        endpoints: { video: 'https://mock-api.example.com/video' },
+        delete: jest.fn(),
+      } as any
+      jest.mocked(withAccount).mockImplementation(async (callback) => callback({ clientID: 'mock-client-id' } as any))
+
+      const { result } = renderHook(() => useVideoCallApi(mockApiClient))
+
+      await expect(result.current.endVideoSession('1711469')).rejects.toThrow('Device code is missing')
+      expect(createPreVerificationJWT).not.toHaveBeenCalled()
+      expect(mockApiClient.delete).not.toHaveBeenCalled()
+    })
+
     it('deletes the session with the pre-verification token and quiet error handling', async () => {
       const mockApiClient = {
         endpoints: { video: 'https://mock-api.example.com/video' },

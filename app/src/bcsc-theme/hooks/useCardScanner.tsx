@@ -10,6 +10,7 @@ import { BarcodeFormat } from 'react-native-vision-camera-barcode-scanner'
 import { DeviceAuthorizationResponse, DeviceVerificationOption } from '../api/hooks/useAuthorizationApi'
 import { ScannedCardAuthorizationResult, useAuthorizationService } from '../services/hooks/useAuthorizationService'
 import { useAccountFlags } from '../state/account-flags/useAccountFlags'
+import { useDeviceCodes } from '../state/device-codes/useDeviceCodes'
 import { BCSCScreens, BCSCVerifyStackParams } from '../types/navigators'
 import { buildBarcodePayload } from '../utils/barcode'
 import {
@@ -63,12 +64,12 @@ export const useCardScanner = () => {
   const {
     updateUserInfo,
     updateUserMetadata,
-    updateDeviceCodes,
     updateCardProcess,
     updateVerificationOptions,
     removeEvidenceByType,
     clearAdditionalEvidence,
   } = useSecureActions()
+  const { updateDeviceCodes } = useDeviceCodes()
   const { updateEmail } = useAccountFlags()
 
   /**

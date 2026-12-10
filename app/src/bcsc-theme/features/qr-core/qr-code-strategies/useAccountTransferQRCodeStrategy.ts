@@ -4,6 +4,7 @@ import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuth
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
@@ -42,7 +43,8 @@ export const useAccountTransferQRCodeStrategy = (
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { deviceAttestation, authorization, token } = useApi()
   const apiClient = useBCSCApiClient()
-  const { updateTokens, updateDeviceCodes } = useSecureActions()
+  const { updateTokens } = useSecureActions()
+  const { deviceCode: savedDeviceCode, updateDeviceCodes } = useDeviceCodes()
   const { updateEmail } = useAccountFlags()
   const [store] = useStore<BCState>()
   const { isVerified } = selectVerificationState(store)
@@ -50,14 +52,14 @@ export const useAccountTransferQRCodeStrategy = (
   // Shared by several scanner screens, so the origin screen for recovery is whichever one renders this hook
   const route = useRoute()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
-  const deviceCodeRef = useRef<string | undefined>(store.bcscSecure.deviceCode)
+  const deviceCodeRef = useRef<string | undefined>(savedDeviceCode)
   const registeredDuringScan = useRef(false)
   const step = useRef('initAccountTransfer') // Tracks the current step of the account transfer process for error reporting
   const updateStep = (newStep: string) => (step.current = newStep)
 
   const registerDevice = useCallback(async () => {
-    if (store.bcscSecure.deviceCode) {
-      deviceCodeRef.current = store.bcscSecure.deviceCode
+    if (savedDeviceCode) {
+      deviceCodeRef.current = savedDeviceCode
       return
     }
 
@@ -81,7 +83,7 @@ export const useAccountTransferQRCodeStrategy = (
     })
 
     deviceCodeRef.current = deviceAuth.device_code
-  }, [store.bcscSecure.deviceCode, attemptWithRecovery, authorization, route.name, updateDeviceCodes, updateEmail])
+  }, [savedDeviceCode, attemptWithRecovery, authorization, route.name, updateDeviceCodes, updateEmail])
 
   const transferAccount = useCallback(
     async (transferToken: string) => {

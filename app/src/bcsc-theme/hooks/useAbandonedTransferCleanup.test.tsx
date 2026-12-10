@@ -1,10 +1,10 @@
 import * as useRegistrationServiceModule from '@/bcsc-theme/services/hooks/useRegistrationService'
+import * as useDeviceCodesModule from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { BCState, initialState } from '@/store'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { renderHook } from '@testing-library/react-native'
 import React from 'react'
 import { useAbandonedTransferCleanup } from './useAbandonedTransferCleanup'
-import * as useSecureActionsModule from './useSecureActions'
 
 jest.mock('@/bcsc-theme/hooks/useBCSCApiClient')
 
@@ -31,8 +31,8 @@ describe('useAbandonedTransferCleanup', () => {
         typeof useRegistrationServiceModule.useRegistrationService
       >)
     jest
-      .spyOn(useSecureActionsModule, 'default')
-      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useSecureActionsModule.default>)
+      .spyOn(useDeviceCodesModule, 'useDeviceCodes')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useDeviceCodesModule.useDeviceCodes>)
 
     const { result } = renderCleanup({ deviceCode: 'transfer-device-code' })
     await result.current()
@@ -51,8 +51,8 @@ describe('useAbandonedTransferCleanup', () => {
         typeof useRegistrationServiceModule.useRegistrationService
       >)
     jest
-      .spyOn(useSecureActionsModule, 'default')
-      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useSecureActionsModule.default>)
+      .spyOn(useDeviceCodesModule, 'useDeviceCodes')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useDeviceCodesModule.useDeviceCodes>)
 
     const { result } = renderCleanup({ deviceCode: undefined })
     await result.current()
@@ -70,8 +70,8 @@ describe('useAbandonedTransferCleanup', () => {
         typeof useRegistrationServiceModule.useRegistrationService
       >)
     jest
-      .spyOn(useSecureActionsModule, 'default')
-      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useSecureActionsModule.default>)
+      .spyOn(useDeviceCodesModule, 'useDeviceCodes')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useDeviceCodesModule.useDeviceCodes>)
 
     const { result } = renderCleanup({ deviceCode: 'verification-device-code', serial: 'S12345678' })
     await result.current()
@@ -89,8 +89,8 @@ describe('useAbandonedTransferCleanup', () => {
         typeof useRegistrationServiceModule.useRegistrationService
       >)
     jest
-      .spyOn(useSecureActionsModule, 'default')
-      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useSecureActionsModule.default>)
+      .spyOn(useDeviceCodesModule, 'useDeviceCodes')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useDeviceCodesModule.useDeviceCodes>)
 
     const { result } = renderCleanup({ deviceCode: 'transfer-device-code' })
     await result.current()

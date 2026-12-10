@@ -2,6 +2,7 @@ import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
+import { selectDeviceCodes } from '@/bcsc-theme/state/device-codes/selectors'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { AccountSetupType, BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
@@ -56,7 +57,8 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
 
       dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [] })
 
-      if (bcscSecure.deviceCode && !bcscSecure.serial && !bcscSecure.additionalEvidenceData.length) {
+      const { deviceCode } = selectDeviceCodes(storeRef.current)
+      if (deviceCode && !bcscSecure.serial && !bcscSecure.additionalEvidenceData.length) {
         const stopLoading = loadingScreenRef.current.startLoading()
         void cleanUpAbandonedTransfer().finally(stopLoading)
       }

@@ -4,6 +4,7 @@ import {
   VerificationResponseNavigationEvent,
 } from '@/bcsc-theme/features/verification-response'
 import { useEvidenceService } from '@/bcsc-theme/services/hooks/useEvidenceService'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { interpretVerificationStatus } from '@/bcsc-theme/utils/verification-status'
 import { isVerifiedByTokenExchange } from '@/bcsc-theme/utils/verification-token-exchange'
 import { VerificationRequestStatus } from '@/constants'
@@ -34,6 +35,7 @@ import { useCallback, useEffect, useRef } from 'react'
 export const useVerificationResponseListener = () => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const [store, dispatch] = useStore<BCState>()
+  const { deviceCode, userCode } = useDeviceCodes()
   const { token } = useApi()
   const evidenceService = useEvidenceService()
   const verificationResponseService = useVerificationResponseService()
@@ -50,7 +52,7 @@ export const useVerificationResponseListener = () => {
     logger.info('[useVerificationResponseListener] Request reviewed event received (send-video/live call)')
 
     try {
-      const { verificationRequestId, deviceCode, userCode } = store.bcscSecure
+      const { verificationRequestId } = store.bcscSecure
 
       if (!deviceCode || !userCode || !verificationRequestId) {
         logger.error(
@@ -114,7 +116,7 @@ export const useVerificationResponseListener = () => {
       const message = error instanceof Error ? error.message : String(error)
       logger.error(`[useVerificationResponseListener] Failed to handle request reviewed: ${message}`)
     }
-  }, [logger, store.bcscSecure, evidenceService, token, dispatch])
+  }, [logger, store.bcscSecure, deviceCode, userCode, evidenceService, token, dispatch])
 
   const handleNavigationEvent = useCallback(
     async (event: VerificationResponseNavigationEvent) => {

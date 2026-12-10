@@ -193,11 +193,20 @@ export interface BCSCSecureState {
   /** Access token (largely unused from storage or state) */
   accessToken?: string
 
-  /** Device code from authorization server */
+  /**
+   * Device code from authorization server
+   * @deprecated Read and write through `useDeviceCodes` (`selectDeviceCodes` outside React) instead.
+   */
   deviceCode?: string
-  /** User code for device authorization */
+  /**
+   * User code for device authorization
+   * @deprecated Read and write through `useDeviceCodes` (`selectDeviceCodes` outside React) instead.
+   */
   userCode?: string
-  /** Expiration time for device code */
+  /**
+   * Expiration time for device code
+   * @deprecated Read and write through `useDeviceCodes` (`selectDeviceCodes` outside React) instead.
+   */
   deviceCodeExpiresAt?: Date
   /** Identification process type (e.g., 'IDIM L3 Remote BCSC Photo Identity Verification') */
   cardProcess?: BCSCCardProcess
