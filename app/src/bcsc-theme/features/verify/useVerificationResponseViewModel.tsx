@@ -1,6 +1,7 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useTokenService } from '@/bcsc-theme/services/hooks/useTokenService'
+import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { getShortDisplayName } from '@/bcsc-theme/utils/account-utils'
 import { BCDispatchAction, BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
@@ -8,6 +9,7 @@ import { useCallback, useState } from 'react'
 
 const useVerificationResponseViewModel = () => {
   const [, dispatch] = useStore<BCState>()
+  const { updateVerificationVideoSubmittedAt } = useVerificationMedia()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const registration = useRegistrationService()
   const { getCachedIdTokenMetadata } = useTokenService()
@@ -51,7 +53,7 @@ const useVerificationResponseViewModel = () => {
 
       dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: [undefined] })
       dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT, payload: [undefined] })
+      updateVerificationVideoSubmittedAt(undefined)
       setIsSettingUpAccount(false)
       // No imperative navigate: saving the record swaps VerifyStack for MainStack (#4368), and MainStack
       // stops registering this screen once verified, so neither host is left showing it (#4719)
@@ -69,6 +71,7 @@ const useVerificationResponseViewModel = () => {
     logger,
     updateNicknameInLocalStorage,
     dispatch,
+    updateVerificationVideoSubmittedAt,
   ])
   return {
     isSettingUpAccount,

@@ -8,6 +8,7 @@ import useEvidenceUpload from '@/bcsc-theme/hooks/useEvidenceUpload'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useEvidenceService } from '@/bcsc-theme/services/hooks/useEvidenceService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { withPlausibleCaptureDate } from '@/bcsc-theme/utils/capture-date'
 import { getVideoMetadata, removeFileSafely } from '@/bcsc-theme/utils/file-info'
@@ -19,7 +20,7 @@ import { isAxiosAppError } from '@/errors/appError'
 import { ensureAppError } from '@/errors/errorHandler'
 import { AppEventCode } from '@/events/appEventCode'
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCState } from '@/store'
 import readFileInChunks from '@/utils/read-file'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { CommonActions } from '@react-navigation/native'
@@ -94,7 +95,7 @@ const useEvidenceUploadModel = (
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.EvidenceUploading>
 ) => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const [store, dispatch] = useStore<BCState>()
+  const [store] = useStore<BCState>()
   // Identity for the settler check
   const instanceRef = useRef<object>({})
   const evidence = useEvidenceService()
@@ -107,7 +108,17 @@ const useEvidenceUploadModel = (
   const { fileUploadErrorAlert, alreadyVerifiedAlert } = useAlerts(navigation)
   const { recoverFromAlreadyVerified } = useAlreadyVerifiedRecovery()
 
-  const { photoPath, videoPath, videoThumbnailPath, videoDuration, prompts, photoMetadata } = store.bcsc
+  const {
+    photoPath,
+    videoPath,
+    videoThumbnailPath,
+    videoDuration,
+    prompts,
+    photoMetadata,
+    updateVideoPrompts,
+    updateVerificationVideoSubmittedAt,
+    clearPhotoAndVideo,
+  } = useVerificationMedia()
   const { verificationRequestId, verificationRequestSha } = store.bcscSecure
 
   // Derived from the stage alone so the text keeps matching the bar after an error or completion.
@@ -220,8 +231,8 @@ const useEvidenceUploadModel = (
       removeFileSafely(videoThumbnailPath, logger),
     ])
     VerificationVideoCache.clearCache()
-    dispatch({ type: BCDispatchAction.RESET_SEND_VIDEO })
-  }, [dispatch, logger, photoPath, videoPath, videoThumbnailPath])
+    clearPhotoAndVideo()
+  }, [clearPhotoAndVideo, logger, photoPath, videoPath, videoThumbnailPath])
 
   /**
    * Uploads the evidence and submits the verification request. Server and store effects only: every way it can
@@ -249,7 +260,7 @@ const useEvidenceUploadModel = (
             '[useEvidenceUploadModel] Missing verification request data at submit; routing back to Verification Method Selection so prompts can be refreshed and video re-recorded'
           )
           await updateVerificationRequest(undefined, null)
-          dispatch({ type: BCDispatchAction.UPDATE_VIDEO_PROMPTS, payload: [undefined] })
+          updateVideoPrompts(undefined)
           await cleanupFilesAndState()
           return {
             kind: 'requestMissing',
@@ -323,7 +334,7 @@ const useEvidenceUploadModel = (
         await cleanupFilesAndState()
 
         // Capture a timestamp when the user successfully submits their verification video. This is needed on the pending review screen
-        dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT, payload: [new Date()] })
+        updateVerificationVideoSubmittedAt(new Date())
 
         setStage(UploadStage.Complete)
         return { kind: 'submitted', avgTurnaroundTimeMessage: verificationResponse?.avg_turnaround_time_message }
@@ -334,7 +345,6 @@ const useEvidenceUploadModel = (
     },
     [
       cleanupFilesAndState,
-      dispatch,
       finalizeVerification,
       logger,
       photoMetadata,
@@ -344,6 +354,8 @@ const useEvidenceUploadModel = (
       prompts,
       updateUserSubmittedVerificationVideo,
       updateVerificationRequest,
+      updateVerificationVideoSubmittedAt,
+      updateVideoPrompts,
       uploadEvidenceFiles,
       uploadEvidenceMetadata,
       verificationRequestId,

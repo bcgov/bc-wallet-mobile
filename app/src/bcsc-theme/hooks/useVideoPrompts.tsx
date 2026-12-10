@@ -1,9 +1,10 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { VerificationResponseData } from '@/bcsc-theme/api/hooks/useEvidenceApi'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { AppError, isAppError, isAxiosAppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
@@ -104,7 +105,8 @@ const describePrompts = (prompts: unknown): string => {
 }
 
 const useVideoPrompts = () => {
-  const [store, dispatch] = useStore<BCState>()
+  const [store] = useStore<BCState>()
+  const { updateVideoPrompts } = useVerificationMedia()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { evidence } = useApi()
   const { updateVerificationRequest } = useSecureActions()
@@ -156,10 +158,10 @@ const useVideoPrompts = () => {
         return { ready: false, error: promptsMissingError(cause, request) }
       }
 
-      dispatch({ type: BCDispatchAction.UPDATE_VIDEO_PROMPTS, payload: [prompts] })
+      updateVideoPrompts(prompts)
       return { ready: true }
     },
-    [dispatch, logger, updateVerificationRequest]
+    [logger, updateVerificationRequest, updateVideoPrompts]
   )
 
   const _refresh = useCallback(async (): Promise<PromptsResult> => {
