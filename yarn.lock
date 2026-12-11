@@ -7828,7 +7828,7 @@ __metadata:
     react-native-check-version: "npm:~1.3.0"
     react-native-collapsible: "npm:~1.6.2"
     react-native-config: "npm:~1.5.5"
-    react-native-confirmation-code-field: "npm:~9.0.0"
+    react-native-confirmation-code-field: "npm:~9.0.1"
     react-native-device-info: "npm:~8.7.1"
     react-native-drop-shadow: "npm:^1.0.3"
     react-native-fs: "patch:react-native-fs@npm%3A2.20.0#~/.yarn/patches/react-native-fs-npm-2.20.0-a38fe24051.patch"
@@ -15946,9 +15946,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-confirmation-code-field@npm:~9.0.0":
-  version: 9.0.0
-  resolution: "react-native-confirmation-code-field@npm:9.0.0"
+"react-native-confirmation-code-field@npm:~9.0.1":
+  version: 9.0.1
+  resolution: "react-native-confirmation-code-field@npm:9.0.1"
   peerDependencies:
     react: ">=19.0.0"
     react-native: ">=0.78.0"
@@ -15957,7 +15957,7 @@ __metadata:
       optional: true
     react-native:
       optional: true
-  checksum: 10c0/56f8b34fd7a6664da388576e50601338bb14143bde89348519e18805dbae1b052ccc64898cb952d6772eb3a75ed85f17839b7ef0336fae3684c0c420c1d5c24d
+  checksum: 10c0/d13bcb9033e5601a579e2903c7ff5091ab8fc9db49e2aa554218056d0ab16d5fcc964b989ec98683f7e1c86d450a541226c9ce326badb2bb5798f350e9083471
   languageName: node
   linkType: hard
 
