@@ -198,7 +198,7 @@ _The matrix lives in `src/upgrade-matrix.ts`: each path names its wrapper spec p
 
 | Lineage | Versions | Driver | Notes |
 | --- | --- | --- | --- |
-| `current` | 4.1.0 and later (4.1.1, 4.1.2, 4.1.3) | today's onboarding + verify DSL | a release that renames testIDs or reshapes onboarding fails on the old binary — upgrade signal, not flake |
+| `current` | 4.1.0 and later (4.1.1, 4.1.2, 4.1.3, 4.2.0, 4.2.1) | today's onboarding + verify DSL | a release that renames testIDs or reshapes onboarding fails on the old binary — upgrade signal, not flake |
 | `v403` | 4.0.x (the shipped 4.0.3 hotfix) | frozen pre-rework walks (`flows/onboarding-v403.ts`, `flows/verify-v403.ts`) | retire with 4.0.3 |
 | `v3` | 3.x (3.15.0; 3.15.1 iOS only) | the native app over `src/v3TestIDs.ts` (`flows/onboarding-v3.ts`) | in-person is its only path; a v3 migrant relaunches straight onto the step, and `resumeVerification` also accepts the verify prompt's Skip + the Home card |
 

@@ -172,6 +172,8 @@ The upgrade suites boot a **shipped version** first (`PREV_VERSION`), then insta
 | 4.1.1   | `current` (today's DSL)   | Android + iOS                  | `bcsc-v4.1.1-8724`                                                                     |
 | 4.1.2   | `current`                 | Android + iOS                  | `bcsc-v4.1.2-8856`                                                                     |
 | 4.1.3   | `current`                 | Android + iOS                  | `bcsc-v4.1.3-9234`                                                                     |
+| 4.2.0   | `current`                 | Android + iOS                  | `bcsc-v4.2.0`                                                                          |
+| 4.2.1   | `current`                 | Android + iOS                  | `bcsc-v4.2.1-10251`                                                                    |
 
 `.github/workflows/refresh-e2e-sauce-builds.yml` (**Refresh E2E Sauce Builds**) re-uploads every listed version monthly from its release assets (Sauce deletes storage files after 60 days of inactivity) and fails an entry whose release is missing an asset for a listed platform. The weekly upgrade run (`.github/workflows/e2e-upgrade-weekly.yml`) tests every listed version in every state its lineage can arrange; `yarn brief:check` validates the manifest.
 
