@@ -311,6 +311,11 @@ export const useSecureActions = () => {
   /**
    * Update user metadata (for non-BCSC verification) in state and persist to native storage.
    * Stores address data in authorizationRequest to match IAS apps behavior.
+   *
+   * @deprecated Use `updateUserMetadata` or `clearUserMetadata` from `useNonBCSCIdentity` instead. The hook's
+   * save keeps the parts it is not given; to drop one from memory, as leaving it out here does, give it as
+   * `undefined`.
+   * Removed once every caller has moved to the hook.
    */
   const updateUserMetadata = useCallback(
     async (userMetadata: NonBCSCUserMetadata | null) => {
@@ -355,6 +360,9 @@ export const useSecureActions = () => {
    * updates here nothing is written to native storage: the draft lives for the signed-in session and
    * is dropped with the rest of the secure state on lock, logout or a verification reset, so only a
    * submitted address (see updateUserMetadata) survives. Pass undefined to discard it.
+   *
+   * @deprecated Use `updateResidentialAddressDraft` from `useNonBCSCIdentity` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateResidentialAddressDraft = useCallback(
     (draft: ResidentialAddressDraft | undefined) => {
