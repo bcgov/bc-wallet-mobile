@@ -11,6 +11,7 @@ import { DeviceAuthorizationResponse, DeviceVerificationOption } from '../api/ho
 import { ScannedCardAuthorizationResult, useAuthorizationService } from '../services/hooks/useAuthorizationService'
 import { useAccountFlags } from '../state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '../state/device-codes/useDeviceCodes'
+import { useNonBCSCIdentity } from '../state/non-bcsc-identity/useNonBCSCIdentity'
 import { BCSCScreens, BCSCVerifyStackParams } from '../types/navigators'
 import { buildBarcodePayload } from '../utils/barcode'
 import {
@@ -63,7 +64,6 @@ export const useCardScanner = () => {
   const scannerEnabledRef = useRef(true)
   const {
     updateUserInfo,
-    updateUserMetadata,
     updateCardProcess,
     updateVerificationOptions,
     removeEvidenceByType,
@@ -71,6 +71,7 @@ export const useCardScanner = () => {
   } = useSecureActions()
   const { updateDeviceCodes } = useDeviceCodes()
   const { updateEmail } = useAccountFlags()
+  const { updateUserMetadata } = useNonBCSCIdentity()
 
   /**
    * Applies a successful device authorization to secure storage and reroutes the
@@ -262,17 +263,18 @@ export const useCardScanner = () => {
           last: license.lastName,
           middle: license.middleNames,
         },
-        // Only Canadian addresses are supported; leave any other address for the user to enter.
-        ...(province && {
-          address: {
-            streetAddress: license.streetAddress,
-            streetAddress2: license.streetAddress2,
-            postalCode: license.postalCode,
-            city: license.city,
-            province,
-            country: 'CA' as const,
-          },
-        }),
+        // Only Canadian addresses are supported; leave any other address for the user to enter. It goes as
+        // undefined rather than left out, which would keep an address saved earlier.
+        address: province
+          ? {
+              streetAddress: license.streetAddress,
+              streetAddress2: license.streetAddress2,
+              postalCode: license.postalCode,
+              city: license.city,
+              province,
+              country: 'CA' as const,
+            }
+          : undefined,
       })
 
       // Save birthdate from barcode so downstream screens can prepopulate

@@ -36,9 +36,14 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
     removeEvidenceByType: mockRemoveEvidenceByType,
     updateEvidenceDocumentNumber: mockUpdateEvidenceDocumentNumber,
     updateUserInfo: mockUpdateUserInfo,
-    updateUserMetadata: mockUpdateUserMetadata,
   })),
 }))
+
+// Real reads from the seeded store; only the save is replaced
+jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity')
+  return { useNonBCSCIdentity: () => ({ ...actual.useNonBCSCIdentity(), updateUserMetadata: mockUpdateUserMetadata }) }
+})
 
 const mockEvidenceType = {
   evidence_type: 'passport',
@@ -746,10 +751,78 @@ describe('EvidenceIDCollection', () => {
       fireEvent.press(tree.getByTestId('com.ariesbifold:id/EvidenceIDCollectionContinue'))
     })
 
-    expect(mockUpdateUserMetadata).toHaveBeenCalledWith(
-      expect.objectContaining({ name: { first: 'JANE', middle: 'ALEX', last: "O'BRIEN-SMITH" } })
-    )
+    expect(mockUpdateUserMetadata).toHaveBeenCalledWith({
+      name: { first: 'JANE', middle: 'ALEX', last: "O'BRIEN-SMITH" },
+    })
     expect(mockUpdateEvidenceDocumentNumber).toHaveBeenCalledWith(mockEvidenceType, '123456789')
+  })
+
+  it('pre-fills the name saved earlier, such as one read from a licence barcode', () => {
+    const tree = render(
+      <BasicAppContext
+        initialStateOverride={{
+          bcscSecure: {
+            ...initialBCSCSecureState,
+            cardProcess: BCSCCardProcess.NonBCSC,
+            additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
+            userMetadata: { name: { first: 'JANE', middle: 'ALEX', last: 'DOE' } },
+          },
+        }}
+      >
+        <EvidenceIDCollectionScreen
+          navigation={mockNavigation as never}
+          route={{ params: { cardType: mockEvidenceType } } as never}
+        />
+      </BasicAppContext>
+    )
+
+    expect(tree.getByTestId('com.ariesbifold:id/firstName-input').props.value).toBe('JANE')
+    expect(tree.getByTestId('com.ariesbifold:id/middleNames-input').props.value).toBe('ALEX')
+    expect(tree.getByTestId('com.ariesbifold:id/lastName-input').props.value).toBe('DOE')
+  })
+
+  it('saves the name without touching the address, so one read from a licence barcode is kept', async () => {
+    const tree = render(
+      <BasicAppContext
+        initialStateOverride={{
+          bcscSecure: {
+            ...initialBCSCSecureState,
+            cardProcess: BCSCCardProcess.NonBCSC,
+            additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
+            userMetadata: {
+              address: {
+                streetAddress: '123 Main St',
+                city: 'Victoria',
+                province: 'BC',
+                postalCode: 'V8W 1A1',
+                country: 'CA',
+              },
+            },
+          },
+        }}
+      >
+        <EvidenceIDCollectionScreen
+          navigation={mockNavigation as never}
+          route={{ params: { cardType: mockEvidenceType } } as never}
+        />
+      </BasicAppContext>
+    )
+
+    const enter = (field: string, text: string) =>
+      fireEvent(tree.getByTestId(`com.ariesbifold:id/${field}-input`), 'change', { nativeEvent: { text } })
+
+    enter('documentNumber', '123456789')
+    enter('firstName', 'Jane')
+    enter('lastName', 'Doe')
+    fireEvent.changeText(tree.getByTestId('com.ariesbifold:id/birthDate-input'), '19900101')
+
+    await act(async () => {
+      fireEvent.press(tree.getByTestId('com.ariesbifold:id/EvidenceIDCollectionContinue'))
+    })
+
+    expect(mockUpdateUserMetadata).toHaveBeenCalledWith({ name: { first: 'JANE', middle: '', last: 'DOE' } })
+    // An address given as undefined would clear it: toHaveBeenCalledWith can't tell that from leaving it out
+    expect(mockUpdateUserMetadata.mock.calls[0][0]).not.toHaveProperty('address')
   })
 
   it('applies the document mask to the normalized number, not the raw input', async () => {
