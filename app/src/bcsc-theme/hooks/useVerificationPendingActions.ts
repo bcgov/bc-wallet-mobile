@@ -2,6 +2,7 @@ import useApi from '@/bcsc-theme/api/hooks/useApi'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { interpretVerificationStatus, UNKNOWN_VERIFICATION_STATUS } from '@/bcsc-theme/utils/verification-status'
@@ -104,10 +105,8 @@ const recordAndNavigate = (
   }
 }
 
-const clearSubmittedRequest = (dispatch: StoreDispatch) => {
-  dispatch({ type: BCDispatchAction.RESET_SEND_VIDEO })
-  dispatch({ type: BCDispatchAction.UPDATE_VIDEO_PROMPTS, payload: [undefined] })
-  dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT, payload: [undefined] })
+const clearSubmittedRequest = (dispatch: StoreDispatch, resetVerificationMedia: () => void) => {
+  resetVerificationMedia()
   // The request no longer exists, so a recorded pending status must not outlive it on Home
   dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: [undefined] })
   dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
@@ -123,6 +122,7 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
   const { updateVerificationRequest } = useSecureActions()
+  const { resetVerificationMedia } = useVerificationMedia()
   const { updateUserSubmittedVerificationVideo } = useAccountFlags()
   const { token } = useApi()
   const evidenceService = useEvidenceService()
@@ -209,7 +209,7 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
         logger.error(`Error cancelling verification request: ${error}`)
       } finally {
         await updateVerificationRequest(undefined, null)
-        clearSubmittedRequest(dispatch)
+        clearSubmittedRequest(dispatch, resetVerificationMedia)
         await updateUserSubmittedVerificationVideo(false).catch((error) => {
           logger.error(`Error resetting account flags after cancelling verification: ${error}`)
         })
@@ -226,6 +226,7 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
     logger,
     updateVerificationRequest,
     dispatch,
+    resetVerificationMedia,
     updateUserSubmittedVerificationVideo,
     navigation,
   ])
