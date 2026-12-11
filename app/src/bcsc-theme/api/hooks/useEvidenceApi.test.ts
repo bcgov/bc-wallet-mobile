@@ -27,7 +27,12 @@ jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {
 
 jest.mock('@bifold/core', () => {
   const actual = jest.requireActual('@bifold/core')
-  return { ...actual, useStore: jest.fn() }
+  return {
+    ...actual,
+    useStore: jest.fn(),
+    // The logger the real useDeviceCodes takes; there is no container to resolve it from
+    useServices: jest.fn(() => [{ debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() }]),
+  }
 })
 
 describe('useEvidenceApi - verification deadline reconciliation', () => {
