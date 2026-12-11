@@ -29,20 +29,28 @@
 #
 # Trigger modes:
 #   schedule         — runs every night at midnight PT (7 AM UTC)
-#   workflow_dispatch — manual trigger for ad-hoc regression runs
+#   workflow_dispatch — manual trigger for ad-hoc regression runs; app_name or
+#                       build_number names the build under test
 #
 # Merge-gated: on schedule, the workflow first checks whether any commits
 # landed on main in the last 24 hours. If nothing changed, it skips the
 # run to avoid burning SauceLabs device time. Manual dispatches always run.
 #
-# The workflow resolves the latest viable main build number via the
-# GitHub API (must have built within the last 24h), so no build_number
-# input is needed. A run is "viable" iff the bcsc-dev iOS+Android builds
+# Unless a dispatch names the build, the workflow resolves the latest
+# viable main build number via the GitHub API (must have built within the
+# last 24h). A run is "viable" iff the bcsc-dev iOS+Android builds
 # and SauceLabs uploads all succeeded — unrelated failures in the main
 # workflow (e.g. TestFlight upload for bcwallet-prod, a red SonarCloud
 # quality gate) don't affect the artifacts under test and don't block
 # the regression. If no viable run exists in the 24h window, the workflow
 # fails rather than testing stale artifacts.
+#
+# The specs come from the dispatched branch but only main builds are looked
+# up, so a dispatch off main must name its build or it fails before any
+# Sauce session starts: a release branch's specs describe that release, not
+# main's newest build. A published release is in Sauce storage as
+# BCSC-v<x.y.z> (publish-release-e2e-builds.yml); release/* builds have no
+# BCSC-Dev-<n> copy.
 #
 # Runner egress allowlist: the approvals e2e/src/support/approval-routes.ts leaves on
 # the ID Check portal run in-process on the runner (e2e/scripts/login.mjs), so it is
@@ -73,6 +81,14 @@ on:
           - a11y
           - device-auth
         default: regression
+      build_number:
+        description: 'Build under test: the run number of a main or PR build (empty = the newest viable main build of the past 24h; main only)'
+        type: string
+        default: ''
+      app_name:
+        description: 'Build under test: a Sauce storage name without extension (e.g. BCSC-v4.2.1 for a published release); overrides build_number'
+        type: string
+        default: ''
       device_matrix:
         description: 'JSON array of {platform, device, os_version} objects'
         type: string
@@ -120,12 +136,42 @@ jobs:
       actions: read
     outputs:
       build_number: ${{ steps.find.outputs.build_number }}
+      app_name: ${{ steps.find.outputs.app_name }}
     steps:
-      - name: Find latest viable main build (within last 24h)
+      - name: Resolve the build under test
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
+          # Dispatch inputs via env, never inline in run
+          BUILD_NUMBER_INPUT: ${{ inputs.build_number }}
+          APP_NAME_INPUT: ${{ inputs.app_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
+          # A build named at dispatch is tested as given; e2e.yml fails by name if Sauce storage lacks it.
+          if [ -n "$APP_NAME_INPUT" ] || [ -n "$BUILD_NUMBER_INPUT" ]; then
+            if [ -n "$BUILD_NUMBER_INPUT" ] && ! [[ "$BUILD_NUMBER_INPUT" =~ ^[0-9]+$ ]]; then
+              echo "::error::build_number must be a build run number (digits only)"
+              exit 1
+            fi
+            if [ -n "$APP_NAME_INPUT" ] && ! [[ "$APP_NAME_INPUT" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+              echo "::error::app_name must be a Sauce storage name without extension (e.g. BCSC-v4.2.1)"
+              exit 1
+            fi
+            {
+              echo "build_number=${BUILD_NUMBER_INPUT}"
+              echo "app_name=${APP_NAME_INPUT}"
+            } >> "$GITHUB_OUTPUT"
+            echo "Build under test: ${APP_NAME_INPUT:-BCSC-Dev-${BUILD_NUMBER_INPUT}} (dispatch input)"
+            exit 0
+          fi
+
+          # Only main builds are looked up below. Off main the specs come from another branch, and a
+          # release branch's specs would run against main's app.
+          if [ "$REF_NAME" != "main" ]; then
+            echo "::error::Dispatched on ${REF_NAME}, but only main builds are looked up and they may not match ${REF_NAME}'s specs. Name the build under test: app_name (e.g. BCSC-v4.2.1, a published release) or build_number (a main or PR build's run number)."
+            exit 1
+          fi
+
           SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null \
               || date -u -v-24H +%Y-%m-%dT%H:%M:%SZ)
 
@@ -185,6 +231,7 @@ jobs:
     with:
       suite: ${{ inputs.suite || 'regression' }}
       build_number: ${{ needs.resolve-build.outputs.build_number }}
+      app_name: ${{ needs.resolve-build.outputs.app_name }}
       device_matrix: ${{ inputs.device_matrix || '[{"platform":"iOS","device":"iPhone 1[4-6].*","os_version":"18"},{"platform":"Android","device":"Google.*","os_version":"15"}]' }}
       # The send-video journeys get their own lane below; a `send-video` dispatch runs them here instead.
       exclude_send_video: ${{ (inputs.suite || 'regression') != 'send-video' }}
@@ -206,6 +253,7 @@ jobs:
     with:
       suite: send-video
       build_number: ${{ needs.resolve-build.outputs.build_number }}
+      app_name: ${{ needs.resolve-build.outputs.app_name }}
       device_matrix: ${{ inputs.device_matrix || '[{"platform":"iOS","device":"iPhone 1[4-6].*","os_version":"18"},{"platform":"Android","device":"Google.*","os_version":"15"}]' }}
       max_parallel: 1
     secrets:
@@ -228,6 +276,7 @@ jobs:
     with:
       suite: device-auth
       build_number: ${{ needs.resolve-build.outputs.build_number }}
+      app_name: ${{ needs.resolve-build.outputs.app_name }}
       device_matrix: ${{ inputs.device_matrix || '[{"platform":"iOS","device":"iPhone 1[4-6].*","os_version":"18"},{"platform":"Android","device":"Google.*","os_version":"15"}]' }}
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
@@ -282,7 +331,7 @@ jobs:
       - name: Render the brief
         working-directory: e2e
         env:
-          BUILD_NUMBER: ${{ needs.resolve-build.outputs.build_number }}
+          BUILD_LABEL: ${{ needs.resolve-build.outputs.app_name || format('build {0}', needs.resolve-build.outputs.build_number) }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # The main job runs the dispatched suite (regression on the schedule), so its lane is labelled by suite.
           LANE_MAIN_SUITE: ${{ inputs.suite || 'regression' }}
@@ -291,7 +340,7 @@ jobs:
           LANE_DEVICE_AUTH: ${{ needs.e2e-device-auth.result }}
         run: |
           ./node_modules/.bin/tsx scripts/brief.ts --reports artifacts \
-            --title "E2E nightly — build ${BUILD_NUMBER}" --run-url "$RUN_URL" \
+            --title "E2E nightly — ${BUILD_LABEL}" --run-url "$RUN_URL" \
             --lane "${LANE_MAIN_SUITE}=${LANE_REGRESSION}" --lane "send-video=${LANE_SEND_VIDEO}" \
             --lane "device-auth=${LANE_DEVICE_AUTH}" \
             --out brief.md --json brief.json
