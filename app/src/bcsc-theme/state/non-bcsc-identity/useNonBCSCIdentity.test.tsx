@@ -62,6 +62,18 @@ describe('useNonBCSCIdentity', () => {
     expect(result.current.userMetadata).toEqual({ name, address })
   })
 
+  it('keeps both parts when two saves run before a re-render', async () => {
+    const { result } = renderWithIdentity()
+
+    await act(async () => {
+      const { updateUserMetadata } = result.current
+      await updateUserMetadata({ name })
+      await updateUserMetadata({ address })
+    })
+
+    expect(result.current.userMetadata).toEqual({ name, address })
+  })
+
   it('removes the saved address when a save gives it as undefined', async () => {
     const scannedName = { first: 'JOHN', last: 'ROE' }
     const { result } = renderWithIdentity({ userMetadata: { name, address } })
@@ -92,6 +104,19 @@ describe('useNonBCSCIdentity', () => {
 
     expect(result.current.userMetadata).toBeUndefined()
     expect(result.current.residentialAddressDraft).toEqual(draft)
+  })
+
+  it('does not bring a cleared address back when a save follows in the same handler', async () => {
+    const scannedName = { first: 'JOHN', last: 'ROE' }
+    const { result } = renderWithIdentity({ userMetadata: { name, address } })
+
+    await act(async () => {
+      const { clearUserMetadata, updateUserMetadata } = result.current
+      clearUserMetadata()
+      await updateUserMetadata({ name: scannedName })
+    })
+
+    expect(result.current.userMetadata).toEqual({ name: scannedName })
   })
 
   it('keeps an address form draft at once while a name or address is saved', () => {
