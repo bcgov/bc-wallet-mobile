@@ -6,6 +6,7 @@ import { afterEach, describe, it, mock } from 'node:test'
 import { run } from './cli.ts'
 import { writeCachedToken, writeHosts } from './config.ts'
 import type { Io } from './spec.ts'
+import { bodyText } from './test-support.ts'
 
 const HOST = 'iddev.gov.bc.ca'
 const URL = `https://${HOST}/test/idv/v1/accounts/mobile-app/NCNFZNTB/expiry`
@@ -235,7 +236,7 @@ describe('mobile-app set-status', () => {
     assert.equal(url, STATUS_URL)
     assert.equal(init.method, 'POST')
     assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${TOKEN}`)
-    assert.equal(init.body, JSON.stringify({ reason: 'E2E1' }))
+    assert.equal(await bodyText(init.body), JSON.stringify({ reason: 'E2E1' }))
     assert.match(stdout, new RegExp(`Changed the status of NCNFZNTB on ${HOST}`))
     assert.match(stdout, /Activated mobile app is now Suspended, and a Suspended one is now Activated/)
     assert.match(stdout, /again to reverse it/)
@@ -245,7 +246,7 @@ describe('mobile-app set-status', () => {
     const fetchMock = mockFetch(emptyOk)
     const { code } = await invokeStatus(['--reason', ' E2E1 '])
     assert.equal(code, 0)
-    assert.equal(sentRequest(fetchMock, 0)[1].body, JSON.stringify({ reason: 'E2E1' }))
+    assert.equal(await bodyText(sentRequest(fetchMock, 0)[1].body), JSON.stringify({ reason: 'E2E1' }))
   })
 
   it('uses the host named by --hostname', async () => {

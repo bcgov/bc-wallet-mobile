@@ -12,7 +12,7 @@ interface CardEvent {
 }
 
 const CARD_OUTCOME_UNKNOWN =
-  'The outcome is unknown. Running the same command again is safe: it either applies the change, or IAS rejects it with a 400, which then means the earlier run probably applied it.'
+  'IAS may have applied the change. Running the same command again straight away is safe: it either applies the change or IAS rejects it with a 400 because the card is no longer in the state the command needs.'
 
 const errorsFor = (event: CardEvent, host: string): Partial<Record<number, string>> => ({
   400: event.rejected,

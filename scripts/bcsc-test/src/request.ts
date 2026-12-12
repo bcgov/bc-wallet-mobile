@@ -122,6 +122,23 @@ export const isEmptyOk = async (response: Response): Promise<boolean> => {
 const isRedirect = (response: Response): boolean =>
   response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)
 
+// Anything outside printable ASCII would make fetch throw with the whole Authorization header in the message.
+const HEADER_SAFE = /^[\x20-\x7E]+$/
+
+// undici resends a POST on 421 when the body is replayable; a stream is not, so a non-idempotent write goes out once.
+const requestBody = (request: ApiRequest): string | ReadableStream | undefined => {
+  if (request.body === undefined) return undefined
+  const json = JSON.stringify(request.body)
+  if (request.redirect !== 'manual') return json
+  const bytes = new TextEncoder().encode(json)
+  return new ReadableStream({
+    start: (controller) => {
+      controller.enqueue(bytes)
+      controller.close()
+    },
+  })
+}
+
 const dispatch = async (host: string, url: string, token: string, request: ApiRequest): Promise<Response> => {
   const outcomeUnknown = request.outcomeUnknown ?? OUTCOME_UNKNOWN
   let response: Response
@@ -129,7 +146,8 @@ const dispatch = async (host: string, url: string, token: string, request: ApiRe
     response = await fetch(url, {
       method: request.method,
       headers: buildHeaders(token, request.body !== undefined),
-      body: request.body === undefined ? undefined : JSON.stringify(request.body),
+      body: requestBody(request),
+      ...(request.redirect === 'manual' && request.body !== undefined && { duplex: 'half' }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       ...(request.redirect && { redirect: request.redirect }),
     })
@@ -155,6 +173,11 @@ export const sendApiRequest = async (
   }
 
   const token = await requireToken(host, ctx.env)
+  if (!HEADER_SAFE.test(token)) {
+    throw new CliError(
+      'The token contains characters that cannot be sent in a header. Run `bcsc-test auth login` again or check BCSC_TEST_TOKEN.'
+    )
+  }
   if (request.confirm) await confirmWrite(ctx, request.confirm)
 
   const response = await dispatch(host, url, token, request)

@@ -8,6 +8,7 @@ import { afterEach, describe, it, mock } from 'node:test'
 import { run } from './cli.ts'
 import { writeCachedToken, writeHosts } from './config.ts'
 import type { Io } from './spec.ts'
+import { bodyText } from './test-support.ts'
 
 const HOST = 'iddev.gov.bc.ca'
 const TOKEN = 'sentinel-token-value'
@@ -34,7 +35,7 @@ const invokeCard = async (
 }
 
 const UNKNOWN_OUTCOME =
-  /The outcome is unknown\. Running the same command again is safe: it either applies the change, or IAS rejects it with a 400, which then means the earlier run probably applied it\./
+  /IAS may have applied the change\. Running the same command again straight away is safe: it either applies the change or IAS rejects it with a 400 because the card is no longer in the state the command needs\./
 const redirectUnknown = (status: number): RegExp =>
   new RegExp(`IAS answered with a redirect \\(status ${status}\\)\\. ${UNKNOWN_OUTCOME.source}`)
 
@@ -74,8 +75,29 @@ describe('card suspend, unsuspend and cancel', () => {
         assert.equal(url, urlFor())
         assert.equal(init.method, 'POST')
         assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${TOKEN}`)
-        assert.equal(init.body, JSON.stringify({ cardEventType: event }))
+        assert.equal(await bodyText(init.body), JSON.stringify({ cardEventType: event }))
         assert.equal(stdout, `${done} the card for NCNFZNTB on ${HOST}.\n`)
+      })
+
+      it('sends the body as a stream, so undici cannot resend it after a 421', async () => {
+        const fetchMock = mockFetch()
+        await invokeCard(action, args)
+        const init = sentRequest(fetchMock, 0)[1] as RequestInit & { duplex?: string }
+        assert.notEqual(typeof init.body, 'string')
+        assert.ok(init.body instanceof ReadableStream)
+        assert.equal(init.duplex, 'half')
+        assert.deepEqual(JSON.parse(await bodyText(init.body)), { cardEventType: event })
+      })
+
+      it('rejects a token that cannot be sent in a header without echoing it', async () => {
+        const fetchMock = mockFetch()
+        const { code, stdout, stderr } = await invokeCard(action, args, {
+          env: { BCSC_TEST_TOKEN: 'abc\nSECRET' },
+        })
+        assert.equal(code, 1)
+        assert.equal(fetchMock.mock.callCount(), 0)
+        for (const output of [stdout, stderr]) assert.doesNotMatch(output, /abc|SECRET/)
+        assert.match(stderr, /cannot be sent in a header/)
       })
 
       for (const status of [307, 308]) {
@@ -287,7 +309,7 @@ describe('card suspend, unsuspend and cancel', () => {
       const { code, stdout, stderr } = await invokeCard('cancel', [], { isTTY: true })
       assert.equal(code, 0, stderr)
       assert.equal(fetchMock.mock.callCount(), 1)
-      assert.equal(sentRequest(fetchMock, 0)[1].body, JSON.stringify({ cardEventType: 'CANCEL' }))
+      assert.equal(await bodyText(sentRequest(fetchMock, 0)[1].body), JSON.stringify({ cardEventType: 'CANCEL' }))
       assert.match(stdout, /Cancelled the card for NCNFZNTB/)
       assert.match(stderr, /cannot reverse it/)
     })
