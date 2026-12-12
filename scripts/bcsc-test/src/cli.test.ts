@@ -26,6 +26,7 @@ const SHIPPED = new Set([
   'card suspend',
   'card unsuspend',
   'card cancel',
+  'card renew',
 ])
 const isShipped = (group: GroupSpec, command: CommandSpec): boolean => SHIPPED.has(`${group.name} ${command.name}`)
 
