@@ -1,6 +1,6 @@
 import { contextHost } from './config.ts'
 import { CliError, ExitCode } from './exit-codes.ts'
-import { isEmptyOk, sendApiRequest, serverErrorOverrides, type ApiRequest } from './request.ts'
+import { sendApiRequest, type ApiRequest } from './request.ts'
 import type { HandlerContext } from './spec.ts'
 import { normalizeUsercode } from './usercode.ts'
 
@@ -14,12 +14,31 @@ interface CardEvent {
 const CARD_OUTCOME_UNKNOWN =
   'IAS may have applied the change. Running the same command again straight away is safe: it either applies the change or IAS rejects it with a 400 because the card is no longer in the state the command needs.'
 
+// 501 keeps the shared text: IAS does not implement the operation, so nothing changed.
+const serverErrors = (): Partial<Record<number, string>> =>
+  Object.fromEntries(
+    Array.from({ length: 100 }, (_, offset) => 500 + offset)
+      .filter((status) => status !== 501)
+      .map((status) => [
+        status,
+        `IAS answered with status ${status} after the request was sent. ${CARD_OUTCOME_UNKNOWN}`,
+      ])
+  )
+
+// IAS answers success with 200 and no body; a login page, another 2xx or an unreadable body is not proof of a write.
+const isEmptyOk = async (response: Response): Promise<boolean> => {
+  if (response.status !== 200) return false
+  try {
+    return (await response.text()) === ''
+  } catch {
+    return false
+  }
+}
+
 const errorsFor = (event: CardEvent, host: string): Partial<Record<number, string>> => ({
   400: event.rejected,
   404: `No card-status endpoint was found on ${host}. Check --hostname, and that the test API is deployed there.`,
-  ...serverErrorOverrides(
-    (status) => `IAS answered with status ${status} after the request was sent. ${CARD_OUTCOME_UNKNOWN}`
-  ),
+  ...serverErrors(),
 })
 
 const cardEvent =
