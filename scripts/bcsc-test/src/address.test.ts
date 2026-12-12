@@ -68,14 +68,27 @@ describe('address update', () => {
       assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${TOKEN}`)
       assert.deepEqual(JSON.parse(init.body as string), BODY)
       assert.match(stdout, new RegExp(`IAS accepted the address update for G0009012 on ${HOST} \\(update 42\\)`))
-      assert.match(stdout, /applied after the response/)
+      assert.match(stdout, /processed after the response and may not be applied/)
+    })
+
+    it('sends the CSN and host it was given', async () => {
+      const fetchMock = mockFetch(received)
+      let stdout = ''
+      const io: Io = { stdout: (t) => (stdout += t), stderr: () => {}, isTTY: false }
+      const code = await run(['address', 'update', 'k1234567', ...ADDRESS_FLAGS, '--hostname', 'idsit.gov.bc.ca'], {
+        io,
+        env: { BCSC_TEST_TOKEN: TOKEN },
+      })
+      assert.equal(code, 0)
+      assert.equal(sentRequest(fetchMock, 0)[0], 'https://idsit.gov.bc.ca/test/idv/v1/accounts/K1234567/address-update')
+      assert.match(stdout, /for K1234567 on idsit\.gov\.bc\.ca/)
     })
 
     it('omits the update id when IAS does not return one', async () => {
       mockFetch(() => jsonResponse({ status: 'Received' }))
       const { code, stdout } = await invoke()
       assert.equal(code, 0)
-      assert.match(stdout, new RegExp(`for G0009012 on ${HOST}\\. It is applied`))
+      assert.match(stdout, new RegExp(`for G0009012 on ${HOST}\\. It is processed`))
     })
 
     it('uses the saved login when no token is supplied', async () => {
@@ -192,23 +205,14 @@ describe('address update', () => {
 
     it('does not otherwise validate the address, so address repair can be exercised', async () => {
       const fetchMock = mockFetch(received)
-      const { code } = await invoke([
-        '--line1',
-        '?',
-        '--city',
-        'Nowhere',
-        '--province',
-        'British Columbia',
-        '--postal-code',
-        '123',
-      ])
+      const { code } = await invoke(['--line1', '?', '--city', 'Nowhere', '--province', 'zz', '--postal-code', '123'])
       assert.equal(code, 0)
       assert.equal(fetchMock.mock.callCount(), 1)
       assert.deepEqual(JSON.parse(sentRequest(fetchMock, 0)[1].body as string), {
         cardAddressLine1: '?',
-        cardAddressLine2: 'NOWHERE BRITISH COLUMBIA',
+        cardAddressLine2: 'NOWHERE ZZ',
         city: 'NOWHERE',
-        province: 'BRITISH COLUMBIA',
+        province: 'ZZ',
         postalCode: '123',
       })
     })

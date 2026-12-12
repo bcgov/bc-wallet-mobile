@@ -419,9 +419,10 @@ Takes a CSN, not a usercode. After a renew or replace, use the new CSN.
 IAS reads the city and province from the address lines, not from --city and
 --province, and holds the update for repair when they differ. --city and
 --province are uppercased and also sent as the second address line, so they match
-what the address parses to. Put only the street in --line1. IAS accepts an
-address it cannot parse, or a bad postal code, with a 200 and sends it to address
-repair or ends it in an error; nothing is checked before sending.
+what the address parses to. Put only the street in --line1. Nothing is checked
+before sending. An address IAS cannot parse, such as an unknown two-letter
+province or a bad postal code, is accepted with a 200 and sent to address repair.
+Values longer than IAS stores may be rejected outright.
 
 A 200 means IAS accepted the update, not that it is applied: IAS applies it after
 responding. It changes the account address, not the address printed on the card.

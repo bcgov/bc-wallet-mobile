@@ -61,7 +61,7 @@ export const updateAddress = async (ctx: HandlerContext): Promise<number> => {
   if (!response) return ExitCode.ok
   const id = await incomingUpdateId(response)
   ctx.io.stdout(
-    `IAS accepted the address update for ${csn} on ${host}${id === undefined ? '' : ` (update ${id})`}. It is applied after the response, so check the account to confirm.\n`
+    `IAS accepted the address update for ${csn} on ${host}${id === undefined ? '' : ` (update ${id})`}. It is processed after the response and may not be applied; check the account to confirm.\n`
   )
   return ExitCode.ok
 }
