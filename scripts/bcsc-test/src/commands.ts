@@ -401,8 +401,8 @@ IAS retires the card currently in effect and issues a new one with a new CSN. Th
 expiry date decides which. For an Activated card, its current expiry date replaces
 it and a date later than both today and the current expiry renews it. For a
 Deactivated (cancelled) card, either of those dates is accepted only while the
-card has not reached its expiry date, and IAS reports it as a renew. IAS rejects any other date,
-including an earlier one, and rejects a Suspended card.
+card has not reached its expiry date, and IAS reports it as a renew. IAS rejects
+any other date, including an earlier one, and rejects a Suspended card.
 
 The test API never reports a card's expiry. A card made by account create expires
 five years after the server's date on the day it was created, and after a renew it
