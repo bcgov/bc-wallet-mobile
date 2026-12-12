@@ -123,19 +123,17 @@ const checkCardExpiry = (flag: FlagValue): string => {
   return flag
 }
 
+const isNonBlank = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
+
 // The response is the only copy of the new CSN, and the registration process type says whether IAS renewed or replaced.
 const issuedCard = async (response: Response): Promise<{ csn: string; registrationProcessType: string }> => {
   const body = response.status === 200 ? await readJson(response) : undefined
   const { csn, registrationProcessType } = (body ?? {}) as Record<string, unknown>
-  if (
-    typeof csn === 'string' &&
-    csn.trim() !== '' &&
-    typeof registrationProcessType === 'string' &&
-    PROCESS_VERB.has(registrationProcessType)
-  ) {
-    return { csn, registrationProcessType }
+  const processType = String(registrationProcessType)
+  if (!isNonBlank(csn) || !PROCESS_VERB.has(processType)) {
+    throw new CliError(`IAS answered unexpectedly. ${RENEW_OUTCOME_UNKNOWN}`)
   }
-  throw new CliError(`IAS answered unexpectedly. ${RENEW_OUTCOME_UNKNOWN}`)
+  return { csn, registrationProcessType: processType }
 }
 
 export const renew = async (ctx: HandlerContext): Promise<number> => {
