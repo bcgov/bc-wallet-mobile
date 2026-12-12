@@ -89,7 +89,7 @@ const RENEW_OUTCOME_UNKNOWN =
   'IAS may have issued the new card. Running the command again is not a plain retry: each successful run retires the current card and issues another, and if this run worked the same date is now the current expiry, so a second run is expected to be a replace. This command cannot undo a renewal or look up the new CSN, so if you need the CSN, treat the test account as used.'
 
 const RENEW_REJECTED =
-  "IAS rejected the renewal. For an Activated card it accepts the current expiry date (a replace) or a date later than both today and the current expiry (a renew). For a Deactivated card it accepts those two dates only before the card's expiry date, and reports either as a renew. It rejects a Suspended card, an unknown usercode, a usercode with no card, and any other date, including an earlier one."
+  'IAS rejected the renewal. For an Activated card it accepts the current expiry date (a replace) or a date later than both today and the current expiry (a renew). For a Deactivated card it accepts those two dates only while the card has not reached its expiry date, and reports either as a renew. It rejects a Suspended card, an unknown usercode, a usercode with no card, and any other date, including an earlier one.'
 
 export const RENEW_JSON_FIELDS = ['csn', 'registrationProcessType']
 
@@ -100,22 +100,16 @@ const PROCESS_VERB = new Map([
 
 const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
-const isCalendarDate = (value: string): boolean => {
-  const match = CALENDAR_DATE.exec(value)
-  if (!match) return false
-  const [year, month, day] = match.slice(1).map(Number)
-  const date = new Date(0)
-  // setUTCFullYear keeps years below 100 as written; a rolled-over date (30 February, month 13) no longer matches.
-  date.setUTCFullYear(year, month - 1, day)
-  return year > 0 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-}
-
 // Past dates are valid: IAS accepts one that equals the card's current expiry, as a replace.
 const checkCardExpiry = (flag: FlagValue): string => {
   if (typeof flag !== 'string' || flag === '') {
     throw new CliError('--expiry is required. Pass a calendar date as YYYY-MM-DD, e.g. 2036-12-01. Nothing was sent.')
   }
-  if (!isCalendarDate(flag)) {
+  const [year, month, day] = (CALENDAR_DATE.exec(flag) ?? []).slice(1).map(Number)
+  const date = new Date(0)
+  // setUTCFullYear keeps years below 100 as written; a rolled-over date (30 February, month 13) no longer matches.
+  date.setUTCFullYear(year, month - 1, day)
+  if (!(year > 0 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day)) {
     throw new CliError(
       `"${flag}" is not a valid expiry. Use a calendar date as YYYY-MM-DD, e.g. 2036-12-01. Nothing was sent.`
     )
@@ -129,11 +123,10 @@ const isNonBlank = (value: unknown): value is string => typeof value === 'string
 const issuedCard = async (response: Response): Promise<{ csn: string; registrationProcessType: string }> => {
   const body = response.status === 200 ? await readJson(response) : undefined
   const { csn, registrationProcessType } = (body ?? {}) as Record<string, unknown>
-  const processType = String(registrationProcessType)
-  if (!isNonBlank(csn) || !PROCESS_VERB.has(processType)) {
+  if (!isNonBlank(csn) || !PROCESS_VERB.has(registrationProcessType as string)) {
     throw new CliError(`IAS answered unexpectedly. ${RENEW_OUTCOME_UNKNOWN}`)
   }
-  return { csn, registrationProcessType: processType }
+  return { csn, registrationProcessType: registrationProcessType as string }
 }
 
 export const renew = async (ctx: HandlerContext): Promise<number> => {

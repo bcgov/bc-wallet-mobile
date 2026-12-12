@@ -400,8 +400,8 @@ when there is no terminal to answer it.`,
 IAS retires the card currently in effect and issues a new one with a new CSN. The
 expiry date decides which. For an Activated card, its current expiry date replaces
 it and a date later than both today and the current expiry renews it. For a
-Deactivated (cancelled) card, either of those dates is accepted only before the
-card's expiry date, and IAS reports it as a renew. IAS rejects any other date,
+Deactivated (cancelled) card, either of those dates is accepted only while the
+card has not reached its expiry date, and IAS reports it as a renew. IAS rejects any other date,
 including an earlier one, and rejects a Suspended card.
 
 The test API never reports a card's expiry. A card made by account create expires
@@ -420,7 +420,7 @@ and is required when there is no terminal to answer it.`,
             name: 'expiry',
             value: 'date',
             description:
-              "The new card's expiry as YYYY-MM-DD: the current expiry replaces, a later date renews (required)",
+              "The new card's expiry as YYYY-MM-DD. Activated card: the current expiry replaces, a later date renews. Deactivated card: either, while it has not reached its expiry (required)",
           },
           hostname,
           yes,

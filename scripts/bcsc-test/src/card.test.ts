@@ -620,6 +620,10 @@ describe('card renew', () => {
         'a 200 with an unknown process type',
         () => Response.json({ csn: 'C12345678', registrationProcessType: 'OTHER' }),
       ],
+      [
+        'a 200 with an array as process type',
+        () => Response.json({ csn: 'C12345678', registrationProcessType: ['RENEW_SERVICES_CARD'] }),
+      ],
       ['a 200 with no process type', () => Response.json({ csn: 'C12345678' })],
       ['a 200 HTML page', () => new Response('<html>login</html>', { status: 200 })],
       [
@@ -694,7 +698,10 @@ describe('card renew', () => {
       assert.equal(code, 1)
       assert.match(stderr, /Activated card it accepts the current expiry date \(a replace\)/)
       assert.match(stderr, /later than both today and the current expiry \(a renew\)/)
-      assert.match(stderr, /Deactivated card it accepts those two dates only before the card's expiry date/)
+      assert.match(
+        stderr,
+        /Deactivated card it accepts those two dates only while the card has not reached its expiry date/
+      )
       assert.match(stderr, /rejects a Suspended card/)
       assert.doesNotMatch(stderr, /earlier run/)
     })
@@ -760,7 +767,7 @@ describe('card renew', () => {
       )
       assert.match(
         text,
-        /Deactivated \(cancelled\) card, either of those dates is accepted only before the card's expiry date/
+        /Deactivated \(cancelled\) card, either of those dates is accepted only while the card has not reached its expiry date/
       )
       const example = (verb: string) =>
         new RegExp(`^  # ${verb}: .*\\n  \\$ (bcsc-test card renew .*)$`, 'm').exec(help)?.[1]
