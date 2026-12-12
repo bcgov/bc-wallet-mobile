@@ -68,7 +68,7 @@ bcsc-test account create --card-type COMBO --json csn --jq .csn
 bcsc-test account create --card-type COMBO --dry-run
 ```
 
-`--card-type` is `COMBO`, `STANDALONE` or `NONPHOTO`. IAS generates every other identity attribute at random, and the command prints the CSN, birth date and transaction ID. Running it again creates another account, and there is no way to delete one. `--jq` needs the `jq` binary; if it fails after the account was created, the unfiltered JSON is printed so the CSN is not lost.
+`--card-type` is `COMBO`, `STANDALONE` or `NONPHOTO`. IAS generates every other identity attribute at random, and the command prints the CSN, birth date and transaction ID. Running it again creates another account, and there is no way to delete one. `--jq` needs the `jq` binary; if it fails after the account was created, the command prints the selected `--json` fields without the filter, so pick `csn` there if you need it.
 
 ## Help
 

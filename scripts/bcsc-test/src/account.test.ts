@@ -108,10 +108,13 @@ describe('account create', () => {
       const fetchMock = mockFetch(created)
       let stderr = ''
       const io: Io = { stdout: () => undefined, stderr: (t) => (stderr += t), isTTY: false }
-      const code = await run(['account', 'create', '--card-type'], { io, env: { BCSC_TEST_TOKEN: TOKEN } })
+      const code = await run(['account', 'create', '--hostname', HOST, '--card-type'], {
+        io,
+        env: { BCSC_TEST_TOKEN: TOKEN },
+      })
       assert.equal(code, 1)
       assert.equal(fetchMock.mock.callCount(), 0)
-      assert.ok(stderr.length > 0)
+      assert.match(stderr, /Option '--card-type <value>' argument missing/)
     })
   })
 
@@ -120,7 +123,9 @@ describe('account create', () => {
       let stdout = ''
       const io: Io = { stdout: (t) => (stdout += t), stderr: () => undefined, isTTY: false }
       assert.equal(await run(['account', 'create', '--help'], { io, env: {} }), 0)
-      assert.match(stdout, /generated at random/)
+      assert.match(stdout, /Only the card type is sent/)
+      assert.match(stdout, /generated at random by IAS when\s+omitted/)
+      assert.match(stdout, /so NA is not accepted/)
       assert.match(stdout, /COMBO\|STANDALONE\|NONPHOTO\}/)
       assert.doesNotMatch(stdout, /NONPHOTO\|NA/)
       assert.match(stdout, /^JSON FIELDS$/m)
@@ -167,6 +172,18 @@ describe('account create', () => {
       assert.deepEqual(JSON.parse(readFileSync(join(dir, 'stdin'), 'utf8')), { csn: ACCOUNT.csn })
     })
 
+    it('does not need jq for --dry-run', async () => {
+      const fetchMock = mockFetch(created)
+      const env = { BCSC_TEST_TOKEN: TOKEN, PATH: mkdtempSync(join(tmpdir(), 'bcsc-test-nojq-')) }
+      const { code, stdout, stderr } = await invoke(
+        ['--card-type', 'COMBO', '--json', 'csn', '--jq', '.csn', '--dry-run'],
+        env
+      )
+      assert.equal(code, 0, stderr)
+      assert.equal(fetchMock.mock.callCount(), 0)
+      assert.ok(stdout.startsWith(`POST ${URL}\n`), stdout)
+    })
+
     it('says jq is needed, and sends nothing, when jq is not installed', async () => {
       const fetchMock = mockFetch(created)
       const env = { BCSC_TEST_TOKEN: TOKEN, PATH: mkdtempSync(join(tmpdir(), 'bcsc-test-nojq-')) }
@@ -178,8 +195,8 @@ describe('account create', () => {
     })
 
     it('prints the unfiltered JSON when jq fails after the account was created', async () => {
-      // Passes the --version probe, then echoes stdin to stderr so a leak of account data would show.
-      const env = stubJq('[ "$1" = --version ] && exit 0; /bin/cat >&2; exit 3')
+      // Echoes stdin to stderr so a leak of account data into the error message would show.
+      const env = stubJq('/bin/cat >&2; exit 3')
       const fetchMock = mockFetch(created)
       const { code, stdout, stderr } = await invoke(
         ['--card-type', 'COMBO', '--json', 'csn,birthDate', '--jq', '.x'],
@@ -315,6 +332,8 @@ describe('account create', () => {
       ['a numeric transactionId', () => jsonResponse({ ...ACCOUNT, transactionId: 1234 })],
       ['a numeric birthDate', () => jsonResponse({ ...ACCOUNT, birthDate: 19900517 })],
       ['an impossible date', () => jsonResponse({ ...ACCOUNT, birthDate: '2001-02-30' })],
+      ['year 0000', () => jsonResponse({ ...ACCOUNT, birthDate: '0000-01-01' })],
+      ['a 201 with a full account body', () => jsonResponse(ACCOUNT, 201)],
       ['a date without separators', () => jsonResponse({ ...ACCOUNT, birthDate: '20010101' })],
       ['a body that is not JSON', () => new Response('created', { status: 200 })],
       ['a 204', () => new Response(null, { status: 204 })],

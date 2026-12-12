@@ -29,17 +29,16 @@ const checkCardType = (flag: FlagValue): string => {
 const mayHaveCreated = (status: number): string =>
   `IAS answered with status ${status} after the request was sent, so an account may have been created. Running the command again creates another one.`
 
-const serverErrors = (): Partial<Record<number, string>> =>
-  Object.fromEntries(
-    Array.from({ length: 100 }, (_, offset) => 500 + offset)
-      .filter((status) => status !== 501)
-      .map((status) => [status, mayHaveCreated(status)])
-  )
+const SERVER_ERRORS = Object.fromEntries(
+  Array.from({ length: 100 }, (_, offset) => 500 + offset)
+    .filter((status) => status !== 501)
+    .map((status) => [status, mayHaveCreated(status)])
+)
 
 const createErrors = (host: string): Partial<Record<number, string>> => ({
   400: 'IAS rejected the request, and no account was created. That is unexpected for a valid card type; check the IAS server logs.',
   404: `No account endpoint was found on ${host}. Check --hostname, and that the test API is deployed there.`,
-  ...serverErrors(),
+  ...SERVER_ERRORS,
 })
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
@@ -66,8 +65,7 @@ const isAccount = (body: Partial<Account> | undefined): body is Account =>
 const confirmedAccount = async (response: Response): Promise<Account> => {
   const body = response.status === 200 ? ((await readJson(response)) as Partial<Account> | undefined) : undefined
   if (!isAccount(body)) throw new CliError(`IAS answered unexpectedly. ${ACCOUNT_OUTCOME_UNKNOWN}`)
-  const { csn, birthDate, transactionId } = body
-  return { csn, birthDate, transactionId }
+  return body
 }
 
 // The account exists by now, so a failing jq must not hide its identifiers.

@@ -1,4 +1,6 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { accessSync, constants } from 'node:fs'
+import { delimiter, join } from 'node:path'
 import { CliError } from './exit-codes.ts'
 import type { FlagValue, HandlerContext } from './spec.ts'
 
@@ -24,9 +26,11 @@ export const jsonFields = (flags: Record<string, FlagValue>, allowed: string[]):
   return fields
 }
 
+const JQ_MISSING = '--jq needs the jq binary on PATH (brew install jq), or drop --jq and pipe the JSON.'
+
 const jqFailure = (result: SpawnSyncReturns<string>): CliError | undefined => {
   if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
-    return new CliError('--jq needs the jq binary on PATH (brew install jq), or drop --jq and pipe the JSON.')
+    return new CliError(JQ_MISSING)
   }
   if (result.error) return new CliError(`Could not run jq: ${result.error.message}.`)
   return result.status === 0 ? undefined : new CliError(result.stderr.trim() || `jq exited ${result.status}`)
@@ -39,10 +43,19 @@ const runJq = (expression: string, input: string, env: NodeJS.ProcessEnv): strin
   return result.stdout
 }
 
-/** Fails before a write when --jq could not run afterwards. */
+const isExecutable = (path: string): boolean => {
+  try {
+    accessSync(path, constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Fails before a write when --jq could not run afterwards. Looks jq up on PATH without running anything. */
 export const requireJq = (env: NodeJS.ProcessEnv): void => {
-  const failure = jqFailure(spawnSync('jq', ['--version'], { env, encoding: 'utf8' }))
-  if (failure) throw failure
+  const dirs = (env.PATH ?? '').split(delimiter).filter(Boolean)
+  if (!dirs.some((dir) => isExecutable(join(dir, 'jq')))) throw new CliError(JQ_MISSING)
 }
 
 /** Prints the selected fields as JSON: indented on a terminal, compact when piped; --jq filters it with the jq binary. */
