@@ -100,16 +100,20 @@ const PROCESS_VERB = new Map([
 
 const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
 
+const isCalendarDate = (value: string): boolean => {
+  const [year, month, day] = (CALENDAR_DATE.exec(value) ?? []).slice(1).map(Number)
+  const date = new Date(0)
+  // setUTCFullYear keeps years below 100 as written; a rolled-over date (30 February, month 13) no longer matches.
+  date.setUTCFullYear(year, month - 1, day)
+  return year > 0 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
 // Past dates are valid: IAS accepts one that equals the card's current expiry, as a replace.
 const checkCardExpiry = (flag: FlagValue): string => {
   if (typeof flag !== 'string' || flag === '') {
     throw new CliError('--expiry is required. Pass a calendar date as YYYY-MM-DD, e.g. 2036-12-01. Nothing was sent.')
   }
-  const [year, month, day] = (CALENDAR_DATE.exec(flag) ?? []).slice(1).map(Number)
-  const date = new Date(0)
-  // setUTCFullYear keeps years below 100 as written; a rolled-over date (30 February, month 13) no longer matches.
-  date.setUTCFullYear(year, month - 1, day)
-  if (!(year > 0 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day)) {
+  if (!isCalendarDate(flag)) {
     throw new CliError(
       `"${flag}" is not a valid expiry. Use a calendar date as YYYY-MM-DD, e.g. 2036-12-01. Nothing was sent.`
     )
