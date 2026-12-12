@@ -502,6 +502,15 @@ describe('card renew', () => {
       assert.ok(stdout.includes('"cardExpiryDate": "2036-12-01"'), stdout)
       assert.doesNotMatch(stderr, /--yes/)
     })
+
+    it('keeps a supplied token out of the dry-run output', async () => {
+      const fetchMock = mockIssued()
+      const { code, stdout, stderr } = await renew([...EXPIRY, '--dry-run'], { env: { BCSC_TEST_TOKEN: TOKEN } })
+      assert.equal(code, 0, stderr)
+      assert.equal(fetchMock.mock.callCount(), 0)
+      assert.match(stdout, /Authorization: Bearer \[REDACTED\]/)
+      assert.ok(!stdout.includes(TOKEN) && !stderr.includes(TOKEN))
+    })
   })
 
   describe('--expiry', () => {
@@ -568,6 +577,15 @@ describe('card renew', () => {
       assert.equal(stdout, '')
       assert.match(stderr, /issues a new one with a new CSN/)
       assert.match(stderr, /Re-run with --yes/)
+    })
+
+    it('still refuses without --yes when --json is given', async () => {
+      const fetchMock = mockIssued()
+      const { code, stdout, stderr } = await renew([...EXPIRY, '--json', 'csn'])
+      assert.equal(code, 1)
+      assert.equal(stdout, '')
+      assert.match(stderr, /Re-run with --yes/)
+      assert.equal(fetchMock.mock.callCount(), 0)
     })
 
     it('exits 2 and sends nothing when the answer is no', async () => {
