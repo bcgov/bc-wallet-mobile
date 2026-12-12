@@ -23,11 +23,13 @@ const mockOnNavigationRequest = jest.fn((listener: PairingNavigationListener) =>
   return mockUnsubscribe
 })
 const mockConsumePendingPairing = jest.fn((): PairingPayload | null => null)
+const mockProcessPendingPairing = jest.fn()
 const mockLogger = { error: jest.fn() }
 
 const makePairingService = () => ({
   consumePendingPairing: mockConsumePendingPairing,
   onNavigationRequest: mockOnNavigationRequest,
+  processPendingPairing: mockProcessPendingPairing,
 })
 
 jest.mock('@bifold/core')
@@ -212,6 +214,46 @@ describe('MainStack', () => {
     unmount()
 
     expect(mockUnsubscribe).toHaveBeenCalled()
+  })
+
+  describe('pairing requests while the account loads', () => {
+    it('does not listen for pairing requests while the account loads, so they are buffered', () => {
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+
+      render(<MainStack />)
+
+      expect(mockOnNavigationRequest).not.toHaveBeenCalled()
+      expect(mockProcessPendingPairing).not.toHaveBeenCalled()
+    })
+
+    it('listens, then processes the buffered request, once the account has loaded', () => {
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      const view = render(<MainStack />)
+
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      view.rerender(<MainStack />)
+
+      expect(mockOnNavigationRequest).toHaveBeenCalledTimes(1)
+      expect(mockProcessPendingPairing).toHaveBeenCalledTimes(1)
+      // Processing first would emit to nobody and drop the request
+      expect(mockOnNavigationRequest.mock.invocationCallOrder[0]).toBeLessThan(
+        mockProcessPendingPairing.mock.invocationCallOrder[0]
+      )
+    })
+
+    it('unsubscribes when the account starts loading again', () => {
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      const view = render(<MainStack />)
+
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      view.rerender(<MainStack />)
+
+      expect(mockUnsubscribe).toHaveBeenCalled()
+    })
+
+    afterEach(() => {
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+    })
   })
 
   it('calls pairingPayloadToServiceLoginParams when there is a valid pending pairing', () => {
