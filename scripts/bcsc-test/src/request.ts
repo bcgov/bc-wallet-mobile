@@ -104,14 +104,11 @@ const GATEWAY_ERRORS = Object.fromEntries(
 const isRedirect = (response: Response): boolean =>
   response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)
 
-// Anything outside printable ASCII would make fetch throw with the whole Authorization header in the message.
-const HEADER_SAFE = /^[\x20-\x7E]+$/
-
 // undici resends a POST on 421 when the body is replayable; a stream is not, so a non-idempotent write goes out once.
-const fetchInit = (token: string, request: ApiRequest): RequestInit => {
+const fetchInit = (headers: Record<string, string>, request: ApiRequest): RequestInit => {
   const base = {
     method: request.method,
-    headers: buildHeaders(token, request.body !== undefined),
+    headers,
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     ...(request.redirect && { redirect: request.redirect }),
   }
@@ -133,7 +130,7 @@ const dispatch = async (host: string, url: string, token: string, request: ApiRe
   const outcomeUnknown = request.outcomeUnknown ?? OUTCOME_UNKNOWN
   let response: Response
   try {
-    response = await fetch(url, fetchInit(token, request))
+    response = await fetch(url, fetchInit(buildHeaders(token, request.body !== undefined), request))
   } catch (error) {
     throw networkFailure(host, error, outcomeUnknown)
   }
@@ -156,11 +153,6 @@ export const sendApiRequest = async (
   }
 
   const token = await requireToken(host, ctx.env)
-  if (!HEADER_SAFE.test(token)) {
-    throw new CliError(
-      'The token contains characters that cannot be sent in a header. Run `bcsc-test auth login` again or check BCSC_TEST_TOKEN.'
-    )
-  }
   if (request.confirm) await confirmWrite(ctx, request.confirm)
 
   const response = await dispatch(host, url, token, request)

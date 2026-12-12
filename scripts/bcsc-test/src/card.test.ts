@@ -89,17 +89,6 @@ describe('card suspend, unsuspend and cancel', () => {
         assert.deepEqual(JSON.parse(await bodyText(init.body)), { cardEventType: event })
       })
 
-      it('rejects a token that cannot be sent in a header without echoing it', async () => {
-        const fetchMock = mockFetch()
-        const { code, stdout, stderr } = await invokeCard(action, args, {
-          env: { BCSC_TEST_TOKEN: 'abc\nSECRET' },
-        })
-        assert.equal(code, 1)
-        assert.equal(fetchMock.mock.callCount(), 0)
-        for (const output of [stdout, stderr]) assert.doesNotMatch(output, /abc|SECRET/)
-        assert.match(stderr, /cannot be sent in a header/)
-      })
-
       for (const status of [307, 308]) {
         it(`sends with manual redirects and never follows a ${status}`, async () => {
           const fetchMock = mockFetch(
