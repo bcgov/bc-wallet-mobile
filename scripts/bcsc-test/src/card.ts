@@ -123,16 +123,6 @@ const checkCardExpiry = (flag: FlagValue): string => {
 
 const isNonBlank = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
-// The response is the only copy of the new CSN, and the registration process type says whether IAS renewed or replaced.
-const issuedCard = async (response: Response): Promise<{ csn: string; registrationProcessType: string }> => {
-  const body = response.status === 200 ? await readJson(response) : undefined
-  const { csn, registrationProcessType } = (body ?? {}) as Record<string, unknown>
-  if (!isNonBlank(csn) || !PROCESS_VERB.has(registrationProcessType as string)) {
-    throw new CliError(`IAS answered unexpectedly. ${RENEW_OUTCOME_UNKNOWN}`)
-  }
-  return { csn, registrationProcessType: registrationProcessType as string }
-}
-
 export const renew = async (ctx: HandlerContext): Promise<number> => {
   const fields = jsonFields(ctx.flags, RENEW_JSON_FIELDS)
   const usercode = normalizeUsercode(ctx.args.usercode)
@@ -156,7 +146,12 @@ export const renew = async (ctx: HandlerContext): Promise<number> => {
     outcomeUnknown: RENEW_OUTCOME_UNKNOWN,
   })
   if (!response) return ExitCode.ok
-  const card = await issuedCard(response)
+  const body = response.status === 200 ? await readJson(response) : undefined
+  const { csn, registrationProcessType } = (body ?? {}) as Record<string, unknown>
+  if (!isNonBlank(csn) || !PROCESS_VERB.has(registrationProcessType as string)) {
+    throw new CliError(`IAS answered unexpectedly. ${RENEW_OUTCOME_UNKNOWN}`)
+  }
+  const card = { csn, registrationProcessType: registrationProcessType as string }
   if (fields) writeJson(ctx, fields, card)
   else
     ctx.io.stdout(
