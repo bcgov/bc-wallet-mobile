@@ -60,6 +60,18 @@ bcsc-test mobile-app set-status NCNF-ZNTB --reason E2E1 --dry-run
 
 IAS decides the new status: an Activated mobile app becomes Suspended and a Suspended one becomes Activated, so running the command again reverses it. IAS reports nothing on success, so check the device to see which way it went. The reason is a ticket reference of 1 to 25 letters or digits, with no spaces or punctuation.
 
+## Suspend, unsuspend or cancel a card
+
+```sh
+bcsc-test card suspend NCNF-ZNTB
+bcsc-test card unsuspend NCNF-ZNTB
+bcsc-test card cancel NCNF-ZNTB          # asks first
+bcsc-test card cancel NCNF-ZNTB --yes    # skips the prompt
+bcsc-test card suspend NCNF-ZNTB --dry-run
+```
+
+Suspend and unsuspend reverse each other. Cancel deactivates the card and unsuspend cannot bring it back, so use a disposable usercode.
+
 ## Help
 
 Every command has examples under `--help`. Commands marked `not implemented` are placeholders for later work.
