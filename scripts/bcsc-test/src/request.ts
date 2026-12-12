@@ -126,31 +126,32 @@ const isRedirect = (response: Response): boolean =>
 const HEADER_SAFE = /^[\x20-\x7E]+$/
 
 // undici resends a POST on 421 when the body is replayable; a stream is not, so a non-idempotent write goes out once.
-const requestBody = (request: ApiRequest): string | ReadableStream | undefined => {
-  if (request.body === undefined) return undefined
+const fetchInit = (token: string, request: ApiRequest): RequestInit => {
+  const base = {
+    method: request.method,
+    headers: buildHeaders(token, request.body !== undefined),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    ...(request.redirect && { redirect: request.redirect }),
+  }
+  if (request.body === undefined) return base
   const json = JSON.stringify(request.body)
-  if (request.redirect !== 'manual') return json
+  if (request.redirect !== 'manual') return { ...base, body: json }
   const bytes = new TextEncoder().encode(json)
-  return new ReadableStream({
+  const body = new ReadableStream({
     start: (controller) => {
       controller.enqueue(bytes)
       controller.close()
     },
   })
+  // `duplex` is required for a stream body but missing from the DOM RequestInit type.
+  return { ...base, body, duplex: 'half' } as RequestInit
 }
 
 const dispatch = async (host: string, url: string, token: string, request: ApiRequest): Promise<Response> => {
   const outcomeUnknown = request.outcomeUnknown ?? OUTCOME_UNKNOWN
   let response: Response
   try {
-    response = await fetch(url, {
-      method: request.method,
-      headers: buildHeaders(token, request.body !== undefined),
-      body: requestBody(request),
-      ...(request.redirect === 'manual' && request.body !== undefined && { duplex: 'half' }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      ...(request.redirect && { redirect: request.redirect }),
-    })
+    response = await fetch(url, fetchInit(token, request))
   } catch (error) {
     throw networkFailure(host, error, outcomeUnknown)
   }
