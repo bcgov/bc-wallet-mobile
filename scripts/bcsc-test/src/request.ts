@@ -100,6 +100,14 @@ const GATEWAY_ERRORS = Object.fromEntries(
   ])
 )
 
+/** Maps every 5xx except 501 to a message. 501 keeps its shared text: IAS does not implement the operation, so nothing changed. */
+export const serverErrors = (message: (status: number) => string): Partial<Record<number, string>> =>
+  Object.fromEntries(
+    Array.from({ length: 100 }, (_, offset) => 500 + offset)
+      .filter((status) => status !== 501)
+      .map((status) => [status, message(status)])
+  )
+
 // Node reports the real 3xx status for a manual redirect; browsers report an opaque response with status 0.
 const isRedirect = (response: Response): boolean =>
   response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)

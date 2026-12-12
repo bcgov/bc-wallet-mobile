@@ -124,7 +124,7 @@ describe('address update', () => {
     })
 
     for (const [name, csn] of [
-      ['a usercode', 'NCNF-ZNTB'],
+      ['a hyphenated usercode', 'NCNF-ZNTB'],
       ['a blank CSN', ''],
       ['a CSN with an inner space', 'G000 9012'],
     ]) {
@@ -204,6 +204,13 @@ describe('address update', () => {
       ])
       assert.equal(code, 0)
       assert.equal(fetchMock.mock.callCount(), 1)
+      assert.deepEqual(JSON.parse(sentRequest(fetchMock, 0)[1].body as string), {
+        cardAddressLine1: '?',
+        cardAddressLine2: 'NOWHERE BRITISH COLUMBIA',
+        city: 'NOWHERE',
+        province: 'BRITISH COLUMBIA',
+        postalCode: '123',
+      })
     })
   })
 
@@ -214,6 +221,13 @@ describe('address update', () => {
       assert.equal(code, 1)
       assert.match(stderr, /card in effect/)
       assert.match(stderr, /use the new CSN/)
+    })
+
+    it('reminds the caller of the CSN-not-usercode mix-up on a 400 for an unhyphenated usercode', async () => {
+      mockFetch(() => new Response(null, { status: 400 }))
+      const { code, stderr } = await invoke(ADDRESS_FLAGS, undefined, 'NCNFZNTB')
+      assert.equal(code, 1)
+      assert.match(stderr, /Check that you passed a CSN, not a usercode/)
     })
 
     it('names the host on a 404', async () => {
@@ -284,6 +298,7 @@ describe('address update', () => {
     const unexpected = [
       ['a 200 without status Received', () => jsonResponse({ status: 'Rejected' })],
       ['a 200 with a non-JSON body', () => new Response('ok', { status: 200 })],
+      ['a 202 with a Received body', () => jsonResponse({ status: 'Received', incomingAddressUpdateId: 1 }, 202)],
       ['an empty 204', () => new Response(null, { status: 204 })],
     ] as const
     for (const [name, respond] of unexpected) {

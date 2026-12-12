@@ -1,6 +1,6 @@
 import { contextHost } from './config.ts'
 import { CliError, ExitCode } from './exit-codes.ts'
-import { readJson, sendApiRequest } from './request.ts'
+import { readJson, sendApiRequest, serverErrors } from './request.ts'
 import type { HandlerContext } from './spec.ts'
 
 const OUTCOME_UNKNOWN = 'The outcome is unknown; check the account address before retrying.'
@@ -26,18 +26,10 @@ const requiredFlag = (ctx: HandlerContext, name: string): string => {
 const mayHaveChanged = (status: number): string =>
   `IAS answered with status ${status} after the request was sent, so it may have accepted the update. ${OUTCOME_UNKNOWN}`
 
-// 501 keeps its own message: IAS says it does not implement the operation, so nothing was changed.
-const serverErrors = (): Partial<Record<number, string>> =>
-  Object.fromEntries(
-    Array.from({ length: 100 }, (_, offset) => 500 + offset)
-      .filter((status) => status !== 501)
-      .map((status) => [status, mayHaveChanged(status)])
-  )
-
 const addressErrors = (host: string): Partial<Record<number, string>> => ({
-  400: 'IAS rejected the update. It accepts one only for the CSN of a card in effect that has an ICBC client ID, PHN, issue date and known card type. An unknown CSN gets the same answer; after a renew or replace, use the new CSN.',
+  400: 'IAS rejected the update. It accepts one only for the CSN of a card in effect that has an ICBC client ID, PHN, issue date and known card type. An unknown CSN gets the same answer; after a renew or replace, use the new CSN. Check that you passed a CSN, not a usercode.',
   404: `No address-update endpoint was found on ${host}. Check --hostname, and that the test API is deployed there.`,
-  ...serverErrors(),
+  ...serverErrors(mayHaveChanged),
 })
 
 const incomingUpdateId = async (response: Response): Promise<string | number | undefined> => {
