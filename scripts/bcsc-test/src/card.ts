@@ -1,6 +1,6 @@
 import { contextHost } from './config.ts'
 import { CliError, ExitCode } from './exit-codes.ts'
-import { sendApiRequest, type ApiRequest } from './request.ts'
+import { isEmptyOk, sendApiRequest, serverErrorOverrides, type ApiRequest } from './request.ts'
 import type { HandlerContext } from './spec.ts'
 import { normalizeUsercode } from './usercode.ts'
 
@@ -12,35 +12,15 @@ interface CardEvent {
 }
 
 const CARD_OUTCOME_UNKNOWN =
-  "The outcome is unknown; check the card's status before running the command again, because it may already have changed."
-
-const accountPath = (usercode: string, action: string): string => `/accounts/${encodeURIComponent(usercode)}/${action}`
-
-const serverErrors = (): Partial<Record<number, string>> =>
-  Object.fromEntries(
-    Array.from({ length: 100 }, (_, offset) => 500 + offset)
-      .filter((status) => status !== 501)
-      .map((status) => [
-        status,
-        `IAS answered with status ${status} after the request was sent, so it may or may not have changed the card. Check the card's status before running the command again.`,
-      ])
-  )
+  'The outcome is unknown. Running the same command again is safe: it either applies the change, or IAS rejects it with a 400, which then means the earlier run probably applied it.'
 
 const errorsFor = (event: CardEvent, host: string): Partial<Record<number, string>> => ({
   400: event.rejected,
   404: `No card-status endpoint was found on ${host}. Check --hostname, and that the test API is deployed there.`,
-  ...serverErrors(),
+  ...serverErrorOverrides(
+    (status) => `IAS answered with status ${status} after the request was sent. ${CARD_OUTCOME_UNKNOWN}`
+  ),
 })
-
-// IAS answers success with 200 and no body; a login page, another 2xx or an unreadable body is not proof of a write.
-const isEmptyOk = async (response: Response): Promise<boolean> => {
-  if (response.status !== 200) return false
-  try {
-    return (await response.text()) === ''
-  } catch {
-    return false
-  }
-}
 
 const cardEvent =
   (event: CardEvent) =>
@@ -49,7 +29,7 @@ const cardEvent =
     const host = contextHost(ctx)
     const response = await sendApiRequest(ctx, host, {
       method: 'POST',
-      path: accountPath(usercode, 'card-status'),
+      path: `/accounts/${encodeURIComponent(usercode)}/card-status`,
       body: { cardEventType: event.cardEventType },
       errors: errorsFor(event, host),
       confirm: event.confirm?.(usercode, host),

@@ -33,6 +33,11 @@ const invokeCard = async (
   return { code, stdout, stderr }
 }
 
+const UNKNOWN_OUTCOME =
+  /The outcome is unknown\. Running the same command again is safe: it either applies the change, or IAS rejects it with a 400, which then means the earlier run probably applied it\./
+const redirectUnknown = (status: number): RegExp =>
+  new RegExp(`IAS answered with a redirect \\(status ${status}\\)\\. ${UNKNOWN_OUTCOME.source}`)
+
 const emptyOk = () => new Response(null, { status: 200 })
 
 const mockFetch = (respond: () => Response | Promise<Response> = emptyOk) =>
@@ -82,10 +87,7 @@ describe('card suspend, unsuspend and cancel', () => {
         assert.equal(fetchMock.mock.callCount(), 1)
         assert.equal(sentRequest(fetchMock, 0)[1].redirect, 'manual')
         assert.equal(stdout, '')
-        assert.match(
-          stderr,
-          /IAS answered with a redirect \(status 307\)\. The outcome is unknown; check the card's status/
-        )
+        assert.match(stderr, redirectUnknown(307))
       })
 
       it('treats a 308 as an unknown outcome', async () => {
@@ -95,8 +97,9 @@ describe('card suspend, unsuspend and cancel', () => {
         const { code, stdout, stderr } = await invokeCard(action, args)
         assert.equal(code, 1)
         assert.equal(fetchMock.mock.callCount(), 1)
+        assert.equal(sentRequest(fetchMock, 0)[1].redirect, 'manual')
         assert.equal(stdout, '')
-        assert.match(stderr, /status 308/)
+        assert.match(stderr, redirectUnknown(308))
       })
 
       it('uses the saved login when no token is supplied', async () => {
@@ -129,6 +132,17 @@ describe('card suspend, unsuspend and cancel', () => {
         const { code, stdout } = await invokeCard(action, args, {
           env: { BCSC_TEST_TOKEN: TOKEN, BCSC_TEST_HOST: 'iddev.gov.bc.ca' },
           hostname: 'idsit.gov.bc.ca',
+        })
+        assert.equal(code, 0)
+        assert.equal(sentRequest(fetchMock, 0)[0], urlFor('idsit.gov.bc.ca'))
+        assert.match(stdout, /on idsit\.gov\.bc\.ca\./)
+      })
+
+      it('uses BCSC_TEST_HOST when --hostname is not given', async () => {
+        const fetchMock = mockFetch()
+        const { code, stdout } = await invokeCard(action, args, {
+          env: { BCSC_TEST_TOKEN: TOKEN, BCSC_TEST_HOST: 'idsit.gov.bc.ca' },
+          hostname: null,
         })
         assert.equal(code, 0)
         assert.equal(sentRequest(fetchMock, 0)[0], urlFor('idsit.gov.bc.ca'))
@@ -183,7 +197,7 @@ describe('card suspend, unsuspend and cancel', () => {
           const { code, stdout, stderr } = await invokeCard(action, args)
           assert.equal(code, 1)
           assert.equal(stdout, '')
-          assert.match(stderr, /IAS answered unexpectedly\. The outcome is unknown; check the card's status/)
+          assert.match(stderr, new RegExp(`IAS answered unexpectedly\\. ${UNKNOWN_OUTCOME.source}`))
         })
       }
 
@@ -197,14 +211,14 @@ describe('card suspend, unsuspend and cancel', () => {
       })
 
       for (const status of [500, 502, 503, 504, 599]) {
-        it(`does not retry a ${status} and says to check the card first`, async () => {
+        it(`does not retry a ${status} and says running it again is safe`, async () => {
           const fetchMock = mockFetch(() => new Response(null, { status }))
           const { code, stdout, stderr } = await invokeCard(action, args)
           assert.equal(code, 1)
           assert.equal(fetchMock.mock.callCount(), 1)
           assert.equal(stdout, '')
           assert.match(stderr, new RegExp(`status ${status} after the request was sent`))
-          assert.match(stderr, /Check the card's status before running the command again/)
+          assert.match(stderr, UNKNOWN_OUTCOME)
         })
       }
 
@@ -226,7 +240,7 @@ describe('card suspend, unsuspend and cancel', () => {
         assert.equal(fetchMock.mock.callCount(), 1)
         assert.equal(stdout, '')
         assert.match(stderr, /may have been sent/)
-        assert.match(stderr, /check the card's status before running the command again/)
+        assert.match(stderr, UNKNOWN_OUTCOME)
       })
 
       it('says nothing was sent when the host cannot be found', async () => {
@@ -315,13 +329,31 @@ describe('card suspend, unsuspend and cancel', () => {
       assert.match(stdout, /CANCEL/)
     })
 
-    it('does not ask for suspend or unsuspend, which have no --yes', async () => {
+    it('suspend and unsuspend reject --yes as an unknown option and send nothing', async () => {
+      const fetchMock = mockFetch()
       for (const action of ['suspend', 'unsuspend']) {
         const { code, stderr } = await invokeCard(action, ['--yes'])
         assert.equal(code, 1)
-        assert.match(stderr, /--yes/)
+        assert.match(stderr, /Unknown option '--yes'/)
       }
+      assert.equal(fetchMock.mock.callCount(), 0)
     })
+
+    for (const action of ['suspend', 'unsuspend']) {
+      it(`${action} sends without a prompt or the cancel notice on a terminal`, async () => {
+        const fetchMock = mockFetch()
+        const createInterface = mock.method(readline, 'createInterface', () => ({
+          question: async () => 'n',
+          close: () => {},
+        }))
+        syncBuiltinESMExports()
+        const { code, stderr } = await invokeCard(action, [], { isTTY: true })
+        assert.equal(code, 0, stderr)
+        assert.equal(createInterface.mock.callCount(), 0)
+        assert.doesNotMatch(stderr, /cannot reverse it/)
+        assert.equal(fetchMock.mock.callCount(), 1)
+      })
+    }
   })
 
   describe('--help', () => {

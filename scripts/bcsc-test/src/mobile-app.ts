@@ -1,6 +1,6 @@
 import { contextHost } from './config.ts'
 import { CliError, ExitCode } from './exit-codes.ts'
-import { OUTCOME_UNKNOWN, readJson, sendApiRequest } from './request.ts'
+import { isEmptyOk, OUTCOME_UNKNOWN, readJson, sendApiRequest, serverErrorOverrides } from './request.ts'
 import type { FlagValue, HandlerContext } from './spec.ts'
 import { normalizeUsercode } from './usercode.ts'
 
@@ -115,33 +115,14 @@ const checkReason = (flag: FlagValue): string => {
 const mayHaveChanged = (status: number): string =>
   `IAS answered with status ${status} after the request was sent, so it may or may not have changed the status. Check the device before running the command again, because a second run switches it back.`
 
-// 501 keeps its own message: IAS says it does not implement the operation, so nothing was changed.
-const serverErrors = (): Partial<Record<number, string>> =>
-  Object.fromEntries(
-    Array.from({ length: 100 }, (_, offset) => 500 + offset)
-      .filter((status) => status !== 501)
-      .map((status) => [status, mayHaveChanged(status)])
-  )
-
 const statusErrors = (host: string): Partial<Record<number, string>> => ({
   400: 'IAS rejected the status change. It accepts one only for a usercode whose mobile app is Activated or Suspended. The usercode may be unknown, not yet verified, expired or deactivated.',
   404: endpointMissing(host),
-  ...serverErrors(),
+  ...serverErrorOverrides(mayHaveChanged),
 })
 
 const STATUS_OUTCOME_UNKNOWN =
   'The outcome is unknown; check the device before running the command again, because a second run switches the status back.'
-
-// IAS answers a change with 200 and no body; any other success, a body or a failed read cannot be trusted as that.
-const confirmedStatusChange = async (response: Response): Promise<void> => {
-  let body: string | undefined
-  try {
-    body = response.status === 200 ? await response.text() : undefined
-  } catch {
-    body = undefined
-  }
-  if (body !== '') throw new CliError(`IAS answered unexpectedly. ${STATUS_OUTCOME_UNKNOWN}`)
-}
 
 export const setStatus = async (ctx: HandlerContext): Promise<number> => {
   const usercode = normalizeUsercode(ctx.args.usercode)
@@ -156,7 +137,7 @@ export const setStatus = async (ctx: HandlerContext): Promise<number> => {
     outcomeUnknown: STATUS_OUTCOME_UNKNOWN,
   })
   if (!response) return ExitCode.ok
-  await confirmedStatusChange(response)
+  if (!(await isEmptyOk(response))) throw new CliError(`IAS answered unexpectedly. ${STATUS_OUTCOME_UNKNOWN}`)
   ctx.io.stdout(
     `Changed the status of ${usercode} on ${host}: an Activated mobile app is now Suspended, and a Suspended one is now Activated. Run the command again to reverse it.\n`
   )
