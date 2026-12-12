@@ -100,17 +100,40 @@ const GATEWAY_ERRORS = Object.fromEntries(
   ])
 )
 
+/** Maps every 5xx except 501 to a message. 501 keeps its shared text: IAS does not implement the operation, so nothing changed. */
+export const serverErrors = (message: (status: number) => string): Partial<Record<number, string>> =>
+  Object.fromEntries(
+    Array.from({ length: 100 }, (_, offset) => 500 + offset)
+      .filter((status) => status !== 501)
+      .map((status) => [status, message(status)])
+  )
+
 // Node reports the real 3xx status for a manual redirect; browsers report an opaque response with status 0.
 const isRedirect = (response: Response): boolean =>
   response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)
 
+// fetch's own header error quotes the whole bearer value, so the headers are validated first and the value never reaches output.
+const validatedHeaders = (token: string, hasBody: boolean): Record<string, string> => {
+  const headers = buildHeaders(token, hasBody)
+  try {
+    new Headers(headers)
+  } catch {
+    throw new CliError(
+      'The token is malformed, so nothing was sent. Check BCSC_TEST_TOKEN, or run `bcsc-test auth login` again.',
+      ExitCode.authRequired
+    )
+  }
+  return headers
+}
+
 const dispatch = async (host: string, url: string, token: string, request: ApiRequest): Promise<Response> => {
   const outcomeUnknown = request.outcomeUnknown ?? OUTCOME_UNKNOWN
+  const headers = validatedHeaders(token, request.body !== undefined)
   let response: Response
   try {
     response = await fetch(url, {
       method: request.method,
-      headers: buildHeaders(token, request.body !== undefined),
+      headers,
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       ...(request.redirect && { redirect: request.redirect }),
