@@ -78,29 +78,19 @@ describe('card suspend, unsuspend and cancel', () => {
         assert.equal(stdout, `${done} the card for NCNFZNTB on ${HOST}.\n`)
       })
 
-      it('sends with manual redirects and never follows a 307', async () => {
-        const fetchMock = mockFetch(
-          () => new Response(null, { status: 307, headers: { Location: 'https://other.example/' } })
-        )
-        const { code, stdout, stderr } = await invokeCard(action, args)
-        assert.equal(code, 1)
-        assert.equal(fetchMock.mock.callCount(), 1)
-        assert.equal(sentRequest(fetchMock, 0)[1].redirect, 'manual')
-        assert.equal(stdout, '')
-        assert.match(stderr, redirectUnknown(307))
-      })
-
-      it('treats a 308 as an unknown outcome', async () => {
-        const fetchMock = mockFetch(
-          () => new Response(null, { status: 308, headers: { Location: 'https://other.example/' } })
-        )
-        const { code, stdout, stderr } = await invokeCard(action, args)
-        assert.equal(code, 1)
-        assert.equal(fetchMock.mock.callCount(), 1)
-        assert.equal(sentRequest(fetchMock, 0)[1].redirect, 'manual')
-        assert.equal(stdout, '')
-        assert.match(stderr, redirectUnknown(308))
-      })
+      for (const status of [307, 308]) {
+        it(`sends with manual redirects and never follows a ${status}`, async () => {
+          const fetchMock = mockFetch(
+            () => new Response(null, { status, headers: { Location: 'https://other.example/' } })
+          )
+          const { code, stdout, stderr } = await invokeCard(action, args)
+          assert.equal(code, 1)
+          assert.equal(fetchMock.mock.callCount(), 1)
+          assert.equal(sentRequest(fetchMock, 0)[1].redirect, 'manual')
+          assert.equal(stdout, '')
+          assert.match(stderr, redirectUnknown(status))
+        })
+      }
 
       it('uses the saved login when no token is supplied', async () => {
         const env = { XDG_CONFIG_HOME: emptyConfigHome() }
@@ -127,27 +117,21 @@ describe('card suspend, unsuspend and cancel', () => {
         assert.match(stderr, /Not logged in/)
       })
 
-      it('uses --hostname over BCSC_TEST_HOST', async () => {
-        const fetchMock = mockFetch()
-        const { code, stdout } = await invokeCard(action, args, {
-          env: { BCSC_TEST_TOKEN: TOKEN, BCSC_TEST_HOST: 'iddev.gov.bc.ca' },
-          hostname: 'idsit.gov.bc.ca',
+      for (const [name, hostname, envHost] of [
+        ['--hostname over BCSC_TEST_HOST', 'idsit.gov.bc.ca', HOST],
+        ['BCSC_TEST_HOST when --hostname is not given', null, 'idsit.gov.bc.ca'],
+      ] as const) {
+        it(`uses ${name}`, async () => {
+          const fetchMock = mockFetch()
+          const { code, stdout } = await invokeCard(action, args, {
+            env: { BCSC_TEST_TOKEN: TOKEN, BCSC_TEST_HOST: envHost },
+            hostname,
+          })
+          assert.equal(code, 0)
+          assert.equal(sentRequest(fetchMock, 0)[0], urlFor('idsit.gov.bc.ca'))
+          assert.match(stdout, /on idsit\.gov\.bc\.ca\./)
         })
-        assert.equal(code, 0)
-        assert.equal(sentRequest(fetchMock, 0)[0], urlFor('idsit.gov.bc.ca'))
-        assert.match(stdout, /on idsit\.gov\.bc\.ca\./)
-      })
-
-      it('uses BCSC_TEST_HOST when --hostname is not given', async () => {
-        const fetchMock = mockFetch()
-        const { code, stdout } = await invokeCard(action, args, {
-          env: { BCSC_TEST_TOKEN: TOKEN, BCSC_TEST_HOST: 'idsit.gov.bc.ca' },
-          hostname: null,
-        })
-        assert.equal(code, 0)
-        assert.equal(sentRequest(fetchMock, 0)[0], urlFor('idsit.gov.bc.ca'))
-        assert.match(stdout, /on idsit\.gov\.bc\.ca\./)
-      })
+      }
 
       it('prints the request with a redacted token and sends nothing', async () => {
         const fetchMock = mockFetch()
