@@ -1,4 +1,5 @@
 import { logout, switchClient, token } from './auth.ts'
+import { cancel, suspend, unsuspend } from './card.ts'
 import { login } from './login.ts'
 import { setExpiry, setStatus } from './mobile-app.ts'
 import type { ArgSpec, FlagSpec, GroupSpec } from './spec.ts'
@@ -331,31 +332,64 @@ punctuation. IAS stores it in the status comment; it does not choose the status.
     summary: 'Suspend, unsuspend, cancel or renew a card',
     description: `Suspend, unsuspend, cancel or renew the card behind a device.
 
+The usercode is the one the app showed at registration. A change applies to the
+card currently in effect for that registration. It does not change the mobile app
+registration; use mobile-app set-status for that.
+
 Needs the test-idv-accounts scope.`,
     commands: [
       {
         name: 'suspend',
         summary: 'Suspend a card',
-        description: 'Suspend the card behind a device.',
+        description: `Suspend the card behind a device.
+
+An Activated card becomes Suspended. IAS rejects the change for a card in any
+other state. Use card unsuspend to reverse it.`,
         args: [usercode],
-        flags: [dryRun],
-        examples: [{ comment: 'Suspend a card', command: 'bcsc-test card suspend NCNF-ZNTB' }],
+        flags: [hostname, dryRun],
+        handler: suspend,
+        examples: [
+          { comment: 'Suspend a card', command: 'bcsc-test card suspend NCNF-ZNTB' },
+          { comment: 'Print the request without sending it', command: 'bcsc-test card suspend NCNF-ZNTB --dry-run' },
+        ],
       },
       {
         name: 'unsuspend',
         summary: 'Lift a card suspension',
-        description: 'Lift the suspension on the card behind a device.',
+        description: `Lift the suspension on the card behind a device.
+
+A Suspended card becomes Activated. IAS rejects the change for a card in any
+other state, including a card that was cancelled.`,
         args: [usercode],
-        flags: [dryRun],
-        examples: [{ comment: 'Unsuspend a card', command: 'bcsc-test card unsuspend NCNF-ZNTB' }],
+        flags: [hostname, dryRun],
+        handler: unsuspend,
+        examples: [
+          { comment: 'Unsuspend a card', command: 'bcsc-test card unsuspend NCNF-ZNTB' },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test card unsuspend NCNF-ZNTB --dry-run',
+          },
+        ],
       },
       {
         name: 'cancel',
         summary: 'Cancel a card',
-        description: 'Cancel the card behind a device.',
+        description: `Cancel the card behind a device.
+
+An Activated or Suspended card becomes Deactivated. Card unsuspend cannot reverse
+a cancel: IAS rejects every status change on a Deactivated card, so use a
+disposable usercode.
+
+Asks for confirmation before sending. --yes skips the prompt, and is required
+when there is no terminal to answer it.`,
         args: [usercode],
-        flags: [yes, dryRun],
-        examples: [{ comment: 'Cancel a card', command: 'bcsc-test card cancel NCNF-ZNTB' }],
+        flags: [hostname, yes, dryRun],
+        handler: cancel,
+        examples: [
+          { comment: 'Cancel a card, after a confirmation prompt', command: 'bcsc-test card cancel NCNF-ZNTB' },
+          { comment: 'Cancel without the prompt, for scripts', command: 'bcsc-test card cancel NCNF-ZNTB --yes' },
+          { comment: 'Print the request without sending it', command: 'bcsc-test card cancel NCNF-ZNTB --dry-run' },
+        ],
       },
       {
         name: 'renew',
