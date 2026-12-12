@@ -1,5 +1,5 @@
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
-import { accessSync, constants } from 'node:fs'
+import { accessSync, constants, statSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { CliError } from './exit-codes.ts'
 import type { FlagValue, HandlerContext } from './spec.ts'
@@ -46,7 +46,7 @@ const runJq = (expression: string, input: string, env: NodeJS.ProcessEnv): strin
 const isExecutable = (path: string): boolean => {
   try {
     accessSync(path, constants.X_OK)
-    return true
+    return statSync(path).isFile()
   } catch {
     return false
   }

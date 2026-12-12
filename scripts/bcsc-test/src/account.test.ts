@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, it, mock } from 'node:test'
@@ -194,6 +194,18 @@ describe('account create', () => {
       assert.match(stderr, /--jq needs the jq binary on PATH/)
     })
 
+    it('does not mistake a directory named jq for the binary', async () => {
+      const fetchMock = mockFetch(created)
+      const dir = mkdtempSync(join(tmpdir(), 'bcsc-test-dirjq-'))
+      mkdirSync(join(dir, 'jq'))
+      const env = { BCSC_TEST_TOKEN: TOKEN, PATH: dir }
+      const { code, stdout, stderr } = await invoke(['--card-type', 'COMBO', '--json', 'csn', '--jq', '.csn'], env)
+      assert.equal(code, 1)
+      assert.equal(fetchMock.mock.callCount(), 0)
+      assert.equal(stdout, '')
+      assert.match(stderr, /--jq needs the jq binary on PATH/)
+    })
+
     it('prints the unfiltered JSON when jq fails after the account was created', async () => {
       // Echoes stdin to stderr so a leak of account data into the error message would show.
       const env = stubJq('/bin/cat >&2; exit 3')
@@ -345,6 +357,7 @@ describe('account create', () => {
         assert.equal(code, 1)
         assert.equal(stdout, '')
         assert.match(stderr, /IAS answered unexpectedly\. An account may have been created/)
+        for (const value of Object.values(ACCOUNT)) assert.ok(!stderr.includes(value), stderr)
       })
     }
   })
