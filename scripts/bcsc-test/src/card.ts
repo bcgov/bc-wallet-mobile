@@ -6,9 +6,7 @@ import { normalizeUsercode } from './usercode.ts'
 
 interface CardEvent {
   cardEventType: 'SUSPEND' | 'UNSUSPEND' | 'CANCEL'
-  /** Opens the success line, e.g. "Suspended". */
   done: string
-  /** The 400 sentence: the state this event needs, and the other causes IAS reports the same way. */
   rejected: string
   confirm?: (usercode: string, host: string) => NonNullable<ApiRequest['confirm']>
 }
@@ -18,7 +16,6 @@ const CARD_OUTCOME_UNKNOWN =
 
 const accountPath = (usercode: string, action: string): string => `/accounts/${encodeURIComponent(usercode)}/${action}`
 
-// 501 keeps the shared message: IAS says it does not implement the operation, so nothing was changed.
 const serverErrors = (): Partial<Record<number, string>> =>
   Object.fromEntries(
     Array.from({ length: 100 }, (_, offset) => 500 + offset)
