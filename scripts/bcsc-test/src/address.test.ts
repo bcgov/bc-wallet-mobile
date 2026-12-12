@@ -112,6 +112,20 @@ describe('address update', () => {
       assert.match(stderr, /Not logged in/)
     })
 
+    it('rejects a malformed token without echoing it and sends nothing', async () => {
+      const token = 'secret-part-one\nsecret-part-two'
+      const fetchMock = mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+        new Headers(init.headers)
+        return received()
+      })
+      const { code, stdout, stderr } = await invoke(ADDRESS_FLAGS, { BCSC_TEST_TOKEN: token })
+      assert.equal(code, 4)
+      assert.equal(fetchMock.mock.callCount(), 0)
+      assert.equal(stdout, '')
+      assert.ok(!stderr.includes('secret-part'), stderr)
+      assert.match(stderr, /The token is malformed, so nothing was sent\. Check BCSC_TEST_TOKEN/)
+    })
+
     it('--dry-run prints the request with the token redacted, sends nothing and needs no login', async () => {
       const fetchMock = mockFetch(received)
       const { code, stdout, stderr } = await invoke([...ADDRESS_FLAGS, '--dry-run'], {

@@ -112,13 +112,28 @@ export const serverErrors = (message: (status: number) => string): Partial<Recor
 const isRedirect = (response: Response): boolean =>
   response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)
 
+// fetch's own header error quotes the whole bearer value, so the headers are validated first and the value never reaches output.
+const validatedHeaders = (token: string, hasBody: boolean): Record<string, string> => {
+  const headers = buildHeaders(token, hasBody)
+  try {
+    new Headers(headers)
+  } catch {
+    throw new CliError(
+      'The token is malformed, so nothing was sent. Check BCSC_TEST_TOKEN, or run `bcsc-test auth login` again.',
+      ExitCode.authRequired
+    )
+  }
+  return headers
+}
+
 const dispatch = async (host: string, url: string, token: string, request: ApiRequest): Promise<Response> => {
   const outcomeUnknown = request.outcomeUnknown ?? OUTCOME_UNKNOWN
+  const headers = validatedHeaders(token, request.body !== undefined)
   let response: Response
   try {
     response = await fetch(url, {
       method: request.method,
-      headers: buildHeaders(token, request.body !== undefined),
+      headers,
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       ...(request.redirect && { redirect: request.redirect }),
