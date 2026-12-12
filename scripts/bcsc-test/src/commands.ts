@@ -1,3 +1,4 @@
+import { ACCOUNT_JSON_FIELDS, create } from './account.ts'
 import { logout, switchClient, token } from './auth.ts'
 import { login } from './login.ts'
 import { setExpiry, setStatus } from './mobile-app.ts'
@@ -381,22 +382,32 @@ Needs the test-idv-accounts scope.`,
         summary: 'Create a test account',
         description: `Create a test account and print its CSN, birth date and transaction ID.
 
-Identity attributes such as name and address are generated at random.`,
+Only the card type is sent. Every other identity attribute (name, gender,
+address, and a birth date aged 16 to 80) is generated at random by IAS when
+omitted. The CSN and birth date it prints are what you enter in the app.
+
+IAS creates BC Services Card types only, so NA is not accepted.`,
         args: [],
         flags: [
           {
             name: 'card-type',
             value: 'string',
-            description: 'The card type: {COMBO|STANDALONE|NONPHOTO|NA} (required)',
+            description: 'The card type: {COMBO|STANDALONE|NONPHOTO} (required)',
           },
+          hostname,
           dryRun,
           json,
           jq,
         ],
-        jsonFields: ['csn', 'birthDate', 'transactionId'],
+        handler: create,
+        jsonFields: ACCOUNT_JSON_FIELDS,
         examples: [
           { comment: 'Create a combo card account', command: 'bcsc-test account create --card-type COMBO' },
           { comment: 'Print only the CSN', command: 'bcsc-test account create --card-type COMBO --json csn --jq .csn' },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test account create --card-type COMBO --dry-run',
+          },
         ],
       },
     ],

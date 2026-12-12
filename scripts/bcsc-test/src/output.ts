@@ -39,6 +39,12 @@ const runJq = (expression: string, input: string, env: NodeJS.ProcessEnv): strin
   return result.stdout
 }
 
+/** Fails before a write when --jq could not run afterwards. */
+export const requireJq = (env: NodeJS.ProcessEnv): void => {
+  const failure = jqFailure(spawnSync('jq', ['--version'], { env, encoding: 'utf8' }))
+  if (failure) throw failure
+}
+
 /** Prints the selected fields as JSON: indented on a terminal, compact when piped; --jq filters it with the jq binary. */
 export const writeJson = (
   { io, env, flags }: Pick<HandlerContext, 'io' | 'env' | 'flags'>,

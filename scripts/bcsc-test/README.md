@@ -60,6 +60,16 @@ bcsc-test mobile-app set-status NCNF-ZNTB --reason E2E1 --dry-run
 
 IAS decides the new status: an Activated mobile app becomes Suspended and a Suspended one becomes Activated, so running the command again reverses it. IAS reports nothing on success, so check the device to see which way it went. The reason is a ticket reference of 1 to 25 letters or digits, with no spaces or punctuation.
 
+## Create a test account
+
+```sh
+bcsc-test account create --card-type COMBO
+bcsc-test account create --card-type COMBO --json csn --jq .csn
+bcsc-test account create --card-type COMBO --dry-run
+```
+
+`--card-type` is `COMBO`, `STANDALONE` or `NONPHOTO`. IAS generates every other identity attribute at random, and the command prints the CSN, birth date and transaction ID. Running it again creates another account, and there is no way to delete one. `--jq` needs the `jq` binary; if it fails after the account was created, the unfiltered JSON is printed so the CSN is not lost.
+
 ## Help
 
 Every command has examples under `--help`. Commands marked `not implemented` are placeholders for later work.
