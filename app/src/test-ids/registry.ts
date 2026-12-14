@@ -459,10 +459,11 @@ export const TestIds = {
     videoExpired: {
       retake: 'VideoExpiredRetake',
     },
-    /** `EvidenceUploading` — uploads on mount with no confirm step; `cancelUpload` is its only control. */
+    /** `EvidenceUploading` — uploads on mount with no confirm step; `retryUpload` shows above `cancelUpload` after a failed upload. */
     evidenceUploading: {
       screen: 'UploadingScreen',
       cancelUpload: 'CancelUpload',
+      retryUpload: 'RetryUpload',
     },
     /** `SuccessfullySent` — the post-upload confirmation. `goToHome` is the screen's ONLY way out:
      *  hardware back is disabled. Its label depends on the verifier: "Go to home" leaves for Home

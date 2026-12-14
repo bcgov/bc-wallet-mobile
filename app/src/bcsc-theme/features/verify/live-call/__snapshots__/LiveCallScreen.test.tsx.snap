@@ -425,6 +425,7 @@ exports[`LiveCall renders correctly 1`] = `
             pointerEvents="none"
             style={
               {
+                "gap": 16,
                 "opacity": 0,
               }
             }
