@@ -3,8 +3,10 @@ import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { selectDeviceCodes } from '@/bcsc-theme/state/device-codes/selectors'
+import { selectVerificationProgress } from '@/bcsc-theme/state/verification-progress/selectors'
+import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
-import { AccountSetupType, BCDispatchAction, BCState } from '@/store'
+import { AccountSetupType, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import AddDeviceHands from '@assets/img/add-device-hands.svg'
 import {
@@ -30,7 +32,8 @@ interface AccountSetupScreenProps {
 }
 
 const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
-  const [store, dispatch] = useStore<BCState>()
+  const [store] = useStore<BCState>()
+  const { updateAccountSetupType } = useVerificationProgress()
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
   const { ButtonLoading } = useAnimatedComponents()
@@ -50,19 +53,19 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
   // authorization it left (see useAbandonedTransferCleanup)
   useFocusEffect(
     useCallback(() => {
-      const { bcsc, bcscSecure } = storeRef.current
-      if (bcsc.accountSetupType !== AccountSetupType.TransferAccount) {
+      const { bcscSecure } = storeRef.current
+      if (selectVerificationProgress(storeRef.current).accountSetupType !== AccountSetupType.TransferAccount) {
         return
       }
 
-      dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [] })
+      updateAccountSetupType(undefined)
 
       const { deviceCode } = selectDeviceCodes(storeRef.current)
       if (deviceCode && !bcscSecure.serial && !bcscSecure.additionalEvidenceData.length) {
         const stopLoading = loadingScreenRef.current.startLoading()
         void cleanUpAbandonedTransfer().finally(stopLoading)
       }
-    }, [dispatch, cleanUpAbandonedTransfer])
+    }, [updateAccountSetupType, cleanUpAbandonedTransfer])
   )
 
   const styles = StyleSheet.create({
@@ -101,10 +104,10 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
       }
 
       // Saved only once registered: a saved choice makes resume skip this screen
-      dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [setupType] })
+      updateAccountSetupType(setupType)
       goToNextStep()
     },
-    [dispatch, logger, navigation, registrationService]
+    [logger, navigation, registrationService, updateAccountSetupType]
   )
 
   // "Verify my identity" — verify a new account on this device via the identity steps.
