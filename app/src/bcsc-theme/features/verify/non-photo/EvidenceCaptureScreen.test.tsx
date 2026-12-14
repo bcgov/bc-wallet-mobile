@@ -79,13 +79,14 @@ jest.mock('@/bcsc-theme/hooks/useCardScanner', () => ({
   })),
 }))
 
+let mockAdditionalEvidence: unknown[] = []
 const mockClearAdditionalEvidence = jest.fn().mockResolvedValue(undefined)
 const mockUpdateEvidenceMetadata = jest.fn().mockResolvedValue(undefined)
 const mockTruncateEvidence = jest.fn().mockResolvedValue(undefined)
-const mockRemoveEvidenceByType = jest.fn().mockResolvedValue(undefined)
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
+const mockRemoveEvidenceByType = jest.fn().mockResolvedValue([])
+jest.mock('@/bcsc-theme/state/evidence/useEvidence', () => ({
+  useEvidence: jest.fn(() => ({
+    additionalEvidence: mockAdditionalEvidence,
     clearAdditionalEvidence: mockClearAdditionalEvidence,
     updateEvidenceMetadata: mockUpdateEvidenceMetadata,
     truncateEvidence: mockTruncateEvidence,
@@ -188,6 +189,7 @@ describe('EvidenceCapture', () => {
     mockNavigation = useNavigation()
     jest.clearAllMocks()
     maskedCameraProps = null
+    mockAdditionalEvidence = []
     mockUseCameraPermission.mockReturnValue({
       hasPermission: true,
       requestPermission: jest.fn().mockResolvedValue(true),
@@ -450,17 +452,13 @@ describe('EvidenceCapture', () => {
     mockHandleScanBarcodes.mockRejectedValue(cardExpiredError)
     mockIsAxiosAppError.mockReturnValue(true)
 
-    const existingEvidence = [
+    mockAdditionalEvidence = [
       { evidenceType: { evidence_type: 'first' }, metadata: [] },
       { evidenceType: { evidence_type: 'second' }, metadata: [] },
     ]
 
     const tree = renderScreen(buildEvidenceType([frontSide]), {
-      bcscSecure: {
-        ...initialBCSCSecureState,
-        cardProcess: BCSCCardProcess.NonBCSC,
-        additionalEvidenceData: existingEvidence,
-      },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.NonBCSC },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -477,9 +475,7 @@ describe('EvidenceCapture', () => {
       fireEvent.press(tree.getByTestId(testIdWithKey('UsePhoto')))
     })
 
-    await waitFor(() =>
-      expect(mockTruncateEvidence).toHaveBeenCalledWith(existingEvidence, existingEvidence.length - 1)
-    )
+    await waitFor(() => expect(mockTruncateEvidence).toHaveBeenCalledWith(1))
     expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.EvidenceTypeList, {
       cardProcess: BCSCCardProcess.NonBCSC,
     })
@@ -491,7 +487,7 @@ describe('EvidenceCapture', () => {
       callback('S00023254', null)
     })
 
-    const existingEvidence = [{ evidenceType: { evidence_type: 'bcid' }, metadata: [] }]
+    mockAdditionalEvidence = [{ evidenceType: { evidence_type: 'bcid' }, metadata: [] }]
     const cardType = buildEvidenceType([frontSide])
 
     const tree = renderScreen(cardType, {
@@ -500,7 +496,6 @@ describe('EvidenceCapture', () => {
         cardProcess: BCSCCardProcess.BCSCNonPhoto,
         // The 2D barcode's zero-padded form of the serial the camera read from the 1D barcode
         serial: '00S00023254',
-        additionalEvidenceData: existingEvidence,
       },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
@@ -643,15 +638,11 @@ describe('EvidenceCapture', () => {
     mockScanCard.mockImplementation(async (_codes: unknown, callback: (serial?: string, license?: unknown) => void) => {
       callback('C00015303', mockLicense)
     })
+    mockAdditionalEvidence = [{ evidenceType: { evidence_type: 'bcid' }, metadata: [] }]
     const cardType = buildEvidenceType([frontSide])
 
     const tree = renderScreen(cardType, {
-      bcscSecure: {
-        ...initialBCSCSecureState,
-        cardProcess: BCSCCardProcess.BCSCNonPhoto,
-        serial: 'S00023254',
-        additionalEvidenceData: [{ evidenceType: { evidence_type: 'bcid' }, metadata: [] }],
-      },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto, serial: 'S00023254' },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 

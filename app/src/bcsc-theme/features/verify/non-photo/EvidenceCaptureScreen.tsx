@@ -4,7 +4,7 @@ import PhotoReview from '@/bcsc-theme/components/PhotoReview'
 import { useEvidencePhotoOutput } from '@/bcsc-theme/components/utils/camera-output'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardScanner } from '@/bcsc-theme/hooks/useCardScanner'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { buildBarcodePayload } from '@/bcsc-theme/utils/barcode'
 import { DriversLicenseMetadata } from '@/bcsc-theme/utils/card-barcode-decoder'
@@ -68,7 +68,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
   const [store] = useStore<BCState>()
   const isNonBCSCFlow = store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC
   const isNonPhotoBcscFlow = store.bcscSecure.cardProcess === BCSCCardProcess.BCSCNonPhoto
-  const { updateEvidenceMetadata, truncateEvidence, removeEvidenceByType } = useSecureActions()
+  const { additionalEvidence, updateEvidenceMetadata, truncateEvidence, removeEvidenceByType } = useEvidence()
   const [currentIndex, setCurrentIndex] = useState(0)
   const [captureState, setCaptureState] = useState<CaptureState>(CaptureState.CAPTURING)
   const [currentPhotoPath, setCurrentPhotoPath] = useState<string>()
@@ -175,10 +175,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
         if (isAxiosAppError(error, 400) && error.cause.message === AppEventCode.CARD_EXPIRED) {
           // User scanned an expired BC Services Card.
           // Remove the last evidence entry and navigate back to the EvidenceTypeList screen
-          await truncateEvidence(
-            store.bcscSecure.additionalEvidenceData,
-            store.bcscSecure.additionalEvidenceData.length - 1
-          )
+          await truncateEvidence(additionalEvidence.length - 1)
           navigation.navigate(BCSCScreens.EvidenceTypeList, { cardProcess: BCSCCardProcess.NonBCSC })
           documentExpiredAlert()
           return true

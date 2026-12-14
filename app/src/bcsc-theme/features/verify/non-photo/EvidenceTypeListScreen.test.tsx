@@ -1,8 +1,7 @@
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
-import { initialState } from '@/store'
-import { useServices, useStore } from '@bifold/core'
+import { useServices } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import * as Navigation from '@react-navigation/native'
@@ -15,18 +14,29 @@ import EvidenceTypeListScreen from './EvidenceTypeListScreen'
 jest.mock('@/bcsc-theme/api/hooks/useApi')
 
 jest.mock('@/bcsc-theme/hooks/useDataLoader')
-jest.mock('@/bcsc-theme/hooks/useSecureActions')
+jest.mock('@/bcsc-theme/state/evidence/useEvidence')
 
 jest.mock('@bifold/core', () => ({
   ...jest.requireActual('@bifold/core'),
-  useStore: jest.fn(),
   useServices: jest.fn(),
 }))
 
-const mockUseStore = useStore as jest.Mock
 const mockUseDataLoader = useDataLoader as jest.Mock
-const mockUseSecureActions = useSecureActions as jest.Mock
 const mockUseServices = useServices as jest.Mock
+
+// The IDs chosen so far and the writes, as the screen gets them from useEvidence
+const mockEvidence = (overrides: Partial<ReturnType<typeof useEvidence>> = {}) =>
+  jest.mocked(useEvidence).mockReturnValue({
+    additionalEvidence: [],
+    addEvidenceType: jest.fn().mockResolvedValue(undefined),
+    updateEvidenceMetadata: jest.fn().mockResolvedValue(undefined),
+    updateEvidenceDocumentNumber: jest.fn().mockResolvedValue(undefined),
+    removeEvidenceByType: jest.fn().mockResolvedValue([]),
+    removeIncompleteEvidence: jest.fn().mockResolvedValue(undefined),
+    truncateEvidence: jest.fn().mockResolvedValue(undefined),
+    clearAdditionalEvidence: jest.fn().mockResolvedValue(undefined),
+    ...overrides,
+  })
 
 type EvidenceTypeListRoute = RouteProp<BCSCVerifyStackParams, BCSCScreens.EvidenceTypeList>
 
@@ -58,13 +68,8 @@ describe('EvidenceTypeList', () => {
     mockNavigation = useNavigation()
     jest.clearAllMocks()
 
-    mockUseStore.mockReturnValue([initialState, jest.fn()])
     mockUseServices.mockReturnValue([defaultLogger])
-    mockUseSecureActions.mockReturnValue({
-      removeIncompleteEvidence: jest.fn().mockResolvedValue([]),
-      truncateEvidence: jest.fn().mockResolvedValue([]),
-      addEvidenceType: jest.fn().mockResolvedValue(undefined),
-    })
+    mockEvidence()
     mockUseDataLoader.mockReturnValue({
       data: undefined,
       load: jest.fn(),
@@ -186,10 +191,7 @@ describe('EvidenceTypeList', () => {
         documentNumber: 'SO123',
       }
 
-      mockUseStore.mockReturnValue([
-        { ...initialState, bcscSecure: { ...initialState.bcscSecure, additionalEvidenceData: [existingEvidence] } },
-        jest.fn(),
-      ])
+      mockEvidence({ additionalEvidence: [existingEvidence] })
       mockUseDataLoader.mockReturnValue({
         data: mockMetadata([firstCard, secondCard, bothCard], process),
         load: jest.fn(),
@@ -232,10 +234,7 @@ describe('EvidenceTypeList', () => {
         documentNumber: 'DL123',
       }
 
-      mockUseStore.mockReturnValue([
-        { ...initialState, bcscSecure: { ...initialState.bcscSecure, additionalEvidenceData: [existingEvidence] } },
-        jest.fn(),
-      ])
+      mockEvidence({ additionalEvidence: [existingEvidence] })
       mockUseDataLoader.mockReturnValue({
         data: mockMetadata([bothCard, secondCard], process),
         load: jest.fn(),
@@ -277,10 +276,7 @@ describe('EvidenceTypeList', () => {
         metadata: [],
       }
 
-      mockUseStore.mockReturnValue([
-        { ...initialState, bcscSecure: { ...initialState.bcscSecure, additionalEvidenceData: [incompleteEvidence] } },
-        jest.fn(),
-      ])
+      mockEvidence({ additionalEvidence: [incompleteEvidence] })
       mockUseDataLoader.mockReturnValue({
         data: mockMetadata([bothCard, secondCard], process),
         load: jest.fn(),
@@ -332,17 +328,7 @@ describe('EvidenceTypeList', () => {
         documentNumber: 'BC123',
       }
 
-      mockUseStore.mockReturnValue([
-        {
-          ...initialState,
-          bcscSecure: {
-            ...initialState.bcscSecure,
-            cardProcess: BCSCCardProcess.BCSCNonPhoto,
-            additionalEvidenceData: [completedBirthCertificate],
-          },
-        },
-        jest.fn(),
-      ])
+      mockEvidence({ additionalEvidence: [completedBirthCertificate] })
       mockUseDataLoader.mockReturnValue({
         data: mockMetadata([firstPhotoCard, secondPhotoCard, birthCertificate], process),
         load: jest.fn(),
@@ -395,17 +381,7 @@ describe('EvidenceTypeList', () => {
         documentNumber: 'ID123',
       }
 
-      mockUseStore.mockReturnValue([
-        {
-          ...initialState,
-          bcscSecure: {
-            ...initialState.bcscSecure,
-            cardProcess: BCSCCardProcess.NonBCSC,
-            additionalEvidenceData: [completedFirstId],
-          },
-        },
-        jest.fn(),
-      ])
+      mockEvidence({ additionalEvidence: [completedFirstId] })
       mockUseDataLoader.mockReturnValue({
         data: mockMetadata([nonPhotoFirstId, photoSecondId, nonPhotoSecondId], BCSCCardProcess.NonBCSC as string),
         load: jest.fn(),
@@ -451,12 +427,8 @@ describe('EvidenceTypeList', () => {
         callback()
       })
 
-      const removeIncompleteEvidenceMock = jest.fn().mockResolvedValue([])
-      mockUseSecureActions.mockReturnValue({
-        removeIncompleteEvidence: removeIncompleteEvidenceMock,
-        truncateEvidence: jest.fn().mockResolvedValue([]),
-        addEvidenceType: jest.fn().mockResolvedValue(undefined),
-      })
+      const removeIncompleteEvidenceMock = jest.fn().mockResolvedValue(undefined)
+      mockEvidence({ removeIncompleteEvidence: removeIncompleteEvidenceMock })
 
       render(
         <BasicAppContext>
@@ -467,41 +439,44 @@ describe('EvidenceTypeList', () => {
         </BasicAppContext>
       )
 
-      expect(removeIncompleteEvidenceMock).toHaveBeenCalledWith(initialState.bcscSecure.additionalEvidenceData)
+      expect(removeIncompleteEvidenceMock).toHaveBeenCalledTimes(1)
     })
 
-    it('should call removeIncompleteEvidence with current evidence data', () => {
+    it('releases the ID chosen from this list when the user comes back to it', () => {
+      let focus: (() => void) | undefined
       jest.spyOn(Navigation, 'useFocusEffect').mockImplementation((callback) => {
-        callback()
+        focus = callback as () => void
       })
 
-      const removeIncompleteEvidenceMock = jest.fn().mockResolvedValue([])
-      mockUseSecureActions.mockReturnValue({
-        removeIncompleteEvidence: removeIncompleteEvidenceMock,
-        truncateEvidence: jest.fn().mockResolvedValue([]),
-        addEvidenceType: jest.fn().mockResolvedValue(undefined),
-      })
-
-      const existingEvidence: EvidenceMetadata = {
-        evidenceType: makeEvidenceType({ evidence_type_label: 'BC Drivers Licence' }),
+      const firstId: EvidenceMetadata = {
+        evidenceType: makeEvidenceType({ evidence_type: 'first_id' }),
+        metadata: [{ uri: 'front.jpg' } as any],
+        documentNumber: 'ID123',
+      }
+      const secondId: EvidenceMetadata = {
+        evidenceType: makeEvidenceType({ evidence_type: 'second_id' }),
         metadata: [],
       }
-
-      mockUseStore.mockReturnValue([
-        { ...initialState, bcscSecure: { ...initialState.bcscSecure, additionalEvidenceData: [existingEvidence] } },
-        jest.fn(),
-      ])
-
-      render(
+      const truncateEvidence = jest.fn().mockResolvedValue(undefined)
+      const screen = () => (
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.None } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: BCSCCardProcess.NonBCSC } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
 
-      expect(removeIncompleteEvidenceMock).toHaveBeenCalledWith([existingEvidence])
+      mockEvidence({ additionalEvidence: [firstId], truncateEvidence })
+      const { rerender } = render(screen())
+      act(() => focus?.())
+
+      // A second ID was picked from this list, then the user went back to it
+      mockEvidence({ additionalEvidence: [firstId, secondId], truncateEvidence })
+      rerender(screen())
+      act(() => focus?.())
+
+      expect(truncateEvidence).toHaveBeenCalledWith(1)
     })
   })
 
@@ -512,11 +487,7 @@ describe('EvidenceTypeList', () => {
     const testIdFor = (card: EvidenceType) => `com.ariesbifold:id/EvidenceTypeListItem-${card.evidence_type}`
 
     const renderList = (addEvidenceType: jest.Mock) => {
-      mockUseSecureActions.mockReturnValue({
-        removeIncompleteEvidence: jest.fn().mockResolvedValue([]),
-        truncateEvidence: jest.fn().mockResolvedValue([]),
-        addEvidenceType,
-      })
+      mockEvidence({ addEvidenceType })
       mockUseDataLoader.mockReturnValue({
         data: mockMetadata([cardA, cardB], BCSCCardProcess.None as string),
         load: jest.fn(),
@@ -565,11 +536,7 @@ describe('EvidenceTypeList', () => {
 
     it('ignores a card press while "Other Options" is navigating', async () => {
       const addEvidenceType = jest.fn().mockResolvedValue(undefined)
-      mockUseSecureActions.mockReturnValue({
-        removeIncompleteEvidence: jest.fn().mockResolvedValue([]),
-        truncateEvidence: jest.fn().mockResolvedValue([]),
-        addEvidenceType,
-      })
+      mockEvidence({ addEvidenceType })
       mockUseDataLoader.mockReturnValue({
         data: mockMetadata([cardA], BCSCCardProcess.BCSCNonPhoto as string),
         load: jest.fn(),
@@ -630,11 +597,7 @@ describe('EvidenceTypeList', () => {
 
     it('logs and re-arms selection when the evidence write fails', async () => {
       const addEvidenceType = jest.fn().mockRejectedValue(new Error('native write failed'))
-      mockUseSecureActions.mockReturnValue({
-        removeIncompleteEvidence: jest.fn().mockResolvedValue([]),
-        truncateEvidence: jest.fn().mockResolvedValue([]),
-        addEvidenceType,
-      })
+      mockEvidence({ addEvidenceType })
       mockUseDataLoader.mockReturnValue({
         data: mockMetadata([card], BCSCCardProcess.None as string),
         load: jest.fn(),
