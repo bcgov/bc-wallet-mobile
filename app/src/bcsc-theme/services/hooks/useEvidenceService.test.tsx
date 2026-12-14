@@ -31,6 +31,8 @@ jest.mock('@bifold/core', () => ({
 jest.mock('@/contexts/NavigationContainerContext', () => ({
   navigationRef: { isReady: () => false, getCurrentRoute: () => undefined },
 }))
+// Stubs the device codes hook so automocking useEvidenceApi doesn't load the store, which needs the real @bifold/core.
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => ({ useDeviceCodes: jest.fn() }))
 
 const mockUpdateVerificationRequest = jest.fn().mockResolvedValue(undefined)
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({

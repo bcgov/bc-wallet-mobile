@@ -1,10 +1,7 @@
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
-import {
-  cancelVerificationReminders,
-  scheduleVerificationReminders,
-} from '@/services/notifications/verificationReminders'
+import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
@@ -92,16 +89,7 @@ jest.mock('react-native-bcsc-core', () => ({
 }))
 jest.mock('./useBCSCApiClient')
 jest.mock('@/services/notifications/verificationReminders', () => ({
-  scheduleVerificationReminders: jest.fn(),
   cancelVerificationReminders: jest.fn(),
-}))
-
-// LocaleStringFormat must resolve to a real locale so Date.toLocaleString doesn't throw; other keys
-// pass through so we can assert on them directly.
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => (key === 'BCSC.LocaleStringFormat' ? 'en-CA' : key),
-  }),
 }))
 
 const mockDispatch = jest.fn()
@@ -2417,36 +2405,6 @@ describe('useSecureActions', () => {
       })
 
       expect(captureHydratedName()).toEqual({ first: 'Jane', last: "O'Brien-Smith", middle: 'Marie' })
-    })
-  })
-
-  describe('updateDeviceCodes', () => {
-    it('persists the expiry and schedules reminders when an expiry is provided', async () => {
-      const expiresAt = new Date('2026-06-08T12:00:00Z')
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateDeviceCodes({ deviceCode: 'dc', userCode: 'uc', deviceCodeExpiresAt: expiresAt })
-      })
-
-      expect(setAuthorizationRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ expiry: Math.floor(expiresAt.getTime() / 1000), deviceCode: 'dc', userCode: 'uc' })
-      )
-      expect(scheduleVerificationReminders).toHaveBeenCalledWith(
-        expiresAt,
-        { title: 'BCSC.VerificationReminder.Title', body: 'BCSC.VerificationReminder.Body' },
-        mockLogger
-      )
-    })
-
-    it('does not schedule reminders when no expiry is provided', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateDeviceCodes({ deviceCode: 'dc' })
-      })
-
-      expect(scheduleVerificationReminders).not.toHaveBeenCalled()
     })
   })
 
