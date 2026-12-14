@@ -8,10 +8,12 @@ import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlag
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { useRateLimitWait } from '@/bcsc-theme/state/rate-limit/useRateLimitWait'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
+import { getResumeStepRoute } from '@/bcsc-theme/utils/resume-step-route'
 import { EMAIL_MAX_LENGTH, emailSchema, parseField } from '@/bcsc-theme/utils/validation'
 import BulletPointList from '@/components/BulletPointList'
 import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
 import { isHandledAppError } from '@/errors/appError'
+import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import {
   Button,
@@ -22,8 +24,10 @@ import {
   TOKENS,
   useAnimatedComponents,
   useServices,
+  useStore,
   useTheme,
 } from '@bifold/core'
+import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -44,6 +48,7 @@ type EnterEmailScreenProps = {
 const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
   const { ColorPalette, Spacing } = useTheme()
   const { evidence } = useApi()
+  const [store] = useStore<BCState>()
   const { emailAddress, updateEmail, updateUserSkippedEmailVerification } = useAccountFlags()
   const [email, setEmail] = useState(emailAddress || '')
   const [loading, setLoading] = useState(false)
@@ -115,7 +120,25 @@ const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
         onPress: async () => {
           await updateEmail({ emailAddress: BCSC_EMAIL_NOT_PROVIDED, isEmailVerified: true })
           await updateUserSkippedEmailVerification(true)
-          navigation.goBack()
+
+          if (!navigation.isFocused()) {
+            return
+          }
+
+          const predictedStore: BCState = {
+            ...store,
+            bcscSecure: {
+              ...store.bcscSecure,
+              emailAddress: BCSC_EMAIL_NOT_PROVIDED,
+              isEmailVerified: true,
+              userSkippedEmailVerification: true,
+            },
+          }
+          const nextStep = getResumeStepRoute(predictedStore)
+
+          // Email entry can be the only route in the stack, so there is nothing to go back to. Reset so Back
+          // from the next step cannot reopen Email after the skip is saved.
+          navigation.dispatch(CommonActions.reset({ index: 0, routes: [nextStep] }))
         },
       },
     ])

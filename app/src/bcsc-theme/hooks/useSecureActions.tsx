@@ -2,15 +2,11 @@ import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorizat
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
-import {
-  cancelVerificationReminders,
-  scheduleVerificationReminders,
-} from '@/services/notifications/verificationReminders'
+import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction, BCSCSecureState, BCState, NonBCSCUserMetadata, ResidentialAddressDraft } from '@/store'
 import { throwNativeBcscError } from '@bcsc-theme/utils/native-error-map'
 import { DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Platform } from 'react-native'
 import {
   BarcodePayload,
@@ -101,7 +97,6 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
 export const useSecureActions = () => {
   const [store, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { t } = useTranslation()
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
 
   // Persistence layer: direct native storage operations, not for external use
@@ -280,109 +275,6 @@ export const useSecureActions = () => {
   )
 
   /**
-   * Update device authorization codes in state and persist to native storage
-   *
-   * @deprecated Use `updateDeviceCodes` from `useDeviceCodes` instead.
-   * Removed once the device codes move out of bcsc-core native storage and into the store.
-   */
-  const updateDeviceCodes = useCallback(
-    async (codes: { deviceCode?: string; userCode?: string; deviceCodeExpiresAt?: Date }) => {
-      if (codes.deviceCode !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_DEVICE_CODE,
-          payload: [codes.deviceCode],
-        })
-      }
-
-      if (codes.userCode !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_USER_CODE,
-          payload: [codes.userCode],
-        })
-      }
-
-      if (codes.deviceCodeExpiresAt !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_DEVICE_CODE_EXPIRES_AT,
-          payload: [codes.deviceCodeExpiresAt],
-        })
-      }
-
-      const authRequestData: Partial<NativeAuthorizationRequest> = {}
-
-      if (codes.deviceCode) {
-        authRequestData.deviceCode = codes.deviceCode
-      }
-      if (codes.userCode) {
-        authRequestData.userCode = codes.userCode
-      }
-      if (codes.deviceCodeExpiresAt) {
-        authRequestData.expiry = Math.floor(codes.deviceCodeExpiresAt.getTime() / 1000)
-      }
-
-      if (Object.keys(authRequestData).length > 0) {
-        await persistAuthorizationRequest(authRequestData)
-      }
-
-      // (Re)schedule the local "verify by ..." reminders off the latest expiry. This fires on the
-      // initial device-authorization and again whenever the server extends the deadline, so the
-      // reminders always track the current expiry. Cancellation happens at terminal states (completion,
-      // agent-cancel, reset) — not here and not on lock/logout, so reminders survive the user closing
-      // the app mid-verification.
-      if (codes.deviceCodeExpiresAt) {
-        const formattedDate = codes.deviceCodeExpiresAt.toLocaleString(t('BCSC.LocaleStringFormat'), {
-          month: 'long',
-          day: 'numeric',
-          year: 'numeric',
-        })
-        // doesn't throw
-        void scheduleVerificationReminders(
-          codes.deviceCodeExpiresAt,
-          {
-            title: t('BCSC.VerificationReminder.Title'),
-            body: t('BCSC.VerificationReminder.Body', { date: formattedDate }),
-          },
-          logger
-        )
-      }
-    },
-    [dispatch, persistAuthorizationRequest, t, logger]
-  )
-
-  /**
-   * Clear device authorization codes from state and native storage.
-   *
-   * Used when the user abandons a flow that issued a device code (e.g. backing out of a
-   * device transfer) so a later verification flow doesn't silently reuse an authorization
-   * with no identity attached. Clearing codes that don't exist succeeds.
-   *
-   * @deprecated Use `clearDeviceCodes` from `useDeviceCodes` instead.
-   * Removed once the device codes move out of bcsc-core native storage and into the store.
-   */
-  const clearDeviceCodes = useCallback(async () => {
-    dispatch({ type: BCDispatchAction.UPDATE_SECURE_DEVICE_CODE, payload: [] })
-    dispatch({ type: BCDispatchAction.UPDATE_SECURE_USER_CODE, payload: [] })
-    dispatch({ type: BCDispatchAction.UPDATE_SECURE_DEVICE_CODE_EXPIRES_AT, payload: [] })
-
-    try {
-      const existingData = await getAuthorizationRequest()
-      if (!existingData) {
-        return
-      }
-
-      const remainingData = { ...existingData }
-      delete remainingData.deviceCode
-      delete remainingData.userCode
-      delete remainingData.expiry
-      await setAuthorizationRequest(remainingData)
-      logger.info('Device authorization codes cleared from native storage')
-    } catch (error) {
-      logger.error('Failed to clear device authorization codes:', error as Error)
-      throwNativeBcscError(error)
-    }
-  }, [dispatch, logger])
-
-  /**
    * Clear the authorization request record from native storage entirely.
    */
   const clearAuthorizationRequest = useCallback(async () => {
@@ -419,6 +311,11 @@ export const useSecureActions = () => {
   /**
    * Update user metadata (for non-BCSC verification) in state and persist to native storage.
    * Stores address data in authorizationRequest to match IAS apps behavior.
+   *
+   * @deprecated Use `updateUserMetadata` or `clearUserMetadata` from `useNonBCSCIdentity` instead. The hook's
+   * save keeps the parts it is not given; to drop one from memory, as leaving it out here does, give it as
+   * `undefined`.
+   * Removed once every caller has moved to the hook.
    */
   const updateUserMetadata = useCallback(
     async (userMetadata: NonBCSCUserMetadata | null) => {
@@ -463,6 +360,9 @@ export const useSecureActions = () => {
    * updates here nothing is written to native storage: the draft lives for the signed-in session and
    * is dropped with the rest of the secure state on lock, logout or a verification reset, so only a
    * submitted address (see updateUserMetadata) survives. Pass undefined to discard it.
+   *
+   * @deprecated Use `updateResidentialAddressDraft` from `useNonBCSCIdentity` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateResidentialAddressDraft = useCallback(
     (draft: ResidentialAddressDraft | undefined) => {
@@ -542,6 +442,9 @@ export const useSecureActions = () => {
    * Update verification request data in secure state and persist to native storage.
    * The ID is persisted as backCheckVerificationId in authorization request (matching v3).
    * The SHA is kept in memory only (not persisted, matching v3 behavior).
+   *
+   * @deprecated Use `updateVerificationRequest` from `useVerificationRequest` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateVerificationRequest = useCallback(
     async (verificationRequestId: string | undefined, verificationRequestSha: string | null) => {
@@ -571,6 +474,9 @@ export const useSecureActions = () => {
 
   /**
    * Update verification options in secure state and persist to native storage
+   *
+   * @deprecated Use `updateVerificationOptions` from `useVerificationRequest` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateVerificationOptions = useCallback(
     async (verificationOptions: DeviceVerificationOption[]) => {
@@ -1382,8 +1288,6 @@ export const useSecureActions = () => {
     saveRegistration,
     clearRegistration,
     updateUserInfo,
-    updateDeviceCodes,
-    clearDeviceCodes,
     clearAuthorizationRequest,
     updateCardProcess,
     updateUserMetadata,

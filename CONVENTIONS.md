@@ -108,6 +108,9 @@ from accessibility until available, then disables it for good once pressed so re
 taps cannot cancel twice. Video-call setup also shows its longer-wait message at that threshold;
 cancelling stops setup and returns to Start Video Call. Video submission preserves its
 existing cancellation destination: verification-method selection (#4585).
+When video submission fails after its automatic retries, Try again appears above Cancel and both show at
+once, without the 10-second delay; Cancel stays while a retry runs. Try again resends only the uploads that
+didn't finish (#4826).
 Startup and post-call verification checks have no Cancel control. Post-call checks
 show the existing verification message without a progress bar.
 

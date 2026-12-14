@@ -230,9 +230,15 @@ export interface BCSCSecureState {
   /** Available verification options from authorization request */
   verificationOptions?: DeviceVerificationOption[]
 
-  /** Metadata for users verifying with non-BCSC cards (name, address) */
+  /**
+   * Metadata for users verifying with non-BCSC cards (name, address)
+   * @deprecated Read and write through `useNonBCSCIdentity` (`selectNonBCSCIdentity` outside React) instead.
+   */
   userMetadata?: NonBCSCUserMetadata
-  /** In memory only: the address form as the user left it this session (see ResidentialAddressDraft) */
+  /**
+   * In memory only: the address form as the user left it this session (see ResidentialAddressDraft)
+   * @deprecated Read and write through `useNonBCSCIdentity` (`selectNonBCSCIdentity` outside React) instead.
+   */
   residentialAddressDraft?: ResidentialAddressDraft
 
   /**
