@@ -64,6 +64,9 @@ const renderWithEvidence = (additionalEvidenceData: EvidenceEntry[] = []) =>
     ),
   })
 
+// What the next unlock reads back: the IDs last saved to the device
+const savedEvidence = () => jest.mocked(setEvidence).mock.lastCall?.[0]
+
 describe('useEvidence', () => {
   it('returns the saved IDs in the order they were chosen', () => {
     const { result } = renderWithEvidence([licenceCollected, passportCollected])
@@ -85,6 +88,7 @@ describe('useEvidence', () => {
     })
 
     expect(result.current.additionalEvidence).toEqual([passportCollected, { evidenceType: licence, metadata: [] }])
+    expect(savedEvidence()).toEqual(result.current.additionalEvidence)
   })
 
   it("saves an ID's photos and barcodes on that ID only", async () => {
@@ -98,6 +102,7 @@ describe('useEvidence', () => {
       passportCollected,
       { evidenceType: licence, metadata: [front, back], barcodes: [barcode] },
     ])
+    expect(savedEvidence()).toEqual(result.current.additionalEvidence)
   })
 
   it("saves an ID's number on that ID only", async () => {
@@ -108,6 +113,7 @@ describe('useEvidence', () => {
     })
 
     expect(result.current.additionalEvidence).toEqual([passportCollected, licenceCollected])
+    expect(savedEvidence()).toEqual(result.current.additionalEvidence)
   })
 
   it('removes an ID by its type and resolves with the IDs left', async () => {
@@ -120,6 +126,7 @@ describe('useEvidence', () => {
 
     expect(left).toEqual([licenceCollected])
     expect(result.current.additionalEvidence).toEqual([licenceCollected])
+    expect(savedEvidence()).toEqual(result.current.additionalEvidence)
   })
 
   describe('removeIncompleteEvidence', () => {
@@ -132,6 +139,7 @@ describe('useEvidence', () => {
       })
 
       expect(result.current.additionalEvidence).toEqual([passportCollected, licenceCollected])
+      expect(savedEvidence()).toEqual(result.current.additionalEvidence)
     })
 
     it('drops an ID with all its photos but no number', async () => {
@@ -142,6 +150,7 @@ describe('useEvidence', () => {
       })
 
       expect(result.current.additionalEvidence).toEqual([passportCollected])
+      expect(savedEvidence()).toEqual(result.current.additionalEvidence)
     })
 
     it('leaves the IDs alone when every one is collected', async () => {
@@ -153,6 +162,18 @@ describe('useEvidence', () => {
       })
 
       expect(result.current.additionalEvidence).toBe(before)
+      expect(setEvidence).not.toHaveBeenCalled()
+    })
+
+    it('saves nothing when no ID is saved', async () => {
+      const { result } = renderWithEvidence()
+
+      await act(async () => {
+        await result.current.removeIncompleteEvidence()
+      })
+
+      expect(result.current.additionalEvidence).toEqual([])
+      expect(setEvidence).not.toHaveBeenCalled()
     })
   })
 
@@ -165,6 +186,7 @@ describe('useEvidence', () => {
       })
 
       expect(result.current.additionalEvidence).toEqual([passportCollected])
+      expect(savedEvidence()).toEqual(result.current.additionalEvidence)
     })
 
     it('drops every ID when keeping none', async () => {
@@ -175,6 +197,7 @@ describe('useEvidence', () => {
       })
 
       expect(result.current.additionalEvidence).toEqual([])
+      expect(savedEvidence()).toEqual(result.current.additionalEvidence)
     })
 
     it('leaves the IDs alone when the count covers them all', async () => {
@@ -186,6 +209,7 @@ describe('useEvidence', () => {
       })
 
       expect(result.current.additionalEvidence).toBe(before)
+      expect(setEvidence).not.toHaveBeenCalled()
     })
   })
 
@@ -197,6 +221,7 @@ describe('useEvidence', () => {
     })
 
     expect(result.current.additionalEvidence).toEqual([])
+    expect(savedEvidence()).toEqual(result.current.additionalEvidence)
   })
 
   it('rejects a write that native storage cannot keep, after updating what callers read', async () => {
