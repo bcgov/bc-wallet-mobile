@@ -1,6 +1,7 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useTokenService } from '@/bcsc-theme/services/hooks/useTokenService'
+import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { getShortDisplayName } from '@/bcsc-theme/utils/account-utils'
 import { BCDispatchAction, BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
@@ -11,7 +12,8 @@ const useVerificationResponseViewModel = () => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const registration = useRegistrationService()
   const { getCachedIdTokenMetadata } = useTokenService()
-  const { completeVerification, updateUserMetadata, clearAuthorizationRequest } = useSecureActions()
+  const { completeVerification, clearAuthorizationRequest } = useSecureActions()
+  const { clearUserMetadata } = useNonBCSCIdentity()
   const [isSettingUpAccount, setIsSettingUpAccount] = useState(false)
 
   const handleUpdateRegistration = useCallback(
@@ -37,7 +39,7 @@ const useVerificationResponseViewModel = () => {
     setIsSettingUpAccount(true)
     try {
       // this cleans up old metadata from the verification process (photos, address etc.)
-      await updateUserMetadata(null)
+      clearUserMetadata()
       // force a token exchange so the backend activates the device registration before navigation
       const token = await getCachedIdTokenMetadata({ refreshCache: true })
       // fallback to family_name to support mononyms
@@ -62,7 +64,7 @@ const useVerificationResponseViewModel = () => {
     }
   }, [
     completeVerification,
-    updateUserMetadata,
+    clearUserMetadata,
     clearAuthorizationRequest,
     handleUpdateRegistration,
     getCachedIdTokenMetadata,
