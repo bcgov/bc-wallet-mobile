@@ -255,14 +255,23 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
   useConnectionInvitationDeepLink()
 
   useEffect(() => {
+    // While the account loads only the loading view renders, so no navigator could show the screen.
+    // Staying unsubscribed makes PairingService buffer a request that arrives meanwhile.
+    if (isLoadingAccount) {
+      return
+    }
+
     const unsubscribe = pairingService.onNavigationRequest(({ screen, params }) => {
       if (screen === BCSCScreens.ServiceLogin) {
         navigation.navigate(BCSCScreens.ServiceLogin, params as BCSCMainStackParams[BCSCScreens.ServiceLogin])
       }
     })
 
+    // After subscribing: processing a pending request emits only to the listeners registered by then
+    pairingService.processPendingPairing()
+
     return unsubscribe
-  }, [pairingService, navigation])
+  }, [pairingService, navigation, isLoadingAccount])
 
   useVerificationResponseListener()
 
