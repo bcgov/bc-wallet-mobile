@@ -5,8 +5,6 @@ import { BCSCEventTypes } from '@/events/eventTypes'
 import { toDecodeAppError } from '@bcsc-theme/utils/native-error-map'
 import { AbstractBifoldLogger } from '@bifold/core'
 import notifee, { AndroidImportance } from '@notifee/react-native'
-import { getApp } from '@react-native-firebase/app'
-import { getMessaging, getToken } from '@react-native-firebase/messaging'
 import { AppState, DeviceEventEmitter, Platform } from 'react-native'
 import { decodeLoginChallenge, JWK } from 'react-native-bcsc-core'
 import { getBCSCApiClient } from '../../contexts/BCSCApiClientContext'
@@ -104,7 +102,6 @@ export class FcmViewModel {
     this.logger.info('[FcmViewModel] FCM service initialized')
     // Pre-fetch the server JWK for signature verification (if API client is ready)
     void this.fetchServerJwk()
-    void this.logFcmToken()
   }
 
   private async initFcmService(): Promise<void> {
@@ -112,17 +109,6 @@ export class FcmViewModel {
       await this.fcmService.init()
     } catch (error) {
       this.logger.error('[FcmViewModel] Failed to initialize FCM service', error as Error)
-    }
-  }
-
-  private async logFcmToken(): Promise<void> {
-    try {
-      const messagingInstance = getMessaging(getApp())
-      const token = await getToken(messagingInstance)
-      this.logger.debug(`[FcmViewModel] FCM Token: ${token}`)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      this.logger.warn(`[FcmViewModel] Failed to retrieve FCM token for logging: ${message}`)
     }
   }
 
