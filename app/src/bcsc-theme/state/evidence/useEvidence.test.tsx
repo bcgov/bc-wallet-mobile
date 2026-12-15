@@ -236,4 +236,30 @@ describe('useEvidence', () => {
       expect(result.current[write]).toBe(before[write])
     }
   })
+
+  it('runs a write kept from an earlier render on the latest IDs', async () => {
+    const { result } = renderWithEvidence([passportCollected])
+    const { addEvidenceType, truncateEvidence } = result.current
+
+    await act(async () => {
+      await addEvidenceType(licence)
+    })
+    await act(async () => {
+      await addEvidenceType(residentCard)
+    })
+
+    // Adding to the IDs of the first render would drop the licence
+    expect(result.current.additionalEvidence).toEqual([
+      passportCollected,
+      { evidenceType: licence, metadata: [] },
+      { evidenceType: residentCard, metadata: [] },
+    ])
+
+    await act(async () => {
+      await truncateEvidence(2)
+    })
+
+    // Counting the IDs of the first render would find nothing to drop
+    expect(result.current.additionalEvidence).toEqual([passportCollected, { evidenceType: licence, metadata: [] }])
+  })
 })
