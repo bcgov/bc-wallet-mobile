@@ -47,6 +47,7 @@ import {
   readStoredDeviceRegistration,
   saveDeviceRegistration,
 } from '../services/device-registration'
+import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
 import { ProvinceCode } from '../utils/address-utils'
 import { createVerifiedCredential, isCredentialDeactivated } from '../utils/bcsc-credential'
 import { isCardEvidenceComplete, isEvidenceAwaitingDocumentNumber } from '../utils/card-utils'
@@ -98,6 +99,7 @@ export const useSecureActions = () => {
   const [store, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
+  const { verificationStarted } = useVerificationProgress()
 
   // Persistence layer: direct native storage operations, not for external use
   /**
@@ -1066,7 +1068,7 @@ export const useSecureActions = () => {
       // on the finish step, which also sets the nickname and clears the authorization request.
       let restoredCredential: CredentialInfo | null = null
       if (!credential && refreshToken) {
-        if (freshTokens && issuer && clientID && store.bcsc.verificationStarted !== true) {
+        if (freshTokens && issuer && clientID && !verificationStarted) {
           try {
             restoredCredential = createVerifiedCredential(issuer, clientID, cardProcess)
             await setCredential(restoredCredential)
@@ -1155,7 +1157,7 @@ export const useSecureActions = () => {
     saveRegistration,
     removeAbandonedEvidence,
     dispatch,
-    store.bcsc.verificationStarted,
+    verificationStarted,
   ])
 
   /**

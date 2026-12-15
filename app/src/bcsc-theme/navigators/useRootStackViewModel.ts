@@ -15,6 +15,7 @@ import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
 import { useSystemModalsOnPhaseStack } from '../hooks/useSystemModalsOnPhaseStack'
 import { RootPhase } from '../state/root/root-phase'
 import { useRootPhase } from '../state/root/useRootPhase'
+import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
 import { useVerificationState } from '../state/verification/useVerificationState'
 import { toAppError } from '../utils/native-error-map'
 import {
@@ -36,6 +37,7 @@ import {
 const useVerificationRouting = (appReady: boolean) => {
   const [store, dispatch] = useStore<BCState>()
   const { needsVerification, isVerified, isVerificationInProgress, isCardInactive } = useVerificationState()
+  const { verificationSkipped, verificationStarted } = useVerificationProgress()
   const { isAvailable: isServerAvailable, hasChecked: serverStatusChecked } = useServerStatus()
   const [verifyPromptAnswered, setVerifyPromptAnswered] = useState(false)
   // Once per session: whether the auto-resume below has been decided. State, not a ref, so the
@@ -62,7 +64,7 @@ const useVerificationRouting = (appReady: boolean) => {
   // Started verification (prompt, Home card, renewal or v3 upgrade), whether or not they skipped the
   // prompt, and has neither finished nor re-entered the flow yet. A deactivated card is renewed from
   // Home, not resumed
-  const wantsToResumeVerification = store.bcsc.verificationStarted === true && needsVerification && !isCardInactive
+  const wantsToResumeVerification = verificationStarted && needsVerification && !isCardInactive
 
   // A user who has started verification and is not verified is routed back to the step they left off on
   // Runs exactly once per session so the user isn't stuck in verification
@@ -101,8 +103,7 @@ const useVerificationRouting = (appReady: boolean) => {
   // This prompt controls if the user is sent back into the verification stack or can continue into the main app
   // the value is only set when the user interacts with the prompt and is reset on a factory reset
   const showVerifyPrompt =
-    !verifyPromptAnswered &&
-    ((store.bcsc.verificationSkipped === undefined && needsVerification) || resumeBlockedByOutage)
+    !verifyPromptAnswered && ((verificationSkipped === undefined && needsVerification) || resumeBlockedByOutage)
 
   // Render the verify journey when the prompt is due, OR whenever verification is actively in
   // progress. Combining both into a single VerifyStack render keeps it mounted across the prompt →
@@ -196,6 +197,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const { emitErrorModal } = useErrorAlert()
   const { initializingAccount } = useInitializeAccountStatus()
   const { isVerified, isDeviceVerifiedByIas } = useVerificationState()
+  const { verificationStarted } = useVerificationProgress()
   const { isLoading: globalLoading } = useLoadingScreen()
   useSystemChecks(SystemCheckScope.STARTUP)
   useSystemModalsOnPhaseStack()
@@ -233,7 +235,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
       globalLoading,
       // Started and unfinished: a verify → main change is the user leaving the flow, so Home comes back
       // from beneath rather than sliding in over it
-      leavingStartedVerification: store.bcsc.verificationStarted === true && !isVerified,
+      leavingStartedVerification: verificationStarted && !isVerified,
       // The users BCSCAccountProvider loads an account for
       sessionLoadsAccount: isDeviceVerifiedByIas,
     }

@@ -3,6 +3,7 @@ import { BCState } from '@/store'
 import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { selectAccountFlags } from '../state/account-flags/selectors'
 import { selectDeviceCodes } from '../state/device-codes/selectors'
+import { selectVerificationProgress } from '../state/verification-progress/selectors'
 import { selectVerificationState } from '../state/verification/selectors'
 import { isEvidenceAwaitingDocumentNumber, isEvidenceCaptureIncomplete } from './card-utils'
 import { computeSetupStepCompletion, StepCompletionResult } from './setup-step-completion'
@@ -99,7 +100,7 @@ export const getResumeStepRoute = (store: BCState): ResumeStepRoute => {
   // verification progress to resume (id step still focused); a user who already has progress but
   // no recorded setup type (e.g. migrated from a build predating accountSetupType) must resume
   // their step rather than be sent back to the question and lose it.
-  if (!store.bcsc.accountSetupType && completion.id.focused) {
+  if (!selectVerificationProgress(store).accountSetupType && completion.id.focused) {
     return { name: BCSCScreens.AccountSetup }
   }
 
