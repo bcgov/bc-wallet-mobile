@@ -51,10 +51,7 @@ const NonProdOverlay: React.FC = () => {
       right: TRIANGLE_SIZE / DIAGONAL,
       textAlign: 'center',
       transform: [{ rotate: '-90deg' }],
-      // Fixed colours so the name reads on light screens and black camera screens
-      color: ColorPalette.grayscale.white,
-      textShadowColor: ColorPalette.grayscale.black,
-      textShadowRadius: 2,
+      color: ColorPalette.grayscale.black,
     },
     screenNameContainer: {
       ...StyleSheet.absoluteFill,

@@ -75,14 +75,12 @@ exports[`NonProdOverlay Component renders correctly with SIT environment 1`] = `
             "fontWeight": "normal",
           },
           {
-            "color": "#FFFFFF",
+            "color": "#000000",
             "fontSize": 14,
             "fontWeight": "bold",
             "position": "absolute",
             "right": 63.649222065063654,
             "textAlign": "center",
-            "textShadowColor": "#000000",
-            "textShadowRadius": 2,
             "top": 47.649222065063654,
             "transform": [
               {
