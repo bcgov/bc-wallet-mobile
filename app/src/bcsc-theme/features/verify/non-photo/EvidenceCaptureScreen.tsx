@@ -68,7 +68,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
   const [store] = useStore<BCState>()
   const isNonBCSCFlow = store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC
   const isNonPhotoBcscFlow = store.bcscSecure.cardProcess === BCSCCardProcess.BCSCNonPhoto
-  const { additionalEvidence, updateEvidenceMetadata, truncateEvidence, removeEvidenceByType } = useEvidence()
+  const { updateEvidenceMetadata, removeEvidenceByType } = useEvidence()
   const [currentIndex, setCurrentIndex] = useState(0)
   const [captureState, setCaptureState] = useState<CaptureState>(CaptureState.CAPTURING)
   const [currentPhotoPath, setCurrentPhotoPath] = useState<string>()
@@ -90,6 +90,8 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
     license: DriversLicenseMetadata | null
     checked: boolean
   }>({ serial: null, license: null, checked: false })
+  // Counts retakes, so a barcode answer that arrives late can tell its shot was discarded
+  const retakeCountRef = useRef(0)
   const { isLoading: isCameraLoading } = useAutoRequestPermission(hasPermission, requestPermission)
   const {
     failedToReadFromLocalStorageAlert,
@@ -144,9 +146,28 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
   }
 
   /**
+   * Removes the ID whose photo showed an expired BC Services Card and sends the user back to the ID
+   * list. Does nothing if they retook the photo or left while the card was being checked: the answer
+   * is about a shot they abandoned.
+   *
+   * @param retakeCount - The retakes counted when the check began.
+   */
+  const rejectExpiredCard = async (retakeCount: number) => {
+    if (retakeCount !== retakeCountRef.current || !navigation.isFocused()) {
+      return
+    }
+
+    // By type rather than by position, so an ID chosen since is never the one removed
+    await removeEvidenceByType(cardType)
+    navigation.navigate(BCSCScreens.EvidenceTypeList, { cardProcess: BCSCCardProcess.NonBCSC })
+    documentExpiredAlert()
+  }
+
+  /**
    * Decides, before a photo is accepted, what to do when the barcodes read while framing it belong
    * to a BC Services Card. Returns true when the capture must stop here: the user was rerouted into
-   * that card's own setup, or the card was rejected and they were sent back to the ID list.
+   * that card's own setup, the card was rejected and they were sent back to the ID list, or the card
+   * came back expired after they had retaken the photo or left the screen.
    *
    * @returns Whether the capture was stopped.
    */
@@ -164,6 +185,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
      */
     if (isNonBCSCFlow && bcscSerialRef.current && licenseRef.current && !barcodesCheckedRef.current) {
       barcodesCheckedRef.current = true
+      const retakeCount = retakeCountRef.current
 
       try {
         const switchedToBcsc = await scanner.handleScanBarcodes(bcscSerialRef.current, licenseRef.current, cardType)
@@ -174,10 +196,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
       } catch (error) {
         if (isAxiosAppError(error, 400) && error.cause.message === AppEventCode.CARD_EXPIRED) {
           // User scanned an expired BC Services Card.
-          // Remove the last evidence entry and navigate back to the EvidenceTypeList screen
-          await truncateEvidence(additionalEvidence.length - 1)
-          navigation.navigate(BCSCScreens.EvidenceTypeList, { cardProcess: BCSCCardProcess.NonBCSC })
-          documentExpiredAlert()
+          await rejectExpiredCard(retakeCount)
           return true
         }
 
@@ -278,6 +297,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
     bcscSerialRef.current = serial
     licenseRef.current = license
     barcodesCheckedRef.current = checked
+    retakeCountRef.current += 1
     setCaptureState(CaptureState.CAPTURING)
     setCurrentPhotoPath(undefined)
   }

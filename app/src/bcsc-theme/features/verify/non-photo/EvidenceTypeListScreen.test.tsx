@@ -442,10 +442,14 @@ describe('EvidenceTypeList', () => {
       expect(removeIncompleteEvidenceMock).toHaveBeenCalledTimes(1)
     })
 
-    it('releases the ID chosen from this list when the user comes back to it', () => {
+    it('releases the ID chosen from this list when the user comes back to it, not when it is picked', () => {
+      // As the real hook does for a focused screen: run the callback on mount, and again if it changes
       let focus: (() => void) | undefined
       jest.spyOn(Navigation, 'useFocusEffect').mockImplementation((callback) => {
-        focus = callback as () => void
+        if (callback !== focus) {
+          focus = callback as () => void
+          focus()
+        }
       })
 
       const firstId: EvidenceMetadata = {
@@ -457,6 +461,8 @@ describe('EvidenceTypeList', () => {
         evidenceType: makeEvidenceType({ evidence_type: 'second_id' }),
         metadata: [],
       }
+      // The same writes on every render, as the hook returns them: a new one would change the callback
+      const removeIncompleteEvidence = jest.fn().mockResolvedValue(undefined)
       const truncateEvidence = jest.fn().mockResolvedValue(undefined)
       const screen = () => (
         <BasicAppContext>
@@ -467,16 +473,18 @@ describe('EvidenceTypeList', () => {
         </BasicAppContext>
       )
 
-      mockEvidence({ additionalEvidence: [firstId], truncateEvidence })
+      mockEvidence({ additionalEvidence: [firstId], removeIncompleteEvidence, truncateEvidence })
       const { rerender } = render(screen())
-      act(() => focus?.())
 
-      // A second ID was picked from this list, then the user went back to it
-      mockEvidence({ additionalEvidence: [firstId, secondId], truncateEvidence })
+      // A second ID is picked while the list is still focused: it must not be released
+      mockEvidence({ additionalEvidence: [firstId, secondId], removeIncompleteEvidence, truncateEvidence })
       rerender(screen())
-      act(() => focus?.())
+      expect(truncateEvidence).not.toHaveBeenCalled()
 
+      // The user comes back to the list: the callback kept since the first render sees both IDs
+      act(() => focus?.())
       expect(truncateEvidence).toHaveBeenCalledWith(1)
+      expect(removeIncompleteEvidence).toHaveBeenCalledTimes(1)
     })
   })
 
