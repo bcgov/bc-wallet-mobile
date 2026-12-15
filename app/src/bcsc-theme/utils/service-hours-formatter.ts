@@ -3,6 +3,12 @@ import { AppError } from '@/errors'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { ServiceHours, ServicePeriod, ServiceUnavailablePeriod } from '../api/hooks/useVideoCallApi'
 
+// BC is permanently UTC-7 since 2026-11-01; fixed so phones without the tz update show the same time
+const BC_UTC_OFFSET_MS = -7 * 60 * 60 * 1_000
+const PACIFIC_TIMEZONE = 'America/Vancouver'
+const PACIFIC_TIMEZONE_DISPLAY = 'Pacific Time'
+const UTC_TIMEZONE = 'UTC'
+
 export interface FormattedServicePeriod {
   title: string
   hours?: string
@@ -10,74 +16,63 @@ export interface FormattedServicePeriod {
   isUnavailable?: boolean
 }
 
-const PACIFIC_TIMEZONE = 'America/Vancouver'
+const getTimezoneDisplay = (timezone: string): string =>
+  timezone === PACIFIC_TIMEZONE ? PACIFIC_TIMEZONE_DISPLAY : timezone
 
-const getTimezoneDisplay = (timezone: string): string => (timezone === PACIFIC_TIMEZONE ? 'Pacific Time' : timezone)
+// BC wall-clock time, read it with UTC getters or timeZone: UTC
+const toBCTime = (epochMs: number): Date => new Date(epochMs + BC_UTC_OFFSET_MS)
 
 // Converts an epoch time into time format: 11:35pm
-const formatTimeInTimezone = (epochSeconds: number, timezone: string): string => {
-  const date = new Date(epochSeconds * 1000)
-  const formatted = new Intl.DateTimeFormat('en-CA', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    timeZone: timezone,
-  }).format(date)
+const formatTime = (epochSeconds: number): string =>
+  new Intl.DateTimeFormat('en-CA', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: UTC_TIMEZONE })
+    .format(toBCTime(epochSeconds * 1000))
+    .toLocaleLowerCase()
 
-  return formatted.toLocaleLowerCase()
-}
-
-// Converts an epoch time into long format: March 6, 2026
-const formatDateInTimezone = (epochSeconds: number, timezone: string): string => {
-  const date = new Date(epochSeconds * 1000)
-  return new Intl.DateTimeFormat('en-CA', {
+// Converts an epoch time into long format: Monday, March 6, 2026
+const formatDate = (epochSeconds: number): string =>
+  new Intl.DateTimeFormat('en-CA', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
     year: 'numeric',
-    timeZone: timezone,
-  }).format(date)
-}
+    timeZone: UTC_TIMEZONE,
+  }).format(toBCTime(epochSeconds * 1000))
 
 export const formatServiceAndUnavailableHours = (serviceHours: ServiceHours): FormattedServicePeriod[] => [
   ...formatServiceHours(serviceHours),
-  ...formatUnavailableHours(serviceHours, serviceHours.time_zone || PACIFIC_TIMEZONE),
+  ...formatUnavailableHours(serviceHours),
 ]
 
-export const formatUnavailableHours = (
-  serviceHours: ServiceHours,
-  timezone: string = PACIFIC_TIMEZONE
-): FormattedServicePeriod[] => {
+export const formatUnavailableHours = (serviceHours: ServiceHours): FormattedServicePeriod[] => {
   if (!serviceHours?.service_unavailable_periods?.length) {
     return []
   }
   return serviceHours.service_unavailable_periods.map((period) => {
     if (period.reason === LIVE_CALL_UNAVAILABLE_REASONS.MAINTENANCE) {
-      return formatUnavailableMaintenance(period, timezone)
+      return formatUnavailableMaintenance(period)
     }
 
-    return formatUnavailableHoliday(period, timezone)
+    return formatUnavailableHoliday(period)
   })
 }
 
-const formatUnavailableMaintenance = (period: ServiceUnavailablePeriod, timezone: string): FormattedServicePeriod => {
+const formatUnavailableMaintenance = (period: ServiceUnavailablePeriod): FormattedServicePeriod => {
   const reasonText = (period.reason_description || period.reason || '').trim()
-  const startTime = formatTimeInTimezone(period.start_date, timezone)
-  const endTime = formatTimeInTimezone(period.end_date, timezone)
-  const startDate = formatDateInTimezone(period.start_date, timezone)
-  const timezoneDisplay = getTimezoneDisplay(timezone)
+  const startTime = formatTime(period.start_date)
+  const endTime = formatTime(period.end_date)
+  const startDate = formatDate(period.start_date)
 
   return {
     title: `Closed for ${reasonText}`,
-    hours: `Between ${startTime} - ${endTime} ${timezoneDisplay}`,
+    hours: `Between ${startTime} - ${endTime} ${PACIFIC_TIMEZONE_DISPLAY}`,
     dateLine: `On ${startDate}`,
     isUnavailable: true,
   }
 }
 
-const formatUnavailableHoliday = (period: ServiceUnavailablePeriod, timezone: string) => {
+const formatUnavailableHoliday = (period: ServiceUnavailablePeriod) => {
   const reasonText = (period.reason_description || period.reason || '').trim()
-  const startDate = formatDateInTimezone(period.start_date, timezone)
+  const startDate = formatDate(period.start_date)
 
   return {
     title: `Closed for ${reasonText}`,
@@ -91,7 +86,7 @@ export const formatServiceHours = (serviceHours: ServiceHours): FormattedService
     return [
       {
         title: 'Monday to Friday',
-        hours: '7:30am - 5:00pm Pacific Time',
+        hours: `7:30am - 5:00pm ${PACIFIC_TIMEZONE_DISPLAY}`,
       },
     ]
   }
@@ -195,16 +190,6 @@ const getDayNumber = (dayName: string): number => {
   return dayMap[dayName.toUpperCase()] ?? -1
 }
 
-const getCurrentTimeInTimezone = (timezone: string): Date => {
-  const now = new Date()
-  if (timezone === PACIFIC_TIMEZONE) {
-    const utcTime = now.getTime() + now.getTimezoneOffset() * 60000
-    const pacificOffset = -7 * 60 * 60000
-    return new Date(utcTime + pacificOffset)
-  }
-  return now
-}
-
 const parseTimeToMinutes = (timeStr: string): number => {
   const [hour, minute] = parseHHMM(timeStr)
   return hour * 60 + minute
@@ -233,10 +218,9 @@ export const isCurrentTimeWithinServiceHours = (serviceHours: ServiceHours): boo
     return false
   }
 
-  const timezone = serviceHours.time_zone || PACIFIC_TIMEZONE
-  const currentTime = getCurrentTimeInTimezone(timezone)
-  const currentDay = currentTime.getDay()
-  const currentTimeInMinutes = currentTime.getHours() * 60 + currentTime.getMinutes()
+  const currentTime = toBCTime(Date.now())
+  const currentDay = currentTime.getUTCDay()
+  const currentTimeInMinutes = currentTime.getUTCHours() * 60 + currentTime.getUTCMinutes()
 
   for (const period of serviceHours.regular_service_periods) {
     const startDay = getDayNumber(period.start_day)

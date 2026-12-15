@@ -13,10 +13,10 @@ jest.mock('@/utils/analytics/analytics-singleton', () => ({
   Analytics: { trackErrorEvent: jest.fn() },
 }))
 
-// 2024-01-15 (Monday) 4:00 PM Pacific = 2024-01-16T00:00:00Z
-const JAN_15_2024_4PM_PACIFIC_EPOCH = 1705363200
-// 2024-01-15 (Monday) 6:00 PM Pacific = 2024-01-16T02:00:00Z
-const JAN_15_2024_6PM_PACIFIC_EPOCH = 1705370400
+const toEpochSeconds = (isoDate: string): number => Date.parse(isoDate) / 1000
+
+const JAN_15_2024_4PM_PACIFIC_EPOCH = toEpochSeconds('2024-01-15T16:00:00-08:00')
+const JAN_15_2024_6PM_PACIFIC_EPOCH = toEpochSeconds('2024-01-15T18:00:00-08:00')
 
 const makeWeekdayPeriods = (startTime: string, endTime: string) =>
   ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'].map((day) => ({
@@ -229,6 +229,63 @@ describe('formatUnavailableHours', () => {
     const result = formatUnavailableHours(serviceHours)
 
     expect(result[0].title).toBe('Closed for HOLIDAY')
+  })
+
+  describe('on a phone with time zone data from before BC moved to permanent UTC-7', () => {
+    const RealDateTimeFormat = Intl.DateTimeFormat
+    const DEC_15_2026_10AM_BC_EPOCH = toEpochSeconds('2026-12-15T10:00:00-07:00')
+    const DEC_15_2026_12PM_BC_EPOCH = toEpochSeconds('2026-12-15T12:00:00-07:00')
+    const DEC_16_2026_1230AM_BC_EPOCH = toEpochSeconds('2026-12-16T00:30:00-07:00')
+    const DEC_16_2026_130AM_BC_EPOCH = toEpochSeconds('2026-12-16T01:30:00-07:00')
+
+    const makeUnavailableHours = (start_date: number, end_date: number, reason: string): ServiceHours => ({
+      time_zone: 'America/Vancouver',
+      regular_service_periods: [],
+      service_unavailable_periods: [{ start_date, end_date, reason, reason_description: 'Scheduled maintenance' }],
+    })
+
+    beforeEach(() => {
+      // Stale rules still put Vancouver back on PST (UTC-8) after 2026-11-01
+      jest
+        .spyOn(Intl, 'DateTimeFormat')
+        .mockImplementation(
+          (locales, options) =>
+            new RealDateTimeFormat(
+              locales,
+              options?.timeZone === 'America/Vancouver' ? { ...options, timeZone: 'Etc/GMT+8' } : options
+            )
+        )
+    })
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it('shows maintenance times in BC time, not an hour early', () => {
+      const result = formatUnavailableHours(
+        makeUnavailableHours(DEC_15_2026_10AM_BC_EPOCH, DEC_15_2026_12PM_BC_EPOCH, 'MAINTENANCE')
+      )
+
+      expect(result[0].hours).toBe('Between 10:00 a.m. - 12:00 p.m. Pacific Time')
+      expect(result[0].dateLine).toBe('On Tuesday, December 15, 2026')
+    })
+
+    it('shows a maintenance window starting just after midnight on the right BC day', () => {
+      const result = formatUnavailableHours(
+        makeUnavailableHours(DEC_16_2026_1230AM_BC_EPOCH, DEC_16_2026_130AM_BC_EPOCH, 'MAINTENANCE')
+      )
+
+      expect(result[0].hours).toBe('Between 12:30 a.m. - 1:30 a.m. Pacific Time')
+      expect(result[0].dateLine).toBe('On Wednesday, December 16, 2026')
+    })
+
+    it('shows a holiday starting just after midnight on the right BC day', () => {
+      const result = formatUnavailableHours(
+        makeUnavailableHours(DEC_16_2026_1230AM_BC_EPOCH, DEC_16_2026_130AM_BC_EPOCH, 'HOLIDAY')
+      )
+
+      expect(result[0].dateLine).toBe('On Wednesday, December 16, 2026')
+    })
   })
 })
 
