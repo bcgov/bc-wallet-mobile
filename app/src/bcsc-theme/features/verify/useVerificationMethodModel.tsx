@@ -1,11 +1,12 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ServiceHours, VideoDestinations } from '@/bcsc-theme/api/hooks/useVideoCallApi'
 import useVideoPrompts from '@/bcsc-theme/hooks/useVideoPrompts'
+import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { checkFileSystemFreeStorage, removeFileSafely } from '@/bcsc-theme/utils/file-info'
 import { formatServiceAndUnavailableHours, isLiveCallAvailable } from '@/bcsc-theme/utils/service-hours-formatter'
 import { AppError, ErrorRegistry } from '@/errors'
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCState } from '@/store'
 import { BCSCScreens, BCSCVerifyStackParams } from '@bcsc-theme/types/navigators'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -20,7 +21,8 @@ type useVerificationMethodModelProps = {
 }
 
 const useVerificationMethodModel = ({ navigation }: useVerificationMethodModelProps) => {
-  const [store, dispatch] = useStore<BCState>()
+  const [store] = useStore<BCState>()
+  const { photoPath, videoPath, videoThumbnailPath, clearPhotoAndVideo } = useVerificationMedia()
   const [sendVideoLoading, setSendVideoLoading] = useState(false)
   const [liveCallLoading, setLiveCallLoading] = useState(false)
   const [hoursLoading, setHoursLoading] = useState(true)
@@ -64,14 +66,14 @@ const useVerificationMethodModel = ({ navigation }: useVerificationMethodModelPr
       }
 
       await Promise.allSettled([
-        removeFileSafely(store.bcsc.videoPath, logger),
-        removeFileSafely(store.bcsc.photoPath, logger),
-        removeFileSafely(store.bcsc.videoThumbnailPath, logger),
+        removeFileSafely(videoPath, logger),
+        removeFileSafely(photoPath, logger),
+        removeFileSafely(videoThumbnailPath, logger),
       ])
 
       VerificationVideoCache.clearCache()
 
-      dispatch({ type: BCDispatchAction.RESET_SEND_VIDEO })
+      clearPhotoAndVideo()
 
       const storage = await checkFileSystemFreeStorage(MINIMUM_FREE_STORAGE_MB, logger)
 
@@ -91,11 +93,11 @@ const useVerificationMethodModel = ({ navigation }: useVerificationMethodModelPr
     }
   }, [
     ensureVerificationRequest,
-    store.bcsc.videoPath,
-    store.bcsc.photoPath,
-    store.bcsc.videoThumbnailPath,
+    videoPath,
+    photoPath,
+    videoThumbnailPath,
     logger,
-    dispatch,
+    clearPhotoAndVideo,
     navigation,
     videoPromptsMissingAlert,
     deviceStorageFullAlert,
