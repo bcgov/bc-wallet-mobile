@@ -26,7 +26,6 @@ import {
   getEvidence,
   getSavedServices,
   getToken,
-  isAccountRegistered,
   NativeAuthorizationRequest,
   NativeSavedService,
   setAuthorizationRequest,
@@ -44,6 +43,7 @@ import {
   readStoredDeviceRegistration,
   saveDeviceRegistration,
 } from '../services/device-registration'
+import { useBCSCCredential } from '../state/bcsc-credential/useBCSCCredential'
 import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
 import { ProvinceCode } from '../utils/address-utils'
 import { createVerifiedCredential, isCredentialDeactivated } from '../utils/bcsc-credential'
@@ -97,6 +97,7 @@ export const useSecureActions = () => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
   const { verificationStarted } = useVerificationProgress()
+  const { saveCredentialRecord } = useBCSCCredential()
 
   // Persistence layer: direct native storage operations, not for external use
   /**
@@ -289,33 +290,6 @@ export const useSecureActions = () => {
     },
     [dispatch, persistAuthorizationRequest]
   )
-
-  /**
-   * Writes the credential record (v3 format, read on every unlock), then records it and clears the saved
-   * account details, which describe the registration this record replaces.
-   * The native write goes first and throws on failure, so the session never claims a record the next unlock lacks.
-   *
-   * @deprecated Use `saveCredentialRecord` from `useBCSCCredential` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const saveCredentialRecord = useCallback(async () => {
-    const account = await getAccount()
-    if (!account) {
-      throw new Error('Cannot complete verification: no account found')
-    }
-    if (!isAccountRegistered(account)) {
-      throw new Error('Cannot complete verification: the account has no registration')
-    }
-
-    await setCredential(createVerifiedCredential(account.issuer, account.clientID, store.bcscSecure.cardProcess))
-
-    dispatch({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-    // The saved account details describe the registration this record replaces; the next check saves the new ones
-    dispatch({
-      type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
-      payload: [undefined],
-    })
-  }, [dispatch, store.bcscSecure.cardProcess])
 
   /**
    * Finishes verification: saves the credential record, which throws on failure before anything below
@@ -1017,7 +991,6 @@ export const useSecureActions = () => {
     updateUserInfo,
     clearAuthorizationRequest,
     updateCardProcess,
-    saveCredentialRecord,
     completeVerification,
     updateWalletKey,
     updateVerificationRequest,

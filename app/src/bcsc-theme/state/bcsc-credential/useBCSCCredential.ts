@@ -1,4 +1,4 @@
-import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
+import { writeVerifiedCredentialRecord } from '@/bcsc-theme/services/credential-record'
 import { BCDispatchAction, BCState, CredentialMetadata } from '@/store'
 import { useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
@@ -15,9 +15,18 @@ import { BCSCCredential, selectBCSCCredential } from './selectors'
  */
 export const useBCSCCredential = () => {
   const [store, dispatch] = useStore<BCState>()
-  const { saveCredentialRecord } = useSecureActions()
-
   const { credentialMetadata, hasCredentialRecord, credentialDeactivated } = selectBCSCCredential(store)
+  // Owned by the verification flow; the record's card type comes from it
+  const cardProcess = store.bcscSecure.cardProcess
+
+  const saveCredentialRecord = useCallback(async () => {
+    // Native first, and it throws: the session never claims a record the next unlock lacks
+    await writeVerifiedCredentialRecord(cardProcess)
+
+    dispatch({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
+    // The saved account details describe the registration this record replaces; the next check saves the new ones
+    dispatch({ type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA, payload: [undefined] })
+  }, [cardProcess, dispatch])
 
   const replaceCredentialMetadataIfUnchanged = useCallback(
     (expected: CredentialMetadata | undefined, next: CredentialMetadata) => {
@@ -38,7 +47,7 @@ export const useBCSCCredential = () => {
        * changing anything when there is no registered account or the native write fails, so the session
        * never claims a record the next unlock lacks.
        */
-      saveCredentialRecord: () => Promise<void>
+      saveCredentialRecord: typeof saveCredentialRecord
       /**
        * Saves new account details only while the saved ones are still `expected`, so a check that read them
        * before a reset or a newer check cannot overwrite the newer details.

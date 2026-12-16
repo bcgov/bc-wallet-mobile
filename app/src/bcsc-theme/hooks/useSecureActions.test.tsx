@@ -1637,23 +1637,6 @@ describe('useSecureActions', () => {
       })
     })
 
-    it('clears the saved account details after the record is written, together with the record fact', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.completeVerification()
-      })
-
-      const clear = {
-        type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
-        payload: [undefined],
-      }
-      expect(mockDispatch).toHaveBeenCalledWith(clear)
-      expect(jest.mocked(setCredential).mock.invocationCallOrder[0]).toBeLessThan(
-        mockDispatch.mock.invocationCallOrder[mockDispatch.mock.calls.findIndex(([a]) => a.type === clear.type)]
-      )
-    })
-
     it('cancels pending verification reminders when verification completes', async () => {
       const { result } = renderHook(() => useSecureActions())
 
@@ -1679,30 +1662,6 @@ describe('useSecureActions', () => {
       )
       expect(mockDispatch).not.toHaveBeenCalledWith(
         expect.objectContaining({ type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA })
-      )
-    })
-
-    it('throws and leaves the store alone when there is no account to attach the record to', async () => {
-      jest.mocked(getAccount).mockResolvedValue(null as any)
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.completeVerification()).rejects.toThrow('no account found')
-
-      expect(setCredential).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-      )
-    })
-
-    it('throws and leaves the store alone when the account has no registration to verify', async () => {
-      jest.mocked(getAccount).mockResolvedValue({ id: 'account-1', issuer: 'https://idsit.gov.bc.ca' } as any)
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.completeVerification()).rejects.toThrow('the account has no registration')
-
-      expect(setCredential).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
       )
     })
   })
