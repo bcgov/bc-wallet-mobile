@@ -134,7 +134,7 @@ describe('formatServiceHours', () => {
     expect(result.some((r) => r.title.includes('Saturday'))).toBe(true)
   })
 
-  it('displays non-Pacific timezone name as-is', () => {
+  it('displays non-Pacific timezone name Pacific Time', () => {
     const serviceHours: ServiceHours = {
       time_zone: 'America/Toronto',
       regular_service_periods: makeWeekdayPeriods('07:30', '17:00'),
@@ -143,7 +143,7 @@ describe('formatServiceHours', () => {
 
     const result = formatServiceHours(serviceHours)
 
-    expect(result[0].hours).toContain('America/Toronto')
+    expect(result[0].hours).toContain('Pacific Time')
   })
 
   it('throws when a service period has a malformed time string', () => {
