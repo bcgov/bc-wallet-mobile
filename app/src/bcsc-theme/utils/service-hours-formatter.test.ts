@@ -433,6 +433,30 @@ describe('isCurrentTimeWithinServiceHours', () => {
     }
     expect(() => isCurrentTimeWithinServiceHours(serviceHours)).toThrow()
   })
+
+  it('is closed after 5pm BC time', () => {
+    // Monday 5:30 p.m. in BC. At UTC-8 this would read 4:30 p.m. and still be open.
+    jest.setSystemTime(new Date('2026-12-14T17:30:00-07:00'))
+
+    const serviceHours: ServiceHours = {
+      time_zone: 'America/Vancouver',
+      regular_service_periods: [{ start_day: 'MONDAY', end_day: 'MONDAY', start_time: '07:30', end_time: '17:00' }],
+      service_unavailable_periods: [],
+    }
+    expect(isCurrentTimeWithinServiceHours(serviceHours)).toBe(false)
+  })
+
+  it('uses BC time when the server sends another time zone', () => {
+    // Monday 4:30 p.m. in BC, 11:30 p.m. on the test machine (GMT)
+    jest.setSystemTime(new Date('2026-12-14T16:30:00-07:00'))
+
+    const serviceHours: ServiceHours = {
+      time_zone: 'America/Toronto',
+      regular_service_periods: [{ start_day: 'MONDAY', end_day: 'MONDAY', start_time: '07:30', end_time: '17:00' }],
+      service_unavailable_periods: [],
+    }
+    expect(isCurrentTimeWithinServiceHours(serviceHours)).toBe(true)
+  })
 })
 
 describe('isLiveCallAvailable', () => {

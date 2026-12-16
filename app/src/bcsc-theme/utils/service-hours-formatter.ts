@@ -16,9 +16,6 @@ export interface FormattedServicePeriod {
   isUnavailable?: boolean
 }
 
-const getTimezoneDisplay = (timezone: string): string =>
-  timezone === PACIFIC_TIMEZONE ? PACIFIC_TIMEZONE_DISPLAY : timezone
-
 // BC wall-clock time, read it with UTC getters or timeZone: UTC
 const toBCTime = (epochMs: number): Date => new Date(epochMs + BC_UTC_OFFSET_MS)
 
@@ -91,9 +88,6 @@ export const formatServiceHours = (serviceHours: ServiceHours): FormattedService
     ]
   }
 
-  const timezone = serviceHours.time_zone || PACIFIC_TIMEZONE
-  const timezoneDisplay = getTimezoneDisplay(timezone)
-
   const servicePeriodDictionary = {} as { [key: string]: ServicePeriod[] }
 
   serviceHours.regular_service_periods.forEach((item: ServicePeriod) => {
@@ -129,7 +123,7 @@ export const formatServiceHours = (serviceHours: ServiceHours): FormattedService
     })
     return {
       title: `${startDay} ${endDay}`,
-      hours: `${formatTime12Hour(servicePeriods[0].start_time)} - ${formatTime12Hour(servicePeriods[0].end_time)} ${timezoneDisplay}`,
+      hours: `${formatTime12Hour(servicePeriods[0].start_time)} - ${formatTime12Hour(servicePeriods[0].end_time)} ${PACIFIC_TIMEZONE_DISPLAY}`,
     }
   })
 
