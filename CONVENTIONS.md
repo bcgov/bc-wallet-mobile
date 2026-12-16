@@ -708,6 +708,24 @@ keeps them that way under the phone's colour inversion settings:
 **Why:** with colour inversion on, the Add device QR code showed light on dark and the other phone could not scan it
 (#4768).
 
+## Login pushes: take the request from wherever the OS left it
+
+A login request from a saved device reaches the login screen however the user opens the app, not only when they tap
+its notification:
+
+- The FCM background handler is registered at module scope (`createFcm`, called from `App.tsx`), not from a React
+  effect. A push to an Android app that isn't running starts its JS without mounting `<App>`, and the handler
+  captures the request there for when the app opens.
+- On iOS, each time the app comes to the foreground it takes the login requests still in Notification Centre and
+  removes them, so a later tap can't reopen a used request. iOS runs no app code for a push to a force-quit app, and
+  may not wake a backgrounded one. Android can't do the same, as the notification it shows doesn't carry the push's
+  data; it already clears all notifications when the app opens.
+- Every route goes through the same background capture: held in memory, only the newest kept, dropped once expired,
+  and handed to `PairingService`, which opens the login screen after unlock.
+
+**Why:** a user who started a login from a saved device and opened the app from its icon, rather than the
+notification, landed on Home with no login screen.
+
 ## Comments: TSDoc on functions, "why not what" everywhere else
 
 A function's doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`.

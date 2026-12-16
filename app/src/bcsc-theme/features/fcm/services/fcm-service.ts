@@ -1,4 +1,5 @@
 import { AbstractBifoldLogger } from '@bifold/core'
+import notifee from '@notifee/react-native'
 import { getApp } from '@react-native-firebase/app'
 import {
   FirebaseMessagingTypes,
@@ -8,7 +9,7 @@ import {
   onNotificationOpenedApp,
   setBackgroundMessageHandler,
 } from '@react-native-firebase/messaging'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 
 export type StatusNotification = {
   bcsc_status_notification: string // JSON string of BCSCStatusNotificationClaims
@@ -83,6 +84,9 @@ export type FcmMessageHandler = (message: FcmMessage, delivery?: FcmDeliveryCont
 
 export type FcmDeliveryContext = { source: FcmDeliverySource.Foreground } | { source: FcmDeliverySource.Background }
 
+// A login request iOS still shows in Notification Centre
+type DeliveredLoginRequest = { id: string; jwt: string; messageId?: string; deliveredAt: number }
+
 /**
  * Lightweight pub-sub wrapper around Firebase Cloud Messaging so screens/view models
  * can react to FCM events without touching platform primitives directly.
@@ -96,6 +100,7 @@ export class FcmService {
   private foregroundSubscription?: () => void
   private notificationOpenedSubscription?: () => void
   private initialized = false
+  private backgroundHandlerRegistered = false
   private suppressed = false
   private lastOpenedMessageId?: string
 
@@ -119,13 +124,7 @@ export class FcmService {
         this.emit(remoteMessage)
       })
 
-      // Runs while the app process is alive in the background. A login challenge is captured here and
-      // acted on once the app is next active; no other work happens in this callback.
-      // The library requires a Promise back, hence not `async` without an await
-      setBackgroundMessageHandler(messagingInstance, (remoteMessage) => {
-        this.emit(remoteMessage, { source: FcmDeliverySource.Background })
-        return Promise.resolve()
-      })
+      this.registerBackgroundHandler()
     }
 
     // Handle when the user taps a notification that launches the app or a new Activity.
@@ -143,6 +142,79 @@ export class FcmService {
 
     this.logger?.info('[FcmService] Launch notification detected, emitting now')
     this.emit(initialNotification)
+  }
+
+  /**
+   * Registers the handler for messages delivered while the app isn't in the foreground. Calls after the
+   * first that succeeds do nothing: the library keeps one handler for the process, and `destroy` leaves it.
+   */
+  public registerBackgroundHandler(): void {
+    if (this.backgroundHandlerRegistered) {
+      return
+    }
+
+    // Also runs when a push starts the app's JS without mounting it (Android, app not running). A login
+    // challenge is captured here and acted on once the app is next active; no other work happens in this
+    // callback. The library requires a Promise back, hence not `async` without an await
+    setBackgroundMessageHandler(getMessaging(getApp()), (remoteMessage) => {
+      this.emit(remoteMessage, { source: FcmDeliverySource.Background })
+      return Promise.resolve()
+    })
+    this.backgroundHandlerRegistered = true
+  }
+
+  /**
+   * Emits the login requests iOS still shows in Notification Centre as background deliveries, and removes
+   * them there, so a later read or tap can't hand the same request off again. iOS runs no app code for a
+   * push to an app the user force-quit, and may not wake a backgrounded one, so this is how the app finds
+   * a request the user didn't tap. Android keeps a push's data out of the notification it shows, so there
+   * is nothing to read there.
+   *
+   * @returns Resolves once the requests have been emitted. A failed read or removal is logged, not thrown.
+   */
+  public async readDeliveredNotifications(): Promise<void> {
+    // A suppressed emit is dropped, so the requests stay in Notification Centre for a later read
+    if (Platform.OS !== 'ios' || this.suppressed) {
+      return
+    }
+
+    try {
+      const loginRequests = await this.getDeliveredLoginRequests()
+      if (loginRequests.length === 0) {
+        return
+      }
+
+      // Removed before emitting: if the removal fails nothing is emitted, and the next read tries again
+      await notifee.cancelDisplayedNotifications(loginRequests.map(({ id }) => id))
+      this.logger?.info(`[FcmService] Taking ${loginRequests.length} login request(s) from Notification Centre`)
+
+      for (const { jwt, messageId } of loginRequests) {
+        this.emit(
+          { messageId, data: { [FcmService.BCSC_CHALLENGE_REQUEST]: jwt }, fcmOptions: {} },
+          { source: FcmDeliverySource.Background }
+        )
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.logger?.warn(`[FcmService] Failed to read delivered notifications: ${message}`)
+    }
+  }
+
+  // Oldest first, so the newest is the one a background capture keeps
+  private async getDeliveredLoginRequests(): Promise<DeliveredLoginRequest[]> {
+    const delivered = await notifee.getDisplayedNotifications()
+
+    return delivered
+      .flatMap(({ id, date, notification }): DeliveredLoginRequest[] => {
+        const jwt = notification.data?.[FcmService.BCSC_CHALLENGE_REQUEST]
+        if (!id || typeof jwt !== 'string' || !jwt) {
+          return []
+        }
+
+        // iOS reports `date` as epoch milliseconds, a number despite notifee's string type
+        return [{ id, jwt, messageId: notification.remote?.messageId, deliveredAt: Number(date) || 0 }]
+      })
+      .sort((a, b) => a.deliveredAt - b.deliveredAt)
   }
 
   public destroy(): void {

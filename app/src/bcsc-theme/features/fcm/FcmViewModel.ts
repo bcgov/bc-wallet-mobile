@@ -42,6 +42,7 @@ export class FcmViewModel {
   private serverJwk: JWK | null = null
   private lastJwkBaseUrl: string | null = null
   private initialized = false
+  private subscribed = false
   private onError?: (error: AppError) => void
   private pendingChallenges: QueuedChallenge[] = []
   // JWTs between entering handleChallengeRequest and handing off or failing, so a second arrival of the
@@ -78,6 +79,25 @@ export class FcmViewModel {
     this.isCardExpired = isExpired
   }
 
+  /**
+   * Starts capturing login challenges delivered while the app isn't in the foreground, without waiting for
+   * `initialize`. A push to an Android app that isn't running starts its JS without mounting `<App>`, so
+   * this has to run at module scope (`createFcm`). BCSC only, like the rest of the FCM handling.
+   */
+  public registerBackgroundCapture() {
+    if (this.mode !== Mode.BCSC) {
+      return
+    }
+
+    // Runs at module scope, where a throw would stop the app from starting
+    try {
+      this.ensureSubscribed()
+      this.fcmService.registerBackgroundHandler()
+    } catch (error) {
+      this.logger.error('[FcmViewModel] Failed to register the background capture', error as Error)
+    }
+  }
+
   public initialize() {
     if (this.initialized) {
       this.logger.info('[FcmViewModel] Already initialized, checking for a launch notification')
@@ -98,13 +118,24 @@ export class FcmViewModel {
     this.logger.info('[FcmViewModel] Initializing...')
 
     // Subscribe BEFORE init so we don't miss any messages
-    this.fcmService.subscribe(this.handleMessage.bind(this))
-    this.logger.info('[FcmViewModel] Subscribed to FCM service')
+    this.ensureSubscribed()
     void this.initFcmService()
     this.logger.info('[FcmViewModel] FCM service initialized')
     // Pre-fetch the server JWK for signature verification (if API client is ready)
     void this.fetchServerJwk()
     void this.logFcmToken()
+  }
+
+  // Both the module-scope background capture and initialize() need the subscription, and a second one
+  // would handle every message twice
+  private ensureSubscribed() {
+    if (this.subscribed) {
+      return
+    }
+
+    this.fcmService.subscribe(this.handleMessage.bind(this))
+    this.subscribed = true
+    this.logger.info('[FcmViewModel] Subscribed to FCM service')
   }
 
   private async initFcmService(): Promise<void> {
@@ -172,7 +203,7 @@ export class FcmViewModel {
 
     // The app may have opened between delivery and this callback, so nothing else would drain it
     if (AppState.currentState === 'active') {
-      void this.processPendingChallenges()
+      void this.drainPendingChallenges()
     }
   }
 
@@ -445,9 +476,18 @@ export class FcmViewModel {
   }
 
   /**
-   * Processes challenge notifications held until the API client was ready or the app was active.
+   * Takes the login requests iOS still shows in Notification Centre, then processes the challenges held
+   * until the API client was ready or the app was active.
    */
   public async processPendingChallenges(): Promise<void> {
+    if (this.mode === Mode.BCSC) {
+      await this.fcmService.readDeliveredNotifications()
+    }
+
+    await this.drainPendingChallenges()
+  }
+
+  private async drainPendingChallenges(): Promise<void> {
     if (this.pendingChallenges.length === 0) {
       return
     }
