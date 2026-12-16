@@ -721,7 +721,9 @@ its notification:
   may not wake a backgrounded one. Android can't do the same, as the notification it shows doesn't carry the push's
   data; it already clears all notifications when the app opens.
 - Every route goes through the same background capture: held in memory, only the newest kept, dropped once expired,
-  and handed to `PairingService`, which opens the login screen after unlock.
+  and handed to `PairingService`, which opens the login screen after unlock. A request already handed off isn't
+  handed off again until it expires, whichever route brings it back: Notification Centre can still show one that a
+  tap or an earlier read has handled.
 
 **Why:** a user who started a login from a saved device and opened the app from its icon, rather than the
 notification, landed on Home with no login screen.

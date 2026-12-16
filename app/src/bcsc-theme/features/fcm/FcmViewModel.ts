@@ -34,6 +34,10 @@ const FOREGROUND_CHANNEL_NAME = 'BCSC Notifications'
 // backgrounded: it is checked against its own expiry when handed off, since it may sit for a while.
 type QueuedChallenge = ChallengeNotification & { capturedInBackground?: boolean }
 
+// Native decode reports a missing `exp` as 0
+const expiryOf = (claims: BCSCChallengeClaims): number | undefined =>
+  Number.isFinite(claims.exp) && claims.exp > 0 ? claims.exp * 1000 : undefined
+
 /**
  * ViewModel for handling Firebase Cloud Messaging events.
  * Decodes JWT challenges and delegates pairing requests to PairingService.
@@ -50,6 +54,9 @@ export class FcmViewModel {
   private readonly challengesInFlight = new Set<string>()
   // In-flight JWTs a tap or foreground push arrived for: the run in progress then follows tap semantics
   private readonly challengesTapped = new Set<string>()
+  // Handed-off JWTs, with their expiry, so the same request arriving after its hand-off finished (Notification
+  // Centre still showing it, a second read, or a tap landing after a read) doesn't open it again
+  private readonly challengesHandedOff = new Map<string, number | undefined>()
   private isCardExpired = false
 
   /**
@@ -193,7 +200,11 @@ export class FcmViewModel {
    * the newest is kept, as the pairing flow has a single pending slot.
    */
   private captureBackgroundChallenge({ jwt }: ChallengeNotification) {
-    if (this.challengesInFlight.has(jwt) || this.pendingChallenges.some((queued) => queued.jwt === jwt)) {
+    if (
+      this.challengesInFlight.has(jwt) ||
+      this.challengesHandedOff.has(jwt) ||
+      this.pendingChallenges.some((queued) => queued.jwt === jwt)
+    ) {
       return
     }
 
@@ -208,6 +219,11 @@ export class FcmViewModel {
   }
 
   private async handleChallengeRequest(data: QueuedChallenge) {
+    if (this.challengesHandedOff.has(data.jwt)) {
+      this.logger.info('[FcmViewModel] Challenge already handed off, skipping duplicate')
+      return
+    }
+
     if (this.challengesInFlight.has(data.jwt)) {
       this.logger.info('[FcmViewModel] Challenge already being processed, skipping duplicate')
       if (!data.capturedInBackground) {
@@ -289,6 +305,7 @@ export class FcmViewModel {
         source: 'fcm',
         expiresAt,
       })
+      this.rememberHandedOff(jwt, expiryOf(result.claims))
       this.supersedeBackgroundCaptures(data)
     } catch (error) {
       // An unusable server key or a verifier that could not run keeps its own code (ERR_111 /
@@ -327,11 +344,9 @@ export class FcmViewModel {
     this.onError?.(appError)
   }
 
-  // Only a challenge captured in the background expires. Native decode reports a missing `exp` as 0.
+  // Only a challenge captured in the background expires
   private getExpiry(data: QueuedChallenge, claims: BCSCChallengeClaims): number | undefined {
-    return this.isBackgroundCapture(data) && Number.isFinite(claims.exp) && claims.exp > 0
-      ? claims.exp * 1000
-      : undefined
+    return this.isBackgroundCapture(data) ? expiryOf(claims) : undefined
   }
 
   // A tapped or foreground challenge is the newest the user has acted on, so a background one still
@@ -340,6 +355,17 @@ export class FcmViewModel {
     if (!this.isBackgroundCapture(handedOff)) {
       this.pendingChallenges = this.pendingChallenges.filter((queued) => !queued.capturedInBackground)
     }
+  }
+
+  // Kept until the request expires, when the expiry check drops a capture of it anyway. One without an
+  // expiry is kept for the life of the process, as nothing else would stop it
+  private rememberHandedOff(jwt: string, expiresAt: number | undefined) {
+    for (const [handedOff, handedOffExpiresAt] of this.challengesHandedOff) {
+      if (isPairingExpired(handedOffExpiresAt)) {
+        this.challengesHandedOff.delete(handedOff)
+      }
+    }
+    this.challengesHandedOff.set(jwt, expiresAt)
   }
 
   private async handleStatusNotification(data: StatusNotification, delivery?: FcmDeliveryContext) {

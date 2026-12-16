@@ -1226,6 +1226,77 @@ describe('FcmViewModel', () => {
       expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
     })
 
+    it('does not hand off again a challenge Notification Centre still holds after a tap handed it off', async () => {
+      setAppState('active')
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.(challenge('jwt-1'), background)
+      })
+
+      await capturedMessageHandler?.(challenge('jwt-1'))
+      await viewModel.processPendingChallenges()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not hand off again a tapped challenge a Notification Centre read already handed off', async () => {
+      setAppState('active')
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.(challenge('jwt-1'), background)
+      })
+
+      await viewModel.processPendingChallenges()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await capturedMessageHandler?.(challenge('jwt-1'))
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not hand off again a challenge a second read finds after the first read handed it off', async () => {
+      setAppState('active')
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.(challenge('jwt-1'), background)
+      })
+
+      await viewModel.processPendingChallenges()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await viewModel.processPendingChallenges()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not let a handed-off challenge found again displace a newer capture', async () => {
+      mockDecode.mockImplementation(async (jwt: string) => verified(jwt))
+      await capturedMessageHandler?.(challenge('older'))
+      await capturedMessageHandler?.(challenge('newer'), background)
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.(challenge('older'), background)
+      })
+
+      await viewModel.processPendingChallenges()
+
+      const handedOff = mockPairingService.handlePairing.mock.calls.map(([payload]) => payload.pairingCode)
+      expect(handedOff).toEqual(['older', 'newer'])
+    })
+
+    it('stops remembering a handed-off challenge once it has expired', async () => {
+      const expiredExp = Math.floor(Date.now() / 1000) - 3600
+      mockDecode.mockImplementation(async (jwt: string) =>
+        jwt === 'expired' ? { ...verified(jwt), claims: { ...verified(jwt).claims, exp: expiredExp } } : verified(jwt)
+      )
+
+      await capturedMessageHandler?.(challenge('expired'))
+      await capturedMessageHandler?.(challenge('jwt-2'))
+      await capturedMessageHandler?.(challenge('expired'), background)
+      await viewModel.processPendingChallenges()
+
+      // Handed to the expiry check, which drops it, rather than skipped as already handed off
+      expect(mockPairingService.handlePairing).toHaveBeenLastCalledWith(
+        expect.objectContaining({ pairingCode: 'expired', expiresAt: expiredExp * 1000 })
+      )
+    })
+
     it('lets a tap supersede a queued capture of the same challenge', async () => {
       await capturedMessageHandler?.(challenge('jwt-1'), background)
       await capturedMessageHandler?.(challenge('jwt-1'))
