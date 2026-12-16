@@ -5,7 +5,6 @@ import { ServiceHours, ServicePeriod, ServiceUnavailablePeriod } from '../api/ho
 
 // BC is permanently UTC-7 since 2026-11-01; fixed so phones without the tz update show the same time
 const BC_UTC_OFFSET_MS = -7 * 60 * 60 * 1_000
-const PACIFIC_TIMEZONE = 'America/Vancouver'
 const PACIFIC_TIMEZONE_DISPLAY = 'Pacific Time'
 const UTC_TIMEZONE = 'UTC'
 
