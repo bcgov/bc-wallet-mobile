@@ -1,8 +1,9 @@
 import { navigationRef } from '@/contexts/NavigationContainerContext'
 import { BCState } from '@/store'
 import { ThemedText, useStore, useTheme } from '@bifold/core'
-import React, { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import React, { PropsWithChildren, useMemo, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import { getBaseScreenName } from '../navigators/stack-utils'
 
 const TRIANGLE_SIZE = 90
@@ -13,10 +14,10 @@ const SHOW_SCREEN_NAME_DELAY_MS = 500
 /**
  * Corner triangle naming the IAS environment, shown on every screen outside production.
  *
- * Holding the triangle shows the current screen's route name in the middle of the screen until it is
- * released, so testers can tell which screen they are on.
+ * Holding two fingers anywhere shows the current screen's route name in the middle of the screen until
+ * they are lifted, so testers can tell which screen they are on.
  */
-const NonProdOverlay: React.FC = () => {
+const NonProdOverlay: React.FC<PropsWithChildren> = ({ children }) => {
   const [store] = useStore<BCState>()
   const { Spacing, ColorPalette } = useTheme()
   const [screenName, setScreenName] = useState<string>()
@@ -24,7 +25,26 @@ const NonProdOverlay: React.FC = () => {
   const envName = store.developer.environment.name.split(' ')[0].toUpperCase()
   const isProd = envName.includes('PROD') && !envName.includes('PREPROD')
 
+  const showScreenNameGesture = useMemo(
+    () =>
+      Gesture.LongPress()
+        .numberOfPointers(2)
+        .minDuration(SHOW_SCREEN_NAME_DELAY_MS)
+        // State setters live on the JS thread, not the UI worklet thread
+        .runOnJS(true)
+        .onStart(() => {
+          const route = navigationRef.getCurrentRoute()?.name
+          setScreenName(route ? getBaseScreenName(route) : undefined)
+        })
+        .onFinalize(() => setScreenName(undefined))
+        .withTestId('show-screen-name-gesture'),
+    []
+  )
+
   const styles = StyleSheet.create({
+    root: {
+      flex: 1,
+    },
     container: {
       position: 'absolute',
       bottom: 0,
@@ -67,27 +87,21 @@ const NonProdOverlay: React.FC = () => {
   })
 
   if (isProd) {
-    return null
+    return children
   }
 
   return (
-    <>
-      <View style={styles.container} pointerEvents="box-none">
-        <Pressable
-          style={styles.triangle}
-          onLongPress={() => {
-            const route = navigationRef.getCurrentRoute()?.name
-            setScreenName(route ? getBaseScreenName(route) : undefined)
-          }}
-          onPressOut={() => setScreenName(undefined)}
-          delayLongPress={SHOW_SCREEN_NAME_DELAY_MS}
-          accessibilityRole="button"
-          hitSlop={0}
-        >
+    <GestureHandlerRootView style={styles.root}>
+      <GestureDetector gesture={showScreenNameGesture}>
+        <View style={styles.root}>{children}</View>
+      </GestureDetector>
+
+      <View style={styles.container} pointerEvents="none">
+        <View style={styles.triangle}>
           <ThemedText style={styles.text} maxFontSizeMultiplier={1}>
             {envName}
           </ThemedText>
-        </Pressable>
+        </View>
       </View>
 
       {screenName ? (
@@ -97,7 +111,7 @@ const NonProdOverlay: React.FC = () => {
           </ThemedText>
         </View>
       ) : null}
-    </>
+    </GestureHandlerRootView>
   )
 }
 

@@ -1,9 +1,11 @@
 import { navigationRef } from '@/contexts/NavigationContainerContext'
 import { Developer } from '@/store'
 import { BasicAppContext } from '@mocks/helpers/app'
-import { fireEvent, render } from '@testing-library/react-native'
+import { act, render } from '@testing-library/react-native'
 import { IASEnvironment } from '@utils/environment'
 import React from 'react'
+import { LongPressGesture } from 'react-native-gesture-handler'
+import { getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
 import NonProdOverlay from './NonProdOverlay'
 
 describe('NonProdOverlay Component', () => {
@@ -25,19 +27,20 @@ describe('NonProdOverlay Component', () => {
     expect(tree).toMatchSnapshot()
   })
 
-  test('shows the current screen name while the triangle is held', () => {
+  test('shows the current screen name while two fingers are held', () => {
     jest.spyOn(navigationRef, 'getCurrentRoute').mockReturnValue({ key: 'settings', name: 'MainSettings' })
-    const { getByRole, queryByText } = render(
+    const { queryByText } = render(
       <BasicAppContext initialStateOverride={{ developer: { environment: IASEnvironment.SIT } as Developer }}>
         <NonProdOverlay />
       </BasicAppContext>
     )
-    const triangle = getByRole('button')
+    // fireGestureHandler always runs to the end, so the callbacks are called directly to check mid-hold
+    const { handlers } = getByGestureTestId('show-screen-name-gesture') as LongPressGesture
 
-    fireEvent(triangle, 'longPress')
+    act(() => handlers.onStart?.({} as never))
     expect(queryByText('MainSettings')).toBeTruthy()
 
-    fireEvent(triangle, 'pressOut')
+    act(() => handlers.onFinalize?.({} as never, true))
     expect(queryByText('MainSettings')).toBeNull()
   })
 })
