@@ -207,6 +207,9 @@ export const config: WebdriverIO.Config = {
   // fails promptly; the Sauce config raises it to cover that grid's device-queue wait.
   connectionRetryTimeout: 180_000,
   connectionRetryCount: 2,
+  // Sessions run on remote or Appium devices, so no worker needs a display. The runner's xvfb-run
+  // wrapper breaks the worker IPC channel on Ubuntu 26.04: https://github.com/bcgov/bc-wallet-mobile/issues/5385
+  autoXvfb: false,
 
   framework: 'mocha',
   reporters: [
