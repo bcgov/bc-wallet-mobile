@@ -1,6 +1,7 @@
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { selectDeviceCodes } from '@/bcsc-theme/state/device-codes/selectors'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { selectAdditionalEvidence } from '@/bcsc-theme/state/evidence/selectors'
 import { BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useRef } from 'react'
@@ -26,7 +27,7 @@ export const useAbandonedTransferCleanup = () => {
   return useCallback(async () => {
     const { bcscSecure } = storeRef.current
     const { deviceCode } = selectDeviceCodes(storeRef.current)
-    if (!deviceCode || bcscSecure.serial || bcscSecure.additionalEvidenceData.length) {
+    if (!deviceCode || bcscSecure.serial || selectAdditionalEvidence(storeRef.current).length) {
       return
     }
 

@@ -274,7 +274,10 @@ export interface BCSCSecureState {
   /** Timestamp of when the verification video upload process completed successfully */
   verificationVideoSubmittedAt?: Date
 
-  /** Additional evidence data for non-BCSC verification */
+  /**
+   * Additional evidence data for non-BCSC verification
+   * @deprecated Read and write through `useEvidence` (`selectAdditionalEvidence` outside React) instead.
+   */
   additionalEvidenceData: EvidenceMetadata[] // initialized as an empty array to prevent ?.length usage
 
   /**
