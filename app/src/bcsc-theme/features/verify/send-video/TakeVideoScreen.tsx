@@ -125,6 +125,9 @@ const TakeVideoContent = ({ navigation }: TakeVideoScreenProps) => {
     const currentIndex = prompts.indexOf(prompt)
     return currentIndex >= prompts.length - 1
   }, [prompts, prompt])
+  const nextPromptLabel = isLastPrompt
+    ? t('BCSC.SendVideo.TakeVideo.Done')
+    : t('BCSC.SendVideo.TakeVideo.ShowNextPrompt')
 
   const cameraMetadata = useMemo(() => getCameraMetadata(device), [device])
 
@@ -726,12 +729,10 @@ const TakeVideoContent = ({ navigation }: TakeVideoScreenProps) => {
           <View style={styles.buttonContainer}>
             <Button
               buttonType={ButtonType.Primary}
-              title={isLastPrompt ? t('BCSC.SendVideo.TakeVideo.Done') : t('BCSC.SendVideo.TakeVideo.ShowNextPrompt')}
+              title={nextPromptLabel}
               onPress={onPressNextPrompt}
               testID={testIdWithKey(TestIds.verify.takeVideo.nextPrompt)}
-              accessibilityLabel={
-                isLastPrompt ? t('BCSC.SendVideo.TakeVideo.Done') : t('BCSC.SendVideo.TakeVideo.ShowNextPrompt')
-              }
+              accessibilityLabel={nextPromptLabel}
               disabled={
                 elapsedTime - promptTimestamp < MIN_PROMPT_DURATION_SECONDS ||
                 (isLastPrompt && elapsedTime < MIN_SELFIE_VIDEO_DURATION_SECONDS)
