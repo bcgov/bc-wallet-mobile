@@ -54,11 +54,10 @@ const useVerificationResponseViewModel = () => {
       updateNicknameInLocalStorage(nickname)
       // this updates their registration status with their nickname and new access tokens
       await handleUpdateRegistration(nickname)
-      // Writes the credential record, which swaps VerifyStack for MainStack. It throws before anything
-      // below runs, so verification is never marked finished without a record the next unlock can read.
+      // Writes the credential record. This throws before anything below runs,
+      // so verification is never marked finished without a record the next unlock can read.
       await saveCredentialRecord()
-      // Nothing is left to resume on launch, and the user is no longer a first-time verifier (a later
-      // re-verification, e.g. a renewal, starts from Home)
+      // Nothing is left to resume on launch, and the user is no longer a first-time verifier
       updateVerificationStarted(false)
       updateVerificationSkipped(true)
       await cancelVerificationReminders(logger)
