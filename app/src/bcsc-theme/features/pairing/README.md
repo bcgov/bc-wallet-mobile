@@ -115,6 +115,7 @@ type PairingPayload = {
   serviceTitle: string
   pairingCode: string
   source: 'deep-link' | 'fcm' | 'manual' | 'qr'
+  expiresAt?: number // epoch ms; payloads at or past it (plus a 60s leeway for clock drift) are dropped
 }
 
 type PairingNavigationEvent = {

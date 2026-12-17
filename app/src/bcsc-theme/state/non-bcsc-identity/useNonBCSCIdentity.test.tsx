@@ -2,7 +2,7 @@ import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonB
 import { BCSCSecureState, initialState } from '@/store'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'
-import { setAuthorizationRequest } from 'react-native-bcsc-core'
+import { getAuthorizationRequest, NativeAuthorizationRequest, setAuthorizationRequest } from 'react-native-bcsc-core'
 import { BasicAppContext } from '../../../../__mocks__/helpers/app'
 
 const name = { first: 'JANE', last: 'DOE', middle: 'ALEX' }
@@ -141,5 +141,76 @@ describe('useNonBCSCIdentity', () => {
     act(() => result.current.updateResidentialAddressDraft(undefined))
 
     expect(result.current.residentialAddressDraft).toBeUndefined()
+  })
+
+  // Pins what unlock reads back from native storage; goes when the name and address move into the store
+  describe('native save', () => {
+    it('saves the name and address where unlock reads them, keeping the rest of the request', async () => {
+      jest
+        .mocked(getAuthorizationRequest)
+        .mockResolvedValueOnce({ deviceCode: 'device-code' } as NativeAuthorizationRequest)
+      const { result } = renderWithIdentity()
+
+      await act(async () => result.current.updateUserMetadata({ name, address }))
+
+      expect(setAuthorizationRequest).toHaveBeenCalledWith({
+        deviceCode: 'device-code',
+        firstName: 'JANE',
+        lastName: 'DOE',
+        middleNames: 'ALEX',
+        address: {
+          streetAddress: '123 Main St\nUnit 4',
+          locality: 'Victoria',
+          postalCode: 'V8W 1A1',
+          country: 'CA',
+          region: 'BC',
+        },
+      })
+    })
+
+    it('saves a one-line street address as it is', async () => {
+      const { result } = renderWithIdentity()
+
+      await act(async () => result.current.updateUserMetadata({ address: { ...address, streetAddress2: undefined } }))
+
+      expect(setAuthorizationRequest).toHaveBeenCalledWith({
+        address: {
+          streetAddress: '123 Main St',
+          locality: 'Victoria',
+          postalCode: 'V8W 1A1',
+          country: 'CA',
+          region: 'BC',
+        },
+      })
+    })
+
+    it('leaves the saved native address in place when a save gives the address as undefined', async () => {
+      const savedAddress = { streetAddress: '1 Old Rd', locality: 'Victoria', postalCode: 'V8W 1A1', region: 'BC' }
+      jest
+        .mocked(getAuthorizationRequest)
+        .mockResolvedValueOnce({ address: savedAddress } as NativeAuthorizationRequest)
+      const { result } = renderWithIdentity({ userMetadata: { name, address } })
+
+      await act(async () => result.current.updateUserMetadata({ name, address: undefined }))
+
+      expect(setAuthorizationRequest).toHaveBeenCalledWith({
+        address: savedAddress,
+        firstName: 'JANE',
+        lastName: 'DOE',
+        middleNames: 'ALEX',
+      })
+    })
+
+    it('writes nothing to native storage to keep a draft or clear the name and address', async () => {
+      const { result } = renderWithIdentity({ userMetadata: { name } })
+
+      // Async, so a write started without being awaited still lands before the check
+      await act(async () => {
+        result.current.updateResidentialAddressDraft(draft)
+        result.current.clearUserMetadata()
+      })
+
+      expect(setAuthorizationRequest).not.toHaveBeenCalled()
+    })
   })
 })
