@@ -40,8 +40,11 @@ const TakePhotoScreen = ({ navigation, route }: PhotoInstructionsScreenProps) =>
 
   const { isLoading, requestFailed } = useAutoRequestPermission(hasPermission, requestPermission)
 
+  // Only turns the header on, so it never hides the missing-camera header MaskedCamera shows
   useEffect(() => {
-    navigation.setOptions({ headerShown: requestFailed })
+    if (requestFailed) {
+      navigation.setOptions({ headerShown: true })
+    }
   }, [navigation, requestFailed])
 
   if (isLoading) {

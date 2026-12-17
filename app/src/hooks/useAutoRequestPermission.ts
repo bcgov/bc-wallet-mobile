@@ -19,7 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  * const { isLoading, requestFailed } = useAutoRequestPermission(hasPermission, requestPermission)
  *
  * if (isLoading) return <LoadingScreen />
- * if (requestFailed) return <CameraPermissionFailedIssue />
+ * if (requestFailed) return <CameraIssue type={CameraIssueType.PermissionFailed} />
  * if (!hasPermission) return <PermissionDisabled permissionType="camera" />
  * ```
  *

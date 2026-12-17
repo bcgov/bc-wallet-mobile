@@ -89,7 +89,6 @@ export const CameraIssue = (props: CameraIssueProps) => {
         />
       )
     case CameraIssueType.GeneralError:
-    default:
       return (
         <CameraIssueContent
           title={t('BCSC.CameraDisclosure.Error')}

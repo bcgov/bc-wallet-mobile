@@ -581,10 +581,11 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
     requestCameraPermission
   )
   // Only request microphone permission after camera permission is resolved (to avoid dialog conflicts)
+  // and never over a failed camera request
   const { isLoading: isMicrophoneLoading } = useAutoRequestPermission(
     hasMicrophonePermission,
     requestMicrophonePermission,
-    !isCameraLoading
+    !isCameraLoading && !cameraRequestFailed
   )
 
   // The screen is headerless, so the camera issues turn the header on for a way back
