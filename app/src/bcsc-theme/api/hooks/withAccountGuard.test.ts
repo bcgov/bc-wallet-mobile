@@ -3,12 +3,6 @@ import { AppError, isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import { getAccount, getAccountReadStatus } from 'react-native-bcsc-core'
 
-jest.mock('react-native-bcsc-core', () => ({
-  getAccount: jest.fn(),
-  getAccountReadStatus: jest.fn(),
-  isAccountRegistered: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').isAccountRegistered,
-}))
-
 describe('withAccount', () => {
   const fn = jest.fn()
   const trackSpy = jest.spyOn(AppError.prototype, 'track')
