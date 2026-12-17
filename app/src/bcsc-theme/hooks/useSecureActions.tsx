@@ -43,7 +43,6 @@ import {
   readStoredDeviceRegistration,
   saveDeviceRegistration,
 } from '../services/device-registration'
-import { useBCSCCredential } from '../state/bcsc-credential/useBCSCCredential'
 import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
 import { ProvinceCode } from '../utils/address-utils'
 import { createVerifiedCredential, isCredentialDeactivated } from '../utils/bcsc-credential'
@@ -97,7 +96,6 @@ export const useSecureActions = () => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
   const { verificationStarted } = useVerificationProgress()
-  const { saveCredentialRecord } = useBCSCCredential()
 
   // Persistence layer: direct native storage operations, not for external use
   /**
@@ -290,27 +288,6 @@ export const useSecureActions = () => {
     },
     [dispatch, persistAuthorizationRequest]
   )
-
-  /**
-   * Finishes verification: saves the credential record, which throws on failure before anything below
-   * runs, then marks verification finished.
-   */
-  const completeVerification = useCallback(async () => {
-    await saveCredentialRecord()
-
-    // Verification is finished: nothing is left to resume on launch, and the user is no longer a
-    // first-time verifier (a later re-verification, e.g. a renewal, starts from Home)
-    dispatch({
-      type: BCDispatchAction.SET_VERIFICATION_STARTED,
-      payload: [false],
-    })
-    dispatch({
-      type: BCDispatchAction.SET_VERIFICATION_SKIPPED,
-      payload: [true],
-    })
-    // Clean up scheduled verification reminders, the user is verified
-    await cancelVerificationReminders(logger)
-  }, [dispatch, logger, saveCredentialRecord])
 
   /**
    * Enters (or re-enters) the verification flow: RootStack shows the VerifyStack while the user is in
@@ -770,7 +747,7 @@ export const useSecureActions = () => {
       const cardProcess = hydrateCardProcess(authRequest, cleanedEvidence)
 
       // The credential record is the persisted "verified" marker, written when the user finishes setup
-      // (see completeVerification). A device can hold a refresh token IAS still accepts without that record:
+      // (see useVerificationResponseViewModel.handleAccountSetup). A device can hold a refresh token IAS still accepts without that record:
       // the finish step never ran, or its write failed. Treating such a device as unverified is the
       // status mismatch users report, so once IAS has confirmed the device by issuing fresh tokens the
       // record is restored. Not while a started verification is still being resumed: that resume ends
@@ -991,7 +968,6 @@ export const useSecureActions = () => {
     updateUserInfo,
     clearAuthorizationRequest,
     updateCardProcess,
-    completeVerification,
     updateWalletKey,
     updateVerificationRequest,
     updateVerificationOptions,

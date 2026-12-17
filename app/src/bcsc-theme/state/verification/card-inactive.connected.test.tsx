@@ -1,5 +1,6 @@
 import { BCSCAccountProvider } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { tokenToCredentialMetadata } from '@/bcsc-theme/contexts/BCSCIdTokenContext'
+import useVerificationResponseViewModel from '@/bcsc-theme/features/verify/useVerificationResponseViewModel'
 import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
@@ -57,7 +58,13 @@ jest.mock('@/bcsc-theme/services/hooks/useRegistrationService', () => ({
   useRegistrationService: () => ({
     deleteRegistration: jest.fn().mockResolvedValue({ success: true }),
     createRegistration: (...args: unknown[]) => mockCreateRegistration(...args),
+    updateRegistration: jest.fn().mockResolvedValue(undefined),
   }),
+}))
+
+// The finish step's token refresh is an IAS call; the rest of the finish step is real
+jest.mock('@/bcsc-theme/services/hooks/useTokenService', () => ({
+  useTokenService: () => ({ getCachedIdTokenMetadata: jest.fn().mockResolvedValue({ given_name: 'Steve' }) }),
 }))
 
 const mockFactoryResetAlert = jest.fn()
@@ -133,6 +140,7 @@ const renderDevice = async (secure: Partial<BCSCSecureState>, bcsc: Partial<BCSC
         secure: useSecureActions(),
         credential: useBCSCCredential(),
         reset: useVerificationReset(),
+        finish: useVerificationResponseViewModel(),
       }
     },
     { wrapper }
@@ -225,7 +233,7 @@ describe('"card not active", from the real check through the store to Home', () 
       expect(device.current.verification.isCardInactive).toBe(true)
 
       await act(async () => {
-        await device.current.secure.completeVerification()
+        await device.current.finish.handleAccountSetup()
       })
 
       expect(setCredential).toHaveBeenCalledTimes(1)
@@ -314,7 +322,7 @@ describe('"card not active", from the real check through the store to Home', () 
     const finishVerification = async () => {
       const device = await renderDevice({ refreshToken: UNEXPIRED_JWT }, { verificationStarted: true })
       await act(async () => {
-        await device.current.secure.completeVerification()
+        await device.current.finish.handleAccountSetup()
       })
       return device
     }

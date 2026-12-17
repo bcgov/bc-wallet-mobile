@@ -9,7 +9,6 @@ import { Platform } from 'react-native'
 import {
   AccountSecurityMethod,
   BCSCCardProcess,
-  BCSCCardType,
   clearRegistration,
   deleteAuthorizationRequest,
   deleteEvidence,
@@ -1589,80 +1588,6 @@ describe('useSecureActions', () => {
       expect(mockGetTokensForRefreshToken).toHaveBeenCalledWith('stored-refresh')
       expect(captureHydrateField('isHydrated')).toBe(true)
       expect(captureHydrateField('refreshToken')).toBe('fresh-refresh')
-    })
-  })
-
-  describe('completeVerification', () => {
-    const account = { id: 'account-1', issuer: 'https://idsit.gov.bc.ca', clientID: 'client-1' }
-
-    beforeEach(() => {
-      jest.mocked(getAccount).mockResolvedValue(account as any)
-    })
-
-    it('persists the credential record first, then dispatches CREDENTIAL_RECORD_SAVED, ends the started verification and latches SET_VERIFICATION_SKIPPED=true', async () => {
-      jest.mocked(Bifold.useStore).mockReturnValue([
-        {
-          bcsc: {},
-          bcscSecure: { isHydrated: true, additionalEvidenceData: [], cardProcess: BCSCCardProcess.BCSCPhoto },
-        } as any,
-        mockDispatch,
-      ])
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.completeVerification()
-      })
-
-      expect(setCredential).toHaveBeenCalledWith(
-        expect.objectContaining({
-          issuer: account.issuer,
-          subject: account.clientID,
-          bcscEvent: 'Authorization',
-          cardType: BCSCCardType.PhotoCard,
-        })
-      )
-      // The record is what the next unlock reads, so it is on disk before the session says verified
-      expect(jest.mocked(setCredential).mock.invocationCallOrder[0]).toBeLessThan(
-        mockDispatch.mock.invocationCallOrder[0]
-      )
-      expect(mockDispatch).toHaveBeenCalledWith({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-      // Nothing is left to resume on launch: an expired card later is renewed from Home
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.SET_VERIFICATION_STARTED,
-        payload: [false],
-      })
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.SET_VERIFICATION_SKIPPED,
-        payload: [true],
-      })
-    })
-
-    it('cancels pending verification reminders when verification completes', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.completeVerification()
-      })
-
-      expect(cancelVerificationReminders).toHaveBeenCalledTimes(1)
-    })
-
-    it('throws and leaves the store alone when the credential record cannot be written', async () => {
-      jest.mocked(setCredential).mockRejectedValueOnce(new Error('write failed'))
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.completeVerification()).rejects.toThrow('write failed')
-
-      expect(cancelVerificationReminders).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-      )
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.SET_VERIFICATION_STARTED })
-      )
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA })
-      )
     })
   })
 
