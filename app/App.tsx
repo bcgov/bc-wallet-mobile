@@ -4,7 +4,7 @@ import {
   ConnectionInvitationServiceProvider,
 } from '@/bcsc-theme/features/connection-invitation'
 import { DeepLinkService, DeepLinkViewModel } from '@/bcsc-theme/features/deep-linking'
-import { FcmService, FcmServiceProvider, FcmViewModel } from '@/bcsc-theme/features/fcm'
+import { createFcm, FcmServiceProvider } from '@/bcsc-theme/features/fcm'
 import { PairingService, PairingServiceProvider } from '@/bcsc-theme/features/pairing'
 import {
   VerificationResponseService,
@@ -59,8 +59,9 @@ import { AppContainer } from './container-imp'
 initLanguages(Config.BUILD_TARGET === Mode.BCSC ? { en: localization.en } : localization)
 void initIssuer(appLogger)
 
-// Module-level singletons - constructors are pure (no RN bridge calls)
-// All platform interactions happen in initialize() methods
+// Module-level singletons. Their constructors make no RN bridge calls and platform work waits for their
+// initialize() methods, except FCM's background capture: createFcm starts it here, since a push can start
+// the JS runtime without mounting App
 const pairingService = new PairingService(appLogger)
 const connectionInvitationService = new ConnectionInvitationService(appLogger)
 const verificationResponseService = new VerificationResponseService(appLogger)
@@ -71,8 +72,12 @@ const deepLinkViewModel = new DeepLinkViewModel(
   connectionInvitationService
 )
 const appMode = Config.BUILD_TARGET === Mode.BCSC ? Mode.BCSC : Mode.BCWallet
-const fcmService = new FcmService(appLogger)
-const fcmViewModel = new FcmViewModel(fcmService, appLogger, pairingService, verificationResponseService, appMode)
+const { service: fcmService, viewModel: fcmViewModel } = createFcm(
+  appLogger,
+  pairingService,
+  verificationResponseService,
+  appMode
+)
 
 const ThemeAwareStatusBar = () => {
   const { ColorPalette } = useTheme()

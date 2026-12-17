@@ -519,6 +519,57 @@ describe('EvidenceCapture', () => {
     expect(mockRemoveEvidenceByType).not.toHaveBeenCalled()
     expect(mockNavigation.navigate).not.toHaveBeenCalled()
     expect(mockDocumentExpiredAlert).not.toHaveBeenCalled()
+    // The capture stops there: the abandoned photo is never saved
+    expect(mockUpdateEvidenceMetadata).not.toHaveBeenCalled()
+    expect(mockNavigation.push).not.toHaveBeenCalled()
+  })
+
+  it('checks the card again when its card-expired answer came back while the screen was covered (Non-BCSC flow)', async () => {
+    mockScanCard.mockImplementation(async (_codes: unknown, callback: (serial?: string, license?: unknown) => void) => {
+      callback('SERIAL123', mockLicense)
+    })
+    const cardExpiredError = Object.assign(new Error('card expired'), {
+      cause: { message: AppEventCode.CARD_EXPIRED },
+    })
+    mockHandleScanBarcodes.mockRejectedValue(cardExpiredError)
+    mockIsAxiosAppError.mockReturnValue(true)
+
+    const cardType = buildEvidenceType([frontSide])
+    const tree = renderScreen(cardType, {
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.NonBCSC },
+    })
+    await waitFor(() => expect(maskedCameraProps).not.toBeNull())
+
+    await act(async () => {
+      await maskedCameraProps.codeScanner.onBarcodeScanned([{ format: 'code-39', displayValue: 'combo' }])
+    })
+    act(() => {
+      maskedCameraProps.onPhotoTaken('mock/front.jpg')
+    })
+    await waitFor(() => expect(tree.getByTestId(testIdWithKey('UsePhoto'))).toBeTruthy())
+
+    // A system modal covers the screen when the answer comes back, so it is not acted on
+    mockNavigation.isFocused.mockReturnValue(false)
+    await act(async () => {
+      fireEvent.press(tree.getByTestId(testIdWithKey('UsePhoto')))
+    })
+    expect(mockHandleScanBarcodes).toHaveBeenCalledTimes(1)
+    expect(mockRemoveEvidenceByType).not.toHaveBeenCalled()
+
+    // The modal closes on the same photo review: accepting the photo must not let the card through
+    mockNavigation.isFocused.mockReturnValue(true)
+    await act(async () => {
+      fireEvent.press(tree.getByTestId(testIdWithKey('UsePhoto')))
+    })
+
+    expect(mockHandleScanBarcodes).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(mockRemoveEvidenceByType).toHaveBeenCalledWith(cardType))
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.EvidenceTypeList, {
+      cardProcess: BCSCCardProcess.NonBCSC,
+    })
+    expect(mockDocumentExpiredAlert).toHaveBeenCalled()
+    expect(mockUpdateEvidenceMetadata).not.toHaveBeenCalled()
+    expect(mockNavigation.push).not.toHaveBeenCalled()
   })
 
   it('rejects the registered BC Services Card as the additional photo ID (Non-Photo BCSC flow)', async () => {

@@ -213,7 +213,7 @@ const useResidentialAddressModel = ({ navigation, onInvalidSubmit }: useResident
         return
       }
 
-      logger.info(`Updating deviceCode: ${deviceAuth.device_code}`)
+      logger.info('Updating device code')
 
       const expiresAt = new Date(Date.now() + deviceAuth.expires_in * 1000)
       await updateDeviceCodes({
