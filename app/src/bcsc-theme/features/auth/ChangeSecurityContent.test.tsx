@@ -26,17 +26,8 @@ jest.mock('react-native-bcsc-core', () => ({
   setupDeviceSecurity: jest.fn(),
   getAccountSecurityMethod: jest.fn(),
   setAccountSecurityMethod: jest.fn(),
-  BiometricType: {
-    None: 'none',
-    FaceID: 'face id',
-    TouchID: 'touch id',
-    Fingerprint: 'fingerprint',
-  },
-  AccountSecurityMethod: {
-    PinNoDeviceAuth: 'app_pin_no_device_authn',
-    PinWithDeviceAuth: 'app_pin_has_device_authn',
-    DeviceAuth: 'device_authentication',
-  },
+  BiometricType: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').BiometricType,
+  AccountSecurityMethod: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').AccountSecurityMethod,
 }))
 
 const mockAlert = jest.fn()

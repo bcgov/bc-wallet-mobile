@@ -6,7 +6,7 @@ import { getAccount, getAccountReadStatus } from 'react-native-bcsc-core'
 jest.mock('react-native-bcsc-core', () => ({
   getAccount: jest.fn(),
   getAccountReadStatus: jest.fn(),
-  isAccountRegistered: (account: { clientID?: string } | null) => Boolean(account?.clientID),
+  isAccountRegistered: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').isAccountRegistered,
 }))
 
 describe('withAccount', () => {

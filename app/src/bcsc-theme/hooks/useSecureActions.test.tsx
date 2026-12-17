@@ -51,13 +51,9 @@ jest.mock('../utils/token-expiry', () => ({
   isTokenExpired: jest.fn(),
 }))
 jest.mock('react-native-bcsc-core', () => ({
-  AccountSecurityMethod: {
-    PinNoDeviceAuth: 'app_pin_no_device_authn',
-    PinWithDeviceAuth: 'app_pin_has_device_authn',
-    DeviceAuth: 'device_authentication',
-  },
-  TokenType: { Refresh: 0, Registration: 2, Access: 1 },
   // Delegate to the central manual mock so values can't drift from the real enums.
+  AccountSecurityMethod: jest.requireActual('../../../__mocks__/react-native-bcsc-core').AccountSecurityMethod,
+  TokenType: jest.requireActual('../../../__mocks__/react-native-bcsc-core').TokenType,
   BCSCCardProcess: jest.requireActual('../../../__mocks__/react-native-bcsc-core').BCSCCardProcess,
   BCSCCardType: jest.requireActual('../../../__mocks__/react-native-bcsc-core').BCSCCardType,
   BCSCAccountType: jest.requireActual('../../../__mocks__/react-native-bcsc-core').BCSCAccountType,
@@ -72,7 +68,7 @@ jest.mock('react-native-bcsc-core', () => ({
   setToken: jest.fn(),
   // Delegate to the central manual mock so the predicates can't drift from the real implementation.
   isBcscNativeError: jest.requireActual('../../../__mocks__/react-native-bcsc-core').isBcscNativeError,
-  isAccountRegistered: (account?: { clientID?: string } | null) => Boolean(account?.clientID),
+  isAccountRegistered: jest.requireActual('../../../__mocks__/react-native-bcsc-core').isAccountRegistered,
   getAccount: jest.fn(),
   getAccountFlags: jest.fn(),
   getAuthorizationRequest: jest.fn(),

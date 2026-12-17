@@ -25,7 +25,7 @@ jest.mock('@notifee/react-native')
 jest.mock('react-native-bcsc-core', () => ({
   decodeLoginChallenge: jest.fn(),
   isBcscNativeError: () => false,
-  BcscNativeErrorCodes: {},
+  BcscNativeErrorCodes: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').BcscNativeErrorCodes,
 }))
 
 const mockApiClient = {
