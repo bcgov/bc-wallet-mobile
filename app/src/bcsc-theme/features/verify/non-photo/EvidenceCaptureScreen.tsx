@@ -147,13 +147,20 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
 
   /**
    * Removes the ID whose photo showed an expired BC Services Card and sends the user back to the ID
-   * list. Does nothing if they retook the photo or left while the card was being checked: the answer
-   * is about a shot they abandoned.
+   * list. Does nothing if they retook the photo while the card was being checked, or if the screen
+   * lost focus: the card is then checked again the next time its photo is accepted.
    *
    * @param retakeCount - The retakes counted when the check began.
    */
   const rejectExpiredCard = async (retakeCount: number) => {
-    if (retakeCount !== retakeCountRef.current || !navigation.isFocused()) {
+    // The answer is about a shot they discarded
+    if (retakeCount !== retakeCountRef.current) {
+      return
+    }
+
+    if (!navigation.isFocused()) {
+      // Not acted on, so not checked: the photo may still be accepted once a system modal closes
+      barcodesCheckedRef.current = false
       return
     }
 
@@ -167,7 +174,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
    * Decides, before a photo is accepted, what to do when the barcodes read while framing it belong
    * to a BC Services Card. Returns true when the capture must stop here: the user was rerouted into
    * that card's own setup, the card was rejected and they were sent back to the ID list, or the card
-   * came back expired after they had retaken the photo or left the screen.
+   * came back expired after they had retaken the photo or the screen had lost focus.
    *
    * @returns Whether the capture was stopped.
    */
