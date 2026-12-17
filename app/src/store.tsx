@@ -612,6 +612,14 @@ const applyVerificationRequestId = (state: BCState, verificationRequestId?: stri
   return { ...state, bcscSecure }
 }
 
+/**
+ * Reads the entry an action carries and leaves the payload as it was. React reduces an action again
+ * when it retries a render after an error, and a case that took its entry with `pop()` finds none then.
+ *
+ * @returns The last payload entry, or undefined when the action carries none.
+ */
+const readPayloadEntry = <T,>(action: ReducerAction<BCDispatchAction>): T | undefined => action.payload?.at(-1)
+
 const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCState => {
   switch (action.type) {
     case MediatorDispatchAction.REMOVE_AVAILABLE_MEDIATOR: {
@@ -638,7 +646,11 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case RemoteDebuggingDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE: {
-      const { enabledAt, sessionId } = (action.payload || []).pop()
+      const remoteDebugging = readPayloadEntry<RemoteDebuggingState>(action)
+      if (!remoteDebugging) {
+        return state
+      }
+      const { enabledAt, sessionId } = remoteDebugging
       const developer = { ...state.developer, remoteDebugging: { enabledAt, sessionId } }
       const newState = { ...state, developer }
 
@@ -654,7 +666,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case DeveloperDispatchAction.UPDATE_ENVIRONMENT: {
-      const environment: IASEnvironment = isProductionBundle() ? IASEnvironment.PROD : (action?.payload || []).pop()
+      const environment = isProductionBundle() ? IASEnvironment.PROD : readPayloadEntry<IASEnvironment>(action)
+      if (!environment) {
+        return state
+      }
       const developer = { ...state.developer, environment }
 
       void PersistentStorage.storeValueForKey<IASEnvironment>(BCLocalStorageKeys.Environment, developer.environment)
@@ -681,7 +696,11 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, developer }
     }
     case DismissPersonCredentialOfferDispatchAction.PERSON_CREDENTIAL_OFFER_DISMISSED: {
-      const { personCredentialOfferDismissed } = (action?.payload || []).pop()
+      const dismissal = readPayloadEntry<DismissPersonCredentialOffer>(action)
+      if (!dismissal) {
+        return state
+      }
+      const { personCredentialOfferDismissed } = dismissal
       const dismissPersonCredentialOffer = { ...state.dismissPersonCredentialOffer, personCredentialOfferDismissed }
       const newState = { ...state, dismissPersonCredentialOffer }
 
@@ -726,13 +745,21 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case BCSCDispatchAction.SAVE_PHOTO: {
-      const { photoPath, photoMetadata } = (action.payload ?? []).pop()
+      const photo = readPayloadEntry<Pick<BCSCState, 'photoPath' | 'photoMetadata'>>(action)
+      if (!photo) {
+        return state
+      }
+      const { photoPath, photoMetadata } = photo
       const bcsc = { ...state.bcsc, photoPath, photoMetadata }
       const newState = { ...state, bcsc }
       return newState
     }
     case BCSCDispatchAction.SAVE_VIDEO: {
-      const { videoPath, videoDuration } = (action.payload ?? []).pop()
+      const video = readPayloadEntry<Pick<BCSCState, 'videoPath' | 'videoDuration'>>(action)
+      if (!video) {
+        return state
+      }
+      const { videoPath, videoDuration } = video
       const bcsc = { ...state.bcsc, videoPath, videoDuration }
       const newState = { ...state, bcsc }
       return newState
@@ -756,7 +783,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case BCSCDispatchAction.ADD_SAVED_SERVICE: {
-      const serviceId = (action.payload ?? []).pop()
+      const serviceId = readPayloadEntry<string>(action)
+      if (!serviceId) {
+        return state
+      }
       const savedServices = [...new Set([...state.bcscSecure.savedServices, serviceId])]
       const bcscSecure = { ...state.bcscSecure, savedServices }
       return { ...state, bcscSecure }
@@ -914,6 +944,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_WALLET_KEY: {
+      // An entry of undefined clears the key, so only an action that carries no entry is ignored
+      if (!action.payload?.length) {
+        return state
+      }
       const [walletKey] = action.payload as [string | undefined]
       const bcscSecure = { ...state.bcscSecure, walletKey }
       return { ...state, bcscSecure }
@@ -924,7 +958,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA: {
-      const additionalEvidenceData: EvidenceMetadata[] = (action?.payload || []).pop()
+      const additionalEvidenceData = readPayloadEntry<EvidenceMetadata[]>(action)
+      if (!additionalEvidenceData) {
+        return state
+      }
       const bcscSecure = { ...state.bcscSecure, additionalEvidenceData }
       return { ...state, bcscSecure }
     }
@@ -947,10 +984,13 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
 
     case BCSCDispatchAction.DISMISS_BANNER: {
-      const payload: { bannerId: BCSCBanner } = (action?.payload || []).pop()
+      const bannerId = readPayloadEntry<{ bannerId?: BCSCBanner }>(action)?.bannerId
+      if (!bannerId) {
+        return state
+      }
       const dismissedBanners = {
         ...state.bcsc.dismissedBanners,
-        [payload.bannerId]: { dismissedAt: Date.now() },
+        [bannerId]: { dismissedAt: Date.now() },
       }
 
       const bcsc = { ...state.bcsc, dismissedBanners }
@@ -1029,8 +1069,14 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
 
     case BCSCDispatchAction.RATE_LIMIT_RECEIVED: {
-      const { action: limitedAction, retryAt } = (action?.payload || []).pop()
-      const bcsc = { ...state.bcsc, rateLimitRetryAt: { ...state.bcsc.rateLimitRetryAt, [limitedAction]: retryAt } }
+      const limit = readPayloadEntry<{ action?: RateLimitedAction; retryAt?: string }>(action)
+      if (!limit?.action) {
+        return state
+      }
+      const bcsc = {
+        ...state.bcsc,
+        rateLimitRetryAt: { ...state.bcsc.rateLimitRetryAt, [limit.action]: limit.retryAt },
+      }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
       return newState
