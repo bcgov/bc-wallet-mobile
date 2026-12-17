@@ -17,10 +17,11 @@ const Root: React.FC = () => {
     <BCSCStackProvider>
       <BCSCApiClientProvider>
         <ServerStatusProvider>
-          <BCSCLoadingProvider>
-            <BCSCRootStack />
-          </BCSCLoadingProvider>
-          <NonProdOverlay />
+          <NonProdOverlay>
+            <BCSCLoadingProvider>
+              <BCSCRootStack />
+            </BCSCLoadingProvider>
+          </NonProdOverlay>
         </ServerStatusProvider>
       </BCSCApiClientProvider>
     </BCSCStackProvider>

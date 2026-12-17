@@ -1,8 +1,31 @@
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
-import { BCState, NonBCSCUserMetadata } from '@/store'
-import { useStore } from '@bifold/core'
+import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
+import { BCDispatchAction, BCState, NonBCSCUserMetadata, ResidentialAddressDraft } from '@/store'
+import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useMemo, useRef } from 'react'
+import { NativeAuthorizationRequest } from 'react-native-bcsc-core'
 import { selectNonBCSCIdentity } from './selectors'
+
+/**
+ * Maps the name and address to the authorization request fields that unlock rebuilds them from, laid out the
+ * way the IAS apps store them.
+ *
+ * @param userMetadata - The name and address to save.
+ * @returns The fields to save; a missing part adds none.
+ */
+const toAuthorizationRequestFields = ({ name, address }: NonBCSCUserMetadata): Partial<NativeAuthorizationRequest> => ({
+  ...(name && { firstName: name.first, lastName: name.last, middleNames: name.middle }),
+  ...(address && {
+    address: {
+      streetAddress: address.streetAddress2
+        ? `${address.streetAddress}\n${address.streetAddress2}`
+        : address.streetAddress,
+      locality: address.city,
+      postalCode: address.postalCode,
+      country: address.country,
+      region: address.province,
+    },
+  }),
+})
 
 /**
  * The name and address of a user verifying with non-BCSC ID, and the address form they left unsaved, with
@@ -24,8 +47,8 @@ import { selectNonBCSCIdentity } from './selectors'
  *   the three writes above.
  */
 export const useNonBCSCIdentity = () => {
-  const [store] = useStore<BCState>()
-  const { updateUserMetadata: saveUserMetadata, updateResidentialAddressDraft } = useSecureActions()
+  const [store, dispatch] = useStore<BCState>()
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { userMetadata, residentialAddressDraft } = selectNonBCSCIdentity(store)
 
   // The latest name and address, updated by each write too, so a second save in one handler keeps the first
@@ -33,18 +56,26 @@ export const useNonBCSCIdentity = () => {
   userMetadataRef.current = userMetadata
 
   const updateUserMetadata = useCallback(
-    (update: NonBCSCUserMetadata) => {
-      userMetadataRef.current = { ...userMetadataRef.current, ...update }
-      return saveUserMetadata(userMetadataRef.current)
+    async (update: NonBCSCUserMetadata) => {
+      const saved = { ...userMetadataRef.current, ...update }
+      userMetadataRef.current = saved
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_USER_METADATA, payload: [saved] })
+      await saveAuthorizationRequestFields(toAuthorizationRequestFields(saved), logger)
     },
-    [saveUserMetadata]
+    [dispatch, logger]
   )
 
   const clearUserMetadata = useCallback(() => {
     userMetadataRef.current = undefined
-    // Clearing writes no native storage, so there is no failure to report
-    void saveUserMetadata(null)
-  }, [saveUserMetadata])
+    dispatch({ type: BCDispatchAction.UPDATE_SECURE_USER_METADATA, payload: [undefined] })
+  }, [dispatch])
+
+  const updateResidentialAddressDraft = useCallback(
+    (draft: ResidentialAddressDraft | undefined) => {
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_RESIDENTIAL_ADDRESS_DRAFT, payload: [draft] })
+    },
+    [dispatch]
+  )
 
   return useMemo(
     () => ({

@@ -5,6 +5,7 @@ import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthoriz
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BC_DL_BARCODE_NO_DCN_A, BC_DL_BARCODE_S } from '@/bcsc-theme/utils/__fixtures__/barcodes'
 import { ScanableCode } from '@/bcsc-theme/utils/card-barcode-decoder'
@@ -23,6 +24,7 @@ jest.mock('@/bcsc-theme/hooks/useDeviceAuthorizationRecovery')
 jest.mock('@react-navigation/native')
 jest.mock('@/bcsc-theme/services/hooks/useRegistrationService')
 jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags')
+jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity')
 const mockEnsureRegistered = jest.fn()
 jest.mock('@bifold/core')
 
@@ -39,6 +41,7 @@ describe('useCardScanner', () => {
     jest.mocked(useDeviceAuthorizationRecovery).mockReturnValue(((thunk: () => Promise<unknown>) => thunk()) as any)
     jest.mocked(useDeviceCodes).mockReturnValue({ updateDeviceCodes: jest.fn() } as any)
     jest.mocked(useAccountFlags).mockReturnValue({ updateEmail: mockUpdateEmail } as any)
+    jest.mocked(useNonBCSCIdentity).mockReturnValue({ updateUserMetadata: jest.fn() } as any)
   })
 
   describe('scanCard', () => {
@@ -776,7 +779,8 @@ describe('useCardScanner', () => {
     const renderWithMetadataSpy = () => {
       const updateUserMetadata = jest.fn()
       jest.mocked(useAuthorizationService).mockReturnValue({} as any)
-      jest.mocked(useSecureActions).mockReturnValue({ updateUserMetadata, updateUserInfo: jest.fn() } as any)
+      jest.mocked(useSecureActions).mockReturnValue({ updateUserInfo: jest.fn() } as any)
+      jest.mocked(useNonBCSCIdentity).mockReturnValue({ updateUserMetadata } as any)
       jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: {} } as any, mockDispatch])
       jest.mocked(Bifold).useServices.mockReturnValue([{ debug: jest.fn() } as any])
 
@@ -794,12 +798,14 @@ describe('useCardScanner', () => {
       )
     })
 
-    it('leaves the address out when its province is not Canadian', async () => {
+    it('clears the saved address when its province is not Canadian', async () => {
       const { handleScanDriversLicense, updateUserMetadata } = renderWithMetadataSpy()
 
       await handleScanDriversLicense({ ...license, city: 'seattle', province: 'WA', postalCode: '98101' })
 
       expect(updateUserMetadata).toHaveBeenCalledWith({ name: { first: 'test', last: 'specimen', middle: 'card' } })
+      // Left out, the address saved earlier would be kept: toHaveBeenCalledWith can't tell the two apart
+      expect(updateUserMetadata.mock.calls[0][0]).toHaveProperty('address', undefined)
     })
   })
 

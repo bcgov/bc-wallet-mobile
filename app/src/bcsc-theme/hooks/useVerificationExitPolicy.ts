@@ -1,3 +1,4 @@
+import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { BCState } from '@/store'
 import { useStore } from '@bifold/core'
 import { useMemo } from 'react'
@@ -27,7 +28,7 @@ export type VerificationExitPolicy = {
 
 export const useVerificationExitPolicy = (): VerificationExitPolicy => {
   const [store] = useStore<BCState>()
-  const { verificationSkipped } = store.bcsc
+  const { verificationSkipped } = useVerificationProgress()
   const { developerModeEnabled } = store.preferences
 
   return useMemo(() => {
