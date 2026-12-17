@@ -106,7 +106,7 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
           return
         }
 
-        // The account must exist before setting the PIN. An existing account is kept as is.
+        // The account must exist before setting the PIN.
         await createAccount({
           issuer: client.endpoints.issuer,
           getSecurityMethod: async () =>
