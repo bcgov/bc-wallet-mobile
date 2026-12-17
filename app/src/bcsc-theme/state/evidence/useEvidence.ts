@@ -1,6 +1,7 @@
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
-import { BCState } from '@/store'
-import { useStore } from '@bifold/core'
+import { saveEvidence } from '@/bcsc-theme/services/evidence'
+import { isCardEvidenceComplete } from '@/bcsc-theme/utils/card-utils'
+import { BCDispatchAction, BCState } from '@/store'
+import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useMemo, useRef } from 'react'
 import {
   EvidenceBarcode,
@@ -9,6 +10,9 @@ import {
   EvidencePhoto,
   selectAdditionalEvidence,
 } from './selectors'
+
+const isOfType = (entry: EvidenceEntry, evidenceType: EvidenceDocumentType) =>
+  entry.evidenceType?.evidence_type === evidenceType.evidence_type
 
 /**
  * The IDs a user collects to verify with non-BCSC ID or a non-photo BC Services Card, and the only way to
@@ -22,55 +26,77 @@ import {
  *   `addEvidenceType` to start an ID, `updateEvidenceMetadata` and `updateEvidenceDocumentNumber` to save an
  *   ID's photos and barcodes or its number, `removeEvidenceByType` to drop one ID (resolving with the IDs
  *   left), `removeIncompleteEvidence` to drop the IDs missing a number or a photo of a side,
- *   `truncateEvidence` to keep only the first few, and `clearAdditionalEvidence` to drop them all. The last
- *   three leave the IDs alone when nothing would change.
+ *   `truncateEvidence` to keep only the first few, and `clearAdditionalEvidence` to drop them all.
+ *   `removeIncompleteEvidence` and `truncateEvidence` save nothing when nothing would change.
  */
 export const useEvidence = () => {
-  const [store] = useStore<BCState>()
-  const secureActions = useSecureActions()
+  const [store, dispatch] = useStore<BCState>()
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const additionalEvidence = selectAdditionalEvidence(store)
 
-  // useSecureActions' evidence writes change identity with the IDs; calling the latest through a ref keeps these stable
-  const secureActionsRef = useRef(secureActions)
-  secureActionsRef.current = secureActions
+  // Read through a ref, so the writes keep their identity as the IDs change
   const evidenceRef = useRef(additionalEvidence)
   evidenceRef.current = additionalEvidence
 
+  // Shows the new IDs at once, then saves them where the next unlock reads them
+  const replaceEvidence = useCallback(
+    async (evidence: EvidenceEntry[]): Promise<void> => {
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA, payload: [evidence] })
+      await saveEvidence(evidence, logger)
+    },
+    [dispatch, logger]
+  )
+
   const addEvidenceType = useCallback(
-    (evidenceType: EvidenceDocumentType): Promise<void> => secureActionsRef.current.addEvidenceType(evidenceType),
-    []
+    (evidenceType: EvidenceDocumentType): Promise<void> =>
+      replaceEvidence([...evidenceRef.current, { evidenceType, metadata: [] }]),
+    [replaceEvidence]
   )
 
   const updateEvidenceMetadata = useCallback(
     (evidenceType: EvidenceDocumentType, photos: EvidencePhoto[], barcodes?: EvidenceBarcode[]): Promise<void> =>
-      secureActionsRef.current.updateEvidenceMetadata(evidenceType, photos, barcodes),
-    []
+      replaceEvidence(
+        evidenceRef.current.map((entry) =>
+          isOfType(entry, evidenceType) ? { ...entry, metadata: photos, barcodes } : entry
+        )
+      ),
+    [replaceEvidence]
   )
 
   const updateEvidenceDocumentNumber = useCallback(
     (evidenceType: EvidenceDocumentType, documentNumber: string): Promise<void> =>
-      secureActionsRef.current.updateEvidenceDocumentNumber(evidenceType, documentNumber),
-    []
+      replaceEvidence(
+        evidenceRef.current.map((entry) => (isOfType(entry, evidenceType) ? { ...entry, documentNumber } : entry))
+      ),
+    [replaceEvidence]
   )
 
   const removeEvidenceByType = useCallback(
-    (evidenceType: EvidenceDocumentType): Promise<EvidenceEntry[]> =>
-      secureActionsRef.current.removeEvidenceByType(evidenceType),
-    []
+    async (evidenceType: EvidenceDocumentType): Promise<EvidenceEntry[]> => {
+      const left = evidenceRef.current.filter((entry) => !isOfType(entry, evidenceType))
+      await replaceEvidence(left)
+      return left
+    },
+    [replaceEvidence]
   )
 
   const removeIncompleteEvidence = useCallback(async (): Promise<void> => {
-    await secureActionsRef.current.removeIncompleteEvidence(evidenceRef.current)
-  }, [])
+    const complete = evidenceRef.current.filter(isCardEvidenceComplete)
+    if (complete.length < evidenceRef.current.length) {
+      await replaceEvidence(complete)
+    }
+  }, [replaceEvidence])
 
-  const truncateEvidence = useCallback(async (count: number): Promise<void> => {
-    await secureActionsRef.current.truncateEvidence(evidenceRef.current, count)
-  }, [])
-
-  const clearAdditionalEvidence = useCallback(
-    (): Promise<void> => secureActionsRef.current.clearAdditionalEvidence(),
-    []
+  const truncateEvidence = useCallback(
+    async (count: number): Promise<void> => {
+      if (evidenceRef.current.length > count) {
+        await replaceEvidence(evidenceRef.current.slice(0, count))
+      }
+    },
+    [replaceEvidence]
   )
+
+  const clearAdditionalEvidence = useCallback((): Promise<void> => replaceEvidence([]), [replaceEvidence])
 
   return useMemo(
     () => ({

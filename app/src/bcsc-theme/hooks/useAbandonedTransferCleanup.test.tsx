@@ -80,6 +80,29 @@ describe('useAbandonedTransferCleanup', () => {
     expect(clearDeviceCodes).not.toHaveBeenCalled()
   })
 
+  it('keeps the authorization when IDs have been collected', async () => {
+    const cycleRegistration = jest.fn().mockResolvedValue(undefined)
+    const clearDeviceCodes = jest.fn().mockResolvedValue(undefined)
+    jest
+      .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+      .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+        typeof useRegistrationServiceModule.useRegistrationService
+      >)
+    jest
+      .spyOn(useDeviceCodesModule, 'useDeviceCodes')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useDeviceCodesModule.useDeviceCodes>)
+
+    // A non-BCSC user part way through: no card serial, one ID chosen and not yet photographed
+    const { result } = renderCleanup({
+      deviceCode: 'verification-device-code',
+      additionalEvidenceData: [{ metadata: [] }],
+    })
+    await result.current()
+
+    expect(cycleRegistration).not.toHaveBeenCalled()
+    expect(clearDeviceCodes).not.toHaveBeenCalled()
+  })
+
   it('still clears the device code when cycling the registration fails', async () => {
     const cycleRegistration = jest.fn().mockRejectedValue(new Error('network'))
     const clearDeviceCodes = jest.fn().mockResolvedValue(undefined)

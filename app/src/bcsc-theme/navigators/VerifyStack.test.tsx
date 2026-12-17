@@ -33,9 +33,8 @@ jest.mock('./stack-utils', () => ({
 jest.mock('../contexts/BCSCStackContext', () => ({
   useBCSCStack: jest.fn(),
 }))
-jest.mock('../hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: () => ({ clearAdditionalEvidence: jest.fn() }),
+jest.mock('../state/evidence/useEvidence', () => ({
+  useEvidence: () => ({ clearAdditionalEvidence: jest.fn() }),
 }))
 jest.mock('../hooks/useSystemChecks', () => ({
   SystemCheckScope: { VERIFY: 'VERIFY' },

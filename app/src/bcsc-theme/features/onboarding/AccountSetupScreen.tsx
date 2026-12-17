@@ -3,6 +3,7 @@ import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { selectDeviceCodes } from '@/bcsc-theme/state/device-codes/selectors'
+import { selectAdditionalEvidence } from '@/bcsc-theme/state/evidence/selectors'
 import { selectVerificationProgress } from '@/bcsc-theme/state/verification-progress/selectors'
 import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
@@ -61,7 +62,7 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
       updateAccountSetupType(undefined)
 
       const { deviceCode } = selectDeviceCodes(storeRef.current)
-      if (deviceCode && !bcscSecure.serial && !bcscSecure.additionalEvidenceData.length) {
+      if (deviceCode && !bcscSecure.serial && !selectAdditionalEvidence(storeRef.current).length) {
         const stopLoading = loadingScreenRef.current.startLoading()
         void cleanUpAbandonedTransfer().finally(stopLoading)
       }

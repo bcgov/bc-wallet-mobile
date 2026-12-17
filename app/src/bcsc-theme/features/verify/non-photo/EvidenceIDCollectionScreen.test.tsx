@@ -25,7 +25,6 @@ jest.mock('react-native-keyboard-controller', () => {
   }
 })
 
-const mockRemoveEvidenceByType = jest.fn().mockResolvedValue(undefined)
 const mockUpdateEvidenceDocumentNumber = jest.fn().mockResolvedValue(undefined)
 const mockUpdateUserInfo = jest.fn().mockResolvedValue(undefined)
 const mockUpdateUserMetadata = jest.fn().mockResolvedValue(undefined)
@@ -33,13 +32,17 @@ const mockUpdateUserMetadata = jest.fn().mockResolvedValue(undefined)
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
-    removeEvidenceByType: mockRemoveEvidenceByType,
-    updateEvidenceDocumentNumber: mockUpdateEvidenceDocumentNumber,
     updateUserInfo: mockUpdateUserInfo,
   })),
 }))
 
-// Real reads from the seeded store; only the save is replaced
+// Real reads from the seeded store; only the saves are replaced
+jest.mock('@/bcsc-theme/state/evidence/useEvidence', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/evidence/useEvidence')
+  return {
+    useEvidence: () => ({ ...actual.useEvidence(), updateEvidenceDocumentNumber: mockUpdateEvidenceDocumentNumber }),
+  }
+})
 jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity', () => {
   const actual = jest.requireActual('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity')
   return { useNonBCSCIdentity: () => ({ ...actual.useNonBCSCIdentity(), updateUserMetadata: mockUpdateUserMetadata }) }

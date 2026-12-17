@@ -1,11 +1,11 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { EvidenceMetadataPayload, UploadEvidenceResponseData } from '@/bcsc-theme/api/hooks/useEvidenceApi'
+import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { withPlausibleCaptureDate } from '@/bcsc-theme/utils/capture-date'
 import { clampEvidenceImagesToSides, normalizeEvidenceImageLabel } from '@/bcsc-theme/utils/card-utils'
-import { BCState } from '@/store'
 import readFileInChunks from '@/utils/read-file'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import { useCallback } from 'react'
 
 export interface EvidenceUploadItem {
@@ -15,8 +15,8 @@ export interface EvidenceUploadItem {
 
 const useEvidenceUpload = () => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const [store] = useStore<BCState>()
   const { photoPath, photoMetadata } = useVerificationMedia()
+  const { additionalEvidence } = useEvidence()
   const { evidence } = useApi()
 
   /**
@@ -48,7 +48,6 @@ const useEvidenceUpload = () => {
    * flow (batches with photo + video in a single Promise.all).
    */
   const processAdditionalEvidence = useCallback(async (): Promise<EvidenceUploadItem[]> => {
-    const additionalEvidence = store.bcscSecure.additionalEvidenceData
     const evidenceUploads: EvidenceUploadItem[] = []
 
     if (!additionalEvidence || additionalEvidence.length === 0) {
@@ -115,7 +114,7 @@ const useEvidenceUpload = () => {
     }
 
     return evidenceUploads
-  }, [evidence, logger, store.bcscSecure.additionalEvidenceData])
+  }, [evidence, logger, additionalEvidence])
 
   /**
    * Uploads binary data for a list of evidence items that were previously

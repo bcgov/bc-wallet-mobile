@@ -74,6 +74,8 @@ describe('FcmViewModel', () => {
         capturedMessageHandler = handler
         return jest.fn()
       }),
+      registerBackgroundHandler: jest.fn(),
+      readDeliveredNotifications: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<FcmService>
 
     mockLogger = {
@@ -135,6 +137,14 @@ describe('FcmViewModel', () => {
       expect(mockFcmService.init).not.toHaveBeenCalled()
     })
 
+    it('does not subscribe again after the background capture has', () => {
+      viewModel.registerBackgroundCapture()
+      viewModel.initialize()
+
+      expect(mockFcmService.subscribe).toHaveBeenCalledTimes(1)
+      expect(mockFcmService.init).toHaveBeenCalledTimes(1)
+    })
+
     it('subscribes before calling init to avoid missing messages', () => {
       const callOrder: string[] = []
       mockFcmService.subscribe.mockImplementation((handler) => {
@@ -172,6 +182,53 @@ describe('FcmViewModel', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
 
       expect(mockLogger.error).toHaveBeenCalledWith('[FcmViewModel] Failed to initialize FCM service', error)
+    })
+
+    describe('registerBackgroundCapture', () => {
+      it('subscribes and registers the background handler without initializing', () => {
+        viewModel.registerBackgroundCapture()
+
+        expect(mockFcmService.subscribe).toHaveBeenCalledTimes(1)
+        expect(mockFcmService.registerBackgroundHandler).toHaveBeenCalledTimes(1)
+        expect(mockFcmService.init).not.toHaveBeenCalled()
+      })
+
+      it('captures a background challenge delivered before initialize', async () => {
+        viewModel.registerBackgroundCapture()
+
+        await capturedMessageHandler?.({ type: FcmMessageType.Challenge, data: { jwt: 'early-jwt' } } as FcmMessage, {
+          source: FcmDeliverySource.Background,
+        })
+
+        expect(mockLogger.info).toHaveBeenCalledWith(
+          '[FcmViewModel] Captured a login challenge received in the background'
+        )
+      })
+
+      it('does not touch the FCM service in BCWallet mode', () => {
+        const bcWalletViewModel = new FcmViewModel(
+          mockFcmService,
+          mockLogger as any,
+          mockPairingService,
+          mockVerificationResponseService,
+          Mode.BCWallet
+        )
+
+        bcWalletViewModel.registerBackgroundCapture()
+
+        expect(mockFcmService.subscribe).not.toHaveBeenCalled()
+        expect(mockFcmService.registerBackgroundHandler).not.toHaveBeenCalled()
+      })
+
+      it('logs a failed registration instead of throwing', () => {
+        const error = new Error('Firebase not ready')
+        mockFcmService.registerBackgroundHandler.mockImplementation(() => {
+          throw error
+        })
+
+        expect(() => viewModel.registerBackgroundCapture()).not.toThrow()
+        expect(mockLogger.error).toHaveBeenCalledWith('[FcmViewModel] Failed to register the background capture', error)
+      })
     })
 
     it('fetches server JWK on initialization when API client is available', async () => {
@@ -939,6 +996,44 @@ describe('FcmViewModel', () => {
       await viewModel.processPendingChallenges()
       expect(mockPairingService.handlePairing).not.toHaveBeenCalled()
     })
+
+    it('hands off a login request taken from Notification Centre, with its expiry', async () => {
+      const exp = Math.floor(Date.now() / 1000) + 480
+      ;(decodeLoginChallenge as jest.Mock).mockResolvedValue({
+        verified: true,
+        claims: { bcsc_client_name: 'Test Service', bcsc_challenge: 'code', exp },
+      })
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.({ type: FcmMessageType.Challenge, data: { jwt: 'delivered-jwt' } } as FcmMessage, {
+          source: FcmDeliverySource.Background,
+        })
+      })
+
+      await viewModel.processPendingChallenges()
+      // While the app is active the capture drains on its own, so the hand-off can land after the call resolves
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledWith({
+        serviceTitle: 'Test Service',
+        pairingCode: 'code',
+        source: 'fcm',
+        expiresAt: exp * 1000,
+      })
+    })
+
+    it('does not read Notification Centre in BCWallet mode', async () => {
+      const bcWalletViewModel = new FcmViewModel(
+        mockFcmService,
+        mockLogger as any,
+        mockPairingService,
+        mockVerificationResponseService,
+        Mode.BCWallet
+      )
+
+      await bcWalletViewModel.processPendingChallenges()
+
+      expect(mockFcmService.readDeliveredNotifications).not.toHaveBeenCalled()
+    })
   })
 
   describe('background challenges', () => {
@@ -1109,6 +1204,97 @@ describe('FcmViewModel', () => {
       await viewModel.processPendingChallenges()
 
       expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('hands off once when Notification Centre still holds a challenge a tap is handling', async () => {
+      setAppState('active')
+      // Every decode is released, so a second hand-off shows up as a count rather than a hang
+      const releaseDecodes: Array<() => void> = []
+      mockDecode.mockImplementation(() => new Promise((resolve) => releaseDecodes.push(() => resolve(verified()))))
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.(challenge('jwt-1'), background)
+      })
+
+      const tap = capturedMessageHandler?.(challenge('jwt-1'))
+      await Promise.resolve()
+      await Promise.resolve()
+      await viewModel.processPendingChallenges()
+      releaseDecodes.forEach((release) => release())
+      await tap
+      await flushMicrotasks()
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not hand off again a challenge Notification Centre still holds after a tap handed it off', async () => {
+      setAppState('active')
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.(challenge('jwt-1'), background)
+      })
+
+      await capturedMessageHandler?.(challenge('jwt-1'))
+      await viewModel.processPendingChallenges()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not hand off again a tapped challenge a Notification Centre read already handed off', async () => {
+      setAppState('active')
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.(challenge('jwt-1'), background)
+      })
+
+      await viewModel.processPendingChallenges()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await capturedMessageHandler?.(challenge('jwt-1'))
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not hand off again a challenge a second read finds after the first read handed it off', async () => {
+      setAppState('active')
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.(challenge('jwt-1'), background)
+      })
+
+      await viewModel.processPendingChallenges()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await viewModel.processPendingChallenges()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(mockPairingService.handlePairing).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not let a handed-off challenge found again displace a newer capture', async () => {
+      mockDecode.mockImplementation(async (jwt: string) => verified(jwt))
+      await capturedMessageHandler?.(challenge('older'))
+      await capturedMessageHandler?.(challenge('newer'), background)
+      mockFcmService.readDeliveredNotifications.mockImplementation(async () => {
+        capturedMessageHandler?.(challenge('older'), background)
+      })
+
+      await viewModel.processPendingChallenges()
+
+      const handedOff = mockPairingService.handlePairing.mock.calls.map(([payload]) => payload.pairingCode)
+      expect(handedOff).toEqual(['older', 'newer'])
+    })
+
+    it('stops remembering a handed-off challenge once it has expired', async () => {
+      const expiredExp = Math.floor(Date.now() / 1000) - 3600
+      mockDecode.mockImplementation(async (jwt: string) =>
+        jwt === 'expired' ? { ...verified(jwt), claims: { ...verified(jwt).claims, exp: expiredExp } } : verified(jwt)
+      )
+
+      await capturedMessageHandler?.(challenge('expired'))
+      await capturedMessageHandler?.(challenge('jwt-2'))
+      await capturedMessageHandler?.(challenge('expired'), background)
+      await viewModel.processPendingChallenges()
+
+      // Handed to the expiry check, which drops it, rather than skipped as already handed off
+      expect(mockPairingService.handlePairing).toHaveBeenLastCalledWith(
+        expect.objectContaining({ pairingCode: 'expired', expiresAt: expiredExp * 1000 })
+      )
     })
 
     it('lets a tap supersede a queued capture of the same challenge', async () => {
