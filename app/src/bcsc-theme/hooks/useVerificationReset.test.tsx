@@ -17,16 +17,6 @@ jest.mock('@react-navigation/core', () => ({
 jest.mock('@/hooks/useAlerts', () => ({
   useAlerts: jest.fn(),
 }))
-jest.mock('react-native-bcsc-core', () => ({
-  deleteToken: jest.fn(),
-  getAccount: jest.fn(),
-  isAccountRegistered: jest.fn((account?: { clientID?: string } | null) => Boolean(account?.clientID)),
-  TokenType: {
-    Refresh: 'Refresh',
-    Access: 'Access',
-    Registration: 'Registration',
-  },
-}))
 jest.mock('../services/hooks/useRegistrationService', () => ({
   useRegistrationService: jest.fn(),
 }))
