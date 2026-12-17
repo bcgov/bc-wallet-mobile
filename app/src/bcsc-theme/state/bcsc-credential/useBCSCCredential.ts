@@ -8,11 +8,11 @@ import { BCSCCredential, selectBCSCCredential } from './selectors'
 /**
  * Single source of truth for reading and writing the user's BC Services Card credential.
  *
- * Saving a record marks it active and ends the verify flow, and a details update never overwrites a newer one.
- * Verification status is not decided here: read it from `useVerificationState`.
+ * Saving a record marks it active and ends the verify flow, and a check's details update never overwrites
+ * newer details. Verification status is not decided here: read it from `useVerificationState`.
  *
  * @returns The credential fields and the writes that update them. The returned object only changes when a
- * credential field does, so it is safe in effect and memo dependencies.
+ * credential field or the card process does, so it is safe in effect and memo dependencies.
  */
 export const useBCSCCredential = () => {
   const [store, dispatch] = useStore<BCState>()
@@ -21,7 +21,6 @@ export const useBCSCCredential = () => {
   const cardProcess = store.bcscSecure.cardProcess
 
   const saveCredentialRecord = useCallback(async () => {
-    // Native first, and it throws: the session never claims a record the next unlock lacks
     const account = await getAccount()
     if (!account) {
       throw new Error('Cannot save credential record: no account found')
