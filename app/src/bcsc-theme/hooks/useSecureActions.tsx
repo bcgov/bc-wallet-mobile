@@ -1093,8 +1093,7 @@ export const useSecureActions = () => {
         sessionRecoveryRequired,
       }
 
-      logger.debug(`Hydrated secure data: ${JSON.stringify(secureData, null, 2)}`)
-
+      logger.debug('Hydrated secure data')
       dispatch({
         type: BCDispatchAction.HYDRATE_SECURE_STATE,
         payload: [secureData],
