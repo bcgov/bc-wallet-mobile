@@ -1,3 +1,4 @@
+import { CameraPermissionFailedIssue } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { QRScannerFrame } from '@/bcsc-theme/components/QRScannerFrame'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
@@ -29,7 +30,10 @@ const QRScanner = ({ isProcessing, onScan }: QRScannerProps) => {
   const { t } = useTranslation()
   const [torchActive, setTorchActive] = useState(false)
   const { hasPermission, requestPermission } = useCameraPermission()
-  const { isLoading: isPermissionLoading } = useAutoRequestPermission(hasPermission, requestPermission)
+  const { isLoading: isPermissionLoading, requestFailed: permissionRequestFailed } = useAutoRequestPermission(
+    hasPermission,
+    requestPermission
+  )
   const [scannerKey, setScannerKey] = useState(0)
   const { isErrorModalVisible } = useErrorAlert()
   const modalWasVisibleRef = useRef(false)
@@ -84,6 +88,9 @@ const QRScanner = ({ isProcessing, onScan }: QRScannerProps) => {
 
   if (isPermissionLoading) {
     return <LoadingScreen />
+  }
+  if (permissionRequestFailed) {
+    return <CameraPermissionFailedIssue />
   }
   if (!hasPermission) {
     return <PermissionDisabled permissionType="camera" />

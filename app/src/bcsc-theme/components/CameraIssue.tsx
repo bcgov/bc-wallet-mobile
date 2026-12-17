@@ -1,4 +1,5 @@
 import { ThemedText, useTheme } from '@bifold/core'
+import { useTranslation } from 'react-i18next'
 import { StyleSheet, View } from 'react-native'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
 
@@ -24,6 +25,7 @@ export const CameraIssue = (props: CameraIssueProps) => {
       justifyContent: 'center',
       paddingHorizontal: Spacing.lg,
       alignItems: 'center',
+      backgroundColor: ColorPalette.grayscale.black,
     },
     instructionText: {
       color: ColorPalette.grayscale.white,
@@ -48,5 +50,16 @@ export const CameraIssue = (props: CameraIssueProps) => {
       <ThemedText style={styles.instructionText}>{props.title}</ThemedText>
       <ThemedText style={styles.instructionSubText}>{props.description}</ThemedText>
     </View>
+  )
+}
+
+/** Shown in place of the camera when asking for camera access threw, so the user never denied it. */
+export const CameraPermissionFailedIssue = () => {
+  const { t } = useTranslation()
+  return (
+    <CameraIssue
+      title={t('BCSC.CameraDisclosure.RequestFailedTitle')}
+      description={t('BCSC.CameraDisclosure.RequestFailedDescription')}
+    />
   )
 }

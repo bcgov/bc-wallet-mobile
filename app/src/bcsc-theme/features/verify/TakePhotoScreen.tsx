@@ -1,3 +1,4 @@
+import { CameraPermissionFailedIssue } from '@/bcsc-theme/components/CameraIssue'
 import MaskedCamera from '@/bcsc-theme/components/MaskedCamera'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { useSelfiePhotoOutput } from '@/bcsc-theme/components/utils/camera-output'
@@ -28,10 +29,14 @@ const TakePhotoScreen = ({ navigation, route }: PhotoInstructionsScreenProps) =>
     })
   }
 
-  const { isLoading } = useAutoRequestPermission(hasPermission, requestPermission)
+  const { isLoading, requestFailed } = useAutoRequestPermission(hasPermission, requestPermission)
 
   if (isLoading) {
     return <LoadingScreen />
+  }
+
+  if (requestFailed) {
+    return <CameraPermissionFailedIssue />
   }
 
   if (!hasPermission) {

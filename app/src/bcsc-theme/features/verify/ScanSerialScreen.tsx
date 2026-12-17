@@ -1,4 +1,4 @@
-import { CameraIssue } from '@/bcsc-theme/components/CameraIssue'
+import { CameraIssue, CameraPermissionFailedIssue } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardScanner } from '@/bcsc-theme/hooks/useCardScanner'
@@ -209,7 +209,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   const { ColorPalette, Spacing } = useTheme()
   const { hasPermission, requestPermission } = useCameraPermission()
   const scanner = useCardScanner()
-  const { isLoading } = useAutoRequestPermission(hasPermission, requestPermission)
+  const { isLoading, requestFailed } = useAutoRequestPermission(hasPermission, requestPermission)
   const [torchOn, setTorchOn] = useState(false)
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [scanState, setScanState] = useState<ScanState>('scanning')
@@ -423,6 +423,15 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
 
   if (isLoading) {
     return <LoadingScreen />
+  }
+
+  // Same layout as a failed camera, so "Enter manually" stays reachable
+  if (requestFailed) {
+    return (
+      <ScanSerialScreenWrapper onEnterManually={goToManualEntry}>
+        <CameraPermissionFailedIssue />
+      </ScanSerialScreenWrapper>
+    )
   }
 
   if (!hasPermission) {

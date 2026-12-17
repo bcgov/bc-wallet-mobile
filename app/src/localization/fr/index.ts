@@ -946,6 +946,8 @@ const translation = {
       "CameraInterrupted": "Camera paused (FR)",
       "CameraInterruptedMessage": "The camera is in use by another app or is temporarily unavailable. It will resume on its own when it's available. (FR)",
       "CameraNotReady": "The camera isn't ready yet. Please try again. (FR)",
+      "RequestFailedTitle": "Camera couldn't start (FR)",
+      "RequestFailedDescription": "Something went wrong while asking for camera access. Go back and open the camera again. (FR)",
     },
     "PermissionDisabled": {
       "OpenSettings": "Open Settings (FR)",

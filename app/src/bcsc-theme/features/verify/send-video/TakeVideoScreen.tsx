@@ -1,5 +1,5 @@
 import CameraInterruptedOverlay from '@/bcsc-theme/components/CameraInterruptedOverlay'
-import { CameraIssue } from '@/bcsc-theme/components/CameraIssue'
+import { CameraIssue, CameraPermissionFailedIssue } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { getCameraMetadata, isMicrophoneInUseError } from '@/bcsc-theme/components/utils/camera'
 import {
@@ -582,7 +582,10 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
     onTimeout: onError,
   })
 
-  const { isLoading: isCameraLoading } = useAutoRequestPermission(hasCameraPermission, requestCameraPermission)
+  const { isLoading: isCameraLoading, requestFailed: cameraRequestFailed } = useAutoRequestPermission(
+    hasCameraPermission,
+    requestCameraPermission
+  )
   // Only request microphone permission after camera permission is resolved (to avoid dialog conflicts)
   const { isLoading: isMicrophoneLoading } = useAutoRequestPermission(
     hasMicrophonePermission,
@@ -610,6 +613,10 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
 
   if (isCameraLoading || isMicrophoneLoading) {
     return <LoadingScreen />
+  }
+
+  if (cameraRequestFailed) {
+    return <CameraPermissionFailedIssue />
   }
 
   if (!hasCameraPermission || !hasMicrophonePermission) {

@@ -222,7 +222,9 @@ describe('EvidenceCapture', () => {
   })
 
   it('renders loading screen when permissions are loading', async () => {
-    jest.spyOn(AutoRequestPermissionHook, 'useAutoRequestPermission').mockReturnValue({ isLoading: true })
+    jest
+      .spyOn(AutoRequestPermissionHook, 'useAutoRequestPermission')
+      .mockReturnValue({ isLoading: true, requestFailed: false })
 
     const tree = render(
       <BasicAppContext>

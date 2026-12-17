@@ -1,3 +1,4 @@
+import { CameraPermissionFailedIssue } from '@/bcsc-theme/components/CameraIssue'
 import MaskedCamera from '@/bcsc-theme/components/MaskedCamera'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import PhotoReview from '@/bcsc-theme/components/PhotoReview'
@@ -90,7 +91,10 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
     license: DriversLicenseMetadata | null
     checked: boolean
   }>({ serial: null, license: null, checked: false })
-  const { isLoading: isCameraLoading } = useAutoRequestPermission(hasPermission, requestPermission)
+  const { isLoading: isCameraLoading, requestFailed: cameraRequestFailed } = useAutoRequestPermission(
+    hasPermission,
+    requestPermission
+  )
   const {
     failedToReadFromLocalStorageAlert,
     failedToWriteToLocalStorageAlert,
@@ -292,6 +296,10 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
 
   if (isCameraLoading) {
     return <LoadingScreen />
+  }
+
+  if (cameraRequestFailed) {
+    return <CameraPermissionFailedIssue />
   }
 
   if (!hasPermission) {
