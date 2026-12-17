@@ -126,6 +126,9 @@ export interface BCSCState {
   accountSetupType?: AccountSetupType
   hasDismissedThirdPartyKeyboardAlert?: boolean
   hasDismissedDeviceAuthInfo?: boolean
+  /**
+   * @deprecated Read and write through `useBCSCCredential` (`selectBCSCCredential` outside React) instead.
+   */
   credentialMetadata?: CredentialMetadata
   hasSeenOnboardingIntro?: boolean
   acceptedTermsOfUseVersion?: string
@@ -179,9 +182,15 @@ export interface BCSCSecureState {
   /** Whether secure state has been loaded from native storage */
   isHydrated: boolean
 
-  /** The device holds a credential record, active or not */
+  /**
+   * The device holds a credential record, active or not.
+   * @deprecated Read and write through `useBCSCCredential` (`selectBCSCCredential` outside React) instead.
+   */
   hasCredentialRecord: boolean
-  /** The record read at unlock says cancelled or expired; later expiry is saved with the account details */
+  /**
+   * The record read at unlock says cancelled or expired; later expiry is saved with the account details.
+   * @deprecated Read and write through `useBCSCCredential` (`selectBCSCCredential` outside React) instead.
+   */
   credentialDeactivated: boolean
   /** The user is in the verify flow this session */
   inVerifyFlow: boolean
