@@ -111,10 +111,16 @@ describe('createAccountIfMissing', () => {
 
 describe('saveAccountNickname', () => {
   afterEach(() => {
+    mockGetAccount.mockReset()
     mockSetAccount.mockReset()
   })
 
-  it('saves exactly the issuer, security method, nickname and the server-accepted flag', async () => {
+  it('saves exactly the issuer, security method, nickname and the server-accepted flag, without reading the stored account', async () => {
+    mockGetAccount.mockResolvedValue({
+      ...storedAccount,
+      displayName: 'Old name',
+      nickname: 'Old name',
+    } as NativeAccount)
     await saveAccountNickname({
       issuer: ISSUER,
       securityMethod: AccountSecurityMethod.PinNoDeviceAuth,
@@ -128,6 +134,7 @@ describe('saveAccountNickname', () => {
       nickname: 'Work phone',
       didPostNicknameToServer: true,
     })
+    expect(mockGetAccount).not.toHaveBeenCalled()
   })
 
   it('rejects with the save rejection unchanged', async () => {
