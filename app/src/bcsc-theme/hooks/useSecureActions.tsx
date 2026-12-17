@@ -376,6 +376,9 @@ export const useSecureActions = () => {
 
   /**
    * Add a new evidence type to secure state and persist to native storage
+   *
+   * @deprecated Use `addEvidenceType` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    */
   const addEvidenceType = useCallback(
     async (evidenceType: EvidenceType) => {
@@ -393,6 +396,9 @@ export const useSecureActions = () => {
 
   /**
    * Update evidence metadata for a specific evidence type and persist to native storage
+   *
+   * @deprecated Use `updateEvidenceMetadata` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateEvidenceMetadata = useCallback(
     async (evidenceType: EvidenceType, metadata: PhotoMetadata[], barcodes?: BarcodePayload[]) => {
@@ -414,6 +420,9 @@ export const useSecureActions = () => {
 
   /**
    * Update document number for a specific evidence type and persist to native storage
+   *
+   * @deprecated Use `updateEvidenceDocumentNumber` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateEvidenceDocumentNumber = useCallback(
     async (evidenceType: EvidenceType, documentNumber: string) => {
@@ -433,6 +442,9 @@ export const useSecureActions = () => {
 
   /**
    * Remove a specific evidence type from secure state and persist to native storage
+   *
+   * @deprecated Use `removeEvidenceByType` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    *
    * @param evidenceType - The evidence type to remove
    * @returns The evidence metadata left
@@ -457,6 +469,9 @@ export const useSecureActions = () => {
 
   /**
    * Remove incomplete evidence entries and persist to native storage
+   *
+   * @deprecated Use `removeIncompleteEvidence` from `useEvidence` instead, which reads the current IDs itself.
+   * Removed once every caller has moved to the hook.
    *
    * @param evidence - Array of evidence metadata to filter and persist
    * @returns An updated list of evidence metadata with incomplete entries removed
@@ -491,6 +506,9 @@ export const useSecureActions = () => {
    * navigates back to an evidence-type list to release the ID(s) selected from that list onward so
    * they can be picked again, while keeping the ones collected before it.
    *
+   * @deprecated Use `truncateEvidence` from `useEvidence` instead, which takes only the count.
+   * Removed once every caller has moved to the hook.
+   *
    * @param evidence - Current evidence metadata array
    * @param count - Number of leading entries to keep
    * @returns The kept evidence metadata array
@@ -522,6 +540,9 @@ export const useSecureActions = () => {
    * EvidenceIDCollection. This is used during hydration (which runs on every unlock) so
    * locking the app mid-collection doesn't discard the captured photos; the user resumes
    * on EvidenceIDCollection instead of being bounced to the start of the ID flow.
+   *
+   * @deprecated Only for unlock's own cleanup, which stays here: `useEvidence` has no counterpart.
+   * Leaves the returned API once `useEvidence` saves the IDs itself.
    *
    * @param evidence - Array of evidence metadata to filter and persist
    * @returns An updated list with abandoned (never-captured) entries removed
@@ -555,6 +576,9 @@ export const useSecureActions = () => {
 
   /**
    * Clear all additional evidence data and persist to native storage
+   *
+   * @deprecated Use `clearAdditionalEvidence` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    */
   const clearAdditionalEvidence = useCallback(async () => {
     // Clear evidence by persisting an empty array
