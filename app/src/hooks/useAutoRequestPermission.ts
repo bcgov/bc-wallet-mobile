@@ -65,6 +65,7 @@ export const useAutoRequestPermission = (
       void request()
     } else if (hasPermission) {
       setIsLoading(false)
+      setRequestFailed(false)
     }
   }, [hasPermission, request, enabled])
 
