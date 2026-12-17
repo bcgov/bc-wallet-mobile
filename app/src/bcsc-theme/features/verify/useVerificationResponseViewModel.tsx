@@ -1,6 +1,7 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useTokenService } from '@/bcsc-theme/services/hooks/useTokenService'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { getShortDisplayName } from '@/bcsc-theme/utils/account-utils'
@@ -10,6 +11,7 @@ import { useCallback, useState } from 'react'
 
 const useVerificationResponseViewModel = () => {
   const [, dispatch] = useStore<BCState>()
+  const { updateNickname } = useAccount()
   const { updateVerificationVideoSubmittedAt } = useVerificationMedia()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const registration = useRegistrationService()
@@ -30,13 +32,6 @@ const useVerificationResponseViewModel = () => {
     [registration, logger]
   )
 
-  const updateNicknameInLocalStorage = useCallback(
-    (nickname: string) => {
-      dispatch({ type: BCDispatchAction.UPDATE_NICKNAME, payload: [nickname] })
-    },
-    [dispatch]
-  )
-
   const handleAccountSetup = useCallback(async () => {
     setIsSettingUpAccount(true)
     try {
@@ -46,7 +41,7 @@ const useVerificationResponseViewModel = () => {
       const token = await getCachedIdTokenMetadata({ refreshCache: true })
       // fallback to family_name to support mononyms
       const nickname = getShortDisplayName(token ?? {})
-      updateNicknameInLocalStorage(nickname)
+      updateNickname(nickname)
       // this updates their registration status with their nickname and new access tokens
       await handleUpdateRegistration(nickname)
       // this writes the credential record, so we know to navigate them to the correct stack
@@ -71,7 +66,7 @@ const useVerificationResponseViewModel = () => {
     handleUpdateRegistration,
     getCachedIdTokenMetadata,
     logger,
-    updateNicknameInLocalStorage,
+    updateNickname,
     dispatch,
     updateVerificationVideoSubmittedAt,
   ])

@@ -1,10 +1,11 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
-import { useAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
+import { useAccount as useBCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardStatus } from '@/bcsc-theme/hooks/useCardStatus'
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'
 import { useQuickLoginURL } from '@/bcsc-theme/hooks/useQuickLoginUrl'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { ErrorRegistry } from '@/errors'
 import { createFailureError } from '@/errors/failureContext'
@@ -12,7 +13,6 @@ import { useAlerts } from '@/hooks/useAlerts'
 import { TestIds } from '@/test-ids/registry'
 
 import { InformationCard } from '@/bcsc-theme/components/InformationCard'
-import { BCState } from '@/store'
 import {
   Button,
   ButtonType,
@@ -21,7 +21,6 @@ import {
   ThemedText,
   TOKENS,
   useServices,
-  useStore,
   useTheme,
 } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -41,9 +40,9 @@ const AccountDetailsScreen: React.FC<AccountDetailsScreenProps> = ({ navigation 
   const { Spacing, ColorPalette, Buttons } = useTheme()
   const { fontScale } = useWindowDimensions()
   const { metadata } = useApi()
-  const [store] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { account, refreshAccount } = useAccount()
+  const { account, refreshAccount } = useBCSCAccount()
+  const { nickname: storedNickname } = useAccount()
   const { isExpired } = useCardStatus()
   const alerts = useAlerts(navigation)
   const getQuickLoginURL = useQuickLoginURL()
@@ -134,7 +133,7 @@ const AccountDetailsScreen: React.FC<AccountDetailsScreenProps> = ({ navigation 
     return <LoadingScreen />
   }
 
-  const nickname = store.bcsc.selectedNickname?.trim() ?? ''
+  const nickname = storedNickname?.trim() ?? ''
   const expiryValue = isExpired ? t('BCSC.AccountExpired.StaticBannerTitle') : account.card_expiry
   const accountType = account.card_type ?? t('BCSC.Account.AccountInfo.AccountTypeNonBCServicesCard')
 

@@ -3,6 +3,7 @@ import BCSCApiClient from '@/bcsc-theme/api/client'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { selectVerificationRequestCheck, selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import {
@@ -166,6 +167,7 @@ const getMainStackSessionKey = (isVerified: boolean, requestCheck: VerificationR
 export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const { nickname } = useAccount()
   const deviceCodes = useDeviceCodes()
   const { client, isClientReady } = useBCSCApiClientState()
   const configApi = useConfigApi(client as BCSCApiClient)
@@ -268,8 +270,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     const shouldRunIdTokenChecks = !!store.bcscSecure.refreshToken && !refreshTokenExpired
     // Needs the user's chosen nickname: without one (e.g. during initial onboarding) the check fails with
     // "No client name found for registration update" on every launch until setup completes.
-    const shouldUpdateRegistration =
-      isBCServicesCardBundle && !!store.bcscSecure.registrationAccessToken && !!store.bcsc.selectedNickname
+    const shouldUpdateRegistration = isBCServicesCardBundle && !!store.bcscSecure.registrationAccessToken && !!nickname
     // Key rotation (#3876): gated like the registration update but deliberately skips selectedNickname
     // (rotation doesn't need one).
     const shouldRotateKey = isBCServicesCardBundle && !!store.bcscSecure.registrationAccessToken && isVerified
@@ -336,7 +337,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
           async () => {
             const response = await updateRegistration({
               registrationService,
-              selectedNickname: store.bcsc.selectedNickname,
+              selectedNickname: nickname,
             })
             registeredThisLaunchRef.current = true
             return response
@@ -373,7 +374,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     deviceCodes,
     store.bcscSecure,
     store.bcsc.acceptedTermsOfUseVersion,
-    store.bcsc.selectedNickname,
+    nickname,
     store.bcsc.registeredBuild,
     store.bcsc.lastKeyRotationAttemptAt,
     navigation,
