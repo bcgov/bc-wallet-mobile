@@ -2,6 +2,7 @@ import { AccountSetupType, BCState } from '@/store'
 import { BCSCCardProcess, EvidenceMetadata } from 'react-native-bcsc-core'
 import { selectAccountFlags } from '../state/account-flags/selectors'
 import { selectDeviceCodes } from '../state/device-codes/selectors'
+import { selectVerificationProgress } from '../state/verification-progress/selectors'
 import { selectVerificationState } from '../state/verification/selectors'
 
 /**
@@ -121,7 +122,7 @@ export const computeSetupStepCompletion = (store: BCState): StepCompletionResult
     step2: step1Completed && !step2Completed,
     step3: step1Completed && step2Completed && !step3Completed,
     step4: step1Completed && step2Completed && step3Completed,
-    step5: store.bcsc.accountSetupType === AccountSetupType.TransferAccount,
+    step5: selectVerificationProgress(store).accountSetupType === AccountSetupType.TransferAccount,
   }
 
   return {

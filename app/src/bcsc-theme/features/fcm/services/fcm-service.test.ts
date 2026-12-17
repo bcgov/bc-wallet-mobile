@@ -35,7 +35,7 @@ jest.mock('@react-native-firebase/messaging', () => {
 })
 import * as messaging from '@react-native-firebase/messaging'
 import { AppState } from 'react-native'
-import { FcmService } from './fcm-service'
+import { FcmDeliverySource, FcmMessageType, FcmService } from './fcm-service'
 
 const messagingMock = messaging as jest.Mocked<typeof messaging>
 
@@ -76,9 +76,12 @@ describe('FcmService', () => {
 
       mockState.onMessageCallback?.({ data: { bcsc_challenge_request: 'jwt' }, notification: undefined })
 
-      expect(handler).toHaveBeenCalledWith(expect.objectContaining({ type: 'challenge', data: { jwt: 'jwt' } }), {
-        source: 'foreground',
-      })
+      expect(handler).toHaveBeenCalledWith(
+        expect.objectContaining({ type: FcmMessageType.Challenge, data: { jwt: 'jwt' } }),
+        {
+          source: FcmDeliverySource.Foreground,
+        }
+      )
     })
 
     it('removes handler when unsubscribe is called', async () => {
@@ -106,6 +109,38 @@ describe('FcmService', () => {
       await service.init()
 
       expect(messagingMock.onMessage).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('background messages', () => {
+    const challengeMessage = { data: { bcsc_challenge_request: 'jwt' }, notification: undefined }
+    const registeredBackgroundHandler = async (message: unknown) => {
+      const handler = messagingMock.setBackgroundMessageHandler.mock.calls[0][1] as (m: unknown) => Promise<unknown>
+      await handler(message)
+    }
+
+    it('emits the parsed challenge with background delivery', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      await service.init()
+
+      await registeredBackgroundHandler(challengeMessage)
+
+      expect(handler).toHaveBeenCalledWith(
+        { rawMessage: challengeMessage, type: FcmMessageType.Challenge, data: { jwt: 'jwt' } },
+        { source: FcmDeliverySource.Background }
+      )
+    })
+
+    it('emits nothing while suppressed', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      await service.init()
+      service.setSuppressed(true)
+
+      await registeredBackgroundHandler(challengeMessage)
+
+      expect(handler).not.toHaveBeenCalled()
     })
   })
 
@@ -143,10 +178,10 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'challenge',
+          type: FcmMessageType.Challenge,
           data: { jwt: 'test-jwt-token' },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -164,14 +199,14 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'status',
+          type: FcmMessageType.Status,
           data: {
             bcsc_status_notification: 'approved',
             title: 'Status Update',
             message: 'Your account is approved',
           },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -189,10 +224,10 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'notification',
+          type: FcmMessageType.Notification,
           data: { title: 'Test Title', body: 'Test Body' },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -210,10 +245,10 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'notification',
+          type: FcmMessageType.Notification,
           data: { title: 'Test', body: 'Body' },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -231,9 +266,9 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'unknown',
+          type: FcmMessageType.Unknown,
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -251,9 +286,9 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'unknown',
+          type: FcmMessageType.Unknown,
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -298,7 +333,7 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'challenge',
+          type: FcmMessageType.Challenge,
           data: { jwt: 'test-jwt' },
         },
         undefined
@@ -323,7 +358,7 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'status',
+          type: FcmMessageType.Status,
           data: {
             bcsc_status_notification: 'approved',
             title: 'Status',
@@ -466,14 +501,14 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'status',
+          type: FcmMessageType.Status,
           data: {
             bcsc_status_notification: 'pending',
             title: '',
             message: '',
           },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
   })

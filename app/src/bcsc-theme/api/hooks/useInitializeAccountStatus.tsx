@@ -1,3 +1,4 @@
+import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { retryAsync } from '@/bcsc-theme/utils/retry'
 import { BCDispatchAction, BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
@@ -15,6 +16,7 @@ const ACCOUNT_FETCH_RETRY_DELAY_MS = 500
 export const useInitializeAccountStatus = () => {
   const [store, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
+  const { verificationSkipped, updateVerificationSkipped, updateVerificationStarted } = useVerificationProgress()
   // "Checked" means fully initialized: an account is known AND its nickname is present.
   // Mirrors the useEffect's early-return condition below so a store that's already
   // hydrated (hasAccount true) but missing its nickname still runs the self-heal.
@@ -46,9 +48,9 @@ export const useInitializeAccountStatus = () => {
         // v3 had no way to skip setup, so carry the user over as a first-time verifier whose verification
         // has started: an unverified user resumes it instead of seeing the verify prompt (which would
         // send them back to the start).
-        if (account && store.bcsc.verificationSkipped === undefined) {
-          dispatch({ type: BCDispatchAction.SET_VERIFICATION_SKIPPED, payload: [false] })
-          dispatch({ type: BCDispatchAction.SET_VERIFICATION_STARTED, payload: [true] })
+        if (account && verificationSkipped === undefined) {
+          updateVerificationSkipped(false)
+          updateVerificationStarted(true)
         }
         dispatch({ type: BCDispatchAction.SET_HAS_ACCOUNT, payload: [Boolean(account)] })
       }
@@ -66,7 +68,15 @@ export const useInitializeAccountStatus = () => {
     } finally {
       setHasCheckedAccount(true)
     }
-  }, [dispatch, logger, store.bcsc.hasAccount, store.bcsc.selectedNickname, store.bcsc.verificationSkipped])
+  }, [
+    dispatch,
+    logger,
+    store.bcsc.hasAccount,
+    store.bcsc.selectedNickname,
+    verificationSkipped,
+    updateVerificationSkipped,
+    updateVerificationStarted,
+  ])
 
   useEffect(() => {
     if (!store.stateLoaded || hasCheckedAccount) {

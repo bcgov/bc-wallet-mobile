@@ -25,16 +25,19 @@ jest.mock('react-native-bcsc-core', () => ({
 }))
 
 const mockCompleteVerification = jest.fn().mockResolvedValue(undefined)
-const mockUpdateUserMetadata = jest.fn().mockResolvedValue(undefined)
+const mockClearUserMetadata = jest.fn()
 const mockClearAuthorizationRequest = jest.fn().mockResolvedValue(undefined)
 
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
     completeVerification: mockCompleteVerification,
-    updateUserMetadata: mockUpdateUserMetadata,
     clearAuthorizationRequest: mockClearAuthorizationRequest,
   })),
+}))
+
+jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity', () => ({
+  useNonBCSCIdentity: () => ({ clearUserMetadata: mockClearUserMetadata }),
 }))
 
 describe('useVerificationResponseViewModel', () => {
@@ -66,7 +69,6 @@ describe('useVerificationResponseViewModel', () => {
 
     // Reset mock implementations
     mockCompleteVerification.mockResolvedValue(undefined)
-    mockUpdateUserMetadata.mockResolvedValue(undefined)
     mockClearAuthorizationRequest.mockResolvedValue(undefined)
     mockGetCachedIdTokenMetadata.mockResolvedValue({ given_name: 'TestNickname' })
     mockRegistrationService.updateRegistration.mockResolvedValue(undefined)
@@ -100,7 +102,7 @@ describe('useVerificationResponseViewModel', () => {
         await result.current.handleAccountSetup()
       })
 
-      expect(mockUpdateUserMetadata).toHaveBeenCalledWith(null)
+      expect(mockClearUserMetadata).toHaveBeenCalled()
       expect(mockGetCachedIdTokenMetadata).toHaveBeenCalledWith({ refreshCache: true })
       expect(mockDispatch).toHaveBeenNthCalledWith(1, {
         type: BCDispatchAction.UPDATE_NICKNAME,
@@ -289,7 +291,6 @@ describe('useVerificationResponseViewModel', () => {
   describe('Complex scenarios', () => {
     it('should complete full account setup flow successfully', async () => {
       mockCompleteVerification.mockResolvedValue(undefined)
-      mockUpdateUserMetadata.mockResolvedValue(undefined)
       mockRegistrationService.updateRegistration.mockResolvedValue(undefined)
 
       const { result } = renderHook(() => useVerificationResponseViewModel())
@@ -299,9 +300,9 @@ describe('useVerificationResponseViewModel', () => {
       })
 
       // Verify all operations were called in order:
-      // updateUserMetadata → token refresh → updateRegistration → completeVerification → clearAuthorizationRequest
+      // clearUserMetadata → token refresh → updateRegistration → completeVerification → clearAuthorizationRequest
       const calls = [
-        mockUpdateUserMetadata.mock.invocationCallOrder[0],
+        mockClearUserMetadata.mock.invocationCallOrder[0],
         mockGetCachedIdTokenMetadata.mock.invocationCallOrder[0],
         mockRegistrationService.updateRegistration.mock.invocationCallOrder[0],
         mockCompleteVerification.mock.invocationCallOrder[0],
@@ -314,7 +315,6 @@ describe('useVerificationResponseViewModel', () => {
     })
 
     it('should not call completeVerification when token refresh fails', async () => {
-      mockUpdateUserMetadata.mockResolvedValue(undefined)
       mockRegistrationService.updateRegistration.mockResolvedValue(undefined)
       mockGetCachedIdTokenMetadata.mockRejectedValue(new Error('Token refresh failed'))
 
@@ -352,7 +352,7 @@ describe('useVerificationResponseViewModel', () => {
       })
 
       // Should still proceed with other operations even without device code
-      expect(mockUpdateUserMetadata).toHaveBeenCalledWith(null)
+      expect(mockClearUserMetadata).toHaveBeenCalled()
       expect(mockGetCachedIdTokenMetadata).toHaveBeenCalledWith({ refreshCache: true })
       expect(mockCompleteVerification).toHaveBeenCalledWith()
     })
