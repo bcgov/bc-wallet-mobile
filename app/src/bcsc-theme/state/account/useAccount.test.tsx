@@ -61,6 +61,8 @@ describe('useAccount', () => {
     act(() => result.current.account.updateNickname('Home phone'))
 
     expect(result.current.account.nickname).toBe('Home phone')
+    expect(mockGetAccount).not.toHaveBeenCalled()
+    expect(mockSetAccount).not.toHaveBeenCalled()
   })
 
   it('creates the account and resolves true when none is stored, leaving hasAccount false', async () => {
@@ -117,7 +119,7 @@ describe('useAccount', () => {
     act(() => result.current.dispatch({ type: BCDispatchAction.SUCCESSFUL_AUTH }))
 
     expect(renders.at(-1)).toEqual({ hasAccount: true, didAuthenticate: true })
-    expect(renders.filter((render) => render.hasAccount && !render.didAuthenticate)).toEqual([])
+    expect(renders.filter((render) => render.hasAccount !== render.didAuthenticate)).toEqual([])
   })
 
   it('keeps the returned object and its callbacks across an unrelated store change', () => {
