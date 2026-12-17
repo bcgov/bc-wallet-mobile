@@ -3,7 +3,7 @@ import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
-import { BCDispatchAction, BCSCSecureState, BCState, NonBCSCUserMetadata, ResidentialAddressDraft } from '@/store'
+import { BCDispatchAction, BCSCSecureState, BCState, NonBCSCUserMetadata } from '@/store'
 import { throwNativeBcscError } from '@bcsc-theme/utils/native-error-map'
 import { DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback } from 'react'
@@ -47,6 +47,7 @@ import {
   readStoredDeviceRegistration,
   saveDeviceRegistration,
 } from '../services/device-registration'
+import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
 import { ProvinceCode } from '../utils/address-utils'
 import { createVerifiedCredential, isCredentialDeactivated } from '../utils/bcsc-credential'
 import { isCardEvidenceComplete, isEvidenceAwaitingDocumentNumber } from '../utils/card-utils'
@@ -98,6 +99,7 @@ export const useSecureActions = () => {
   const [store, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
+  const { verificationStarted } = useVerificationProgress()
 
   // Persistence layer: direct native storage operations, not for external use
   /**
@@ -309,72 +311,6 @@ export const useSecureActions = () => {
   )
 
   /**
-   * Update user metadata (for non-BCSC verification) in state and persist to native storage.
-   * Stores address data in authorizationRequest to match IAS apps behavior.
-   *
-   * @deprecated Use `updateUserMetadata` or `clearUserMetadata` from `useNonBCSCIdentity` instead. The hook's
-   * save keeps the parts it is not given; to drop one from memory, as leaving it out here does, give it as
-   * `undefined`.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateUserMetadata = useCallback(
-    async (userMetadata: NonBCSCUserMetadata | null) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_USER_METADATA,
-        payload: [userMetadata],
-      })
-
-      // Persist address to authorizationRequest to match IAS apps
-      // This ensures data survives app restarts during verification
-      const authRequestData: Partial<NativeAuthorizationRequest> = {}
-
-      if (userMetadata?.address) {
-        const mergedStreetAddress = userMetadata.address.streetAddress2
-          ? `${userMetadata.address.streetAddress}\n${userMetadata.address.streetAddress2}`
-          : userMetadata.address.streetAddress
-
-        authRequestData.address = {
-          streetAddress: mergedStreetAddress,
-          locality: userMetadata.address.city,
-          postalCode: userMetadata.address.postalCode,
-          country: userMetadata.address.country,
-          region: userMetadata.address.province,
-        }
-      }
-
-      if (userMetadata?.name) {
-        authRequestData.firstName = userMetadata.name.first
-        authRequestData.lastName = userMetadata.name.last
-        authRequestData.middleNames = userMetadata.name.middle
-      }
-
-      if (Object.keys(authRequestData).length > 0) {
-        await persistAuthorizationRequest(authRequestData)
-      }
-    },
-    [dispatch, persistAuthorizationRequest]
-  )
-
-  /**
-   * Keep the residential address form as the user left it, in memory only. Unlike the other
-   * updates here nothing is written to native storage: the draft lives for the signed-in session and
-   * is dropped with the rest of the secure state on lock, logout or a verification reset, so only a
-   * submitted address (see updateUserMetadata) survives. Pass undefined to discard it.
-   *
-   * @deprecated Use `updateResidentialAddressDraft` from `useNonBCSCIdentity` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateResidentialAddressDraft = useCallback(
-    (draft: ResidentialAddressDraft | undefined) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_RESIDENTIAL_ADDRESS_DRAFT,
-        payload: [draft],
-      })
-    },
-    [dispatch]
-  )
-
-  /**
    * Finishes verification: writes the credential record (v3 format, read on every unlock), then records it.
    * The native write goes first and throws on failure, so the session never claims a record the next unlock lacks.
    */
@@ -494,6 +430,9 @@ export const useSecureActions = () => {
 
   /**
    * Add a new evidence type to secure state and persist to native storage
+   *
+   * @deprecated Use `addEvidenceType` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    */
   const addEvidenceType = useCallback(
     async (evidenceType: EvidenceType) => {
@@ -511,6 +450,9 @@ export const useSecureActions = () => {
 
   /**
    * Update evidence metadata for a specific evidence type and persist to native storage
+   *
+   * @deprecated Use `updateEvidenceMetadata` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateEvidenceMetadata = useCallback(
     async (evidenceType: EvidenceType, metadata: PhotoMetadata[], barcodes?: BarcodePayload[]) => {
@@ -532,6 +474,9 @@ export const useSecureActions = () => {
 
   /**
    * Update document number for a specific evidence type and persist to native storage
+   *
+   * @deprecated Use `updateEvidenceDocumentNumber` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateEvidenceDocumentNumber = useCallback(
     async (evidenceType: EvidenceType, documentNumber: string) => {
@@ -551,6 +496,9 @@ export const useSecureActions = () => {
 
   /**
    * Remove a specific evidence type from secure state and persist to native storage
+   *
+   * @deprecated Use `removeEvidenceByType` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    *
    * @param evidenceType - The evidence type to remove
    * @returns The evidence metadata left
@@ -575,6 +523,9 @@ export const useSecureActions = () => {
 
   /**
    * Remove incomplete evidence entries and persist to native storage
+   *
+   * @deprecated Use `removeIncompleteEvidence` from `useEvidence` instead, which reads the current IDs itself.
+   * Removed once every caller has moved to the hook.
    *
    * @param evidence - Array of evidence metadata to filter and persist
    * @returns An updated list of evidence metadata with incomplete entries removed
@@ -609,6 +560,9 @@ export const useSecureActions = () => {
    * navigates back to an evidence-type list to release the ID(s) selected from that list onward so
    * they can be picked again, while keeping the ones collected before it.
    *
+   * @deprecated Use `truncateEvidence` from `useEvidence` instead, which takes only the count.
+   * Removed once every caller has moved to the hook.
+   *
    * @param evidence - Current evidence metadata array
    * @param count - Number of leading entries to keep
    * @returns The kept evidence metadata array
@@ -640,6 +594,9 @@ export const useSecureActions = () => {
    * EvidenceIDCollection. This is used during hydration (which runs on every unlock) so
    * locking the app mid-collection doesn't discard the captured photos; the user resumes
    * on EvidenceIDCollection instead of being bounced to the start of the ID flow.
+   *
+   * @deprecated Only for unlock's own cleanup, which stays here: `useEvidence` has no counterpart.
+   * Leaves the returned API once `useEvidence` saves the IDs itself.
    *
    * @param evidence - Array of evidence metadata to filter and persist
    * @returns An updated list with abandoned (never-captured) entries removed
@@ -673,6 +630,9 @@ export const useSecureActions = () => {
 
   /**
    * Clear all additional evidence data and persist to native storage
+   *
+   * @deprecated Use `clearAdditionalEvidence` from `useEvidence` instead.
+   * Removed once every caller has moved to the hook.
    */
   const clearAdditionalEvidence = useCallback(async () => {
     // Clear evidence by persisting an empty array
@@ -1066,7 +1026,7 @@ export const useSecureActions = () => {
       // on the finish step, which also sets the nickname and clears the authorization request.
       let restoredCredential: CredentialInfo | null = null
       if (!credential && refreshToken) {
-        if (freshTokens && issuer && clientID && store.bcsc.verificationStarted !== true) {
+        if (freshTokens && issuer && clientID && !verificationStarted) {
           try {
             restoredCredential = createVerifiedCredential(issuer, clientID, cardProcess)
             await setCredential(restoredCredential)
@@ -1155,7 +1115,7 @@ export const useSecureActions = () => {
     saveRegistration,
     removeAbandonedEvidence,
     dispatch,
-    store.bcsc.verificationStarted,
+    verificationStarted,
   ])
 
   /**
@@ -1290,8 +1250,6 @@ export const useSecureActions = () => {
     updateUserInfo,
     clearAuthorizationRequest,
     updateCardProcess,
-    updateUserMetadata,
-    updateResidentialAddressDraft,
     completeVerification,
     updateWalletKey,
     updateVerificationRequest,
