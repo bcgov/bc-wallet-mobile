@@ -5,6 +5,7 @@ import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthoriz
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BC_DL_BARCODE_NO_DCN_A, BC_DL_BARCODE_S } from '@/bcsc-theme/utils/__fixtures__/barcodes'
@@ -20,6 +21,7 @@ import { BCSCCardProcess } from 'react-native-bcsc-core'
 jest.mock('@/bcsc-theme/services/hooks/useAuthorizationService')
 jest.mock('@/bcsc-theme/hooks/useSecureActions')
 jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes')
+jest.mock('@/bcsc-theme/state/evidence/useEvidence')
 jest.mock('@/bcsc-theme/hooks/useDeviceAuthorizationRecovery')
 jest.mock('@react-navigation/native')
 jest.mock('@/bcsc-theme/services/hooks/useRegistrationService')
@@ -40,6 +42,7 @@ describe('useCardScanner', () => {
     jest.mocked(navigation).useRoute.mockReturnValue({ name: BCSCScreens.ScanSerial } as any)
     jest.mocked(useDeviceAuthorizationRecovery).mockReturnValue(((thunk: () => Promise<unknown>) => thunk()) as any)
     jest.mocked(useDeviceCodes).mockReturnValue({ updateDeviceCodes: jest.fn() } as any)
+    jest.mocked(useEvidence).mockReturnValue({ additionalEvidence: [] } as any)
     jest.mocked(useAccountFlags).mockReturnValue({ updateEmail: mockUpdateEmail } as any)
     jest.mocked(useNonBCSCIdentity).mockReturnValue({ updateUserMetadata: jest.fn() } as any)
   })
@@ -640,13 +643,13 @@ describe('useCardScanner', () => {
     // side is accepted, so the entry is still empty when the barcodes are checked.
     const cardBeingCaptured = { evidenceType: driversLicence, metadata: [] }
 
-    const renderScanner = (process: BCSCCardProcess, additionalEvidenceData: any[]) => {
+    const renderScanner = (process: BCSCCardProcess, additionalEvidence: any[]) => {
       const mockNavigationReset = jest.fn()
       const mockUpdateCardProcess = jest.fn()
       const mockUpdateVerificationOptions = jest.fn()
       const mockClearAdditionalEvidence = jest.fn()
       const mockRemoveEvidenceByType = jest.fn(async (evidenceType: any) =>
-        additionalEvidenceData.filter((item) => item.evidenceType.evidence_type !== evidenceType.evidence_type)
+        additionalEvidence.filter((item) => item.evidenceType.evidence_type !== evidenceType.evidence_type)
       )
       const mockAuthorizeDeviceWithBarcodes = jest.fn().mockResolvedValue({
         device_code: 'test-device-code',
@@ -665,13 +668,16 @@ describe('useCardScanner', () => {
         updateUserInfo: jest.fn(),
         updateCardProcess: mockUpdateCardProcess,
         updateVerificationOptions: mockUpdateVerificationOptions,
+      } as any)
+      jest.mocked(useEvidence).mockReturnValue({
+        additionalEvidence,
         removeEvidenceByType: mockRemoveEvidenceByType,
         clearAdditionalEvidence: mockClearAdditionalEvidence,
       } as any)
       jest.mocked(Bifold).useStore.mockReturnValue([
         {
           bcsc: { accountSetupType: AccountSetupType.AddAccount },
-          bcscSecure: { cardProcess: BCSCCardProcess.NonBCSC, additionalEvidenceData },
+          bcscSecure: { cardProcess: BCSCCardProcess.NonBCSC },
         } as any,
         mockDispatch,
       ])

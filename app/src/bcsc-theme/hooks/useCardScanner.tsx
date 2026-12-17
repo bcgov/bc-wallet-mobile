@@ -5,12 +5,14 @@ import { TOKENS, useServices, useStore } from '@bifold/core'
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef } from 'react'
-import { BCSCCardProcess, EvidenceMetadata, EvidenceType } from 'react-native-bcsc-core'
+import { BCSCCardProcess, EvidenceType } from 'react-native-bcsc-core'
 import { BarcodeFormat } from 'react-native-vision-camera-barcode-scanner'
 import { DeviceAuthorizationResponse, DeviceVerificationOption } from '../api/hooks/useAuthorizationApi'
 import { ScannedCardAuthorizationResult, useAuthorizationService } from '../services/hooks/useAuthorizationService'
 import { useAccountFlags } from '../state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '../state/device-codes/useDeviceCodes'
+import { EvidenceEntry } from '../state/evidence/selectors'
+import { useEvidence } from '../state/evidence/useEvidence'
 import { useNonBCSCIdentity } from '../state/non-bcsc-identity/useNonBCSCIdentity'
 import { BCSCScreens, BCSCVerifyStackParams } from '../types/navigators'
 import { buildBarcodePayload } from '../utils/barcode'
@@ -62,13 +64,8 @@ export const useCardScanner = () => {
   const route = useRoute<RouteProp<BCSCVerifyStackParams>>()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
   const scannerEnabledRef = useRef(true)
-  const {
-    updateUserInfo,
-    updateCardProcess,
-    updateVerificationOptions,
-    removeEvidenceByType,
-    clearAdditionalEvidence,
-  } = useSecureActions()
+  const { updateUserInfo, updateCardProcess, updateVerificationOptions } = useSecureActions()
+  const { additionalEvidence, removeEvidenceByType, clearAdditionalEvidence } = useEvidence()
   const { updateDeviceCodes } = useDeviceCodes()
   const { updateEmail } = useAccountFlags()
   const { updateUserMetadata } = useNonBCSCIdentity()
@@ -80,14 +77,14 @@ export const useCardScanner = () => {
    *
    * @param deviceAuth - The device authorization response from the backend.
    * @param scanned - The serial and birthdate read off the card.
-   * @param additionalEvidenceData - The IDs on file once the caller has settled them. The resume route
+   * @param keptEvidence - The IDs on file once the caller has settled them. The resume route
    *   reads them, so they must already be what the store holds.
    */
   const applyDeviceAuthorization = useCallback(
     async (
       deviceAuth: DeviceAuthorizationResponse,
       scanned: { serial: string; birthdate?: Date },
-      additionalEvidenceData: EvidenceMetadata[] = store.bcscSecure.additionalEvidenceData
+      keptEvidence: EvidenceEntry[] = additionalEvidence
     ) => {
       await updateEmail({
         emailAddress: deviceAuth.verified_email,
@@ -118,12 +115,20 @@ export const useCardScanner = () => {
           userCode: deviceAuth.user_code,
           deviceCodeExpiresAt: new Date(Date.now() + deviceAuth.expires_in * 1000),
           cardProcess: deviceAuth.process,
-          additionalEvidenceData,
+          additionalEvidenceData: keptEvidence,
         },
       }
       navigation.reset({ index: 0, routes: [getResumeStepRoute(predictedStore)] })
     },
-    [updateEmail, updateDeviceCodes, updateCardProcess, updateVerificationOptions, navigation, store]
+    [
+      updateEmail,
+      updateDeviceCodes,
+      updateCardProcess,
+      updateVerificationOptions,
+      navigation,
+      store,
+      additionalEvidence,
+    ]
   )
 
   /**
@@ -176,7 +181,7 @@ export const useCardScanner = () => {
    * @returns The IDs kept.
    */
   const settleEvidenceForCardProcess = useCallback(
-    async (process: BCSCCardProcess, photographedAs: EvidenceType): Promise<EvidenceMetadata[]> => {
+    async (process: BCSCCardProcess, photographedAs: EvidenceType): Promise<EvidenceEntry[]> => {
       if (process === BCSCCardProcess.BCSCNonPhoto) {
         return removeEvidenceByType(photographedAs)
       }

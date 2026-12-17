@@ -3,6 +3,7 @@ import { BCState } from '@/store'
 import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { selectAccountFlags } from '../state/account-flags/selectors'
 import { selectDeviceCodes } from '../state/device-codes/selectors'
+import { selectAdditionalEvidence } from '../state/evidence/selectors'
 import { selectVerificationProgress } from '../state/verification-progress/selectors'
 import { selectVerificationState } from '../state/verification/selectors'
 import { isEvidenceAwaitingDocumentNumber, isEvidenceCaptureIncomplete } from './card-utils'
@@ -19,11 +20,12 @@ export type ResumeStepRoute = {
  * {@link getResumeStepRoute} to keep each function within cognitive-complexity limits.
  */
 const getIdStepRoute = (store: BCState, idCompletion: StepCompletionResult['id']): ResumeStepRoute => {
+  const additionalEvidence = selectAdditionalEvidence(store)
   // A half-finished evidence — all required photos captured but no document number
   // entered yet — means the user left while on EvidenceIDCollection. Resume them
   // straight back there so their photos aren't discarded by EvidenceTypeList's
   // incomplete-evidence cleanup (which would otherwise send them to the flow's start).
-  const evidenceAwaitingDocumentNumber = store.bcscSecure.additionalEvidenceData.find(isEvidenceAwaitingDocumentNumber)
+  const evidenceAwaitingDocumentNumber = additionalEvidence.find(isEvidenceAwaitingDocumentNumber)
   if (evidenceAwaitingDocumentNumber?.evidenceType) {
     return {
       name: BCSCScreens.EvidenceIDCollection,
@@ -35,7 +37,7 @@ const getIdStepRoute = (store: BCState, idCompletion: StepCompletionResult['id']
   // committed, so they've been discarded; resume the user to IDPhotoInformation to restart
   // capture for that ID from the first side rather than dropping them on the document-number
   // screen or bouncing them to the start of the ID flow.
-  const evidenceCaptureIncomplete = store.bcscSecure.additionalEvidenceData.find(isEvidenceCaptureIncomplete)
+  const evidenceCaptureIncomplete = additionalEvidence.find(isEvidenceCaptureIncomplete)
   if (evidenceCaptureIncomplete?.evidenceType) {
     return {
       name: BCSCScreens.IDPhotoInformation,
