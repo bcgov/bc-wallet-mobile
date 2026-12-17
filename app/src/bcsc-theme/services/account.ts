@@ -1,4 +1,5 @@
 import type { AccountSecurityMethod, NativeAccount } from 'react-native-bcsc-core'
+// eslint-disable-next-line no-restricted-imports -- the one owner of the stored account: reads and writes go through here
 import { getAccount, setAccount } from 'react-native-bcsc-core'
 
 /**

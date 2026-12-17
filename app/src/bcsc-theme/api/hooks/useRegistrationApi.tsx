@@ -1,4 +1,5 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { readAccount, saveAccountNickname } from '@/bcsc-theme/services/account'
 import { DeviceRegistration, readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
 import { getAttestationErrorLogContext } from '@/bcsc-theme/utils/attestation'
 import { confirmModulusRegistered } from '@/bcsc-theme/utils/jwk-modulus'
@@ -11,7 +12,7 @@ import { BifoldLogger, TOKENS, useServices } from '@bifold/core'
 import { getAppStoreReceipt, googleAttestation } from '@bifold/react-native-attestation'
 import { useCallback, useMemo } from 'react'
 import { Platform } from 'react-native'
-import { getAccount, getDeviceId, isAccountRegistered, NativeAccount, setAccount } from 'react-native-bcsc-core'
+import { getDeviceId, isAccountRegistered, NativeAccount } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
 import { withAccount } from './withAccountGuard'
 
@@ -166,7 +167,7 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
 
     // The registration is saved on the account record. Checked before the request, so a device with
     // no account never leaves a registration on the server that it cannot keep.
-    if (!(await getAccount())) {
+    if (!(await readAccount())) {
       throw AppError.fromErrorDefinition(ErrorRegistry.ACCOUNT_NOT_FOUND)
     }
 
@@ -202,7 +203,7 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
    * @returns Promise resolving to registration response data or void if account exists
    */
   const register = useCallback(async () => {
-    const account = await getAccount()
+    const account = await readAccount()
     // An account that has a client ID is registered already
     if (isAccountRegistered(account)) {
       logger.info('[RegistrationService] Account already exists, skipping registration')
@@ -252,11 +253,10 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
       }
 
       try {
-        await setAccount({
+        await saveAccountNickname({
           issuer,
           securityMethod: account.securityMethod,
           nickname: selectedNickname,
-          didPostNicknameToServer: true,
         })
       } catch (error) {
         const errMessage = error instanceof Error ? error.message : String(error)

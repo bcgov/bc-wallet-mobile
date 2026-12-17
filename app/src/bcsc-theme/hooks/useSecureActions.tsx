@@ -1,3 +1,4 @@
+import { readAccount } from '@/bcsc-theme/services/account'
 import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { isAppError } from '@/errors/appError'
@@ -20,7 +21,6 @@ import {
   deleteToken,
   EvidenceMetadata,
   EvidenceType,
-  getAccount,
   getAccountFlags,
   getAuthorizationRequest,
   getCredential,
@@ -319,7 +319,7 @@ export const useSecureActions = () => {
    * Removed once every caller has moved to the hook.
    */
   const saveCredentialRecord = useCallback(async () => {
-    const account = await getAccount()
+    const account = await readAccount()
     if (!account) {
       throw new Error('Cannot complete verification: no account found')
     }
@@ -722,7 +722,7 @@ export const useSecureActions = () => {
       logger.info('Hydrating secure state from native storage...')
 
       // The registration (client ID, issuer and its token) is read through its owner, from this account
-      const account = await getAccount()
+      const account = await readAccount()
 
       // Load the rest from native storage in parallel
       const [

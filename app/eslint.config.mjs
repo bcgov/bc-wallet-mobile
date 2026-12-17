@@ -4,9 +4,9 @@ import jestPlugin from 'eslint-plugin-jest'
 import reactPlugin from 'eslint-plugin-react'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactNativeA11y from 'eslint-plugin-react-native-a11y'
+import tsdoc from 'eslint-plugin-tsdoc'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
-import tsdoc from 'eslint-plugin-tsdoc'
 
 // Device registration (#4925): the client ID and its registration access token are saved together and
 // cleared together by one owner, so a save or a clear anywhere else can leave the two not matching.
@@ -17,6 +17,15 @@ const registrationOwnerImports = {
   group: ['react-native-bcsc-core'],
   importNames: ['setRegistration', 'clearRegistration'],
   message: registrationOwnerMessage,
+}
+
+// Account (#5283): the stored account is read and written through services/account and `useAccount`, so a
+// storage change touches those two only.
+const accountOwnerImports = {
+  group: ['react-native-bcsc-core'],
+  importNames: ['getAccount', 'setAccount'],
+  message:
+    'Read and write the account through services/account (readAccount, createAccountIfMissing, saveAccountNickname) or the useAccount hook.',
 }
 
 export default [
@@ -157,7 +166,7 @@ export default [
           message: registrationOwnerMessage,
         },
       ],
-      'no-restricted-imports': ['error', { patterns: [registrationOwnerImports] }],
+      'no-restricted-imports': ['error', { patterns: [registrationOwnerImports, accountOwnerImports] }],
     },
   },
   {
@@ -172,6 +181,7 @@ export default [
           // A module banned more than once goes here, in `patterns`.
           patterns: [
             registrationOwnerImports,
+            accountOwnerImports,
             // PIN lockout (#4423): wrong PINs are counted in TypeScript, so a PIN checked anywhere but
             // the lockout service is a guess that never counts towards a lock.
             {
