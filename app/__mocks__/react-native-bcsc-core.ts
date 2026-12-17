@@ -134,7 +134,9 @@ export const setAuthorizationRequest = jest.fn().mockResolvedValue(true)
 export const deleteAuthorizationRequest = jest.fn().mockResolvedValue(true)
 
 // Account Flags Storage
-export const getAccountFlags = jest.fn().mockResolvedValue({})
+export const getAccountFlags = jest
+  .fn()
+  .mockResolvedValue({} satisfies Awaited<ReturnType<typeof actual.getAccountFlags>>)
 export const setAccountFlags = jest.fn().mockResolvedValue(true)
 export const deleteAccountFlags = jest.fn().mockResolvedValue(true)
 export const getHideDeviceAuthPrepFlag = jest.fn().mockResolvedValue(false)
