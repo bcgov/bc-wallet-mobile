@@ -311,10 +311,14 @@ export const useSecureActions = () => {
   )
 
   /**
-   * Finishes verification: writes the credential record (v3 format, read on every unlock), then records it.
+   * Writes the credential record (v3 format, read on every unlock), then records it and clears the saved
+   * account details, which describe the registration this record replaces.
    * The native write goes first and throws on failure, so the session never claims a record the next unlock lacks.
+   *
+   * @deprecated Use `saveCredentialRecord` from `useBCSCCredential` instead.
+   * Removed once every caller has moved to the hook.
    */
-  const completeVerification = useCallback(async () => {
+  const saveCredentialRecord = useCallback(async () => {
     const account = await getAccount()
     if (!account) {
       throw new Error('Cannot complete verification: no account found')
@@ -331,6 +335,15 @@ export const useSecureActions = () => {
       type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
       payload: [undefined],
     })
+  }, [dispatch, store.bcscSecure.cardProcess])
+
+  /**
+   * Finishes verification: saves the credential record, which throws on failure before anything below
+   * runs, then marks verification finished.
+   */
+  const completeVerification = useCallback(async () => {
+    await saveCredentialRecord()
+
     // Verification is finished: nothing is left to resume on launch, and the user is no longer a
     // first-time verifier (a later re-verification, e.g. a renewal, starts from Home)
     dispatch({
@@ -343,7 +356,7 @@ export const useSecureActions = () => {
     })
     // Clean up scheduled verification reminders, the user is verified
     await cancelVerificationReminders(logger)
-  }, [dispatch, logger, store.bcscSecure.cardProcess])
+  }, [dispatch, logger, saveCredentialRecord])
 
   /**
    * Enters (or re-enters) the verification flow: RootStack shows the VerifyStack while the user is in
@@ -1249,6 +1262,7 @@ export const useSecureActions = () => {
     updateUserInfo,
     clearAuthorizationRequest,
     updateCardProcess,
+    saveCredentialRecord,
     completeVerification,
     updateWalletKey,
     updateVerificationRequest,
