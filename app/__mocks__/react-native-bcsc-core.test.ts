@@ -14,17 +14,9 @@ describe('react-native-bcsc-core mock', () => {
     expect(jest.isMockFunction(mock.getKeyPair)).toBe(true)
   })
 
-  describe('helpers', () => {
-    it('isBcscNativeError is a mock that wraps the real check', () => {
-      expect(jest.isMockFunction(mock.isBcscNativeError)).toBe(true)
-      expect(mock.isBcscNativeError(Object.assign(new Error('x'), { code: 'E_KEY_ERROR' }))).toBe(true)
-      expect(mock.isBcscNativeError(new Error('x'))).toBe(false)
-    })
-
-    it('isAccountRegistered is a mock that wraps the real check', () => {
-      expect(jest.isMockFunction(mock.isAccountRegistered)).toBe(true)
-      expect(mock.isAccountRegistered({ clientID: 'abc' } as never)).toBe(true)
-      expect(mock.isAccountRegistered(null)).toBe(false)
-    })
+  it.each(['isBcscNativeError', 'isAccountRegistered'] as const)('%s is a mock wrapping the real helper', (name) => {
+    const helper = mock[name] as unknown as jest.Mock
+    expect(jest.isMockFunction(helper)).toBe(true)
+    expect(helper.getMockImplementation()).toBe(real[name])
   })
 })
