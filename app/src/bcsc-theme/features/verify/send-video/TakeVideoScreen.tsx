@@ -1,5 +1,5 @@
 import CameraInterruptedOverlay from '@/bcsc-theme/components/CameraInterruptedOverlay'
-import { CameraIssue, CameraPermissionFailedIssue } from '@/bcsc-theme/components/CameraIssue'
+import { CameraIssue, CameraIssueType } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { getCameraMetadata, isMicrophoneInUseError } from '@/bcsc-theme/components/utils/camera'
 import {
@@ -201,12 +201,6 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
       safeAreaInsets.bottom,
     ]
   )
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerShown: !device,
-    })
-  }, [device, navigation])
 
   const getCameraError = useCallback(
     (error: unknown) => {
@@ -593,6 +587,13 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
     !isCameraLoading
   )
 
+  // The screen is headerless, so the camera issues turn the header on for a way back
+  useEffect(() => {
+    navigation.setOptions({
+      headerShown: !device || cameraRequestFailed,
+    })
+  }, [device, cameraRequestFailed, navigation])
+
   useFocusEffect(
     useCallback(() => {
       if (isActive && hasCameraPermission && hasMicrophonePermission) {
@@ -616,7 +617,11 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
   }
 
   if (cameraRequestFailed) {
-    return <CameraPermissionFailedIssue />
+    return (
+      <SafeAreaView style={styles.pageContainer}>
+        <CameraIssue type={CameraIssueType.PermissionFailed} />
+      </SafeAreaView>
+    )
   }
 
   if (!hasCameraPermission || !hasMicrophonePermission) {
@@ -634,10 +639,7 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
   if (!device) {
     return (
       <SafeAreaView style={styles.pageContainer}>
-        <CameraIssue
-          title={t('BCSC.CameraDisclosure.NoCameraAvailable', { device: 'front' })}
-          description={t('BCSC.CameraDisclosure.NoCameraAvailableDescription', { device: 'front' })}
-        />
+        <CameraIssue type={CameraIssueType.NoDevice} device="front" />
       </SafeAreaView>
     )
   }

@@ -4,19 +4,26 @@ import { StyleSheet, View } from 'react-native'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
 
 export enum CameraIssueType {
-  CAMERA_MISSING = 'camera_missing',
-  CAMERA_ERROR = 'camera_error',
+  NoDevice = 'NoDevice',
+  NoScanDevice = 'NoScanDevice',
+  GeneralError = 'GeneralError',
+  PermissionFailed = 'PermissionFailed',
 }
 
-interface CameraIssueProps {
+interface CameraIssueContentProps {
   title: string
   description: string
 }
 
+// Only NoDevice needs to know which camera is missing
+type CameraIssueProps =
+  | { type: CameraIssueType.NoDevice; device: 'front' | 'back' }
+  | { type: Exclude<CameraIssueType, CameraIssueType.NoDevice> }
+
 /**
  * A React component that displays a camera issue message with an icon, title, and description.
  */
-export const CameraIssue = (props: CameraIssueProps) => {
+const CameraIssueContent = (props: CameraIssueContentProps) => {
   const { ColorPalette, Spacing } = useTheme()
 
   const styles = StyleSheet.create({
@@ -53,13 +60,41 @@ export const CameraIssue = (props: CameraIssueProps) => {
   )
 }
 
-/** Shown in place of the camera when asking for camera access threw, so the user never denied it. */
-export const CameraPermissionFailedIssue = () => {
+/**
+ * Shows the camera issue for `type` in place of the camera.
+ */
+export const CameraIssue = (props: CameraIssueProps) => {
   const { t } = useTranslation()
-  return (
-    <CameraIssue
-      title={t('BCSC.CameraDisclosure.RequestFailedTitle')}
-      description={t('BCSC.CameraDisclosure.RequestFailedDescription')}
-    />
-  )
+
+  switch (props.type) {
+    case CameraIssueType.NoDevice:
+      return (
+        <CameraIssueContent
+          title={t('BCSC.CameraDisclosure.NoCameraAvailable', { device: props.device })}
+          description={t('BCSC.CameraDisclosure.NoCameraAvailableDescription', { device: props.device })}
+        />
+      )
+    case CameraIssueType.PermissionFailed:
+      return (
+        <CameraIssueContent
+          title={t('BCSC.CameraDisclosure.RequestFailedTitle')}
+          description={t('BCSC.CameraDisclosure.RequestFailedDescription')}
+        />
+      )
+    case CameraIssueType.NoScanDevice:
+      return (
+        <CameraIssueContent
+          title={t('BCSC.Scan.CameraMissingTitle')}
+          description={t('BCSC.Scan.CameraMissingDescription')}
+        />
+      )
+    case CameraIssueType.GeneralError:
+    default:
+      return (
+        <CameraIssueContent
+          title={t('BCSC.CameraDisclosure.Error')}
+          description={t('BCSC.CameraDisclosure.ErrorMessage')}
+        />
+      )
+  }
 }

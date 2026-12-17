@@ -299,7 +299,12 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         component={PhotoInstructionsScreen}
         options={{ header: createProgressHeader(5, 30) }}
       />
-      <Stack.Screen name={BCSCScreens.TakePhoto} component={TakePhotoScreen} options={{ headerShown: false }} />
+      <Stack.Screen
+        name={BCSCScreens.TakePhoto}
+        component={TakePhotoScreen}
+        // The header will only show on a failed camera
+        options={{ header: createProgressHeader(5, 30), headerShown: false }}
+      />
       <Stack.Screen
         name={BCSCScreens.PhotoReview}
         component={PhotoReviewScreen}
@@ -310,7 +315,12 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         component={VideoInstructionsScreen}
         options={{ header: createProgressHeader(5, 50) }}
       />
-      <Stack.Screen name={BCSCScreens.TakeVideo} component={TakeVideoScreen} options={{ headerShown: false }} />
+      <Stack.Screen
+        name={BCSCScreens.TakeVideo}
+        component={TakeVideoScreen}
+        // The header will only show on a failed camera
+        options={{ header: createProgressHeader(5, 50), headerShown: false }}
+      />
       <Stack.Screen
         name={BCSCScreens.VideoReview}
         component={VideoReviewScreen}

@@ -1,4 +1,4 @@
-import { CameraIssue, CameraPermissionFailedIssue } from '@/bcsc-theme/components/CameraIssue'
+import { CameraIssue, CameraIssueType } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardScanner } from '@/bcsc-theme/hooks/useCardScanner'
@@ -429,7 +429,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   if (requestFailed) {
     return (
       <ScanSerialScreenWrapper onEnterManually={goToManualEntry}>
-        <CameraPermissionFailedIssue />
+        <CameraIssue type={CameraIssueType.PermissionFailed} />
       </ScanSerialScreenWrapper>
     )
   }
@@ -461,7 +461,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   if (cameraFailed) {
     return (
       <ScanSerialScreenWrapper onEnterManually={goToManualEntry} secondaryAction={tryAgainButton}>
-        <CameraIssue title={t('BCSC.CameraDisclosure.Error')} description={t('BCSC.CameraDisclosure.ErrorMessage')} />
+        <CameraIssue type={CameraIssueType.GeneralError} />
       </ScanSerialScreenWrapper>
     )
   }
@@ -469,7 +469,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   if (!device) {
     return (
       <ScanSerialScreenWrapper onEnterManually={goToManualEntry}>
-        <CameraIssue title={t('BCSC.Scan.CameraMissingTitle')} description={t('BCSC.Scan.CameraMissingDescription')} />
+        <CameraIssue type={CameraIssueType.NoScanDevice} />
       </ScanSerialScreenWrapper>
     )
   }
