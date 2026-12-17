@@ -1,7 +1,8 @@
-import { writeVerifiedCredentialRecord } from '@/bcsc-theme/services/credential-record'
+import { createVerifiedCredential } from '@/bcsc-theme/utils/bcsc-credential'
 import { BCDispatchAction, BCState, CredentialMetadata } from '@/store'
 import { useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
+import { getAccount, isAccountRegistered, setCredential } from 'react-native-bcsc-core'
 import { BCSCCredential, selectBCSCCredential } from './selectors'
 
 /**
@@ -21,7 +22,15 @@ export const useBCSCCredential = () => {
 
   const saveCredentialRecord = useCallback(async () => {
     // Native first, and it throws: the session never claims a record the next unlock lacks
-    await writeVerifiedCredentialRecord(cardProcess)
+    const account = await getAccount()
+    if (!account) {
+      throw new Error('Cannot save credential record: no account found')
+    }
+    if (!isAccountRegistered(account)) {
+      throw new Error('Cannot save credential record: the account has no registration')
+    }
+
+    await setCredential(createVerifiedCredential(account.issuer, account.clientID, cardProcess))
 
     dispatch({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
     // The saved account details describe the registration this record replaces; the next check saves the new ones
