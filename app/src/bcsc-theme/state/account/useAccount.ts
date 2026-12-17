@@ -5,16 +5,14 @@ import { useCallback, useMemo } from 'react'
 import { selectAccount } from './selectors'
 
 /**
- * Whether an account is known on this device and its nickname, and the way to create the account and
- * change its nickname. Not the IAS user-info account (`BCSCAccountContext`).
+ * Whether an account is known on this device and its nickname, plus creating the account and changing the
+ * nickname. Not the IAS user-info account (`BCSCAccountContext`).
  *
- * `createAccount` does not change `hasAccount`: the root routes on it, and setting it would pull the user
- * off Create PIN. Startup, sign-in and logout set it. `updateNickname` changes what this hook returns at
- * once and saves nothing natively: the native save belongs to the registration update, after the server
+ * `createAccount` leaves `hasAccount` alone: setting it would pull the user off Create PIN.
+ * `updateNickname` saves nothing natively; that belongs to the registration update, after the server
  * accepts the name.
  *
- * @returns `hasAccount` and `nickname`; `createAccount` to save the account unless one exists (true when it
- *   created one; rejects with the native rejection) and `updateNickname`.
+ * @returns The account state and its actions; `createAccount` rejects with the native rejection.
  */
 export const useAccount = () => {
   const [store, dispatch] = useStore<BCState>()
