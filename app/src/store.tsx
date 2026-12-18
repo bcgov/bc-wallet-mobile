@@ -109,7 +109,6 @@ export interface ResidentialAddressDraft {
 
 export interface BCSCState {
   appBuildHistory: AppBuild[]
-  // The build last registered with IAS, set after a successful registration PUT
   registeredBuild?: AppBuild
   hasAccount: boolean
   selectedNickname?: string
@@ -132,7 +131,7 @@ export interface BCSCState {
   credentialMetadata?: CredentialMetadata
   hasSeenOnboardingIntro?: boolean
   acceptedTermsOfUseVersion?: string
-  installId?: string // Unique identifier for this app install (not a per-report id); preserved across CLEAR_BCSC
+  installId?: string
   /** ISO timestamp of the last automatic key-rotation attempt (success or failure), used to
    * throttle retries — see KeyRotationSystemCheck. Not PII. */
   lastKeyRotationAttemptAt?: string
