@@ -613,16 +613,17 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
     }
   }, [])
 
-  if (isCameraLoading || isMicrophoneLoading) {
-    return <LoadingScreen />
-  }
-
+  // Before the loading check: a failed camera request leaves the microphone hook disabled and loading
   if (cameraRequestFailed) {
     return (
       <SafeAreaView style={styles.pageContainer}>
         <CameraIssue type={CameraIssueType.PermissionFailed} />
       </SafeAreaView>
     )
+  }
+
+  if (isCameraLoading || isMicrophoneLoading) {
+    return <LoadingScreen />
   }
 
   if (!hasCameraPermission || !hasMicrophonePermission) {

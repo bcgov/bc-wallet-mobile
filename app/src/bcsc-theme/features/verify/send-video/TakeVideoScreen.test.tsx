@@ -223,6 +223,29 @@ describe('TakeVideoScreen', () => {
     })
   })
 
+  test('renders the camera issue when the camera request fails before the microphone is granted', async () => {
+    // @ts-expect-error - useCameraPermission is mocked
+    useCameraPermission.mockReturnValue({
+      hasPermission: false,
+      requestPermission: jest.fn().mockRejectedValue(new Error('request failed')),
+    })
+    // @ts-expect-error - useMicrophonePermission is mocked
+    useMicrophonePermission.mockReturnValue({ hasPermission: false, requestPermission: jest.fn() })
+
+    const navigation = useNavigation()
+    const { getByText } = render(
+      <BasicAppContext initialStateOverride={storeWithPrompts}>
+        <BCSCLoadingProvider>
+          <TakeVideoScreen navigation={navigation as never} />
+        </BCSCLoadingProvider>
+      </BasicAppContext>
+    )
+
+    await waitFor(() => {
+      expect(getByText('BCSC.CameraDisclosure.RequestFailedTitle')).toBeTruthy()
+    })
+  })
+
   test('throws a coded AppError (2412) when prompts are missing', () => {
     // Regression for #4018: the backstop should report a specific code (2412) via the ErrorBoundary
     // instead of the catch-all 9999.
