@@ -1,12 +1,12 @@
 import { useEnterBirthdateViewModel } from '@/bcsc-theme/features/verify/EnterBirthdate/useEnterBirthdateViewModel'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
-import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { selectCardInfo } from '@/bcsc-theme/state/card-info/selectors'
 import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { AccountSetupType } from '@/store'
 import * as Bifold from '@bifold/core'
@@ -24,15 +24,12 @@ const mockAttemptWithRecovery = jest.fn((thunk: () => Promise<unknown>) => thunk
 jest.mock('@/bcsc-theme/hooks/useDeviceAuthorizationRecovery')
 jest.mocked(useDeviceAuthorizationRecovery).mockReturnValue(mockAttemptWithRecovery as any)
 
-// Mock card info and secure actions
+// Mock card info
 const mockUpdateSerialAndBirthdate = jest.fn()
 const mockUpdateEmail = jest.fn()
 const mockUpdateDeviceCodes = jest.fn()
 const mockUpdateCardProcess = jest.fn()
 const mockUpdateVerificationOptions = jest.fn()
-
-jest.mock('@/bcsc-theme/hooks/useSecureActions')
-const mockUseSecureActions = jest.mocked(useSecureActions)
 
 jest.mock('@/bcsc-theme/state/card-info/useCardInfo')
 const mockUseCardInfo = jest.mocked(useCardInfo)
@@ -42,6 +39,9 @@ const mockUseDeviceCodes = jest.mocked(useDeviceCodes)
 
 jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags')
 const mockUseAccountFlags = jest.mocked(useAccountFlags)
+
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest')
+const mockUseVerificationRequest = jest.mocked(useVerificationRequest)
 
 jest.mock('@bifold/core', () => {
   const actual = jest.requireActual('@bifold/core')
@@ -85,13 +85,14 @@ describe('EnterBirthdateViewModel', () => {
       authorizeDevice: mockAuthorizeDevice,
     } as any)
 
-    mockUseSecureActions.mockReturnValue({
-      updateVerificationOptions: mockUpdateVerificationOptions,
-    } as any)
     mockUseCardInfo.mockReturnValue({
       ...selectCardInfo(mockStore),
       updateSerialAndBirthdate: mockUpdateSerialAndBirthdate,
       updateCardProcess: mockUpdateCardProcess,
+    } as any)
+
+    mockUseVerificationRequest.mockReturnValue({
+      updateVerificationOptions: mockUpdateVerificationOptions,
     } as any)
     mockUseDeviceCodes.mockReturnValue({ updateDeviceCodes: mockUpdateDeviceCodes } as any)
     mockUseAccountFlags.mockReturnValue({ updateEmail: mockUpdateEmail } as any)
