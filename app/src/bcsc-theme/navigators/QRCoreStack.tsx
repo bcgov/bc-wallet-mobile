@@ -1,4 +1,5 @@
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
+import { withAgentReadyGate } from '@/bcsc-theme/features/agent'
 import ManualPairing from '@/bcsc-theme/features/pairing/ManualPairing'
 import QRDisplay from '@/bcsc-theme/features/qr-core/QRDisplay'
 import QRScannerScreen from '@/bcsc-theme/features/qr-core/QRScannerScreen'
@@ -93,6 +94,10 @@ const createTabBarIcon = (label: string, iconName: string) => {
 
   return TabBarIconComponent
 }
+
+// Unlike the Scanner tab, the Display tab calls a Bifold connection hook as it renders, which throws
+// until the agent is ready, so it waits behind the gate.
+const ScopedQRDisplay = withAgentReadyGate(QRDisplay, testIdWithKey(TestIds.main.qrDisplay.loading))
 
 const QRCoreStack: React.FC = () => {
   const Tab = createBottomTabNavigator<BCSCQRCoreTabParams>()
@@ -193,7 +198,7 @@ const QRCoreStack: React.FC = () => {
         {store.preferences.developerModeEnabled ? (
           <Tab.Screen
             name={BCSCQRCoreScreens.Display}
-            component={QRDisplay}
+            component={ScopedQRDisplay}
             options={{
               title: t('Scan.MyQRCode'),
               tabBarIconStyle: styles.tabBarIcon,

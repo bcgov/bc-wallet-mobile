@@ -2,7 +2,18 @@ import { useContext } from 'react'
 import BCSCApiClient from '../api/client'
 import { BCSCApiClientContext } from '../contexts/BCSCApiClientContext'
 
-// Hook to be used for API calls, will throw if not configured properly
+/**
+ * The API client, for a caller that cannot work without one. It throws instead of returning null: its
+ * callers read the client as they render, and have nothing to show without it.
+ *
+ * A screen never gets to make it throw. While the client is missing the root stack shows its loading
+ * route, and it enters that route without an animation, so every screen unmounts in the render that
+ * takes the client away. `RootStack.phase-cut.test.tsx` pins that. Code mounted outside the root's
+ * routes, or before the client exists, reads {@link useBCSCApiClientState} instead.
+ *
+ * @returns The configured API client.
+ * @throws Error outside `BCSCApiClientProvider`, when the client failed to configure, and until it is ready.
+ */
 export const useBCSCApiClient = (): BCSCApiClient => {
   const context = useContext(BCSCApiClientContext)
 
