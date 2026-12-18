@@ -69,7 +69,6 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  * ```tsx
  * const {
  *   updateTokens,
- *   updateUserInfo,
  *   hydrateSecureState,
  *   clearSecureState,
  *   deleteSecureData
@@ -222,6 +221,8 @@ export const useSecureActions = () => {
    * Update user info in state and persist to native storage
    *
    * @param userInfo - The card details to save. The email is saved through `useAccountFlags`.
+   * @deprecated Use `updateSerialAndBirthdate` from `useCardInfo` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateUserInfo = useCallback(
     async (userInfo: { birthdate?: Date; serial?: string }) => {
@@ -274,6 +275,9 @@ export const useSecureActions = () => {
    *
    * State changes only after the native write succeeds, so a failed write leaves the previous process in
    * place rather than one native storage doesn't hold.
+   *
+   * @deprecated Use `updateCardProcess` from `useCardInfo` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateCardProcess = useCallback(
     async (cardProcess: CardProcess | undefined | null) => {
@@ -921,6 +925,9 @@ export const useSecureActions = () => {
    * card's data would otherwise be restored on the next unlock and pre-filled for another ID.
    *
    * State changes only after the native write succeeds, so a failure leaves the two in step.
+   *
+   * @deprecated Use `clearSerialAndBirthdate` from `useCardInfo` instead.
+   * Removed once every caller has moved to the hook.
    */
   const deleteCardInfo = useCallback(async () => {
     try {
@@ -979,6 +986,7 @@ export const useSecureActions = () => {
     logout,
     deleteSecureData,
     deleteVerificationData,
+    /** @deprecated Use `clearSerialAndBirthdate` from `useCardInfo` instead. */
     deleteScannedCardData: deleteCardInfo,
   }
 }
