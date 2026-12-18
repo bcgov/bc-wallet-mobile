@@ -70,6 +70,15 @@ bcsc-test account create --card-type COMBO --dry-run
 
 `--card-type` is `COMBO`, `STANDALONE` or `NONPHOTO`. IAS generates every other identity attribute at random, and the command prints the CSN, birth date and transaction ID. Running it again creates another account, and there is no way to delete one. `--jq` needs the `jq` binary; if it fails after the account was created, the command prints the selected `--json` fields without the filter, so pick `csn` there if you need it.
 
+## Update a card address
+
+```sh
+bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1
+bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1 --dry-run
+```
+
+This command takes the CSN of a test card, not a usercode. IAS answers before it applies the update, so a success message means the update was accepted; check the account to confirm the new address.
+
 ## Help
 
 Every command has examples under `--help`. Commands marked `not implemented` are placeholders for later work.

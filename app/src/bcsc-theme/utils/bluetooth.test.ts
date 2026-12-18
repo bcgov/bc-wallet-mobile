@@ -5,7 +5,7 @@ import { deviceRequiresBluetoothPermission } from './bluetooth'
 
 jest.mock('react-native-bcsc-core', () => ({
   isBluetoothAudioConnected: jest.fn(),
-  isBcscNativeError: (error: unknown) => error instanceof Error && 'code' in error,
+  isBcscNativeError: jest.requireActual('../../../__mocks__/react-native-bcsc-core').isBcscNativeError,
 }))
 
 describe('bluetooth utils', () => {

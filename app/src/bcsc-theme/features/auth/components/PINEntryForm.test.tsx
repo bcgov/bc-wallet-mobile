@@ -12,14 +12,8 @@ jest.mock('react-native-bcsc-core', () => ({
   getAccount: jest.fn().mockResolvedValue({ clientID: 'test-client-id', issuer: 'https://mock-issuer' }),
   setAccount: jest.fn().mockResolvedValue(undefined),
   isBcscNativeError: jest.fn().mockReturnValue(false),
-  BcscNativeErrorCodes: {
-    KEYPAIR_GENERATION_FAILED: 'E_KEYPAIR_GENERATION_FAILED',
-  },
-  AccountSecurityMethod: {
-    PinNoDeviceAuth: 'app_pin_no_device_authn',
-    PinWithDeviceAuth: 'app_pin_has_device_authn',
-    DeviceAuth: 'device_authentication',
-  },
+  BcscNativeErrorCodes: jest.requireActual('../../../../../__mocks__/react-native-bcsc-core').BcscNativeErrorCodes,
+  AccountSecurityMethod: jest.requireActual('../../../../../__mocks__/react-native-bcsc-core').AccountSecurityMethod,
 }))
 
 jest.mock('@/bcsc-theme/features/auth/services/pin-lockout-service', () => ({

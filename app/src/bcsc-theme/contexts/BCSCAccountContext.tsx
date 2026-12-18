@@ -11,6 +11,7 @@ import { UserInfoResponseData } from '../api/hooks/useUserApi'
 import useDataLoader from '../hooks/useDataLoader'
 import { ReconnectEvent, useRetryOnReconnect } from '../hooks/useRetryOnReconnect'
 import { useUserService } from '../services/hooks/useUserService'
+import { selectBCSCCredential } from '../state/bcsc-credential/selectors'
 import { selectVerificationState } from '../state/verification/selectors'
 import { formatAccountName } from '../utils/account-utils'
 
@@ -79,14 +80,15 @@ export const BCSCAccountProvider = ({ enabled = true, children }: BCSCAccountPro
   const { data, load, isLoading, isReady, error, refresh, reset } = useDataLoader(
     () => {
       const { trigger, connectivity } = pendingLoadRef.current
+      const { hasCredentialRecord, credentialDeactivated } = selectBCSCCredential(store)
       const diagnostics: AccountLoadDiagnostics = {
         trigger,
         screen: navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined,
         navigationReady: navigationRef.isReady(),
         appState: AppState.currentState,
         ...(connectivity ? { connectivity } : {}),
-        verified: store.bcscSecure.hasCredentialRecord,
-        credentialDeactivated: store.bcscSecure.credentialDeactivated,
+        verified: hasCredentialRecord,
+        credentialDeactivated,
         cardInactive: selectVerificationState(store).isCardInactive,
         hasRefreshToken: Boolean(store.bcscSecure.refreshToken),
       }
