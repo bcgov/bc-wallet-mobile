@@ -3,8 +3,9 @@ import { AppState } from 'react-native'
 import { useFcmService } from './FcmServiceContext'
 
 /**
- * Flushes held login challenges once the API client is ready and the app is active. Runs at the root so
- * that after an auto-lock the main stack has already unsubscribed and the request waits for sign-in.
+ * Flushes held login challenges, and on iOS the login requests still in Notification Centre, once the API
+ * client is ready and the app is active. Runs at the root so that after an auto-lock the main stack has
+ * already unsubscribed and the request waits for sign-in.
  */
 export const useProcessPendingChallenges = (isClientReady: boolean): void => {
   const fcmService = useFcmService()

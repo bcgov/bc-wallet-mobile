@@ -86,6 +86,15 @@ For an Activated card, the current expiry date replaces it and a date later than
 
 Every run retires the current card and issues a new one with a new CSN, so the command asks first, and `--yes` is required without a terminal. The response is the only copy of the new CSN, so use `--json csn` in scripts. IAS may also retire other cards and update mobile app registrations for the same person; what the device shows has not been verified.
 
+## Update a card address
+
+```sh
+bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1
+bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1 --dry-run
+```
+
+This command takes the CSN of a test card, not a usercode. IAS answers before it applies the update, so a success message means the update was accepted; check the account to confirm the new address.
+
 ## Help
 
 Every command has examples under `--help`. Commands marked `not implemented` are placeholders for later work.

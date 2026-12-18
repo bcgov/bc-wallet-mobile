@@ -35,6 +35,7 @@ import {
 } from 'react-native-bcsc-core'
 import { AccountPhaseType } from '../account/account-phase'
 import { useAccountPhase } from '../account/useAccountPhase'
+import { useBCSCCredential } from '../bcsc-credential/useBCSCCredential'
 import { HomeNoticeType } from '../home/home-notice'
 import { useHomeNotice } from '../home/useHomeNotice'
 import { useVerificationState } from './useVerificationState'
@@ -130,6 +131,7 @@ const renderDevice = async (secure: Partial<BCSCSecureState>, bcsc: Partial<BCSC
         verification: useVerificationState(),
         phase: useAccountPhase(),
         secure: useSecureActions(),
+        credential: useBCSCCredential(),
         reset: useVerificationReset(),
       }
     },
@@ -149,11 +151,12 @@ const dispatchOn = (device: Device, type: BCDispatchAction, payload: unknown[]) 
 
 /** The real account-change check, built from the device's saved details as they are now. */
 const buildAccountChangeCheck = (device: Device, token: IdToken, navigate = jest.fn()) => {
-  const { store, dispatch } = device.current
+  const { credential, dispatch } = device.current
   const check = new EventReasonAlertsSystemCheck(
     async () => token,
     jest.fn(),
-    store.bcsc.credentialMetadata,
+    credential.credentialMetadata,
+    credential.replaceCredentialMetadataIfUnchanged,
     { dispatch, translation: ((key: string) => key) as never, logger: logger as never },
     { navigate } as never
   )

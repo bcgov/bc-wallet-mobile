@@ -1,7 +1,7 @@
 import { contextHost } from './config.ts'
 import { CliError, ExitCode } from './exit-codes.ts'
 import { jsonFields, writeJson } from './output.ts'
-import { readJson, sendApiRequest, type ApiRequest } from './request.ts'
+import { readJson, sendApiRequest, serverErrors, type ApiRequest } from './request.ts'
 import type { FlagValue, HandlerContext } from './spec.ts'
 import { normalizeUsercode } from './usercode.ts'
 
@@ -15,13 +15,10 @@ interface CardEvent {
 const CARD_OUTCOME_UNKNOWN =
   'IAS may have applied the change. Running the same command again straight away is safe: it either applies the change or IAS rejects it with a 400 because the card is no longer in the state the command needs.'
 
-// 501 keeps the shared text: IAS does not implement the operation, so nothing changed.
-const serverErrors = (outcomeUnknown: string): Partial<Record<number, string>> =>
-  Object.fromEntries(
-    Array.from({ length: 100 }, (_, offset) => 500 + offset)
-      .filter((status) => status !== 501)
-      .map((status) => [status, `IAS answered with status ${status} after the request was sent. ${outcomeUnknown}`])
-  )
+const mayHaveApplied =
+  (outcomeUnknown: string) =>
+  (status: number): string =>
+    `IAS answered with status ${status} after the request was sent. ${outcomeUnknown}`
 
 // IAS answers success with 200 and no body; a login page, another 2xx or an unreadable body is not proof of a write.
 const isEmptyOk = async (response: Response): Promise<boolean> => {
@@ -36,7 +33,7 @@ const isEmptyOk = async (response: Response): Promise<boolean> => {
 const errorsFor = (event: CardEvent, host: string): Partial<Record<number, string>> => ({
   400: event.rejected,
   404: `No card-status endpoint was found on ${host}. Check --hostname, and that the test API is deployed there.`,
-  ...serverErrors(CARD_OUTCOME_UNKNOWN),
+  ...serverErrors(mayHaveApplied(CARD_OUTCOME_UNKNOWN)),
 })
 
 const cardEvent =
@@ -135,7 +132,7 @@ export const renew = async (ctx: HandlerContext): Promise<number> => {
     errors: {
       400: RENEW_REJECTED,
       404: `No card-renewal endpoint was found on ${host}. Check --hostname, and that the test API is deployed there.`,
-      ...serverErrors(RENEW_OUTCOME_UNKNOWN),
+      ...serverErrors(mayHaveApplied(RENEW_OUTCOME_UNKNOWN)),
     },
     confirm: {
       notice:

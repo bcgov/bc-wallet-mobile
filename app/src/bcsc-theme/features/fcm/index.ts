@@ -1,3 +1,4 @@
+export { createFcm } from './createFcm'
 export { FcmServiceProvider, useFcmService } from './FcmServiceContext'
 export { FcmViewModel } from './FcmViewModel'
 export {
