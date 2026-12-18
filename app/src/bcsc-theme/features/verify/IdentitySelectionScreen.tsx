@@ -3,6 +3,7 @@ import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
@@ -25,7 +26,6 @@ import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Image } from 'react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 const SCAN_EXAMPLE = Image.resolveAssetSource(ScanExampleImage).uri
 
@@ -71,7 +71,7 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
    */
   const startCardProcess = useCallback(
     async (
-      cardProcess: BCSCCardProcess | null,
+      cardProcess: CardProcess | null,
       screen: BCSCScreens.ScanSerial | BCSCScreens.DualIdentificationRequired
     ) => {
       try {
@@ -98,7 +98,7 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
   }, [getWait, navigation, startCardProcess])
 
   const onPressOtherID = useCallback(
-    () => startCardProcess(BCSCCardProcess.NonBCSC, BCSCScreens.DualIdentificationRequired),
+    () => startCardProcess(CardProcess.NonBCSC, BCSCScreens.DualIdentificationRequired),
     [startCardProcess]
   )
 

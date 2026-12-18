@@ -1,10 +1,5 @@
-import {
-  BCSCCardProcess,
-  BCSCCardType,
-  EvidenceImageSide,
-  EvidenceMetadata,
-  PhotoMetadata,
-} from 'react-native-bcsc-core'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { BCSCCardType, EvidenceImageSide, EvidenceMetadata, PhotoMetadata } from 'react-native-bcsc-core'
 
 /**
  * Get the card process for a given card type.
@@ -12,20 +7,20 @@ import {
  * @param cardType - The type of BCSC card, or null if no card.
  * @returns The corresponding card process.
  */
-export function getCardProcessForCardType(cardType: BCSCCardType | null): BCSCCardProcess | null {
+export function getCardProcessForCardType(cardType: BCSCCardType | null): CardProcess | null {
   if (cardType === null) {
     return null // No card -> no card process
   }
 
   switch (cardType) {
     case BCSCCardType.ComboCard:
-      return BCSCCardProcess.BCSCPhoto
+      return CardProcess.BCSCPhoto
     case BCSCCardType.PhotoCard:
-      return BCSCCardProcess.BCSCPhoto
+      return CardProcess.BCSCPhoto
     case BCSCCardType.NonPhotoCard:
-      return BCSCCardProcess.BCSCNonPhoto
+      return CardProcess.BCSCNonPhoto
     case BCSCCardType.NonBcsc:
-      return BCSCCardProcess.NonBCSC
+      return CardProcess.NonBCSC
     default:
       return null // Unknown card type -> no card process
   }

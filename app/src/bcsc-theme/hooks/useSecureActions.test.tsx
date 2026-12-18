@@ -1,3 +1,4 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
@@ -1637,7 +1638,7 @@ describe('useSecureActions', () => {
       const { result } = renderHook(() => useSecureActions())
 
       await act(async () => {
-        await result.current.updateCardProcess(BCSCCardProcess.NonBCSC)
+        await result.current.updateCardProcess(CardProcess.NonBCSC)
       })
 
       expect(setAuthorizationRequest).toHaveBeenCalledWith(
@@ -1645,18 +1646,39 @@ describe('useSecureActions', () => {
       )
       expect(mockDispatch).toHaveBeenCalledWith({
         type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS,
-        payload: [BCSCCardProcess.NonBCSC],
+        payload: [CardProcess.NonBCSC],
       })
       expect(jest.mocked(setAuthorizationRequest).mock.invocationCallOrder[0]).toBeLessThan(
         mockDispatch.mock.invocationCallOrder[0]
       )
     })
 
+    it('clears the saved process, keeping the other saved fields', async () => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValue({
+        deviceCode: 'device-code',
+        userCode: 'USER',
+        cardProcess: BCSCCardProcess.BCSCPhoto,
+      } as any)
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.updateCardProcess(null)
+      })
+
+      const written = jest.mocked(setAuthorizationRequest).mock.calls[0][0]
+      expect(written).toMatchObject({ deviceCode: 'device-code', userCode: 'USER' })
+      expect(written.cardProcess).toBeUndefined()
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS,
+        payload: [null],
+      })
+    })
+
     it('leaves state unchanged when the native write fails', async () => {
       jest.mocked(setAuthorizationRequest).mockRejectedValueOnce(new Error('write failed'))
       const { result } = renderHook(() => useSecureActions())
 
-      await expect(result.current.updateCardProcess(BCSCCardProcess.NonBCSC)).rejects.toBeDefined()
+      await expect(result.current.updateCardProcess(CardProcess.NonBCSC)).rejects.toBeDefined()
 
       expect(mockDispatch).not.toHaveBeenCalledWith(
         expect.objectContaining({ type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS })
@@ -1937,7 +1959,7 @@ describe('useSecureActions', () => {
         await result.current.hydrateSecureState()
       })
 
-      expect(captureHydratedCardProcess()).toBe(BCSCCardProcess.NonBCSC)
+      expect(captureHydratedCardProcess()).toBe(CardProcess.NonBCSC)
     })
 
     it('still infers NonBCSC when a failed combo-card scan left a stale serial (no deviceCode)', async () => {
@@ -1951,7 +1973,7 @@ describe('useSecureActions', () => {
         await result.current.hydrateSecureState()
       })
 
-      expect(captureHydratedCardProcess()).toBe(BCSCCardProcess.NonBCSC)
+      expect(captureHydratedCardProcess()).toBe(CardProcess.NonBCSC)
     })
 
     it('does not infer NonBCSC once a deviceCode shows the card was actually authorized', async () => {
@@ -1987,7 +2009,7 @@ describe('useSecureActions', () => {
         await result.current.hydrateSecureState()
       })
 
-      expect(captureHydratedCardProcess()).toBe(BCSCCardProcess.BCSCPhoto)
+      expect(captureHydratedCardProcess()).toBe(CardProcess.BCSCPhoto)
     })
   })
 

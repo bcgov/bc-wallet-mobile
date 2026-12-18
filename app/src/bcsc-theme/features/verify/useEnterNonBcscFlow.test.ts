@@ -1,9 +1,9 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { popToThenPush } from '@/bcsc-theme/utils/pop-to-then-navigate'
 import * as Bifold from '@bifold/core'
 import { useFocusEffect } from '@react-navigation/native'
 import { act, renderHook } from '@testing-library/react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { useEnterNonBcscFlow } from './useEnterNonBcscFlow'
 
 const mockUpdateCardProcess = jest.fn()
@@ -51,7 +51,7 @@ describe('useEnterNonBcscFlow', () => {
 
     await enter(result)
 
-    expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+    expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
     expect(popToThenPush).toHaveBeenCalledWith(navigation, BCSCScreens.IdentitySelection, ROUTES)
     expect(mockUpdateCardProcess.mock.invocationCallOrder[0]).toBeLessThan(
       jest.mocked(popToThenPush).mock.invocationCallOrder[0]
@@ -174,7 +174,7 @@ describe('useEnterNonBcscFlow', () => {
 
     await enter(result)
 
-    expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+    expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
     expect(popToThenPush).not.toHaveBeenCalled()
   })
 })

@@ -1,3 +1,4 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { HelpCentreUrl } from '@/constants'
 import { BCState, initialState } from '@/store'
@@ -6,7 +7,6 @@ import { bifoldLoggerInstance, testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import CardScanningErrorScreen from './CardScanningErrorScreen'
 
 const mockUpdateCardProcess = jest.fn()
@@ -109,7 +109,7 @@ describe('CardScanningErrorScreen', () => {
       expect(mockNavigation.dispatch).toHaveBeenCalledWith(expect.any(Function))
       expect(mockNavigation.replace).not.toHaveBeenCalled()
       expect(mockNavigation.navigate).not.toHaveBeenCalled()
-      expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+      expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
     })
 
     it('saves the card process before leaving the screen', async () => {

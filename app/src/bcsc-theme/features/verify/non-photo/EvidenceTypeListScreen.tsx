@@ -2,6 +2,7 @@ import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { EvidenceMetadataResponseData } from '@/bcsc-theme/api/hooks/useEvidenceApi'
 import { ListButton, ListButtonGroup } from '@/bcsc-theme/components/ListButton'
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { isCardEvidenceComplete } from '@/bcsc-theme/utils/card-utils'
@@ -14,7 +15,7 @@ import { a11yLabel, a11yShortLabel } from '@utils/accessibility'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
-import { BCSCCardProcess, EvidenceType } from 'react-native-bcsc-core'
+import { EvidenceType } from 'react-native-bcsc-core'
 import Icon from 'react-native-vector-icons/MaterialIcons'
 
 type EvidenceTypeListScreenProps = {
@@ -149,7 +150,7 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
 
   const firstEvidence = additionalEvidence[0]
   const nonBcscSecondIdRequiresPhoto =
-    cardProcess === BCSCCardProcess.NonBCSC &&
+    cardProcess === CardProcess.NonBCSC &&
     isCardEvidenceComplete(firstEvidence) &&
     !firstEvidence.evidenceType?.has_photo
   const effectivePhotoFilter = nonBcscSecondIdRequiresPhoto ? 'photo' : photoFilter
@@ -208,7 +209,7 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
 
   const getEvidenceHeadingAndDescription = useCallback((): [string, string] => {
     const isFirstEvidenceComplete = isCardEvidenceComplete(additionalEvidence[0])
-    const isNonBCSCCard = cardProcess === BCSCCardProcess.NonBCSC
+    const isNonBCSCCard = cardProcess === CardProcess.NonBCSC
 
     if (isFirstEvidenceComplete && isNonBCSCCard) {
       return [t('BCSC.EvidenceTypeList.SecondID'), t('BCSC.EvidenceTypeList.NonBCSCDescription')]

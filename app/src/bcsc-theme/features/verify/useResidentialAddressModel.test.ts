@@ -1,13 +1,13 @@
 import useResidentialAddressModel from '@/bcsc-theme/features/verify/useResidentialAddressModel'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
 import { BCState } from '@/store'
 import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 jest.mock('@/bcsc-theme/services/hooks/useAuthorizationService')
 jest.mock('react-native-toast-message', () => ({
@@ -121,7 +121,7 @@ describe('useResidentialAddressModel', () => {
   // Step 1 completes for a Non-BCSC user via two complete evidence items, which is what puts the
   // resume route past the ID step. Without it `getResumeStepRoute` bounces back to AccountSetup.
   const idStepComplete = {
-    cardProcess: BCSCCardProcess.NonBCSC,
+    cardProcess: CardProcess.NonBCSC,
     additionalEvidenceData: [
       { metadata: [{}], documentNumber: 'ID-1' },
       { metadata: [{}], documentNumber: 'ID-2' },
@@ -454,7 +454,7 @@ describe('useResidentialAddressModel', () => {
         user_code: 'new-user-code',
         expires_in: 3600,
         verification_options: 'video_call back_check',
-        process: BCSCCardProcess.NonBCSC,
+        process: CardProcess.NonBCSC,
       }
       mockAuthorizationApi.authorizeDeviceWithUnknownBCSC.mockResolvedValue(mockDeviceAuth)
 
@@ -505,7 +505,7 @@ describe('useResidentialAddressModel', () => {
           payload: expect.objectContaining({ name: BCSCScreens.EnterEmail }),
         })
       )
-      expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+      expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
     })
 
     it('should not persist codes or navigate when authorization is handled by an error policy', async () => {
@@ -744,7 +744,7 @@ describe('useResidentialAddressModel', () => {
             user_code: 'new-user-code',
             expires_in: 3600,
             verification_options: 'video_call back_check',
-            process: BCSCCardProcess.NonBCSC,
+            process: CardProcess.NonBCSC,
           })
         jest
           .mocked(Bifold)
