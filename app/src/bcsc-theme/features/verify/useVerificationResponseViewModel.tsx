@@ -5,6 +5,7 @@ import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCre
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { getShortDisplayName } from '@/bcsc-theme/utils/account-utils'
 import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction, BCState } from '@/store'
@@ -21,6 +22,7 @@ const useVerificationResponseViewModel = () => {
   const { saveCredentialRecord } = useBCSCCredential()
   const { updateVerificationStarted, updateVerificationSkipped } = useVerificationProgress()
   const { clearUserMetadata } = useNonBCSCIdentity()
+  const { clearVerificationRequestStatus } = useVerificationRequest()
   const [isSettingUpAccount, setIsSettingUpAccount] = useState(false)
 
   const handleUpdateRegistration = useCallback(
@@ -63,8 +65,7 @@ const useVerificationResponseViewModel = () => {
       await cancelVerificationReminders(logger)
       await clearAuthorizationRequest()
 
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: [undefined] })
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
+      clearVerificationRequestStatus()
       updateVerificationVideoSubmittedAt(undefined)
       setIsSettingUpAccount(false)
       // No imperative navigate: saving the record swaps VerifyStack for MainStack (#4368), and MainStack
@@ -84,7 +85,7 @@ const useVerificationResponseViewModel = () => {
     getCachedIdTokenMetadata,
     logger,
     updateNicknameInLocalStorage,
-    dispatch,
+    clearVerificationRequestStatus,
     updateVerificationVideoSubmittedAt,
   ])
   return {

@@ -1,11 +1,10 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { VerificationResponseData } from '@/bcsc-theme/api/hooks/useEvidenceApi'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { AppError, isAppError, isAxiosAppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
-import { BCState } from '@/store'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
@@ -105,13 +104,11 @@ const describePrompts = (prompts: unknown): string => {
 }
 
 const useVideoPrompts = () => {
-  const [store] = useStore<BCState>()
   const { updateVideoPrompts } = useVerificationMedia()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { evidence } = useApi()
-  const { updateVerificationRequest } = useSecureActions()
+  const { verificationRequestId, updateVerificationRequest } = useVerificationRequest()
   const [isRefreshingPrompts, setIsRefreshingPrompts] = useState(false)
-  const { verificationRequestId } = store.bcscSecure
 
   // Read through a ref so `refreshPrompts` keeps a stable identity: callers drive it from focus effects,
   // and an identity that changed when the id landed would re-arm the effect and fetch a second time.
