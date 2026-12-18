@@ -8,11 +8,9 @@ import { CardInfo, selectCardInfo } from './selectors'
 /**
  * The card details a user verifies with, and the only way to save or clear them.
  *
- * Each write waits for native storage and rejects if that write fails, but the order differs. A save of
- * the serial or birthdate changes what this hook returns first; after a rejected save the new values stay
- * until the next unlock reads the saved ones. A change of the card process, and a clear of the serial and
- * birthdate, write native storage first and change what this hook returns only once that succeeds, so a
- * rejection leaves the previous values. Callbacks keep their identity across renders.
+ * Writes reject if native storage fails. A serial or birthdate save updates state first, so the new values
+ * stay after a rejection; a process change or a clear writes native storage first, so a rejection leaves
+ * the previous values.
  *
  * @returns The serial, birthdate and card process (each undefined when none is saved), and the writes:
  *   `updateSerialAndBirthdate` to save either, `updateCardProcess` to set or clear the process, and
