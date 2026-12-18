@@ -1,4 +1,4 @@
-import { useAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
+import { useBCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { initialState } from '@/store'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
@@ -25,7 +25,7 @@ jest.mock('@/hooks/useCustomNotifications', () => ({
   useCustomNotifications: () => ({ customNotifications: [] }),
 }))
 
-const mockedUseAccount = useAccount as jest.MockedFunction<typeof useAccount>
+const mockedUseBCSCAccount = useBCSCAccount as jest.MockedFunction<typeof useBCSCAccount>
 
 describe('Home (default export, v4.1) — verification gating', () => {
   let mockNavigation: any
@@ -48,7 +48,7 @@ describe('Home (default export, v4.1) — verification gating', () => {
   beforeEach(() => {
     mockNavigation = useNavigation()
     jest.clearAllMocks()
-    mockedUseAccount.mockReturnValue({ account: activelyVerifiedAccount } as any)
+    mockedUseBCSCAccount.mockReturnValue({ account: activelyVerifiedAccount } as any)
   })
 
   it('shows the welcome header and pairing shortcut when actively verified', () => {

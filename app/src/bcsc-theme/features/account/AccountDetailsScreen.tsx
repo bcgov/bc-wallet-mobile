@@ -1,6 +1,6 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
-import { useAccount as useBCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
+import { useBCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardStatus } from '@/bcsc-theme/hooks/useCardStatus'
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'

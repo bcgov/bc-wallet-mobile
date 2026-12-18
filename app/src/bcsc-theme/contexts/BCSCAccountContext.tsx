@@ -197,11 +197,11 @@ export const BCSCAccountProvider = ({ enabled = true, children }: BCSCAccountPro
  *
  * @returns The account or null if loading
  */
-export const useAccount = () => {
+export const useBCSCAccount = () => {
   const context = useContext(BCSCAccountContext)
 
   if (!context) {
-    throw new Error('useAccount must be used within a BCSCAccountProvider')
+    throw new Error('useBCSCAccount must be used within a BCSCAccountProvider')
   }
 
   return context
