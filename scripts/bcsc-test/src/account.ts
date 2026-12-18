@@ -1,7 +1,7 @@
 import { contextHost } from './config.ts'
 import { CliError, ExitCode } from './exit-codes.ts'
 import { jsonFields, requireJq, writeJson } from './output.ts'
-import { readJson, sendApiRequest } from './request.ts'
+import { readJson, sendApiRequest, serverErrors } from './request.ts'
 import type { FlagValue, HandlerContext } from './spec.ts'
 
 export const ACCOUNT_JSON_FIELDS = ['csn', 'birthDate', 'transactionId']
@@ -29,16 +29,10 @@ const checkCardType = (flag: FlagValue): string => {
 const mayHaveCreated = (status: number): string =>
   `IAS answered with status ${status} after the request was sent, so an account may have been created. Running the command again creates another one.`
 
-const SERVER_ERRORS = Object.fromEntries(
-  Array.from({ length: 100 }, (_, offset) => 500 + offset)
-    .filter((status) => status !== 501)
-    .map((status) => [status, mayHaveCreated(status)])
-)
-
 const createErrors = (host: string): Partial<Record<number, string>> => ({
   400: 'IAS rejected the request, and no account was created. That is unexpected for a valid card type; check the IAS server logs.',
   404: `No account endpoint was found on ${host}. Check --hostname, and that the test API is deployed there.`,
-  ...SERVER_ERRORS,
+  ...serverErrors(mayHaveCreated),
 })
 
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
