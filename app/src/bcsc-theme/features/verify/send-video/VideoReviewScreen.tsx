@@ -1,4 +1,5 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
+import { useStepBackWithoutInput } from '@/bcsc-theme/hooks/useStepBackWithoutInput'
 import useVideoPrompts from '@/bcsc-theme/hooks/useVideoPrompts'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
@@ -43,7 +44,7 @@ type VideoReviewScreenProps = {
   }
 }
 
-const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
+const VideoReviewContent = ({ navigation, route }: VideoReviewScreenProps) => {
   const { ColorPalette, Spacing } = useTheme()
   const { saveVideo, saveVideoThumbnail, clearVideo } = useVerificationMedia()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -62,10 +63,6 @@ const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
   const { failedToReadFromLocalStorageAlert, videoPromptsMissingAlert } = useAlerts(navigation)
   const { refreshPrompts, isRefreshingPrompts } = useVideoPrompts()
   const { ButtonLoading } = useAnimatedComponents()
-
-  if (!videoPath || !videoThumbnailPath) {
-    throw new Error(t('BCSC.SendVideo.VideoReview.VideoErrorPath'))
-  }
 
   const styles = StyleSheet.create({
     pageContainer: {
@@ -298,6 +295,34 @@ const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
       </TouchableOpacity>
     </ScreenWrapper>
   )
+}
+
+/**
+ * Shows the review once there is a recording to review. The camera is the only way in and always
+ * passes both paths, so the other branch is a backstop. It lives out here because the review's hooks
+ * (the expiry countdown, the back handling) must not run for a recording that is not there.
+ */
+const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
+  const { videoPath, videoThumbnailPath } = route.params
+  const hasRecording = Boolean(videoPath && videoThumbnailPath)
+
+  useStepBackWithoutInput(!hasRecording, {
+    // Says which path is missing, never the paths themselves
+    report: () =>
+      logger.error('[VideoReview] Opened without a recording, going back to the instructions', {
+        has_video_path: Boolean(videoPath),
+        has_thumbnail_path: Boolean(videoThumbnailPath),
+      }),
+    // Where this screen's own back goes: the camera in between starts recording again as it comes into view
+    stepBack: () => navigation.navigate(BCSCScreens.VideoInstructions),
+  })
+
+  if (!hasRecording) {
+    return null
+  }
+
+  return <VideoReviewContent navigation={navigation} route={route} />
 }
 
 export default VideoReviewScreen
