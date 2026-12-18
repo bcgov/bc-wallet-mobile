@@ -32,6 +32,8 @@ jest.mock('@react-navigation/native', () => ({
   createNavigatorFactory: jest.fn(),
 }))
 
+jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({ __esModule: true, default: () => ({}) }))
+
 // Mock bifold services
 const mockLogger = {
   info: jest.fn(),

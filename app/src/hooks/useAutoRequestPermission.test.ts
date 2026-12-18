@@ -21,5 +21,6 @@ describe('useAutoRequestPermission', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(requestPermission).toHaveBeenCalledTimes(1)
     expect(logger.error).toHaveBeenCalledWith('[useAutoRequestPermission] Permission request failed', error)
+    expect(result.current.requestFailed).toBe(true)
   })
 })

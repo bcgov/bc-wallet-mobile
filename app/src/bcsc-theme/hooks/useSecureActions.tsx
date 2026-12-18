@@ -26,7 +26,6 @@ import {
   getEvidence,
   getSavedServices,
   getToken,
-  isAccountRegistered,
   NativeAuthorizationRequest,
   NativeSavedService,
   setAuthorizationRequest,
@@ -93,7 +92,7 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  * ```
  */
 export const useSecureActions = () => {
-  const [store, dispatch] = useStore<BCState>()
+  const [, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
   const { verificationStarted } = useVerificationProgress()
@@ -289,54 +288,6 @@ export const useSecureActions = () => {
     },
     [dispatch, persistAuthorizationRequest]
   )
-
-  /**
-   * Writes the credential record (v3 format, read on every unlock), then records it and clears the saved
-   * account details, which describe the registration this record replaces.
-   * The native write goes first and throws on failure, so the session never claims a record the next unlock lacks.
-   *
-   * @deprecated Use `saveCredentialRecord` from `useBCSCCredential` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const saveCredentialRecord = useCallback(async () => {
-    const account = await getAccount()
-    if (!account) {
-      throw new Error('Cannot complete verification: no account found')
-    }
-    if (!isAccountRegistered(account)) {
-      throw new Error('Cannot complete verification: the account has no registration')
-    }
-
-    await setCredential(createVerifiedCredential(account.issuer, account.clientID, store.bcscSecure.cardProcess))
-
-    dispatch({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-    // The saved account details describe the registration this record replaces; the next check saves the new ones
-    dispatch({
-      type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
-      payload: [undefined],
-    })
-  }, [dispatch, store.bcscSecure.cardProcess])
-
-  /**
-   * Finishes verification: saves the credential record, which throws on failure before anything below
-   * runs, then marks verification finished.
-   */
-  const completeVerification = useCallback(async () => {
-    await saveCredentialRecord()
-
-    // Verification is finished: nothing is left to resume on launch, and the user is no longer a
-    // first-time verifier (a later re-verification, e.g. a renewal, starts from Home)
-    dispatch({
-      type: BCDispatchAction.SET_VERIFICATION_STARTED,
-      payload: [false],
-    })
-    dispatch({
-      type: BCDispatchAction.SET_VERIFICATION_SKIPPED,
-      payload: [true],
-    })
-    // Clean up scheduled verification reminders, the user is verified
-    await cancelVerificationReminders(logger)
-  }, [dispatch, logger, saveCredentialRecord])
 
   /**
    * Enters (or re-enters) the verification flow: RootStack shows the VerifyStack while the user is in
@@ -742,7 +693,7 @@ export const useSecureActions = () => {
       const cardProcess = hydrateCardProcess(authRequest, cleanedEvidence)
 
       // The credential record is the persisted "verified" marker, written when the user finishes setup
-      // (see completeVerification). A device can hold a refresh token IAS still accepts without that record:
+      // (see useVerificationResponseViewModel.handleAccountSetup). A device can hold a refresh token IAS still accepts without that record:
       // the finish step never ran, or its write failed. Treating such a device as unverified is the
       // status mismatch users report, so once IAS has confirmed the device by issuing fresh tokens the
       // record is restored. Not while a started verification is still being resumed: that resume ends
@@ -963,8 +914,6 @@ export const useSecureActions = () => {
     updateUserInfo,
     clearAuthorizationRequest,
     updateCardProcess,
-    saveCredentialRecord,
-    completeVerification,
     updateWalletKey,
     continueVerificationProcess,
     updateSavedService,

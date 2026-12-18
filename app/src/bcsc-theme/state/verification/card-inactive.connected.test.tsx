@@ -1,5 +1,6 @@
 import { BCSCAccountProvider } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { tokenToCredentialMetadata } from '@/bcsc-theme/contexts/BCSCIdTokenContext'
+import useVerificationResponseViewModel from '@/bcsc-theme/features/verify/useVerificationResponseViewModel'
 import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
@@ -35,6 +36,7 @@ import {
 } from 'react-native-bcsc-core'
 import { AccountPhaseType } from '../account/account-phase'
 import { useAccountPhase } from '../account/useAccountPhase'
+import { useBCSCCredential } from '../bcsc-credential/useBCSCCredential'
 import { HomeNoticeType } from '../home/home-notice'
 import { useHomeNotice } from '../home/useHomeNotice'
 import { useVerificationState } from './useVerificationState'
@@ -56,7 +58,13 @@ jest.mock('@/bcsc-theme/services/hooks/useRegistrationService', () => ({
   useRegistrationService: () => ({
     deleteRegistration: jest.fn().mockResolvedValue({ success: true }),
     createRegistration: (...args: unknown[]) => mockCreateRegistration(...args),
+    updateRegistration: jest.fn().mockResolvedValue(undefined),
   }),
+}))
+
+// The finish step's token refresh is an IAS call; the rest of the finish step is real
+jest.mock('@/bcsc-theme/services/hooks/useTokenService', () => ({
+  useTokenService: () => ({ getCachedIdTokenMetadata: jest.fn().mockResolvedValue({ given_name: 'Steve' }) }),
 }))
 
 const mockFactoryResetAlert = jest.fn()
@@ -130,7 +138,9 @@ const renderDevice = async (secure: Partial<BCSCSecureState>, bcsc: Partial<BCSC
         verification: useVerificationState(),
         phase: useAccountPhase(),
         secure: useSecureActions(),
+        credential: useBCSCCredential(),
         reset: useVerificationReset(),
+        finish: useVerificationResponseViewModel(),
       }
     },
     { wrapper }
@@ -149,11 +159,12 @@ const dispatchOn = (device: Device, type: BCDispatchAction, payload: unknown[]) 
 
 /** The real account-change check, built from the device's saved details as they are now. */
 const buildAccountChangeCheck = (device: Device, token: IdToken, navigate = jest.fn()) => {
-  const { store, dispatch } = device.current
+  const { credential, dispatch } = device.current
   const check = new EventReasonAlertsSystemCheck(
     async () => token,
     jest.fn(),
-    store.bcsc.credentialMetadata,
+    credential.credentialMetadata,
+    credential.replaceCredentialMetadataIfUnchanged,
     { dispatch, translation: ((key: string) => key) as never, logger: logger as never },
     { navigate } as never
   )
@@ -222,7 +233,7 @@ describe('"card not active", from the real check through the store to Home', () 
       expect(device.current.verification.isCardInactive).toBe(true)
 
       await act(async () => {
-        await device.current.secure.completeVerification()
+        await device.current.finish.handleAccountSetup()
       })
 
       expect(setCredential).toHaveBeenCalledTimes(1)
@@ -311,7 +322,7 @@ describe('"card not active", from the real check through the store to Home', () 
     const finishVerification = async () => {
       const device = await renderDevice({ refreshToken: UNEXPIRED_JWT }, { verificationStarted: true })
       await act(async () => {
-        await device.current.secure.completeVerification()
+        await device.current.finish.handleAccountSetup()
       })
       return device
     }

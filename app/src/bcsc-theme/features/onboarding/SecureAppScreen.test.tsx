@@ -29,20 +29,9 @@ jest.mock('react-native-bcsc-core', () => ({
   setAccount: jest.fn(),
   setAccountSecurityMethod: jest.fn(),
   isBcscNativeError: jest.fn().mockReturnValue(false),
-  BcscNativeErrorCodes: {
-    KEYPAIR_GENERATION_FAILED: 'E_KEYPAIR_GENERATION_FAILED',
-  },
-  BiometricType: {
-    None: 'none',
-    FaceID: 'face id',
-    TouchID: 'touch id',
-    Fingerprint: 'fingerprint',
-  },
-  AccountSecurityMethod: {
-    PinNoDeviceAuth: 'app_pin_no_device_authn',
-    PinWithDeviceAuth: 'app_pin_has_device_authn',
-    DeviceAuth: 'device_authentication',
-  },
+  BcscNativeErrorCodes: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').BcscNativeErrorCodes,
+  BiometricType: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').BiometricType,
+  AccountSecurityMethod: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').AccountSecurityMethod,
 }))
 
 jest.mock('@/bcsc-theme/hooks/useBCSCApiClient', () => ({
