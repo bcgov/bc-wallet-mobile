@@ -1,12 +1,14 @@
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { Mode } from '@/constants'
+import { BCDispatchAction, BCState } from '@/store'
+import { TestIds } from '@/test-ids/registry'
 import * as environment from '@/utils/environment'
-import { AuthProvider, testIdWithKey, TOKENS, useServices } from '@bifold/core'
+import { AuthProvider, ReducerAction, StoreContext, testIdWithKey, TOKENS, useServices, useStore } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
-import React from 'react'
+import React, { PropsWithChildren, useMemo } from 'react'
 import { deleteToken, TokenType } from 'react-native-bcsc-core'
 import Developer from './Developer'
 
@@ -195,6 +197,58 @@ describe('Developer Screen', () => {
       )
 
       expect(queryByTestId(testIdWithKey('ConfigureMediator'))).toBeNull()
+    })
+  })
+
+  describe('remote logging', () => {
+    test('turning it off dispatches a cleared record with the fields the reducer reads', () => {
+      mockUseServices.mockReturnValue([{ ...mockLogger, remoteLoggingEnabled: true, sessionId: 123456 }])
+      const dispatched: ReducerAction<unknown>[] = []
+      let latest: BCState | undefined
+
+      // Records what the screen dispatches, then hands each action to the real store
+      const RecordDispatches = ({ children }: PropsWithChildren) => {
+        const [state, dispatch] = useStore<BCState>()
+        latest = state
+        const value = useMemo<React.ContextType<typeof StoreContext>>(
+          () => [
+            state,
+            (action) => {
+              dispatched.push({ ...action, payload: [...(action.payload ?? [])] })
+              dispatch(action)
+            },
+          ],
+          [state, dispatch]
+        )
+
+        return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+      }
+
+      const { getByTestId } = render(
+        <BasicAppContext
+          initialStateOverride={
+            {
+              developer: { remoteDebugging: { enabledAt: new Date('2026-01-01T00:00:00.000Z'), sessionId: 123456 } },
+            } as never
+          }
+        >
+          <RecordDispatches>
+            <AuthProvider>
+              <Developer />
+            </AuthProvider>
+          </RecordDispatches>
+        </BasicAppContext>
+      )
+
+      fireEvent.press(getByTestId(testIdWithKey(TestIds.developer.toggleRemoteLogging)))
+
+      expect(dispatched.filter(({ type }) => type === BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE)).toStrictEqual([
+        {
+          type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE,
+          payload: [{ enabledAt: undefined, sessionId: undefined }],
+        },
+      ])
+      expect(latest?.developer.remoteDebugging).toStrictEqual({ enabledAt: undefined, sessionId: undefined })
     })
   })
 

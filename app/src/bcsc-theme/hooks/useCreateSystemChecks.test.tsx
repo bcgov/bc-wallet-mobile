@@ -47,6 +47,10 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: () => mockUseSecureActions(),
 }))
+jest.mock('@/bcsc-theme/state/bcsc-credential/useBCSCCredential', () => {
+  const credential = { credentialMetadata: undefined, replaceCredentialMetadataIfUnchanged: jest.fn() }
+  return { useBCSCCredential: () => credential }
+})
 
 jest.mock('@/bcsc-theme/utils/key-rotation', () => ({
   rotateSigningKey: (...args: unknown[]) => mockRotateSigningKey(...args),

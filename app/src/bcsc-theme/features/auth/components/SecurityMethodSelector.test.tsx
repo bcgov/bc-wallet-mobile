@@ -13,11 +13,7 @@ import { SecurityMethodSelector } from './SecurityMethodSelector'
 jest.mock('react-native-bcsc-core', () => ({
   canPerformDeviceAuthentication: jest.fn(),
   performDeviceAuthentication: jest.fn(),
-  AccountSecurityMethod: {
-    PinNoDeviceAuth: 'app_pin_no_device_authn',
-    PinWithDeviceAuth: 'app_pin_has_device_authn',
-    DeviceAuth: 'device_authentication',
-  },
+  AccountSecurityMethod: jest.requireActual('../../../../../__mocks__/react-native-bcsc-core').AccountSecurityMethod,
 }))
 
 const mockCanPerformDeviceAuthentication = jest.mocked(canPerformDeviceAuthentication)

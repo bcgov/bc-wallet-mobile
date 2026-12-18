@@ -23,12 +23,8 @@ jest.mock('@/utils/analytics/analytics-singleton', () => ({
 // Mock dependencies
 jest.mock('react-native-bcsc-core', () => ({
   decodeLoginChallenge: jest.fn(),
-  isBcscNativeError: (error: unknown): boolean => {
-    return error instanceof Error && 'code' in error
-  },
-  BcscNativeErrorCodes: {
-    FAILED_TO_PARSE_JWS: 'E_FAILED_TO_PARSE_JWS',
-  },
+  isBcscNativeError: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').isBcscNativeError,
+  BcscNativeErrorCodes: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').BcscNativeErrorCodes,
 }))
 
 // Mock the API client getter

@@ -740,3 +740,29 @@ syntax: code samples go in fenced blocks under `@example`, and a literal `{`, `}
 
 **Why:** the tags describe what the types can't (units, accepted ranges, what `null` means), and one shape
 for every doc comment is easier to read and review than a mix of TSDoc and bare summaries.
+
+## Render-time throws: wait or step back, never the error screen
+
+A throw while a component renders takes the whole app to the error boundary's "Problem" card: the store and
+navigation unmount with it, and the user loses their place. A screen does not throw for something it can
+wait out or walk away from.
+
+- **No agent yet, or no longer.** A screen that calls a Bifold hook that needs the agent as it renders
+  (`useAgent`, `useConnectionByOutOfBandId`), or renders a Bifold screen that does (`Connection`), is
+  registered through `withAgentReadyGate` (`features/agent/AgentReadyGate.tsx`), built once at module scope.
+  The gate shows a spinner until the agent is ready, and a retry when it failed to start. Guarding the ways
+  in is not enough: the agent can be torn down under a mounted screen (a factory reset, a restart that fails).
+- **Opened without its input.** A screen left without something it cannot render without (a route param, a
+  value in the store) calls `useStepBackWithoutInput` (`hooks/useStepBackWithoutInput.ts`) and renders
+  nothing. The hook logs the problem once and steps back once the screen is the one in view, to wherever the
+  screen's own back goes. Log which input is missing, never its value. When hooks follow the check, it lives
+  in an outer component that mounts the real screen only with its input (`TakeVideoScreen`,
+  `VideoReviewScreen`): returning early between hooks is its own crash the next time the input changes.
+
+A hook that cannot work without its context still throws (`useBCSCApiClient`, the missing-provider checks).
+Its callers have nothing to render without it, and the root keeps them from rendering at all: it drops the
+outgoing stack in the render that changes the phase (see "Root phase transitions"; pinned by
+`RootStack.phase-cut.test.tsx`).
+
+**Why:** the "Problem" card is for bugs nobody planned for. Each of these has a plain way out, and the card
+hid it behind a remount of the whole app.
