@@ -1,10 +1,13 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useTokenService } from '@/bcsc-theme/services/hooks/useTokenService'
+import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
+import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { getShortDisplayName } from '@/bcsc-theme/utils/account-utils'
+import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction, BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useState } from 'react'
@@ -15,7 +18,9 @@ const useVerificationResponseViewModel = () => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const registration = useRegistrationService()
   const { getCachedIdTokenMetadata } = useTokenService()
-  const { completeVerification, clearAuthorizationRequest } = useSecureActions()
+  const { clearAuthorizationRequest } = useSecureActions()
+  const { saveCredentialRecord } = useBCSCCredential()
+  const { updateVerificationStarted, updateVerificationSkipped } = useVerificationProgress()
   const { clearUserMetadata } = useNonBCSCIdentity()
   const { clearVerificationRequestStatus } = useVerificationRequest()
   const [isSettingUpAccount, setIsSettingUpAccount] = useState(false)
@@ -51,8 +56,13 @@ const useVerificationResponseViewModel = () => {
       updateNicknameInLocalStorage(nickname)
       // this updates their registration status with their nickname and new access tokens
       await handleUpdateRegistration(nickname)
-      // this writes the credential record, so we know to navigate them to the correct stack
-      await completeVerification()
+      // Writes the credential record. This throws before anything below runs,
+      // so verification is never marked finished without a record the next unlock can read.
+      await saveCredentialRecord()
+      // Nothing is left to resume on launch, and the user is no longer a first-time verifier
+      updateVerificationStarted(false)
+      updateVerificationSkipped(true)
+      await cancelVerificationReminders(logger)
       await clearAuthorizationRequest()
 
       clearVerificationRequestStatus()
@@ -66,7 +76,9 @@ const useVerificationResponseViewModel = () => {
       setIsSettingUpAccount(false)
     }
   }, [
-    completeVerification,
+    saveCredentialRecord,
+    updateVerificationStarted,
+    updateVerificationSkipped,
     clearUserMetadata,
     clearAuthorizationRequest,
     handleUpdateRegistration,
