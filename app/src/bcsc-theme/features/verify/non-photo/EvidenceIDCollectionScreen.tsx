@@ -3,6 +3,7 @@ import DateInput from '@/bcsc-theme/components/DateInput'
 import { InputWithValidation } from '@/bcsc-theme/components/InputWithValidation'
 import useFocusFirstInvalidField from '@/bcsc-theme/hooks/useFocusFirstInvalidField'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { formatBirthdateForApi, parseBirthdateToLocalDate } from '@/bcsc-theme/utils/birthdate'
@@ -56,7 +57,8 @@ type EvidenceIDCollectionScreenProps = {
  */
 const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionScreenProps) => {
   const [store] = useStore<BCState>()
-  const { updateUserInfo, updateEvidenceDocumentNumber } = useSecureActions()
+  const { updateUserInfo } = useSecureActions()
+  const { additionalEvidence, updateEvidenceDocumentNumber } = useEvidence()
   const { userMetadata, updateUserMetadata } = useNonBCSCIdentity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { t } = useTranslation()
@@ -65,22 +67,19 @@ const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionS
   const { toCanonicalBirthDate, validateEvidence } = useEvidenceIDCollectionModel()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const { cardType } = route.params
-  const evidenceIndex = store.bcscSecure.additionalEvidenceData.findIndex(
-    (e) => e.evidenceType?.evidence_type === cardType.evidence_type
-  )
+  const evidenceIndex = additionalEvidence.findIndex((e) => e.evidenceType?.evidence_type === cardType.evidence_type)
   const { scrollViewRef, inputRefs, onContainerLayout, onFieldLayout, focusFirstInvalidField } =
     useFocusFirstInvalidField(FIELD_ORDER)
 
   // If we have a document number from the route params (ie: from scanning), use that.
-  // Otherwise, if this cardType already has an entry in additionalEvidenceData, use the
+  // Otherwise, if this cardType is already among the IDs collected, use the
   // document number from there (ie: user is going back to edit). Otherwise,
   // default to empty string.
-  const initialDocumentNumber =
-    route.params.documentNumber ?? store.bcscSecure.additionalEvidenceData[evidenceIndex]?.documentNumber ?? ''
+  const initialDocumentNumber = route.params.documentNumber ?? additionalEvidence[evidenceIndex]?.documentNumber ?? ''
 
   // Personal info (name, DOB) is only collected on the first of two IDs in the NonBCSC flow.
   // The second ID only needs a document number since personal info was already captured.
-  const isFirstAdditionalID = store.bcscSecure.additionalEvidenceData.length === 1
+  const isFirstAdditionalID = additionalEvidence.length === 1
   const personalInfoRequired = store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC && isFirstAdditionalID
   // The Non-BCSC flow collects two IDs. While completing the first, the next step is capturing the
   // second ID, so the primary action says so; the second ID (and every other flow) uses a plain
@@ -155,7 +154,7 @@ const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionS
     // Build a predicted post-update store: the just-saved document number turns
     // the matching evidence entry into a "completed" piece of evidence, which is
     // what drives step1 / step2 completion in getResumeStepRoute.
-    const predictedAdditionalEvidence = store.bcscSecure.additionalEvidenceData.map((item) =>
+    const predictedAdditionalEvidence = additionalEvidence.map((item) =>
       item.evidenceType?.evidence_type === cardType.evidence_type ? { ...item, documentNumber } : item
     )
     const predictedStore: BCState = {

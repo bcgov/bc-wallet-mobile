@@ -72,6 +72,15 @@ bcsc-test card suspend NCNF-ZNTB --dry-run
 
 Suspend and unsuspend reverse each other. Cancel deactivates the card and unsuspend cannot bring it back, so use a disposable usercode.
 
+## Update a card address
+
+```sh
+bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1
+bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1 --dry-run
+```
+
+This command takes the CSN of a test card, not a usercode. IAS answers before it applies the update, so a success message means the update was accepted; check the account to confirm the new address.
+
 ## Help
 
 Every command has examples under `--help`. Commands marked `not implemented` are placeholders for later work.

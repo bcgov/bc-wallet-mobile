@@ -19,9 +19,7 @@ jest.mock('@bifold/core', () => {
 
 jest.mock('react-native-bcsc-core', () => ({
   isBcscNativeError: jest.fn().mockReturnValue(false),
-  BcscNativeErrorCodes: {
-    KEYPAIR_GENERATION_FAILED: 'E_KEYPAIR_GENERATION_FAILED',
-  },
+  BcscNativeErrorCodes: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').BcscNativeErrorCodes,
 }))
 
 const mockCompleteVerification = jest.fn().mockResolvedValue(undefined)

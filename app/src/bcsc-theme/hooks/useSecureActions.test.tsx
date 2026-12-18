@@ -51,13 +51,9 @@ jest.mock('../utils/token-expiry', () => ({
   isTokenExpired: jest.fn(),
 }))
 jest.mock('react-native-bcsc-core', () => ({
-  AccountSecurityMethod: {
-    PinNoDeviceAuth: 'app_pin_no_device_authn',
-    PinWithDeviceAuth: 'app_pin_has_device_authn',
-    DeviceAuth: 'device_authentication',
-  },
-  TokenType: { Refresh: 0, Registration: 2, Access: 1 },
   // Delegate to the central manual mock so values can't drift from the real enums.
+  AccountSecurityMethod: jest.requireActual('../../../__mocks__/react-native-bcsc-core').AccountSecurityMethod,
+  TokenType: jest.requireActual('../../../__mocks__/react-native-bcsc-core').TokenType,
   BCSCCardProcess: jest.requireActual('../../../__mocks__/react-native-bcsc-core').BCSCCardProcess,
   BCSCCardType: jest.requireActual('../../../__mocks__/react-native-bcsc-core').BCSCCardType,
   BCSCAccountType: jest.requireActual('../../../__mocks__/react-native-bcsc-core').BCSCAccountType,
@@ -72,7 +68,7 @@ jest.mock('react-native-bcsc-core', () => ({
   setToken: jest.fn(),
   // Delegate to the central manual mock so the predicates can't drift from the real implementation.
   isBcscNativeError: jest.requireActual('../../../__mocks__/react-native-bcsc-core').isBcscNativeError,
-  isAccountRegistered: (account?: { clientID?: string } | null) => Boolean(account?.clientID),
+  isAccountRegistered: jest.requireActual('../../../__mocks__/react-native-bcsc-core').isAccountRegistered,
   getAccount: jest.fn(),
   getAccountFlags: jest.fn(),
   getAuthorizationRequest: jest.fn(),
@@ -159,15 +155,6 @@ describe('useSecureActions', () => {
       })
     })
 
-    it('maps an evidence write rejection to NATIVE_STORAGE_WRITE_FAILED', async () => {
-      jest.mocked(setEvidence).mockRejectedValueOnce(nativeError('E_SET_EVIDENCE_ERROR'))
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.addEvidenceType({ evidence_type: 'drivers_licence' } as any)).rejects.toMatchObject({
-        appEvent: AppEventCode.NATIVE_STORAGE_WRITE_FAILED,
-      })
-    })
-
     it('maps a native read rejection during hydration to NATIVE_STORAGE_READ_FAILED', async () => {
       jest.mocked(getAccount).mockRejectedValueOnce(nativeError('E_GET_ACCOUNT_ERROR'))
       const { result } = renderHook(() => useSecureActions())
@@ -205,274 +192,67 @@ describe('useSecureActions', () => {
     })
   })
 
-  describe('removeIncompleteEvidence', () => {
-    it('should return empty array when given empty evidence', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(mockDispatch).not.toHaveBeenCalled()
-      expect(setEvidence).not.toHaveBeenCalled()
-    })
-
-    it('should keep evidence that has both photos and documentNumber', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const completeEvidence = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        documentNumber: 'DL123',
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([completeEvidence])
-      })
-
-      expect(cleaned).toEqual([completeEvidence])
-      // Nothing was removed, so we should skip the persist/dispatch
-      expect(setEvidence).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should keep single-sided evidence (e.g. passport) with one photo and documentNumber', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const completePassport = makeEvidence({
-        evidenceType: { evidence_type: 'canadian_passport', image_sides: [{}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any],
-        documentNumber: 'P123',
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([completePassport])
-      })
-
-      expect(cleaned).toEqual([completePassport])
-      expect(setEvidence).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should remove two-sided evidence missing a side', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const noPhotos = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any],
-        documentNumber: 'DL123',
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([noPhotos])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(setEvidence).toHaveBeenCalledWith([])
-    })
-
-    it('should remove evidence with no documentNumber', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const noDocNumber = makeEvidence({
-        evidenceType: { evidence_type: 'passport', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([noDocNumber])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(setEvidence).toHaveBeenCalledWith([])
-    })
-
-    it('should keep complete entries and remove incomplete ones', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const complete = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        documentNumber: 'DL456',
-      })
-      const incomplete = makeEvidence({
-        evidenceType: { evidence_type: 'passport', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'page.jpg' } as any, { uri: 'page2.jpg' } as any],
-        // no documentNumber
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([complete, incomplete])
-      })
-
-      expect(cleaned).toEqual([complete])
-      expect(setEvidence).toHaveBeenCalledWith([complete])
-    })
-
-    it('should dispatch updated evidence to store when incomplete entries are removed', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const complete = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        documentNumber: 'DL789',
-      })
-      const incomplete = makeEvidence({
-        evidenceType: { evidence_type: 'other_two_sided', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'page.jpg' } as any],
-        documentNumber: 'P123',
-      })
-
-      await act(async () => {
-        await result.current.removeIncompleteEvidence([complete, incomplete])
-      })
-
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [[complete]],
-      })
-    })
-  })
-
-  describe('truncateEvidence', () => {
-    const first = makeEvidence({
-      evidenceType: { evidence_type: 'passport', image_sides: [{}] } as any,
-      metadata: [{ uri: 'p.jpg' } as any],
-      documentNumber: 'P1',
-    })
-    const second = makeEvidence({
+  describe('hydrateSecureState abandoned evidence', () => {
+    const complete = makeEvidence({
       evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-      metadata: [{ uri: 'f.jpg' } as any, { uri: 'b.jpg' } as any],
-      documentNumber: 'DL1',
+      metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
+      documentNumber: 'DL456',
+    })
+    // Every side captured, number pending: the user locked the app on the number form
+    const awaitingNumber = makeEvidence({
+      evidenceType: { evidence_type: 'passport', image_sides: [{}] } as any,
+      metadata: [{ uri: 'page.jpg' } as any],
+    })
+    // Picked from the list but never photographed
+    const abandoned = makeEvidence({
+      evidenceType: { evidence_type: 'other_two_sided', image_sides: [{}, {}] } as any,
+      metadata: [],
     })
 
-    it('keeps the first N entries, drops the rest, and persists (release the 2nd ID, keep the 1st)', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      let kept: EvidenceMetadata[] = []
-      await act(async () => {
-        kept = await result.current.truncateEvidence([first, second], 1)
-      })
-
-      expect(kept).toEqual([first])
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [[first]],
-      })
-      expect(setEvidence).toHaveBeenCalledWith([first])
+    beforeEach(() => {
+      jest.mocked(getAccount).mockResolvedValue(null as any)
+      jest.mocked(getToken).mockResolvedValue(null as any)
+      jest.mocked(getAccountFlags).mockResolvedValue({} as any)
+      jest.mocked(getCredential).mockResolvedValue(null as any)
+      jest.mocked(getSavedServices).mockResolvedValue([] as any)
+      jest.mocked(getAuthorizationRequest).mockResolvedValue({} as any)
     })
 
-    it('is a no-op when the count already covers every entry', async () => {
+    const unlockWith = async (evidence: EvidenceMetadata[]) => {
+      jest.mocked(getEvidence).mockResolvedValue(evidence)
       const { result } = renderHook(() => useSecureActions())
-
-      let kept: EvidenceMetadata[] = []
       await act(async () => {
-        kept = await result.current.truncateEvidence([first], 1)
+        await result.current.hydrateSecureState()
       })
+    }
 
-      expect(kept).toEqual([first])
-      expect(mockDispatch).not.toHaveBeenCalled()
+    it('keeps an ID whose photos await its number, so the user resumes on the number form', async () => {
+      await unlockWith([complete, awaitingNumber])
+
+      expect(captureHydrateField('additionalEvidenceData')).toEqual([complete, awaitingNumber])
       expect(setEvidence).not.toHaveBeenCalled()
     })
 
-    it('drops everything when truncating to 0 (back to the first list)', async () => {
-      const { result } = renderHook(() => useSecureActions())
+    it('drops a selection with no photos and saves the IDs left', async () => {
+      await unlockWith([complete, awaitingNumber, abandoned])
 
-      let kept: EvidenceMetadata[] = []
-      await act(async () => {
-        kept = await result.current.truncateEvidence([first, second], 0)
-      })
-
-      expect(kept).toEqual([])
-      expect(setEvidence).toHaveBeenCalledWith([])
+      expect(captureHydrateField('additionalEvidenceData')).toEqual([complete, awaitingNumber])
+      expect(setEvidence).toHaveBeenCalledWith([complete, awaitingNumber])
     })
-  })
 
-  describe('removeAbandonedEvidence', () => {
-    it('should return empty array when given empty evidence', async () => {
-      const { result } = renderHook(() => useSecureActions())
+    it('saves nothing when no ID is saved', async () => {
+      await unlockWith([])
 
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeAbandonedEvidence([])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(mockDispatch).not.toHaveBeenCalled()
+      expect(captureHydrateField('additionalEvidenceData')).toEqual([])
       expect(setEvidence).not.toHaveBeenCalled()
     })
 
-    it('should preserve in-progress evidence (all photos captured, document number pending)', async () => {
-      const { result } = renderHook(() => useSecureActions())
+    it('finishes unlocking with the IDs as read when that save fails', async () => {
+      jest.mocked(setEvidence).mockRejectedValueOnce(new Error('storage unavailable'))
 
-      // User captured all sides but hasn't entered the document number yet — they were on
-      // EvidenceIDCollection. This must survive hydration so they can resume there.
-      const inProgress = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        // no documentNumber
-      })
+      await unlockWith([complete, abandoned])
 
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeAbandonedEvidence([inProgress])
-      })
-
-      expect(cleaned).toEqual([inProgress])
-      // Nothing removed → no persist/dispatch
-      expect(setEvidence).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should remove an abandoned selection with no photos captured', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const abandoned = makeEvidence({
-        evidenceType: { evidence_type: 'passport', image_sides: [{}] } as any,
-        metadata: [],
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeAbandonedEvidence([abandoned])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(setEvidence).toHaveBeenCalledWith([])
-    })
-
-    it('should keep complete and in-progress entries while removing abandoned ones', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const complete = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        documentNumber: 'DL456',
-      })
-      const inProgress = makeEvidence({
-        evidenceType: { evidence_type: 'passport', image_sides: [{}] } as any,
-        metadata: [{ uri: 'page.jpg' } as any],
-        // no documentNumber — resumable
-      })
-      const abandoned = makeEvidence({
-        evidenceType: { evidence_type: 'other_two_sided', image_sides: [{}, {}] } as any,
-        metadata: [],
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeAbandonedEvidence([complete, inProgress, abandoned])
-      })
-
-      expect(cleaned).toEqual([complete, inProgress])
-      expect(setEvidence).toHaveBeenCalledWith([complete, inProgress])
+      expect(captureHydrateField('additionalEvidenceData')).toEqual([complete, abandoned])
     })
   })
 

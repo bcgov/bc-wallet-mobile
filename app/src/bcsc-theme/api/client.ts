@@ -20,6 +20,7 @@ import {
   getAppErrorFromAxiosError,
   isTransientRequestError,
   normalizeAxiosTimeoutError,
+  redactUrl,
 } from '../utils/axios-error-utils'
 import { withBackgroundTime } from '../utils/background-time'
 import { retryAsync } from '../utils/retry'
@@ -408,7 +409,7 @@ class BCSCApiClient {
   }
 
   private async handleRequest(config: InternalAxiosRequestConfig): Promise<InternalAxiosRequestConfig> {
-    this.logger.info(`[${config.method?.toUpperCase()}] ${String(config.url)}`)
+    this.logger.info(`[${config.method?.toUpperCase()}] ${redactUrl(config.url)}`)
 
     // Every token request carries an assertion stamped by the device clock, which IAS rejects while it is off
     if (config.url === this.endpoints.token) {

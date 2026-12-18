@@ -2,13 +2,12 @@ import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { EvidenceMetadataResponseData } from '@/bcsc-theme/api/hooks/useEvidenceApi'
 import { ListButton, ListButtonGroup } from '@/bcsc-theme/components/ListButton'
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { isCardEvidenceComplete } from '@/bcsc-theme/utils/card-utils'
 import { ICON_SIZE } from '@/constants'
-import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
-import { ScreenWrapper, testIdWithKey, ThemedText, TOKENS, useServices, useStore, useTheme } from '@bifold/core'
+import { ScreenWrapper, testIdWithKey, ThemedText, TOKENS, useServices, useTheme } from '@bifold/core'
 import { RouteProp, useFocusEffect } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { a11yLabel, a11yShortLabel } from '@utils/accessibility'
@@ -57,8 +56,7 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
   const { t } = useTranslation()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { evidence } = useApi()
-  const [store] = useStore<BCState>()
-  const { addEvidenceType, removeIncompleteEvidence, truncateEvidence } = useSecureActions()
+  const { additionalEvidence, addEvidenceType, removeIncompleteEvidence, truncateEvidence } = useEvidence()
   const [evidenceSections, setEvidenceSections] = useState<SectionData[]>([])
   const { data, load, isLoading } = useDataLoader<EvidenceMetadataResponseData>(() => evidence.getEvidenceMetadata(), {
     onError: (error: unknown) => {
@@ -86,10 +84,10 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
     },
   })
 
-  // Latest store for the focus effect, read through a ref so the callback stays stable and runs once
+  // Latest IDs for the focus effect, read through a ref so the callback stays stable and runs once
   // per focus (rather than re-running every time the evidence list changes).
-  const storeRef = useRef(store)
-  storeRef.current = store
+  const evidenceRef = useRef(additionalEvidence)
+  evidenceRef.current = additionalEvidence
   // How many IDs were already collected when THIS list instance was first shown. Each instance in the
   // stack (the first-ID list and the second-ID list) keeps its own baseline, so backing to one only
   // releases the ID chosen from it.
@@ -99,22 +97,18 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
   useFocusEffect(
     useCallback(() => {
       isNavigatingRef.current = false
-      const evidence = storeRef.current.bcscSecure.additionalEvidenceData
+      const evidence = evidenceRef.current
       if (baselineCountRef.current === null) {
         // First (forward) visit: the baseline is how many IDs are already fully collected before this
         // list. Count only complete entries — the incomplete/abandoned ones (a card picked but never
         // captured) are removed by the cleanup below, so they must not inflate the baseline (which
         // would later leave a stale entry behind on back-navigation).
         baselineCountRef.current = evidence.filter(isCardEvidenceComplete).length
-        removeIncompleteEvidence(evidence).catch((error) =>
-          logger.error(`Error removing incomplete evidence: ${error}`)
-        )
+        removeIncompleteEvidence().catch((error) => logger.error(`Error removing incomplete evidence: ${error}`))
       } else if (evidence.length > baselineCountRef.current) {
         // Returned here via the back button: drop the ID(s) chosen from this list onward so they
         // become selectable again, keeping the ones collected before it.
-        truncateEvidence(evidence, baselineCountRef.current).catch((error) =>
-          logger.error(`Error truncating evidence: ${error}`)
-        )
+        truncateEvidence(baselineCountRef.current).catch((error) => logger.error(`Error truncating evidence: ${error}`))
       }
     }, [removeIncompleteEvidence, truncateEvidence, logger])
   )
@@ -125,12 +119,12 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
 
   const shouldAddEvidence = useCallback(
     (card: EvidenceType): boolean => {
-      const allEvidence = store.bcscSecure.additionalEvidenceData
-
       const order = card.collection_order
       // Hide cards that have already been added to evidence — completed or not —
       // so the user can't pick the same ID twice (e.g. Canadian Passport as both first and second ID).
-      const isAlreadyUsed = allEvidence.some((evidence) => evidence.evidenceType?.evidence_type === card.evidence_type)
+      const isAlreadyUsed = additionalEvidence.some(
+        (evidence) => evidence.evidenceType?.evidence_type === card.evidence_type
+      )
 
       if (isAlreadyUsed) {
         return false
@@ -140,20 +134,20 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
         return true
       }
 
-      if (allEvidence.length === 0) {
+      if (additionalEvidence.length === 0) {
         return order === 'FIRST'
       }
 
-      if (!isCardEvidenceComplete(allEvidence[0])) {
+      if (!isCardEvidenceComplete(additionalEvidence[0])) {
         return order === 'FIRST'
       }
 
       return order === 'SECOND'
     },
-    [store.bcscSecure.additionalEvidenceData]
+    [additionalEvidence]
   )
 
-  const firstEvidence = store.bcscSecure.additionalEvidenceData[0]
+  const firstEvidence = additionalEvidence[0]
   const nonBcscSecondIdRequiresPhoto =
     cardProcess === BCSCCardProcess.NonBCSC &&
     isCardEvidenceComplete(firstEvidence) &&
@@ -213,7 +207,7 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
   }
 
   const getEvidenceHeadingAndDescription = useCallback((): [string, string] => {
-    const isFirstEvidenceComplete = isCardEvidenceComplete(store.bcscSecure.additionalEvidenceData[0])
+    const isFirstEvidenceComplete = isCardEvidenceComplete(additionalEvidence[0])
     const isNonBCSCCard = cardProcess === BCSCCardProcess.NonBCSC
 
     if (isFirstEvidenceComplete && isNonBCSCCard) {
@@ -235,7 +229,7 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
     }
 
     return [t('BCSC.EvidenceTypeList.FirstID'), '']
-  }, [cardProcess, photoFilter, store.bcscSecure.additionalEvidenceData, t])
+  }, [additionalEvidence, cardProcess, photoFilter, t])
 
   /**
    * Whether the "Other Options" escape hatch should be shown.
@@ -245,7 +239,7 @@ const EvidenceTypeListScreen = ({ navigation, route }: EvidenceTypeListScreenPro
    * This matches v3 behavior: non-photo BCSC users who don't have a photo ID
    * can choose a non-photo ID instead (but will still need a photo ID afterward).
    */
-  const showOtherOptions = photoFilter === 'photo' && store.bcscSecure.additionalEvidenceData.length === 0
+  const showOtherOptions = photoFilter === 'photo' && additionalEvidence.length === 0
 
   const handleSelectEvidenceType = useCallback(
     (item: EvidenceType) => {

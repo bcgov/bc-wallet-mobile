@@ -4,12 +4,12 @@ import { BCSCEvent, BCSCReason, IdToken } from '@/bcsc-theme/utils/id-token'
 import { AppEventCode } from '@/events/appEventCode'
 import { EventReasonAlertsSystemCheck } from '@/services/system-checks/EventReasonAlertsSystemCheck'
 import { SystemCheckNavigation, SystemCheckUtils } from '@/services/system-checks/system-checks'
-import { BCDispatchAction } from '@/store'
 
 describe('EventReasonAlertsSystemCheck', () => {
   let mockUtils: SystemCheckUtils
   let mockNavigation: SystemCheckNavigation
   let emitAlert: jest.Mock
+  let replaceCredentialMetadataIfUnchanged: jest.Mock
 
   const createMockIdToken = (overrides?: Partial<IdToken>): IdToken => ({
     sub: 'test-sub',
@@ -36,6 +36,7 @@ describe('EventReasonAlertsSystemCheck', () => {
     jest.resetAllMocks()
 
     emitAlert = jest.fn()
+    replaceCredentialMetadataIfUnchanged = jest.fn()
 
     mockUtils = {
       dispatch: jest.fn(),
@@ -64,7 +65,14 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.Cancel,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       const result = await check.runCheck()
 
@@ -77,7 +85,14 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.CanceledByAgent,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       const result = await check.runCheck()
 
@@ -90,7 +105,14 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.CanceledByUser,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       const result = await check.runCheck()
 
@@ -103,7 +125,14 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.CanceledByAdditionalCard,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       const result = await check.runCheck()
 
@@ -116,7 +145,14 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.Renew,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       const result = await check.runCheck()
 
@@ -132,7 +168,14 @@ describe('EventReasonAlertsSystemCheck', () => {
       const metadata = tokenToCredentialMetadata(mockIdToken)
 
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, metadata, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        metadata,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       const result = await check.runCheck()
 
@@ -145,7 +188,14 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.Replace,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       const result = await check.runCheck()
 
@@ -160,7 +210,14 @@ describe('EventReasonAlertsSystemCheck', () => {
       const metadata = tokenToCredentialMetadata(mockIdToken)
 
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, metadata, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        metadata,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       const result = await check.runCheck()
 
@@ -177,6 +234,7 @@ describe('EventReasonAlertsSystemCheck', () => {
         jest.fn().mockResolvedValue(token),
         emitAlert,
         saved,
+        replaceCredentialMetadataIfUnchanged,
         mockUtils,
         mockNavigation
       )
@@ -190,12 +248,12 @@ describe('EventReasonAlertsSystemCheck', () => {
 
       await runSuccessfulCheck(token, savedBeforeTheEventWasKept)
 
-      expect(mockUtils.dispatch).toHaveBeenCalledTimes(1)
+      expect(replaceCredentialMetadataIfUnchanged).toHaveBeenCalledTimes(1)
       // Guarded on the details this check compared against, so a reset or a newer check in between wins
-      expect(mockUtils.dispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.REPLACE_CREDENTIAL_METADATA_IF_UNCHANGED,
-        payload: [savedBeforeTheEventWasKept, tokenToCredentialMetadata(token)],
-      })
+      expect(replaceCredentialMetadataIfUnchanged).toHaveBeenCalledWith(
+        savedBeforeTheEventWasKept,
+        tokenToCredentialMetadata(token)
+      )
       expect(emitAlert).not.toHaveBeenCalled()
       expect(mockNavigation.navigate).not.toHaveBeenCalled()
     })
@@ -208,10 +266,10 @@ describe('EventReasonAlertsSystemCheck', () => {
 
       await runSuccessfulCheck(token, saved)
 
-      expect(mockUtils.dispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.REPLACE_CREDENTIAL_METADATA_IF_UNCHANGED,
-        payload: [saved, expect.objectContaining({ bcscEvent: BCSCEvent.Renewal })],
-      })
+      expect(replaceCredentialMetadataIfUnchanged).toHaveBeenCalledWith(
+        saved,
+        expect.objectContaining({ bcscEvent: BCSCEvent.Renewal })
+      )
       expect(emitAlert).not.toHaveBeenCalled()
       expect(mockNavigation.navigate).not.toHaveBeenCalled()
     })
@@ -220,12 +278,12 @@ describe('EventReasonAlertsSystemCheck', () => {
       const token = expireToken()
       const savedBeforeTheEventWasKept = { ...tokenToCredentialMetadata(token), bcscEvent: undefined }
       await runSuccessfulCheck(token, savedBeforeTheEventWasKept)
-      const saved = (mockUtils.dispatch as jest.Mock).mock.calls[0][0].payload[1]
-      jest.mocked(mockUtils.dispatch).mockClear()
+      const saved = replaceCredentialMetadataIfUnchanged.mock.calls[0][1]
+      replaceCredentialMetadataIfUnchanged.mockClear()
 
       await runSuccessfulCheck(token, saved)
 
-      expect(mockUtils.dispatch).not.toHaveBeenCalled()
+      expect(replaceCredentialMetadataIfUnchanged).not.toHaveBeenCalled()
       expect(emitAlert).not.toHaveBeenCalled()
     })
   })
@@ -237,15 +295,22 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.Cancel,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       await check.runCheck()
       check.onFail()
 
-      expect(mockUtils.dispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.REPLACE_CREDENTIAL_METADATA_IF_UNCHANGED,
-        payload: [undefined, expect.objectContaining({ bcscEvent: BCSCEvent.Cancel, bcscReason: BCSCReason.Cancel })],
-      })
+      expect(replaceCredentialMetadataIfUnchanged).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({ bcscEvent: BCSCEvent.Cancel, bcscReason: BCSCReason.Cancel })
+      )
       expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.DeviceInvalidated, {
         invalidationReason: BCSCReason.Cancel,
       })
@@ -261,6 +326,7 @@ describe('EventReasonAlertsSystemCheck', () => {
         jest.fn().mockResolvedValue(mockIdToken),
         emitAlert,
         saved,
+        replaceCredentialMetadataIfUnchanged,
         mockUtils,
         mockNavigation
       )
@@ -268,35 +334,46 @@ describe('EventReasonAlertsSystemCheck', () => {
       await check.runCheck()
       check.onFail()
 
-      expect(mockUtils.dispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.REPLACE_CREDENTIAL_METADATA_IF_UNCHANGED,
-        payload: [saved, tokenToCredentialMetadata(mockIdToken)],
-      })
+      expect(replaceCredentialMetadataIfUnchanged).toHaveBeenCalledWith(saved, tokenToCredentialMetadata(mockIdToken))
       expect(emitAlert).toHaveBeenCalledTimes(1)
     })
 
-    it('should pass without a dispatch or an alert when the saved details match the token', async () => {
+    it('should pass without a save or an alert when the saved details match the token', async () => {
       const mockIdToken = createMockIdToken({
         bcsc_event: BCSCEvent.Expire,
         bcsc_reason: BCSCReason.ExpiredBySystem,
       })
       const metadata = tokenToCredentialMetadata(mockIdToken)
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, metadata, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        metadata,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       await expect(check.runCheck()).resolves.toBe(true)
 
-      expect(mockUtils.dispatch).not.toHaveBeenCalled()
+      expect(replaceCredentialMetadataIfUnchanged).not.toHaveBeenCalled()
       expect(emitAlert).not.toHaveBeenCalled()
     })
 
     it('should do nothing when onFail runs before runCheck', () => {
       const getIdToken = jest.fn()
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
 
       check.onFail()
 
-      expect(mockUtils.dispatch).not.toHaveBeenCalled()
+      expect(replaceCredentialMetadataIfUnchanged).not.toHaveBeenCalled()
       expect(emitAlert).not.toHaveBeenCalled()
       expect(mockNavigation.navigate).not.toHaveBeenCalled()
     })
@@ -307,7 +384,14 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.Renew,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
       await check.runCheck()
       check.onFail()
 
@@ -331,19 +415,23 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.ExpiredBySystem,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
       await check.runCheck()
       check.onFail()
 
       // The saved event is what marks the card inactive, so it is the only write.
-      expect(mockUtils.dispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.REPLACE_CREDENTIAL_METADATA_IF_UNCHANGED,
-        payload: [
-          undefined,
-          expect.objectContaining({ bcscEvent: BCSCEvent.Expire, bcscReason: BCSCReason.ExpiredBySystem }),
-        ],
-      })
-      expect(mockUtils.dispatch).toHaveBeenCalledTimes(1)
+      expect(replaceCredentialMetadataIfUnchanged).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({ bcscEvent: BCSCEvent.Expire, bcscReason: BCSCReason.ExpiredBySystem })
+      )
+      expect(replaceCredentialMetadataIfUnchanged).toHaveBeenCalledTimes(1)
       // ias-ios suppresses the expiry alert deliberately (IASP-12489); v4 matches it.
       expect(emitAlert).not.toHaveBeenCalled()
       expect(mockNavigation.navigate).not.toHaveBeenCalled()
@@ -355,7 +443,14 @@ describe('EventReasonAlertsSystemCheck', () => {
         bcsc_reason: BCSCReason.Replace,
       })
       const getIdToken = jest.fn().mockResolvedValue(mockIdToken)
-      const check = new EventReasonAlertsSystemCheck(getIdToken, emitAlert, undefined, mockUtils, mockNavigation)
+      const check = new EventReasonAlertsSystemCheck(
+        getIdToken,
+        emitAlert,
+        undefined,
+        replaceCredentialMetadataIfUnchanged,
+        mockUtils,
+        mockNavigation
+      )
       await check.runCheck()
       check.onFail()
 
