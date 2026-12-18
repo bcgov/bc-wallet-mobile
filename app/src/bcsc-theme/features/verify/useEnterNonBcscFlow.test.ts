@@ -74,6 +74,28 @@ describe('useEnterNonBcscFlow', () => {
     )
   })
 
+  it('waits for the scanned card data to be cleared before setting the card process', async () => {
+    let finishClear: () => void = () => undefined
+    mockClearSerialAndBirthdate.mockReturnValue(new Promise<void>((resolve) => (finishClear = resolve)))
+    const result = renderEnter()
+
+    let pending: Promise<void> = Promise.resolve()
+    act(() => {
+      pending = result.current.enterNonBcscFlow(ROUTES, 'User chose something')
+    })
+
+    expect(mockClearSerialAndBirthdate).toHaveBeenCalledTimes(1)
+    expect(mockUpdateCardProcess).not.toHaveBeenCalled()
+
+    await act(async () => {
+      finishClear()
+      await pending
+    })
+
+    expect(mockUpdateCardProcess).toHaveBeenCalledTimes(1)
+    expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
+  })
+
   it('navigates once, however often it is called while in flight', async () => {
     const result = renderEnter()
 

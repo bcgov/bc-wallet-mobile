@@ -155,6 +155,24 @@ describe('IdentitySelection', () => {
       expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.DualIdentificationRequired)
     })
 
+    it('waits for the card to be cleared before setting the card process', async () => {
+      let finishClear: () => void = () => undefined
+      mockClearSerialAndBirthdate.mockReturnValue(new Promise<void>((resolve) => (finishClear = resolve)))
+      renderedScreen = renderScreen(withCard)
+
+      await press(TestIds.verify.identitySelection.otherId)
+
+      expect(mockClearSerialAndBirthdate).toHaveBeenCalledTimes(1)
+      expect(mockUpdateCardProcess).not.toHaveBeenCalled()
+
+      await act(async () => {
+        finishClear()
+      })
+
+      expect(mockUpdateCardProcess).toHaveBeenCalledTimes(1)
+      expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
+    })
+
     it('opens the lockout screen instead, leaving card data alone, while rate limited', async () => {
       mockGetWait.mockReturnValue({ type: RateLimitWaitType.Waiting, retryAt: new Date(), minutes: 4 })
       renderedScreen = renderScreen(withCard)
