@@ -53,10 +53,10 @@ describe('reducer', () => {
       expect(serialOf(initialState, 'S12345678')).toBe('S12345678')
     })
 
-    it('leaves an empty string when the serial is cleared', () => {
+    it('leaves no serial when the serial is cleared', () => {
       const state = { ...initialState, bcscSecure: { ...initialState.bcscSecure, serial: 'S12345678' } }
 
-      expect(serialOf(state, undefined)).toBe('')
+      expect(serialOf(state, undefined)).toBeUndefined()
     })
   })
 
