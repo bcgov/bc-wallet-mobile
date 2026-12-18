@@ -840,7 +840,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_SERIAL: {
-      const serial = (action?.payload || []).pop() ?? ''
+      const serial = (action?.payload || []).pop() ?? undefined
       const bcscSecure = { ...state.bcscSecure, serial }
       return { ...state, bcscSecure }
     }
