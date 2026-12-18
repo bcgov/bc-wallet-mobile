@@ -1,4 +1,4 @@
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { BCDispatchAction, BCState, CredentialMetadata } from '@/store'
 import { useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'

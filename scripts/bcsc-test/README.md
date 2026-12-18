@@ -60,6 +60,15 @@ bcsc-test mobile-app set-status NCNF-ZNTB --reason E2E1 --dry-run
 
 IAS decides the new status: an Activated mobile app becomes Suspended and a Suspended one becomes Activated, so running the command again reverses it. IAS reports nothing on success, so check the device to see which way it went. The reason is a ticket reference of 1 to 25 letters or digits, with no spaces or punctuation.
 
+## Update a card address
+
+```sh
+bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1
+bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1 --dry-run
+```
+
+This command takes the CSN of a test card, not a usercode. IAS answers before it applies the update, so a success message means the update was accepted; check the account to confirm the new address.
+
 ## Help
 
 Every command has examples under `--help`. Commands marked `not implemented` are placeholders for later work.

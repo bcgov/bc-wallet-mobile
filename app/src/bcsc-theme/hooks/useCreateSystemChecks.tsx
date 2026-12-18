@@ -3,6 +3,7 @@ import BCSCApiClient from '@/bcsc-theme/api/client'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { selectVerificationRequestCheck, selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import {
@@ -167,6 +168,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
   const deviceCodes = useDeviceCodes()
+  const { credentialMetadata, replaceCredentialMetadataIfUnchanged } = useBCSCCredential()
   const { client, isClientReady } = useBCSCApiClientState()
   const configApi = useConfigApi(client as BCSCApiClient)
   const evidenceApi = useEvidenceApi(client as BCSCApiClient)
@@ -181,7 +183,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const accountContext = useContext(BCSCAccountContext)
   const { emitAlert } = useErrorAlert()
   const { serverStatus: cachedServerStatus, refresh: refreshServerStatus } = useServerStatus()
-  const credentialMetadataRef = useRef(store.bcsc.credentialMetadata)
+  const credentialMetadataRef = useRef(credentialMetadata)
   const utils = useMemo(() => ({ dispatch, translation: t, logger }), [dispatch, logger, t])
   const registeredThisLaunchRef = useRef(false)
 
@@ -195,8 +197,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const requestCheck = useMemo(() => selectVerificationRequestCheck(store), [store])
 
   useEffect(() => {
-    credentialMetadataRef.current = store.bcsc.credentialMetadata
-  }, [store.bcsc.credentialMetadata])
+    credentialMetadataRef.current = credentialMetadata
+  }, [credentialMetadata])
 
   useEffect(() => {
     isDeviceVerifiedByIasRef.current = isDeviceVerifiedByIas
@@ -276,7 +278,14 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
 
     if (shouldRunIdTokenChecks) {
       systemChecks.push(
-        new EventReasonAlertsSystemCheck(getIdToken, emitAlert, credentialMetadataRef.current, utils, navigation)
+        new EventReasonAlertsSystemCheck(
+          getIdToken,
+          emitAlert,
+          credentialMetadataRef.current,
+          replaceCredentialMetadataIfUnchanged,
+          utils,
+          navigation
+        )
       )
     }
 
@@ -388,6 +397,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     client,
     logger,
     saveRegistration,
+    replaceCredentialMetadataIfUnchanged,
   ])
 
   /**

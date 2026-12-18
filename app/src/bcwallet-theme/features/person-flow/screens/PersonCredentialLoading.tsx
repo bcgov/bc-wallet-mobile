@@ -17,7 +17,7 @@ import {
   useStore,
   useTheme,
 } from '@bifold/core'
-import { useAgent, useCredentialByState } from '@bifold/react-hooks'
+import { useCredentialByState, useOptionalAgent } from '@bifold/react-hooks'
 import PersonCredentialSpinner from '@components/PersonCredentialSpinner'
 import ProgressBar from '@components/ProgressBar'
 import { DidCommCredentialState } from '@credo-ts/didcomm'
@@ -44,10 +44,8 @@ const PersonCredentialLoading: React.FC<PersonProps> = ({ navigation }) => {
   const receivedCredentialOffers = useCredentialByState(DidCommCredentialState.OfferReceived)
   const [stepText, setStepText] = useState<string>('Starting process...')
   const [progressPercent, setProgressPercent] = useState(0)
-  const { agent } = useAgent()
-  if (!agent) {
-    throw new Error('Unable to fetch agent from Credo')
-  }
+  // Read as optional, so a screen left without an agent keeps showing its progress and waits to connect
+  const { agent } = useOptionalAgent()
   const { t } = useTranslation()
   const { emitErrorModal } = useErrorAlert()
   const [didCompleteAttestationProofRequest, setDidCompleteAttestationProofRequest] = useState<boolean>(false)
@@ -106,6 +104,10 @@ const PersonCredentialLoading: React.FC<PersonProps> = ({ navigation }) => {
   })
 
   useEffect(() => {
+    if (!agent) {
+      return
+    }
+
     const connect = async () => {
       try {
         const remoteAgentDetails = await connectToIASAgent(

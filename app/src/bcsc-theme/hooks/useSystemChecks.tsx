@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { AppState, DeviceEventEmitter } from 'react-native'
 import { RunRegistry, useRunRegistry, useSystemCheckSession } from '../contexts/SystemCheckSessionContext'
 import { useTokenService } from '../services/hooks/useTokenService'
+import { useBCSCCredential } from '../state/bcsc-credential/useBCSCCredential'
 import { useBCSCApiClientState } from './useBCSCApiClient'
 import { useCreateSystemChecks } from './useCreateSystemChecks'
 
@@ -40,21 +41,22 @@ export enum SystemCheckScope {
  */
 export const useSystemChecks = (scope: SystemCheckScope): { hasSettled: boolean; decidesHomeCard: boolean } => {
   const { t } = useTranslation()
-  const [store, dispatch] = useStore<BCState>()
+  const [, dispatch] = useStore<BCState>()
   const { client, isClientReady } = useBCSCApiClientState()
   const tokenService = useTokenService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const navigation = useNavigation()
   const systemChecks = useCreateSystemChecks()
   const appStateRef = useRef(AppState.currentState)
-  const credentialMetadataRef = useRef(store.bcsc.credentialMetadata)
+  const { credentialMetadata, replaceCredentialMetadataIfUnchanged } = useBCSCCredential()
+  const credentialMetadataRef = useRef(credentialMetadata)
   const { emitAlert } = useErrorAlert()
 
   const utils = useMemo(() => ({ dispatch, translation: t, logger }), [dispatch, t, logger])
 
   useEffect(() => {
-    credentialMetadataRef.current = store.bcsc.credentialMetadata
-  }, [store.bcsc.credentialMetadata])
+    credentialMetadataRef.current = credentialMetadata
+  }, [credentialMetadata])
 
   const scopeSystemCheck = systemChecks[scope]
   const { sessionKey } = scopeSystemCheck
@@ -140,7 +142,16 @@ export const useSystemChecks = (scope: SystemCheckScope): { hasSettled: boolean;
         const getIdToken = () => tokenService.getCachedIdTokenMetadata({ refreshCache: false })
 
         await runSystemChecks(
-          [new EventReasonAlertsSystemCheck(getIdToken, emitAlert, credentialMetadataRef.current, utils, navigation)],
+          [
+            new EventReasonAlertsSystemCheck(
+              getIdToken,
+              emitAlert,
+              credentialMetadataRef.current,
+              replaceCredentialMetadataIfUnchanged,
+              utils,
+              navigation
+            ),
+          ],
           logger
         )
       } catch (error) {
@@ -149,7 +160,17 @@ export const useSystemChecks = (scope: SystemCheckScope): { hasSettled: boolean;
     })
 
     return () => subscription.remove()
-  }, [scope, isClientReady, client, utils, logger, navigation, emitAlert, tokenService])
+  }, [
+    scope,
+    isClientReady,
+    client,
+    utils,
+    logger,
+    navigation,
+    emitAlert,
+    tokenService,
+    replaceCredentialMetadataIfUnchanged,
+  ])
 
   useEffect(() => {
     const runSystemChecksByScope = async () => {

@@ -1,4 +1,5 @@
 import PhotoReview from '@/bcsc-theme/components/PhotoReview'
+import { useStepBackWithoutInput } from '@/bcsc-theme/hooks/useStepBackWithoutInput'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { useAlerts } from '@/hooks/useAlerts'
 import { withAlert } from '@/utils/alert'
@@ -7,7 +8,6 @@ import { getPhotoMetadata } from '@bcsc-theme/utils/file-info'
 import { ScreenWrapper, TOKENS, useServices } from '@bifold/core'
 import { CommonActions, RouteProp } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
-import { useTranslation } from 'react-i18next'
 
 type PhotoReviewScreenProps = {
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.PhotoReview>
@@ -18,11 +18,16 @@ const PhotoReviewScreen = ({ navigation, route }: PhotoReviewScreenProps) => {
   const { savePhoto } = useVerificationMedia()
   const { photoPath, forLiveCall } = route.params
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { t } = useTranslation()
   const { failedToReadFromLocalStorageAlert } = useAlerts(navigation)
 
+  // The camera is the only way in and always passes the photo it took, so this is a backstop
+  useStepBackWithoutInput(!photoPath, {
+    report: () => logger.error('[PhotoReview] Opened without a photo path, stepping back to the camera'),
+    stepBack: () => navigation.goBack(),
+  })
+
   if (!photoPath) {
-    throw new Error(t('BCSC.PhotoReview.PathRequired'))
+    return null
   }
 
   const onPressUse = async () => {
