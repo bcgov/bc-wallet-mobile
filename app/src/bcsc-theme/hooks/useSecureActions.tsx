@@ -92,7 +92,7 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  * ```
  */
 export const useSecureActions = () => {
-  const [store, dispatch] = useStore<BCState>()
+  const [, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
   const { verificationStarted } = useVerificationProgress()
