@@ -150,7 +150,7 @@ describe('useSecureActions', () => {
       jest.mocked(setAuthorizationRequest).mockRejectedValueOnce(nativeError('E_SET_AUTH_REQUEST_ERROR'))
       const { result } = renderHook(() => useSecureActions())
 
-      await expect(result.current.updateCardProcess(BCSCCardProcess.BCSCPhoto)).rejects.toMatchObject({
+      await expect(result.current.updateCardProcess(CardProcess.BCSCPhoto)).rejects.toMatchObject({
         appEvent: AppEventCode.NATIVE_STORAGE_WRITE_FAILED,
       })
     })
