@@ -245,7 +245,11 @@ in place of the preview, with a title and a description that say what is wrong. 
 a denied permission only. The screen keeps its way out: the card scan screen keeps "Enter manually" (and adds
 Try again after a camera failure) in `ScanSerialScreenWrapper`, and the headerless photo and video screens turn
 the stack header on (`headerShown: !device`) so the user can go back. Runtime camera errors on the photo and
-video screens still go to the error modal (see above).
+video screens still go to the error modal (see above). A permission request that throws is not a denial either:
+when `useAutoRequestPermission` reports `requestFailed`, render
+`<CameraIssue type={CameraIssueType.PermissionFailed} />` (inside `ScanSerialScreenWrapper` on the card scan
+screen), and the user goes back and opens the camera again (#5312). The photo and video routes carry their
+progress header hidden, and the screen turns it on for a camera issue.
 
 **Why:** a phone without a usable rear camera showed "Camera permission required" with permission granted, or
 a generic error that took "Enter manually" with it (#5030).

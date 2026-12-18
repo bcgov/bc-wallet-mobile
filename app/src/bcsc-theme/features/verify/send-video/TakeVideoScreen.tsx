@@ -1,5 +1,5 @@
 import CameraInterruptedOverlay from '@/bcsc-theme/components/CameraInterruptedOverlay'
-import { CameraIssue } from '@/bcsc-theme/components/CameraIssue'
+import { CameraIssue, CameraIssueType } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { getCameraMetadata, isMicrophoneInUseError } from '@/bcsc-theme/components/utils/camera'
 import {
@@ -198,12 +198,6 @@ const TakeVideoContent = ({ navigation }: TakeVideoScreenProps) => {
       safeAreaInsets.bottom,
     ]
   )
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerShown: !device,
-    })
-  }, [device, navigation])
 
   const getCameraError = useCallback(
     (error: unknown) => {
@@ -579,13 +573,24 @@ const TakeVideoContent = ({ navigation }: TakeVideoScreenProps) => {
     onTimeout: onError,
   })
 
-  const { isLoading: isCameraLoading } = useAutoRequestPermission(hasCameraPermission, requestCameraPermission)
+  const { isLoading: isCameraLoading, requestFailed: cameraRequestFailed } = useAutoRequestPermission(
+    hasCameraPermission,
+    requestCameraPermission
+  )
   // Only request microphone permission after camera permission is resolved (to avoid dialog conflicts)
+  // and never over a failed camera request
   const { isLoading: isMicrophoneLoading } = useAutoRequestPermission(
     hasMicrophonePermission,
     requestMicrophonePermission,
-    !isCameraLoading
+    !isCameraLoading && !cameraRequestFailed
   )
+
+  // The screen is headerless, so the camera issues turn the header on for a way back
+  useEffect(() => {
+    navigation.setOptions({
+      headerShown: !device || cameraRequestFailed,
+    })
+  }, [device, cameraRequestFailed, navigation])
 
   useFocusEffect(
     useCallback(() => {
@@ -604,6 +609,15 @@ const TakeVideoContent = ({ navigation }: TakeVideoScreenProps) => {
       }
     }
   }, [])
+
+  // Before the loading check: a failed camera request leaves the microphone hook disabled and loading
+  if (cameraRequestFailed) {
+    return (
+      <SafeAreaView style={styles.pageContainer}>
+        <CameraIssue type={CameraIssueType.PermissionFailed} />
+      </SafeAreaView>
+    )
+  }
 
   if (isCameraLoading || isMicrophoneLoading) {
     return <LoadingScreen />
@@ -624,10 +638,7 @@ const TakeVideoContent = ({ navigation }: TakeVideoScreenProps) => {
   if (!device) {
     return (
       <SafeAreaView style={styles.pageContainer}>
-        <CameraIssue
-          title={t('BCSC.CameraDisclosure.NoCameraAvailable', { device: 'front' })}
-          description={t('BCSC.CameraDisclosure.NoCameraAvailableDescription', { device: 'front' })}
-        />
+        <CameraIssue type={CameraIssueType.NoDevice} device="front" />
       </SafeAreaView>
     )
   }
