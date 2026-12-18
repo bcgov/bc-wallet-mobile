@@ -1,8 +1,8 @@
 import { DeviceVerificationOption } from '@/bcsc-theme/api/hooks/useAuthorizationApi'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { VerificationRequestStatus } from '@/constants'
 import { BCDispatchAction, BCState } from '@/store'
-import { useStore } from '@bifold/core'
+import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
 import { selectVerificationRequest, VerificationRequest } from './selectors'
 
@@ -16,7 +16,7 @@ import { selectVerificationRequest, VerificationRequest } from './selectors'
  */
 export const useVerificationRequest = () => {
   const [store, dispatch] = useStore<BCState>()
-  const { updateVerificationRequest, updateVerificationOptions } = useSecureActions()
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
 
   const {
     verificationRequestId,
@@ -25,6 +25,33 @@ export const useVerificationRequest = () => {
     verificationRequestStatusMessage,
     verificationOptions,
   } = selectVerificationRequest(store)
+
+  const updateVerificationRequest = useCallback(
+    async (requestId: string | undefined, requestSha: string | null) => {
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_ID, payload: [requestId] })
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_SHA, payload: [requestSha] })
+
+      try {
+        await saveAuthorizationRequestFields({ backCheckVerificationId: requestId }, logger)
+      } catch (error) {
+        logger.warn(
+          `[updateVerificationRequest] Failed to persist verification request id: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        )
+      }
+    },
+    [dispatch, logger]
+  )
+
+  // Saved as one space-separated string, the format hydration reads back
+  const updateVerificationOptions = useCallback(
+    async (options: DeviceVerificationOption[]) => {
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_OPTIONS, payload: [options] })
+      await saveAuthorizationRequestFields({ verificationOptions: options.join(' ') }, logger)
+    },
+    [dispatch, logger]
+  )
 
   const recordVerificationRequestStatus = useCallback(
     (status: VerificationRequestStatus, statusMessage?: string) => {

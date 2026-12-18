@@ -1,4 +1,5 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { VerificationRequestStatus } from '@/constants'
 import { AppEventCode } from '@/events/appEventCode'
@@ -9,15 +10,16 @@ import { mockAppError } from '@mocks/helpers/error'
 import { act, renderHook } from '@testing-library/react-native'
 import { useEvidenceService } from '../services/hooks/useEvidenceService'
 import { useAccountFlags } from '../state/account-flags/useAccountFlags'
-import useSecureActions from './useSecureActions'
 import { useVerificationPendingActions } from './useVerificationPendingActions'
 
 jest.mock('@bifold/core')
 jest.mock('@/bcsc-theme/api/hooks/useApi')
-jest.mock('./useSecureActions')
 jest.mock('@/hooks/useAlerts')
 jest.mock('../services/hooks/useEvidenceService')
 jest.mock('../state/account-flags/useAccountFlags')
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => ({
+  useVerificationRequest: jest.fn(),
+}))
 
 const navigation = { navigate: jest.fn(), reset: jest.fn() } as any
 
@@ -44,12 +46,14 @@ describe('useVerificationPendingActions', () => {
     jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: pendingRequest } as any, dispatchMock])
     jest.mocked(Bifold).useServices.mockReturnValue([loggerMock] as any)
     jest.mocked(useApi).mockReturnValue({ token: { checkDeviceCodeStatus: checkDeviceCodeStatusMock } } as any)
-    jest.mocked(useSecureActions).mockReturnValue({
-      updateVerificationRequest: updateVerificationRequestMock,
-    } as any)
     jest.mocked(useAccountFlags).mockReturnValue({
       updateUserSubmittedVerificationVideo: updateUserSubmittedVerificationVideoMock,
     } as any)
+    const actualHook = jest.requireActual('@/bcsc-theme/state/verification-request/useVerificationRequest')
+    jest.mocked(useVerificationRequest).mockImplementation(() => ({
+      ...actualHook.useVerificationRequest(),
+      updateVerificationRequest: updateVerificationRequestMock,
+    }))
     jest.mocked(useEvidenceService).mockReturnValue({
       cancelVerificationRequest: cancelVerificationRequestMock,
       getVerificationRequestStatus: getVerificationRequestStatusMock,
