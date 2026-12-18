@@ -1,12 +1,14 @@
 import { AppEventCode } from '@/events/appEventCode'
 import { UpdateDeviceRegistrationSystemCheck } from '@/services/system-checks/UpdateDeviceRegistrationSystemCheck'
-import { BCDispatchAction } from '@/store'
 import { MockLogger } from '@bifold/core'
 import { mockAppError } from '@mocks/helpers/error'
 import deviceInfo from 'react-native-device-info'
 
 describe('UpdateDeviceRegistrationSystemCheck', () => {
+  const registerCurrentBuild = jest.fn()
+
   beforeEach(() => {
+    registerCurrentBuild.mockClear()
     jest.useFakeTimers()
   })
 
@@ -29,6 +31,7 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
       const systemCheck = new UpdateDeviceRegistrationSystemCheck(
         { version: '1.0.0', build: '100' },
         updateRegistrationMock,
+        registerCurrentBuild,
         mockUtils
       )
 
@@ -51,6 +54,7 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
       const systemCheck = new UpdateDeviceRegistrationSystemCheck(
         { version: '1.0.0', build: '100' },
         updateRegistrationMock,
+        registerCurrentBuild,
         mockUtils
       )
 
@@ -73,6 +77,7 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
       const systemCheck = new UpdateDeviceRegistrationSystemCheck(
         { version: '1.0.0', build: '100' },
         updateRegistrationMock,
+        registerCurrentBuild,
         mockUtils
       )
 
@@ -92,7 +97,12 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
       jest.spyOn(deviceInfo, 'getVersion').mockReturnValue('4.0.0')
       jest.spyOn(deviceInfo, 'getBuildNumber').mockReturnValue('5937')
 
-      const systemCheck = new UpdateDeviceRegistrationSystemCheck(undefined, updateRegistrationMock, mockUtils)
+      const systemCheck = new UpdateDeviceRegistrationSystemCheck(
+        undefined,
+        updateRegistrationMock,
+        registerCurrentBuild,
+        mockUtils
+      )
 
       const result = systemCheck.runCheck()
 
@@ -111,12 +121,13 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
       const systemCheck = new UpdateDeviceRegistrationSystemCheck(
         { version: '1.0.0', build: '100' },
         updateRegistrationMock,
+        registerCurrentBuild,
         mockUtils
       )
 
       await systemCheck.onFail()
 
-      expect(mockUtils.dispatch).toHaveBeenCalledWith({ type: BCDispatchAction.SET_REGISTERED_BUILD })
+      expect(registerCurrentBuild).toHaveBeenCalled()
       expect(updateRegistrationMock).toHaveBeenCalled()
     })
     it('should log an error if update registration fails', async () => {
@@ -131,6 +142,7 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
       const systemCheck = new UpdateDeviceRegistrationSystemCheck(
         { version: '1.0.0', build: '100' },
         updateRegistrationMock,
+        registerCurrentBuild,
         mockUtils
       )
 
@@ -153,6 +165,7 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
       const systemCheck = new UpdateDeviceRegistrationSystemCheck(
         { version: '1.0.0', build: '100' },
         updateRegistrationMock,
+        registerCurrentBuild,
         mockUtils
       )
 

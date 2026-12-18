@@ -3,6 +3,7 @@ import BCSCApiClient from '@/bcsc-theme/api/client'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
@@ -57,7 +58,7 @@ const updateRegistration = ({
 }) =>
   registrationService.updateRegistration(selectedNickname, {
     // Automatic check: a transient keychain-unavailable failure retries on the
-    // next launch (SET_REGISTERED_BUILD only dispatches on success) — no modal.
+    // next launch (the build is only registered on success) — no modal.
     suppressTransientAlerts: true,
   })
 
@@ -169,6 +170,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
   const deviceCodes = useDeviceCodes()
+  const { installId, registeredBuild, updateInstallId, registerCurrentBuild } = useAppInstall()
   const { credentialMetadata, replaceCredentialMetadataIfUnchanged } = useBCSCCredential()
   const { client, isClientReady } = useBCSCApiClientState()
   const configApi = useConfigApi(client as BCSCApiClient)
@@ -210,7 +212,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     const serverStatus = cachedServerStatus ?? (await refreshServerStatus({ force: true })).serverStatus
 
     const systemChecks: SystemCheckStrategy[] = [
-      new InstallIdSystemCheck(store.bcsc.installId, dispatch),
+      new InstallIdSystemCheck(installId, updateInstallId),
       new AnalyticsSystemCheck(
         store.bcsc.analyticsOptIn,
         store.developer.environment.analyticsAppId,
@@ -237,12 +239,12 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     cachedServerStatus,
     refreshServerStatus,
     client,
-    dispatch,
     isBCServicesCardBundle,
     logger,
     navigation,
     store.bcsc.analyticsOptIn,
-    store.bcsc.installId,
+    installId,
+    updateInstallId,
     store.developer.environment.analyticsAppId,
     utils,
   ])
@@ -348,7 +350,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     if (shouldUpdateRegistration) {
       systemChecks.push(
         new UpdateDeviceRegistrationSystemCheck(
-          store.bcsc.registeredBuild,
+          registeredBuild,
           async () => {
             const response = await updateRegistration({
               registrationService,
@@ -357,6 +359,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
             registeredThisLaunchRef.current = true
             return response
           },
+          registerCurrentBuild,
           utils
         )
       )
@@ -390,7 +393,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     store.bcscSecure,
     store.bcsc.acceptedTermsOfUseVersion,
     store.bcsc.selectedNickname,
-    store.bcsc.registeredBuild,
+    registeredBuild,
+    registerCurrentBuild,
     store.bcsc.lastKeyRotationAttemptAt,
     navigation,
     utils,
