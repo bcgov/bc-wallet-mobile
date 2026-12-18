@@ -4,10 +4,13 @@ import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { removeFileSafely, toMp4VideoPath } from '@/bcsc-theme/utils/file-info'
 import * as ErrorAlertContext from '@/contexts/ErrorAlertContext'
 import { AppError } from '@/errors'
+import { ErrorBoundary } from '@/errors/components/ErrorBoundary'
+import { BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
-import { testIdWithKey } from '@bifold/core'
+import { bifoldLoggerInstance, MockLogger, ReducerAction, testIdWithKey, useStore } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
-import { useFocusEffect, useNavigation } from '@react-navigation/native'
+import * as ReactNavigationNative from '@react-navigation/native'
+import { NavigationProp, ParamListBase, useFocusEffect, useNavigation } from '@react-navigation/native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
 import { Alert } from 'react-native'
@@ -223,24 +226,115 @@ describe('TakeVideoScreen', () => {
     })
   })
 
-  test('throws a coded AppError (2412) when prompts are missing', () => {
-    // Regression for #4018: the backstop should report a specific code (2412) via the ErrorBoundary
-    // instead of the catch-all 9999.
-    const navigation = useNavigation()
-    let caught: unknown
+  describe('Without prompts', () => {
+    const { prompts } = storeWithPrompts.bcsc
+    let errorSpy: jest.SpyInstance
+    let consoleErrorSpy: jest.SpyInstance
+    let isFocusedSpy: jest.SpyInstance | undefined
+    let navigation: NavigationProp<ParamListBase>
+    let dispatch: React.Dispatch<ReducerAction<BCDispatchAction>>
 
-    try {
-      render(
-        <BasicAppContext initialStateOverride={{ bcsc: { prompts: [] } } as any}>
-          <TakeVideoScreen navigation={navigation as never} />
-        </BasicAppContext>
-      )
-    } catch (error) {
-      caught = error
+    // Hands the test the store's dispatch, to empty or fill the prompts under the mounted screen
+    const CaptureDispatch = () => {
+      const [, storeDispatch] = useStore<BCState>()
+      dispatch = storeDispatch
+      return null
     }
 
-    expect(caught).toBeInstanceOf(AppError)
-    expect((caught as AppError).statusCode).toBe(2412)
+    const renderUnderErrorBoundary = (initialPrompts: typeof prompts) => {
+      const boundaryRef = React.createRef<ErrorBoundary>()
+      const makeTree = () => (
+        <ErrorBoundary ref={boundaryRef} t={(key) => key} logger={new MockLogger()}>
+          <BasicAppContext initialStateOverride={{ bcsc: { prompts: initialPrompts } } as any}>
+            <TakeVideoScreen navigation={navigation as never} />
+            <CaptureDispatch />
+          </BasicAppContext>
+        </ErrorBoundary>
+      )
+      const screen = render(makeTree())
+
+      return { screen, boundaryRef, rerender: () => screen.rerender(makeTree()) }
+    }
+
+    // What the app's error screen is showing, as "<code>: <cause>", or 'nothing' while it is not up
+    const errorScreen = (boundaryRef: React.RefObject<ErrorBoundary | null>) => {
+      const error = boundaryRef.current?.state.error
+      return error ? `${error.statusCode}: ${(error.cause as Error | undefined)?.message}` : 'nothing'
+    }
+
+    const missingPromptsReports = () =>
+      errorSpy.mock.calls.filter(([, error]) => error instanceof AppError && error.statusCode === 2412)
+
+    beforeEach(() => {
+      navigation = useNavigation()
+      errorSpy = jest.spyOn(bifoldLoggerInstance, 'error').mockImplementation(() => undefined)
+      // React prints every error a boundary catches; kept quiet so a failure reads as its assertion
+      consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    })
+
+    afterEach(() => {
+      errorSpy.mockRestore()
+      consoleErrorSpy.mockRestore()
+      isFocusedSpy?.mockRestore()
+      isFocusedSpy = undefined
+    })
+
+    it('steps back to the instructions instead of showing the error screen', () => {
+      const { screen, boundaryRef } = renderUnderErrorBoundary([])
+
+      expect(errorScreen(boundaryRef)).toBe('nothing')
+      expect(screen.queryByText('Error.Problem')).toBeNull()
+      expect(screen.queryByTestId('mock-camera')).toBeNull()
+      expect(navigation.goBack).toHaveBeenCalledTimes(1)
+    })
+
+    it('steps back when the prompts are emptied under the camera', () => {
+      const { screen, boundaryRef } = renderUnderErrorBoundary(prompts)
+      expect(screen.getByTestId('mock-camera')).toBeTruthy()
+
+      act(() => {
+        dispatch({ type: BCDispatchAction.UPDATE_VIDEO_PROMPTS, payload: [undefined] })
+      })
+
+      expect(errorScreen(boundaryRef)).toBe('nothing')
+      expect(screen.queryByTestId('mock-camera')).toBeNull()
+      expect(navigation.goBack).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the camera once prompts arrive', () => {
+      const { screen, boundaryRef } = renderUnderErrorBoundary([])
+      expect(errorScreen(boundaryRef)).toBe('nothing')
+
+      act(() => {
+        dispatch({ type: BCDispatchAction.UPDATE_VIDEO_PROMPTS, payload: [prompts] })
+      })
+
+      expect(errorScreen(boundaryRef)).toBe('nothing')
+      expect(screen.getByTestId('mock-camera')).toBeTruthy()
+    })
+
+    it('reports the missing prompts once, under their own error code', () => {
+      const { rerender } = renderUnderErrorBoundary([])
+
+      rerender()
+      rerender()
+
+      expect(missingPromptsReports()).toHaveLength(1)
+    })
+
+    it('waits until it is the screen in view before stepping back', () => {
+      // Under the review screen, a step back would close the review instead of the camera
+      isFocusedSpy = jest.spyOn(ReactNavigationNative, 'useIsFocused').mockReturnValue(false)
+      const { rerender } = renderUnderErrorBoundary([])
+
+      expect(missingPromptsReports()).toHaveLength(1)
+      expect(navigation.goBack).not.toHaveBeenCalled()
+
+      isFocusedSpy.mockReturnValue(true)
+      rerender()
+
+      expect(navigation.goBack).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('Cancel while the recording is still converting to MP4', () => {

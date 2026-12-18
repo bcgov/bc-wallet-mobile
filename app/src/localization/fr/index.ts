@@ -1137,7 +1137,6 @@ const translation = {
         "StartRecordingButton": "Start Recording Video (FR)",
       },
       "VideoReview": {
-        "VideoErrorPath": "Video path and thumbnail path are required (FR)",
         "Heading": "Can you see and hear yourself clearly in the video? (FR)",
         "UseVideo": "Use this video (FR)",
         "RetakeVideo": "Retake video (FR)",
@@ -1204,7 +1203,6 @@ const translation = {
       "TakePhotoAccessibilityLabel": "Take photo (FR)",
     },
     "PhotoReview": {
-      "PathRequired": "Photo path is required (FR)",
       "UsePhoto": "Use this photo (FR)",
       "RetakePhoto": "Retake photo (FR)",
     },

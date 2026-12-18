@@ -150,9 +150,9 @@ const useVideoPrompts = () => {
       }
 
       if (!usable) {
-        // The previous prompts stay in the store deliberately. TakeVideoScreen hard-throws on an empty
-        // set and is still mounted underneath on the retake paths, so clearing here would crash the
-        // screen the caller is about to send the user back to. Callers block the attempt instead.
+        // The previous prompts stay in the store deliberately. TakeVideoScreen is still mounted underneath
+        // on the retake paths, and takes an empty set as its cue to report the problem and step back, on
+        // top of the report made here. Callers block the attempt instead.
         logger.error('[useVideoPrompts] Server returned no usable prompt set')
         const cause = new Error(`Server returned no usable prompts (prompts was ${describePrompts(prompts)})`)
         return { ready: false, error: promptsMissingError(cause, request) }
