@@ -43,13 +43,11 @@ const renderWithCredential = ({ credentialMetadata, secure = {} }: Seed = {}) =>
     }
   )
 
+const registeredAccount = { id: 'account-1', issuer: 'https://idsit.gov.bc.ca/device/', clientID: 'client-1' }
+
 describe('useBCSCCredential', () => {
   beforeEach(() => {
-    jest.mocked(getAccount).mockResolvedValue({
-      id: 'account-1',
-      issuer: 'https://idsit.gov.bc.ca/device/',
-      clientID: 'client-1',
-    } as any)
+    jest.mocked(getAccount).mockResolvedValue(registeredAccount as any)
     jest.mocked(setCredential).mockResolvedValue(undefined as any)
   })
 
@@ -102,13 +100,19 @@ describe('useBCSCCredential', () => {
     })
 
     // Pins the native record the next unlock reads; goes when the record moves out of native storage (#5309)
-    it('writes a record typed from the card process the user went through', async () => {
+    it('writes an active record for the registered account, typed from the card process the user went through', async () => {
       const { result } = renderWithCredential({ secure: { cardProcess: BCSCCardProcess.BCSCNonPhoto } })
 
       await act(async () => result.current.credential.saveCredentialRecord())
 
+      expect(setCredential).toHaveBeenCalledTimes(1)
       expect(setCredential).toHaveBeenCalledWith(
-        expect.objectContaining({ subject: 'client-1', cardType: BCSCCardType.NonPhotoCard })
+        expect.objectContaining({
+          issuer: registeredAccount.issuer,
+          subject: registeredAccount.clientID,
+          bcscEvent: 'Authorization',
+          cardType: BCSCCardType.NonPhotoCard,
+        })
       )
     })
 
@@ -127,18 +131,21 @@ describe('useBCSCCredential', () => {
 
     it('rejects and changes nothing when there is no account', async () => {
       jest.mocked(getAccount).mockResolvedValueOnce(null as any)
-      const { result } = renderWithCredential()
+      const { result } = renderWithCredential({ credentialMetadata: savedMetadata, secure: { inVerifyFlow: true } })
 
       await act(async () => {
         await expect(result.current.credential.saveCredentialRecord()).rejects.toThrow('no account found')
       })
 
+      expect(setCredential).not.toHaveBeenCalled()
       expect(result.current.credential.hasCredentialRecord).toBe(false)
+      expect(result.current.credential.credentialMetadata).toEqual(savedMetadata)
+      expect(result.current.store.bcscSecure.inVerifyFlow).toBe(true)
     })
 
     it('rejects and changes nothing when the account has no registration', async () => {
-      jest.mocked(getAccount).mockResolvedValueOnce({ id: 'account-1', issuer: 'https://idsit.gov.bc.ca' } as any)
-      const { result } = renderWithCredential()
+      jest.mocked(getAccount).mockResolvedValueOnce({ id: 'account-1', issuer: registeredAccount.issuer } as any)
+      const { result } = renderWithCredential({ credentialMetadata: savedMetadata, secure: { inVerifyFlow: true } })
 
       await act(async () => {
         await expect(result.current.credential.saveCredentialRecord()).rejects.toThrow(
@@ -146,7 +153,10 @@ describe('useBCSCCredential', () => {
         )
       })
 
+      expect(setCredential).not.toHaveBeenCalled()
       expect(result.current.credential.hasCredentialRecord).toBe(false)
+      expect(result.current.credential.credentialMetadata).toEqual(savedMetadata)
+      expect(result.current.store.bcscSecure.inVerifyFlow).toBe(true)
     })
   })
 
