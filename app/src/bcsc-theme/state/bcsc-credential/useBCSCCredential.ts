@@ -1,3 +1,4 @@
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { createVerifiedCredential } from '@/bcsc-theme/utils/bcsc-credential'
 import { BCDispatchAction, BCState, CredentialMetadata } from '@/store'
 import { useStore } from '@bifold/core'
@@ -18,7 +19,7 @@ export const useBCSCCredential = () => {
   const [store, dispatch] = useStore<BCState>()
   const { credentialMetadata, hasCredentialRecord, credentialDeactivated } = selectBCSCCredential(store)
   // Owned by the verification flow; the record's card type comes from it
-  const cardProcess = store.bcscSecure.cardProcess
+  const { cardProcess } = useCardInfo()
 
   const saveCredentialRecord = useCallback(async () => {
     const account = await getAccount()

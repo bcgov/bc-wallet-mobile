@@ -26,15 +26,16 @@ jest.mock('react-native-keyboard-controller', () => {
 })
 
 const mockUpdateEvidenceDocumentNumber = jest.fn().mockResolvedValue(undefined)
-const mockUpdateUserInfo = jest.fn().mockResolvedValue(undefined)
+const mockUpdateSerialAndBirthdate = jest.fn().mockResolvedValue(undefined)
 const mockUpdateUserMetadata = jest.fn().mockResolvedValue(undefined)
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
-    updateUserInfo: mockUpdateUserInfo,
-  })),
-}))
+// The real hook reads the card details from the seeded store; only its write is replaced
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/card-info/useCardInfo')
+  return {
+    useCardInfo: () => ({ ...actual.useCardInfo(), updateSerialAndBirthdate: mockUpdateSerialAndBirthdate }),
+  }
+})
 
 // Real reads from the seeded store; only the saves are replaced
 jest.mock('@/bcsc-theme/state/evidence/useEvidence', () => {

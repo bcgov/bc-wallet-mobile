@@ -5,6 +5,7 @@ import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthoriz
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
@@ -20,6 +21,7 @@ import { renderHook } from '@testing-library/react-native'
 
 jest.mock('@/bcsc-theme/services/hooks/useAuthorizationService')
 jest.mock('@/bcsc-theme/hooks/useSecureActions')
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo')
 jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes')
 jest.mock('@/bcsc-theme/state/evidence/useEvidence')
 jest.mock('@/bcsc-theme/hooks/useDeviceAuthorizationRecovery')
@@ -70,9 +72,11 @@ describe('useCardScanner', () => {
 
       useAuthorizationServiceMock.mockReturnValue(mockAuthorization.authorization)
       useSecureActionsMock.mockReturnValue({
-        updateUserInfo: jest.fn(),
-        updateCardProcess: jest.fn(),
         updateVerificationOptions: jest.fn(),
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: jest.fn(),
+        updateCardProcess: jest.fn(),
       } as any)
       bifoldMock.useStore.mockReturnValue([mockState, mockDispatch])
       bifoldMock.useServices.mockReturnValue([{ debug: jest.fn() } as any])
@@ -108,9 +112,11 @@ describe('useCardScanner', () => {
 
       useAuthorizationServiceMock.mockReturnValue(mockAuthorization.authorization)
       useSecureActionsMock.mockReturnValue({
-        updateUserInfo: jest.fn(),
-        updateCardProcess: jest.fn(),
         updateVerificationOptions: jest.fn(),
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: jest.fn(),
+        updateCardProcess: jest.fn(),
       } as any)
       bifoldMock.useStore.mockReturnValue([mockState, mockDispatch])
       bifoldMock.useServices.mockReturnValue([{ debug: jest.fn() } as any])
@@ -153,9 +159,11 @@ describe('useCardScanner', () => {
 
       useAuthorizationServiceMock.mockReturnValue(mockAuthorization.authorization)
       useSecureActionsMock.mockReturnValue({
-        updateUserInfo: jest.fn(),
-        updateCardProcess: jest.fn(),
         updateVerificationOptions: jest.fn(),
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: jest.fn(),
+        updateCardProcess: jest.fn(),
       } as any)
       bifoldMock.useStore.mockReturnValue([mockState, mockDispatch])
       bifoldMock.useServices.mockReturnValue([{ debug: jest.fn() } as any])
@@ -201,9 +209,11 @@ describe('useCardScanner', () => {
 
       useAuthorizationServiceMock.mockReturnValue(mockAuthorization.authorization)
       useSecureActionsMock.mockReturnValue({
-        updateUserInfo: jest.fn(),
-        updateCardProcess: jest.fn(),
         updateVerificationOptions: jest.fn(),
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: jest.fn(),
+        updateCardProcess: jest.fn(),
       } as any)
       bifoldMock.useStore.mockReturnValue([mockState, mockDispatch])
       bifoldMock.useServices.mockReturnValue([{ debug: jest.fn() } as any])
@@ -253,9 +263,11 @@ describe('useCardScanner', () => {
 
       useAuthorizationServiceMock.mockReturnValue(mockAuthorization.authorization)
       useSecureActionsMock.mockReturnValue({
-        updateUserInfo: jest.fn(),
-        updateCardProcess: jest.fn(),
         updateVerificationOptions: jest.fn(),
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: jest.fn(),
+        updateCardProcess: jest.fn(),
       } as any)
       bifoldMock.useStore.mockReturnValue([mockState, mockDispatch])
       bifoldMock.useServices.mockReturnValue([{ debug: jest.fn() } as any])
@@ -286,9 +298,11 @@ describe('useCardScanner', () => {
 
       jest.mocked(useAuthorizationService).mockReturnValue({ authorizeDevice: jest.fn() } as any)
       jest.mocked(useSecureActions).mockReturnValue({
-        updateUserInfo: jest.fn(),
-        updateCardProcess: jest.fn(),
         updateVerificationOptions: jest.fn(),
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: jest.fn(),
+        updateCardProcess: jest.fn(),
       } as any)
       jest.mocked(Bifold).useStore.mockReturnValue([mockState, mockDispatch])
       jest.mocked(Bifold).useServices.mockReturnValue([{ debug } as any])
@@ -380,7 +394,7 @@ describe('useCardScanner', () => {
 
     const setup = (authorizeDeviceFromScannedCard: jest.Mock) => {
       const mocks = {
-        updateUserInfo: jest.fn(),
+        updateSerialAndBirthdate: jest.fn(),
         updateDeviceCodes: jest.fn(),
         updateCardProcess: jest.fn(),
         updateVerificationOptions: jest.fn(),
@@ -390,9 +404,11 @@ describe('useCardScanner', () => {
       }
       jest.mocked(useAuthorizationService).mockReturnValue({ authorizeDeviceFromScannedCard } as any)
       jest.mocked(useSecureActions).mockReturnValue({
-        updateUserInfo: mocks.updateUserInfo,
-        updateCardProcess: mocks.updateCardProcess,
         updateVerificationOptions: mocks.updateVerificationOptions,
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: mocks.updateSerialAndBirthdate,
+        updateCardProcess: mocks.updateCardProcess,
       } as any)
       jest.mocked(useDeviceCodes).mockReturnValue({ updateDeviceCodes: mocks.updateDeviceCodes } as any)
       jest.mocked(Bifold).useStore.mockReturnValue([
@@ -412,7 +428,7 @@ describe('useCardScanner', () => {
 
     it('sends both barcodes to the backend and reroutes a BC Services Card into setup', async () => {
       const authorize = jest.fn().mockResolvedValue({ kind: 'authorized', deviceAuth })
-      const { hook, updateUserInfo, updateDeviceCodes, updateCardProcess, updateVerificationOptions, reset } =
+      const { hook, updateSerialAndBirthdate, updateDeviceCodes, updateCardProcess, updateVerificationOptions, reset } =
         setup(authorize)
 
       const result = await hook.result.current.handleScanCardBarcodes('S00023254', licenseData)
@@ -425,7 +441,7 @@ describe('useCardScanner', () => {
         ],
         { serial: 'S00023254', birthdate: licenseData.birthDate }
       )
-      expect(updateUserInfo).toHaveBeenCalledWith({ serial: 'S00023254', birthdate: licenseData.birthDate })
+      expect(updateSerialAndBirthdate).toHaveBeenCalledWith({ serial: 'S00023254', birthdate: licenseData.birthDate })
       expect(mockUpdateEmail).toHaveBeenCalledWith({ emailAddress: 'test@example.com', isEmailVerified: true })
       expect(updateDeviceCodes).toHaveBeenCalledWith({
         deviceCode: 'test-device-code',
@@ -439,13 +455,13 @@ describe('useCardScanner', () => {
 
     it('returns unknownCardType without saving the card, authorizing or navigating', async () => {
       const authorize = jest.fn().mockResolvedValue({ kind: 'unknownCardType' })
-      const { hook, updateUserInfo, updateDeviceCodes, updateCardProcess, reset, navigate } = setup(authorize)
+      const { hook, updateSerialAndBirthdate, updateDeviceCodes, updateCardProcess, reset, navigate } = setup(authorize)
 
       const result = await hook.result.current.handleScanCardBarcodes('S00023254', licenseData)
 
       expect(result).toEqual({ kind: 'unknownCardType' })
       // A saved serial without a device code would resume the user on Enter Birthdate with this card
-      expect(updateUserInfo).not.toHaveBeenCalled()
+      expect(updateSerialAndBirthdate).not.toHaveBeenCalled()
       expect(updateDeviceCodes).not.toHaveBeenCalled()
       expect(updateCardProcess).not.toHaveBeenCalled()
       expect(reset).not.toHaveBeenCalled()
@@ -461,10 +477,10 @@ describe('useCardScanner', () => {
     })
 
     it('does not save a card the backend rejects', async () => {
-      const { hook, updateUserInfo } = setup(jest.fn().mockRejectedValue(new Error('card_expired')))
+      const { hook, updateSerialAndBirthdate } = setup(jest.fn().mockRejectedValue(new Error('card_expired')))
 
       await expect(hook.result.current.handleScanCardBarcodes('S00023254', licenseData)).rejects.toThrow()
-      expect(updateUserInfo).not.toHaveBeenCalled()
+      expect(updateSerialAndBirthdate).not.toHaveBeenCalled()
     })
 
     it.each([
@@ -498,9 +514,11 @@ describe('useCardScanner', () => {
       const mockNavigationReset = jest.fn()
       jest.mocked(useAuthorizationService).mockReturnValue({ authorizeDeviceFromScannedCard } as any)
       jest.mocked(useSecureActions).mockReturnValue({
-        updateUserInfo: jest.fn(),
-        updateCardProcess: jest.fn(),
         updateVerificationOptions: jest.fn(),
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: jest.fn(),
+        updateCardProcess: jest.fn(),
       } as any)
       jest.mocked(Bifold).useStore.mockReturnValue([
         {
@@ -585,7 +603,7 @@ describe('useCardScanner', () => {
         bcsc: { accountSetupType: AccountSetupType.AddAccount },
         bcscSecure: { additionalEvidenceData: [] },
       }
-      const mockUpdateUserInfo = jest.fn()
+      const mockUpdateSerialAndBirthdate = jest.fn()
       const mockAuthorization: any = {
         authorization: {
           authorizeDevice: jest.fn(),
@@ -595,9 +613,11 @@ describe('useCardScanner', () => {
 
       useAuthorizationServiceMock.mockReturnValue(mockAuthorization.authorization)
       useSecureActionsMock.mockReturnValue({
-        updateUserInfo: mockUpdateUserInfo,
-        updateCardProcess: jest.fn(),
         updateVerificationOptions: jest.fn(),
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: mockUpdateSerialAndBirthdate,
+        updateCardProcess: jest.fn(),
       } as any)
       bifoldMock.useStore.mockReturnValue([mockState, mockDispatch])
       navigationMock.useNavigation = jest.fn().mockReturnValue({
@@ -613,7 +633,7 @@ describe('useCardScanner', () => {
 
       await handleScanBCServicesCard(mockBCSCSerial)
 
-      expect(mockUpdateUserInfo).toHaveBeenCalledWith({
+      expect(mockUpdateSerialAndBirthdate).toHaveBeenCalledWith({
         serial: mockBCSCSerial,
       })
       expect(mockNavigationReset).toHaveBeenCalledWith({
@@ -665,9 +685,11 @@ describe('useCardScanner', () => {
         authorizeDeviceWithBarcodes: mockAuthorizeDeviceWithBarcodes,
       } as any)
       jest.mocked(useSecureActions).mockReturnValue({
-        updateUserInfo: jest.fn(),
-        updateCardProcess: mockUpdateCardProcess,
         updateVerificationOptions: mockUpdateVerificationOptions,
+      } as any)
+      jest.mocked(useCardInfo).mockReturnValue({
+        updateSerialAndBirthdate: jest.fn(),
+        updateCardProcess: mockUpdateCardProcess,
       } as any)
       jest.mocked(useEvidence).mockReturnValue({
         additionalEvidence,
@@ -785,7 +807,8 @@ describe('useCardScanner', () => {
     const renderWithMetadataSpy = () => {
       const updateUserMetadata = jest.fn()
       jest.mocked(useAuthorizationService).mockReturnValue({} as any)
-      jest.mocked(useSecureActions).mockReturnValue({ updateUserInfo: jest.fn() } as any)
+      jest.mocked(useSecureActions).mockReturnValue({} as any)
+      jest.mocked(useCardInfo).mockReturnValue({ updateSerialAndBirthdate: jest.fn() } as any)
       jest.mocked(useNonBCSCIdentity).mockReturnValue({ updateUserMetadata } as any)
       jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: {} } as any, mockDispatch])
       jest.mocked(Bifold).useServices.mockReturnValue([{ debug: jest.fn() } as any])
@@ -819,6 +842,7 @@ describe('useCardScanner', () => {
     it('keeps the same array when a store update rebuilds the scanner, so the camera keeps its scanner output', () => {
       jest.mocked(useAuthorizationService).mockReturnValue({} as any)
       jest.mocked(useSecureActions).mockReturnValue({} as any)
+      jest.mocked(useCardInfo).mockReturnValue({} as any)
       jest.mocked(Bifold).useServices.mockReturnValue([{ debug: jest.fn() } as any])
       jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: {} } as any, mockDispatch])
 

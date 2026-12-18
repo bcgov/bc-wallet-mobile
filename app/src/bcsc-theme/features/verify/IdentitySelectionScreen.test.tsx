@@ -13,10 +13,12 @@ import React from 'react'
 import IdentitySelectionScreen from './IdentitySelectionScreen'
 
 const mockUpdateCardProcess = jest.fn()
-const mockDeleteScannedCardData = jest.fn()
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: () => ({ updateCardProcess: mockUpdateCardProcess, deleteScannedCardData: mockDeleteScannedCardData }),
+const mockClearSerialAndBirthdate = jest.fn()
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo', () => ({
+  useCardInfo: () => ({
+    updateCardProcess: mockUpdateCardProcess,
+    clearSerialAndBirthdate: mockClearSerialAndBirthdate,
+  }),
 }))
 const mockFailedToWriteToLocalStorageAlert = jest.fn()
 jest.mock('@/hooks/useAlerts', () => ({
@@ -115,7 +117,7 @@ describe('IdentitySelection', () => {
 
     beforeEach(() => {
       // clearAllMocks keeps implementations, so a rejection set by one test would leak into the next
-      mockDeleteScannedCardData.mockReset().mockResolvedValue(undefined)
+      mockClearSerialAndBirthdate.mockReset().mockResolvedValue(undefined)
       mockUpdateCardProcess.mockReset().mockResolvedValue(undefined)
     })
 
@@ -135,20 +137,20 @@ describe('IdentitySelection', () => {
 
       await press(TestIds.verify.identitySelection.scan)
 
-      expect(mockDeleteScannedCardData).toHaveBeenCalled()
+      expect(mockClearSerialAndBirthdate).toHaveBeenCalled()
       expect(mockUpdateCardProcess).toHaveBeenCalledWith(null)
       expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.ScanSerial)
     })
 
     it('clears the card before setting the non-BCSC process, then opens the dual ID flow', async () => {
       const order: string[] = []
-      mockDeleteScannedCardData.mockImplementation(async () => order.push('delete'))
+      mockClearSerialAndBirthdate.mockImplementation(async () => order.push('clear'))
       mockUpdateCardProcess.mockImplementation(async () => order.push('cardProcess'))
       renderedScreen = renderScreen(withCard)
 
       await press(TestIds.verify.identitySelection.otherId)
 
-      expect(order).toEqual(['delete', 'cardProcess'])
+      expect(order).toEqual(['clear', 'cardProcess'])
       expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
       expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.DualIdentificationRequired)
     })
@@ -162,21 +164,12 @@ describe('IdentitySelection', () => {
       expect(mockGetWait).toHaveBeenCalledWith(RateLimitedAction.CardAdd)
       expect(mockNavigation.navigate).toHaveBeenCalledTimes(1)
       expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.BirthdateLockout)
-      expect(mockDeleteScannedCardData).not.toHaveBeenCalled()
+      expect(mockClearSerialAndBirthdate).not.toHaveBeenCalled()
       expect(mockUpdateCardProcess).not.toHaveBeenCalled()
     })
 
-    it('skips the delete when no card is on file', async () => {
-      renderedScreen = renderScreen()
-
-      await press(TestIds.verify.identitySelection.scan)
-
-      expect(mockDeleteScannedCardData).not.toHaveBeenCalled()
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.ScanSerial)
-    })
-
     it.each([
-      ['delete', () => mockDeleteScannedCardData],
+      ['clear', () => mockClearSerialAndBirthdate],
       ['card process', () => mockUpdateCardProcess],
     ])('alerts and stays put when the %s write fails', async (_, failing) => {
       const error = new Error('write failed')

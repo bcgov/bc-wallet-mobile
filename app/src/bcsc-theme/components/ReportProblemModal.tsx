@@ -1,4 +1,5 @@
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { PressableOpacity } from '@/components/PressableOpacity'
 import { CONTACT_US_HELP_URL, hitSlop } from '@/constants'
@@ -37,6 +38,7 @@ export interface ReportProblemModalProps {
 export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps) => {
   const { t } = useTranslation()
   const [store] = useStore<BCState>()
+  const { cardProcess } = useCardInfo()
   const { hasCredentialRecord, credentialDeactivated } = useBCSCCredential()
   const { isCardInactive } = selectVerificationState(store)
   const { Spacing, ColorPalette, TextTheme, maxFontSizeMultiplier } = useTheme()
@@ -95,7 +97,7 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
       state_credential_deactivated: credentialDeactivated,
       state_card_inactive: isCardInactive,
       state_in_verify_flow: store.bcscSecure.inVerifyFlow,
-      state_card_process: store.bcscSecure.cardProcess,
+      state_card_process: cardProcess,
       // ...
     })
 
@@ -122,7 +124,7 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
     credentialDeactivated,
     isCardInactive,
     store.bcscSecure.inVerifyFlow,
-    store.bcscSecure.cardProcess,
+    cardProcess,
     t,
   ])
 
