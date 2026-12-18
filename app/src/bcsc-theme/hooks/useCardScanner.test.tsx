@@ -4,6 +4,7 @@ import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
@@ -17,7 +18,6 @@ import { AccountSetupType } from '@/store'
 import * as Bifold from '@bifold/core'
 import * as navigation from '@react-navigation/native'
 import { renderHook } from '@testing-library/react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 jest.mock('@/bcsc-theme/services/hooks/useAuthorizationService')
 jest.mock('@/bcsc-theme/hooks/useSecureActions')
@@ -640,7 +640,7 @@ describe('useCardScanner', () => {
     // side is accepted, so the entry is still empty when the barcodes are checked.
     const cardBeingCaptured = { evidenceType: driversLicence, metadata: [] }
 
-    const renderScanner = (process: BCSCCardProcess, additionalEvidence: any[]) => {
+    const renderScanner = (process: CardProcess, additionalEvidence: any[]) => {
       const mockNavigationReset = jest.fn()
       const mockUpdateCardProcess = jest.fn()
       const mockUpdateVerificationOptions = jest.fn()
@@ -676,7 +676,7 @@ describe('useCardScanner', () => {
       jest.mocked(Bifold).useStore.mockReturnValue([
         {
           bcsc: { accountSetupType: AccountSetupType.AddAccount },
-          bcscSecure: { cardProcess: BCSCCardProcess.NonBCSC },
+          bcscSecure: { cardProcess: CardProcess.NonBCSC },
         } as any,
         mockDispatch,
       ])
@@ -697,7 +697,7 @@ describe('useCardScanner', () => {
     }
 
     it('should authorize via /device/barcodes and reroute a photo card to setup without any IDs', async () => {
-      const scanner = renderScanner(BCSCCardProcess.BCSCPhoto, [cardBeingCaptured])
+      const scanner = renderScanner(CardProcess.BCSCPhoto, [cardBeingCaptured])
 
       const result = await scanner.handleScanBarcodes('S00023254', mockLicense, driversLicence)
 
@@ -711,7 +711,7 @@ describe('useCardScanner', () => {
         // the service's own error handling is skipped so this call site's catch decides.
         { skipErrorHandling: true }
       )
-      expect(scanner.mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.BCSCPhoto)
+      expect(scanner.mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.BCSCPhoto)
       expect(scanner.mockUpdateVerificationOptions).toHaveBeenCalledWith(['video_call', 'back_check'])
       // A photo card is verified without additional IDs, and they are gone before the route is chosen
       expect(scanner.mockClearAdditionalEvidence).toHaveBeenCalled()
@@ -725,7 +725,7 @@ describe('useCardScanner', () => {
     })
 
     it('should reroute a non-photo card photographed as the first ID to the screen explaining the photo ID it needs', async () => {
-      const scanner = renderScanner(BCSCCardProcess.BCSCNonPhoto, [cardBeingCaptured])
+      const scanner = renderScanner(CardProcess.BCSCNonPhoto, [cardBeingCaptured])
 
       await scanner.handleScanBarcodes('S00023254', mockLicense, driversLicence)
 
@@ -739,7 +739,7 @@ describe('useCardScanner', () => {
     })
 
     it('should keep a completed photo ID as the one a non-photo card needs when the card is the second ID', async () => {
-      const scanner = renderScanner(BCSCCardProcess.BCSCNonPhoto, [completedId(passport), cardBeingCaptured])
+      const scanner = renderScanner(CardProcess.BCSCNonPhoto, [completedId(passport), cardBeingCaptured])
 
       await scanner.handleScanBarcodes('S00023254', mockLicense, driversLicence)
 
@@ -753,7 +753,7 @@ describe('useCardScanner', () => {
     })
 
     it('should still ask a non-photo card for a photo ID when the completed first ID has none', async () => {
-      const scanner = renderScanner(BCSCCardProcess.BCSCNonPhoto, [completedId(birthCertificate), cardBeingCaptured])
+      const scanner = renderScanner(CardProcess.BCSCNonPhoto, [completedId(birthCertificate), cardBeingCaptured])
 
       await scanner.handleScanBarcodes('S00023254', mockLicense, driversLicence)
 

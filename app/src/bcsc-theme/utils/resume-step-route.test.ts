@@ -1,7 +1,7 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BCSCEvent } from '@/bcsc-theme/utils/id-token'
 import { AccountSetupType, initialState } from '@/store'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { getResumeStepRoute } from './resume-step-route'
 
 describe('getResumeStepRoute', () => {
@@ -52,7 +52,7 @@ describe('getResumeStepRoute', () => {
     store.bcscSecure.refreshToken = 'token'
     store.bcscSecure.userSubmittedVerificationVideo = true
     store.bcscSecure.verificationRequestId = 'req-1'
-    store.bcscSecure.cardProcess = BCSCCardProcess.BCSCPhoto
+    store.bcscSecure.cardProcess = CardProcess.BCSCPhoto
     store.bcscSecure.serial = '123456789'
     store.bcsc.accountSetupType = AccountSetupType.AddAccount
     store.bcscSecure.credentialDeactivated = 'credentialDeactivated' in inactive
@@ -72,7 +72,7 @@ describe('getResumeStepRoute', () => {
     const store = structuredClone(initialState)
     // ID already registered (photo card + serial) but accountSetupType was never recorded — e.g.
     // migrated from a build that predates the field. Resume at the next step, don't lose progress.
-    store.bcscSecure.cardProcess = BCSCCardProcess.BCSCPhoto
+    store.bcscSecure.cardProcess = CardProcess.BCSCPhoto
     store.bcscSecure.serial = '123456789'
     expect(getResumeStepRoute(store).name).toBe(BCSCScreens.ResidentialAddress)
   })
@@ -93,14 +93,14 @@ describe('getResumeStepRoute', () => {
     // A serial can be left behind by a failed combo-card scan while capturing evidence in the
     // Non-BCSC flow. cardProcess is set, so this must stay in the evidence flow, not jump to birthdate.
     store.bcscSecure.serial = '123456789'
-    store.bcscSecure.cardProcess = BCSCCardProcess.NonBCSC
+    store.bcscSecure.cardProcess = CardProcess.NonBCSC
     expect(getResumeStepRoute(store).name).not.toBe(BCSCScreens.EnterBirthdate)
   })
 
   it('resumes an in-progress evidence (photos captured, document number pending) back to EvidenceIDCollection', () => {
     const store = structuredClone(initialState)
     store.bcsc.accountSetupType = AccountSetupType.AddAccount
-    store.bcscSecure.cardProcess = BCSCCardProcess.NonBCSC
+    store.bcscSecure.cardProcess = CardProcess.NonBCSC
     // User captured the required photo for this ID but left before entering the document
     // number (app locked while on EvidenceIDCollection). Resume there rather than sending them
     // back to the start, where EvidenceTypeList's cleanup would discard the captured photo.
@@ -119,7 +119,7 @@ describe('getResumeStepRoute', () => {
   it('resumes an interrupted capture to IDPhotoInformation to restart, not the document form', () => {
     const store = structuredClone(initialState)
     store.bcsc.accountSetupType = AccountSetupType.AddAccount
-    store.bcscSecure.cardProcess = BCSCCardProcess.NonBCSC
+    store.bcscSecure.cardProcess = CardProcess.NonBCSC
     // A two-sided ID that was selected but whose capture wasn't finished (the user left between the
     // front and back). Mid-capture photos aren't committed, so the entry has no photos; resume to
     // IDPhotoInformation to restart capture from the first side rather than jumping to the

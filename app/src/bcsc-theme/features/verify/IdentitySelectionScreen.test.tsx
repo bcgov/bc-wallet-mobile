@@ -1,6 +1,7 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BCState, initialState } from '@/store'
@@ -9,7 +10,6 @@ import { bifoldLoggerInstance, testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import IdentitySelectionScreen from './IdentitySelectionScreen'
 
 const mockUpdateCardProcess = jest.fn()
@@ -149,7 +149,7 @@ describe('IdentitySelection', () => {
       await press(TestIds.verify.identitySelection.otherId)
 
       expect(order).toEqual(['delete', 'cardProcess'])
-      expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+      expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
       expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.DualIdentificationRequired)
     })
 

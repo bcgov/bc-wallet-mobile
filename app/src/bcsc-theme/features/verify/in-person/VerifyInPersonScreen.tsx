@@ -1,5 +1,6 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import BulletPointWithText from '@/components/BulletPointWithText'
 import { BC_SERVICE_LOCATION_URL } from '@/constants'
@@ -22,7 +23,6 @@ import { StackNavigationProp } from '@react-navigation/stack'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Linking, StyleSheet, View } from 'react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
 
 type VerifyInPersonScreenProps = {
@@ -89,7 +89,7 @@ const VerifyInPersonScreen = ({ navigation }: VerifyInPersonScreenProps) => {
             {t('BCSC.VerifyIdentity.YouHaveNotBeenVerified')}
           </ThemedText>
         )}
-        {store.bcscSecure.cardProcess !== BCSCCardProcess.NonBCSC ? (
+        {store.bcscSecure.cardProcess !== CardProcess.NonBCSC ? (
           <ThemedText variant={'labelSubtitle'}>
             {t('BCSC.VerifyIdentity.CardSerialNumber', {
               serial: store.bcscSecure.serial ?? 'N/A',
@@ -143,7 +143,7 @@ const VerifyInPersonScreen = ({ navigation }: VerifyInPersonScreenProps) => {
         <BulletPointWithText translationKey={'BCSC.VerifyIdentity.ThisDevice'} />
         <BulletPointWithText
           translationKey={
-            store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC
+            store.bcscSecure.cardProcess === CardProcess.NonBCSC
               ? 'BCSC.VerifyIdentity.PiecesOfID'
               : 'BCSC.VerifyIdentity.YourBCServicesCard'
           }

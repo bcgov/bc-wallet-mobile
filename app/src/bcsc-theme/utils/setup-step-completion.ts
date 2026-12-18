@@ -1,5 +1,5 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { AccountSetupType, BCState } from '@/store'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { selectAccountFlags } from '../state/account-flags/selectors'
 import { selectDeviceCodes } from '../state/device-codes/selectors'
 import { EvidenceEntry, selectAdditionalEvidence } from '../state/evidence/selectors'
@@ -28,10 +28,10 @@ const computeIdStepStatus = (store: BCState): IdStepStatus => {
   const { cardProcess, serial } = store.bcscSecure
   const additionalEvidence = selectAdditionalEvidence(store)
   const hasSerial = Boolean(serial)
-  const isCombinedCard = cardProcess === BCSCCardProcess.BCSCPhoto
-  const isPhotoCard = cardProcess === BCSCCardProcess.BCSCPhoto
-  const isNonPhotoCard = cardProcess === BCSCCardProcess.BCSCNonPhoto
-  const isNonBCSCCards = cardProcess === BCSCCardProcess.NonBCSC
+  const isCombinedCard = cardProcess === CardProcess.BCSCPhoto
+  const isPhotoCard = cardProcess === CardProcess.BCSCPhoto
+  const isNonPhotoCard = cardProcess === CardProcess.BCSCNonPhoto
+  const isNonBCSCCards = cardProcess === CardProcess.NonBCSC
 
   const completedEvidenceCount = additionalEvidence.filter(isEvidenceComplete).length
   const hasCompletedPhotoIdEvidence = additionalEvidence.some(

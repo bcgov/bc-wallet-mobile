@@ -1,6 +1,7 @@
 import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { saveEvidence } from '@/bcsc-theme/services/evidence'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { CardProcess, toCardProcess, toNativeCardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
@@ -10,7 +11,6 @@ import { BifoldLogger, DispatchAction, TOKENS, useServices, useStore } from '@bi
 import { useCallback } from 'react'
 import { Platform } from 'react-native'
 import {
-  BCSCCardProcess,
   CredentialInfo,
   deleteAccountFlags,
   deleteAuthorizationRequest,
@@ -276,9 +276,9 @@ export const useSecureActions = () => {
    * place rather than one native storage doesn't hold.
    */
   const updateCardProcess = useCallback(
-    async (cardProcess: BCSCCardProcess | undefined | null) => {
+    async (cardProcess: CardProcess | undefined | null) => {
       if (cardProcess !== undefined) {
-        await persistAuthorizationRequest({ cardProcess: cardProcess ?? undefined })
+        await persistAuthorizationRequest({ cardProcess: toNativeCardProcess(cardProcess) })
       }
 
       dispatch({
@@ -953,7 +953,7 @@ async function dropAbandonedEvidence(evidence: EvidenceMetadata[], logger: Bifol
 function hydrateCardProcess(
   authRequest: NativeAuthorizationRequest | null,
   evidenceData: EvidenceMetadata[]
-): BCSCCardProcess | undefined {
+): CardProcess | undefined {
   // If there's no authorization request, we can't determine the card process
   if (!authRequest) {
     return
@@ -961,12 +961,12 @@ function hydrateCardProcess(
 
   // If cardProcess is already set in the authRequest, use that
   if (authRequest.cardProcess) {
-    return authRequest.cardProcess
+    return toCardProcess(authRequest.cardProcess)
   }
 
   // If there's no deviceCode and there is evidence data, assume NonBCSC process
   if (!authRequest.deviceCode && evidenceData.length > 0) {
-    return BCSCCardProcess.NonBCSC
+    return CardProcess.NonBCSC
   }
 }
 

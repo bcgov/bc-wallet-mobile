@@ -3,6 +3,7 @@ import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuth
 import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
@@ -10,7 +11,6 @@ import { AccountSetupType } from '@/store'
 import * as Bifold from '@bifold/core'
 import { CommonActions } from '@react-navigation/native'
 import { renderHook, waitFor } from '@testing-library/react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 const mockAuthorizeDevice = jest.fn().mockResolvedValue(null)
 
@@ -113,7 +113,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -166,7 +166,7 @@ describe('EnterBirthdateViewModel', () => {
         user_code: 'ABCD1234',
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       })
 
       const { result } = renderHook(() => useEnterBirthdateViewModel(mockNavigation))
@@ -185,7 +185,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: undefined,
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -211,7 +211,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'video_call back_check counter self',
-        process: BCSCCardProcess.NonBCSC,
+        process: CardProcess.NonBCSC,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -232,7 +232,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'self',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -255,7 +255,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 7200, // 2 hours
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -290,7 +290,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -313,7 +313,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)

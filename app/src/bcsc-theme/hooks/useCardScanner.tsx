@@ -1,3 +1,4 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { getProvinceCode } from '@/bcsc-theme/utils/address-utils'
 import { BC_SERVICES_CARD_BARCODE, DRIVERS_LICENSE_BARCODE, OLD_BC_SERVICES_CARD_BARCODE } from '@/constants'
@@ -6,7 +7,7 @@ import { TOKENS, useServices, useStore } from '@bifold/core'
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef } from 'react'
-import { BCSCCardProcess, EvidenceType } from 'react-native-bcsc-core'
+import { EvidenceType } from 'react-native-bcsc-core'
 import { BarcodeFormat } from 'react-native-vision-camera-barcode-scanner'
 import { DeviceAuthorizationResponse, DeviceVerificationOption } from '../api/hooks/useAuthorizationApi'
 import { ScannedCardAuthorizationResult, useAuthorizationService } from '../services/hooks/useAuthorizationService'
@@ -183,8 +184,8 @@ export const useCardScanner = () => {
    * @returns The IDs kept.
    */
   const settleEvidenceForCardProcess = useCallback(
-    async (process: BCSCCardProcess, photographedAs: EvidenceType): Promise<EvidenceEntry[]> => {
-      if (process === BCSCCardProcess.BCSCNonPhoto) {
+    async (process: CardProcess, photographedAs: EvidenceType): Promise<EvidenceEntry[]> => {
+      if (process === CardProcess.BCSCNonPhoto) {
         return removeEvidenceByType(photographedAs)
       }
 

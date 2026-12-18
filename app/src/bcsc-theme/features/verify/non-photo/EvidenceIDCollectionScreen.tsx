@@ -3,6 +3,7 @@ import DateInput from '@/bcsc-theme/components/DateInput'
 import { InputWithValidation } from '@/bcsc-theme/components/InputWithValidation'
 import useFocusFirstInvalidField from '@/bcsc-theme/hooks/useFocusFirstInvalidField'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
@@ -30,7 +31,6 @@ import { a11yLabel } from '@utils/accessibility'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import useEvidenceIDCollectionModel, {
   EvidenceCollectionFormErrors,
   EvidenceCollectionFormState,
@@ -80,12 +80,12 @@ const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionS
   // Personal info (name, DOB) is only collected on the first of two IDs in the NonBCSC flow.
   // The second ID only needs a document number since personal info was already captured.
   const isFirstAdditionalID = additionalEvidence.length === 1
-  const personalInfoRequired = store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC && isFirstAdditionalID
+  const personalInfoRequired = store.bcscSecure.cardProcess === CardProcess.NonBCSC && isFirstAdditionalID
   // The Non-BCSC flow collects two IDs. While completing the first, the next step is capturing the
   // second ID, so the primary action says so; the second ID (and every other flow) uses a plain
   // Continue. Kept separate from personalInfoRequired so the button copy doesn't silently change if
   // the personal-info rule ever does, even though they coincide today on the first Non-BCSC ID.
-  const isCollectingFirstOfTwoIds = store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC && isFirstAdditionalID
+  const isCollectingFirstOfTwoIds = store.bcscSecure.cardProcess === CardProcess.NonBCSC && isFirstAdditionalID
 
   const [formState, setFormState] = useState<EvidenceCollectionFormState>({
     documentNumber: initialDocumentNumber,

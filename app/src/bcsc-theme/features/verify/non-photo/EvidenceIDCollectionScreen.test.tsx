@@ -1,3 +1,4 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { getResumeStepRoute } from '@/bcsc-theme/utils/resume-step-route'
 import { initialBCSCSecureState } from '@/store'
@@ -6,7 +7,6 @@ import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
 import { ScrollView, TextInput, View } from 'react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { KeyboardEvents } from 'react-native-keyboard-controller'
 import EvidenceIDCollectionScreen from './EvidenceIDCollectionScreen'
 
@@ -101,7 +101,7 @@ describe('EvidenceIDCollection', () => {
     const tree = render(
       <BasicAppContext
         initialStateOverride={{
-          bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+          bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
         }}
       >
         <EvidenceIDCollectionScreen
@@ -124,7 +124,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
           },
         }}
@@ -149,7 +149,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
           },
         }}
@@ -172,7 +172,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             // Two evidence entries → this is the second ID, so no further ID is needed after it.
             additionalEvidenceData: [
               { evidenceType: { ...mockEvidenceType, evidence_type: 'first_id' }, metadata: [] },
@@ -219,7 +219,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -253,7 +253,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -288,7 +288,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -327,7 +327,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -362,7 +362,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -391,7 +391,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -429,7 +429,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -470,7 +470,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -499,7 +499,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -534,7 +534,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -574,7 +574,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -598,7 +598,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -629,7 +629,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [
                 { evidenceType: { ...mockEvidenceType, evidence_type: 'first_id' }, metadata: [] },
                 { evidenceType: mockEvidenceType, metadata: [] },
@@ -657,13 +657,13 @@ describe('EvidenceIDCollection', () => {
     // list). The just-completed data-entry screen should sit beneath it so back returns here.
     jest.mocked(getResumeStepRoute).mockReturnValue({
       name: BCSCScreens.EvidenceTypeList,
-      params: { cardProcess: BCSCCardProcess.NonBCSC },
+      params: { cardProcess: CardProcess.NonBCSC },
     })
 
     const tree = render(
       <BasicAppContext
         initialStateOverride={{
-          bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+          bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
         }}
       >
         <EvidenceIDCollectionScreen
@@ -695,7 +695,7 @@ describe('EvidenceIDCollection', () => {
     const tree = render(
       <BasicAppContext
         initialStateOverride={{
-          bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+          bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
         }}
       >
         <EvidenceIDCollectionScreen
@@ -728,7 +728,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
           },
         }}
@@ -766,7 +766,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             userMetadata: { name: { first: 'JANE', middle: 'ALEX', last: 'DOE' } },
           },
@@ -790,7 +790,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             userMetadata: {
               address: {
@@ -834,7 +834,7 @@ describe('EvidenceIDCollection', () => {
     const tree = render(
       <BasicAppContext
         initialStateOverride={{
-          bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+          bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
         }}
       >
         <EvidenceIDCollectionScreen

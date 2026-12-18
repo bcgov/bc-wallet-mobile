@@ -1,8 +1,8 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { popToThenPush } from '@/bcsc-theme/utils/pop-to-then-navigate'
 import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { useUnknownCardTypeViewModel } from './useUnknownCardTypeViewModel'
 
 const mockUpdateCardProcess = jest.fn()
@@ -47,7 +47,7 @@ describe('useUnknownCardTypeViewModel', () => {
 
       await act(() => result.current.handleContinue())
 
-      expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+      expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
       expect(popToThenPush).toHaveBeenCalledWith(navigation, BCSCScreens.IdentitySelection, [
         { name: BCSCScreens.DualIdentificationRequired },
       ])
