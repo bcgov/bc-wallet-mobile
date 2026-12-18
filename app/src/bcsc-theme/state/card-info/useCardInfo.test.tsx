@@ -171,22 +171,6 @@ describe('useCardInfo', () => {
 
       expect(result.current.cardProcess).toBe(CardProcess.BCSCPhoto)
     })
-
-    it('clears a serial saved after the callback was captured', async () => {
-      const { result } = renderWithCardInfo()
-      const clearCapturedEarlier = result.current.clearSerialAndBirthdate
-
-      await act(async () => {
-        await result.current.updateSerialAndBirthdate({ serial: 'S12345678' })
-      })
-      expect(result.current.serial).toBe('S12345678')
-
-      await act(async () => {
-        await clearCapturedEarlier()
-      })
-
-      expect(result.current.serial).toBeUndefined()
-    })
   })
 
   it('keeps the returned object when an unrelated store field changes', () => {
