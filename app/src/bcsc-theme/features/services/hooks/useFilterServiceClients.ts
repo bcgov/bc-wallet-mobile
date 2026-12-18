@@ -29,7 +29,7 @@ export interface ServiceClientsFilter {
    * Note: Explicitly setting this to null will return no services.
    *
    * @see `getCardProcessForCardType` in `card-utils.ts`
-   * @example CardProcess.NonPhoto would filter out services that do not support non-photo cards
+   * @example CardProcess.BCSCNonPhoto would filter out services that do not support non-photo cards
    */
   cardProcessFilter?: CardProcess | null
   /**
