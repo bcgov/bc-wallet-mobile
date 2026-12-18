@@ -193,6 +193,38 @@ describe('EvidenceIDCollection', () => {
     expect(tree.queryByText('BCSC.EvidenceIDCollection.TakeSecondIdPhoto')).toBeNull()
   })
 
+  it('saves the birthdate from the first ID of a non-BCSC flow', async () => {
+    const tree = render(
+      <BasicAppContext
+        initialStateOverride={{
+          bcscSecure: {
+            ...initialBCSCSecureState,
+            cardProcess: CardProcess.NonBCSC,
+            additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
+          },
+        }}
+      >
+        <EvidenceIDCollectionScreen
+          navigation={mockNavigation as never}
+          route={{ params: { cardType: mockEvidenceType } } as never}
+        />
+      </BasicAppContext>
+    )
+    const enter = (field: string, text: string) =>
+      fireEvent(tree.getByTestId(`com.ariesbifold:id/${field}-input`), 'change', { nativeEvent: { text } })
+
+    enter('documentNumber', '123456789')
+    enter('lastName', 'Smith')
+    enter('firstName', 'Jane')
+    fireEvent.changeText(tree.getByTestId('com.ariesbifold:id/birthDate-input'), '19900101')
+
+    await act(async () => {
+      fireEvent.press(tree.getByTestId('com.ariesbifold:id/EvidenceIDCollectionContinue'))
+    })
+
+    expect(mockUpdateSerialAndBirthdate).toHaveBeenCalledWith({ birthdate: new Date(1990, 0, 1) })
+  })
+
   describe('focus and scroll on invalid submit', () => {
     let scrollToSpy: jest.SpyInstance
     let focusSpy: jest.SpyInstance

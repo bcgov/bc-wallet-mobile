@@ -107,6 +107,13 @@ describe('EnterBirthdateViewModel', () => {
     jest.clearAllMocks()
   })
 
+  it('returns the saved serial and birthdate for the screen to show', () => {
+    const { result } = renderHook(() => useEnterBirthdateViewModel(mockNavigation))
+
+    expect(result.current.serial).toBe(mockSerial)
+    expect(result.current.initialDate).toEqual(mockBirthdate)
+  })
+
   describe('authorizeDevice', () => {
     it('should navigate to the verification-method-selection step for a photo BCSC with a verified email', async () => {
       const mockDeviceAuth = {
