@@ -39,7 +39,6 @@ const mockUpdateResidentialAddressDraft = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
-    updateVerificationOptions: mockUpdateVerificationOptions,
     updateCardProcess: mockUpdateCardProcess,
   })),
 }))
@@ -59,6 +58,9 @@ jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {
   const actual = jest.requireActual('@/bcsc-theme/state/device-codes/useDeviceCodes')
   return { useDeviceCodes: () => ({ ...actual.useDeviceCodes(), updateDeviceCodes: mockUpdateDeviceCodes }) }
 })
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => ({
+  useVerificationRequest: jest.fn(() => ({ updateVerificationOptions: mockUpdateVerificationOptions })),
+}))
 
 // Transparent passthrough by default — its own recovery behavior is covered by
 // useDeviceAuthorizationRecovery.test.ts. Individual tests can override this mock to verify
