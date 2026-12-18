@@ -95,14 +95,15 @@ jest.mock('@/services/system-checks/UpdateAppSystemCheck', () => ({
 
 jest.mock('@/services/system-checks/UpdateDeviceRegistrationSystemCheck', () => ({
   UpdateDeviceRegistrationSystemCheck: class UpdateDeviceRegistrationSystemCheck {
-    runningBuild: unknown
+    args: [unknown, () => Promise<unknown>, () => void, unknown]
+    registeredBuild: unknown
     updateRegistration: () => Promise<unknown>
+    registerCurrentBuild: () => void
     utils: unknown
 
-    constructor(runningBuild: unknown, updateRegistration: () => Promise<unknown>, utils: unknown) {
-      this.runningBuild = runningBuild
-      this.updateRegistration = updateRegistration
-      this.utils = utils
+    constructor(...args: [unknown, () => Promise<unknown>, () => void, unknown]) {
+      this.args = args
+      ;[this.registeredBuild, this.updateRegistration, this.registerCurrentBuild, this.utils] = args
     }
   },
 }))
@@ -199,6 +200,7 @@ jest.mock('@/bcsc-theme/components/AppBanner', () => ({
 jest.mock('@/store', () => ({
   BCDispatchAction: {
     SET_INSTALL_ID: 'bcsc/setInstallId',
+    SET_REGISTERED_BUILD: 'bcsc/setRegisteredBuild',
   },
 }))
 
@@ -1010,6 +1012,36 @@ describe('useGetSystemChecks', () => {
             rotation: checks.find((c) => c.constructor.name === 'KeyRotationSystemCheck') as any,
           }
         }
+
+        // Runs the real check with what the hook handed it, so a wrong callback in the registerCurrentBuild slot fails
+        const runRealRegistrationCheck = async (registration: { args: unknown[] }) => {
+          const { UpdateDeviceRegistrationSystemCheck: RealCheck } = jest.requireActual(
+            '@/services/system-checks/UpdateDeviceRegistrationSystemCheck'
+          )
+          await new RealCheck(...registration.args).onFail()
+        }
+
+        it('records the current build after a successful registration update', async () => {
+          const dispatch = mockStoreWith()
+          mockUseRegistrationService.mockReturnValue({ updateRegistration: jest.fn().mockResolvedValue({}) })
+
+          const { registration } = await getChecks()
+          await runRealRegistrationCheck(registration)
+
+          expect(dispatch).toHaveBeenCalledWith({ type: 'bcsc/setRegisteredBuild' })
+        })
+
+        it('leaves the registered build unchanged after a failed registration update', async () => {
+          const dispatch = mockStoreWith()
+          mockUseRegistrationService.mockReturnValue({
+            updateRegistration: jest.fn().mockRejectedValue(new Error('PUT failed')),
+          })
+
+          const { registration } = await getChecks()
+          await runRealRegistrationCheck(registration)
+
+          expect(dispatch).not.toHaveBeenCalledWith({ type: 'bcsc/setRegisteredBuild' })
+        })
 
         it('does not defer when the registration update has not run this launch', async () => {
           mockStoreWith()
