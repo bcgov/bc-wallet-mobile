@@ -45,6 +45,21 @@ describe('reducer', () => {
   const requestId = (state: typeof initialState, id?: string) =>
     reducer(state, { type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_ID, payload: [id] })
 
+  describe('UPDATE_SECURE_SERIAL', () => {
+    const serialOf = (state: typeof initialState, serial?: string) =>
+      reducer(state, { type: BCDispatchAction.UPDATE_SECURE_SERIAL, payload: [serial] }).bcscSecure.serial
+
+    it('stores the serial', () => {
+      expect(serialOf(initialState, 'S12345678')).toBe('S12345678')
+    })
+
+    it('leaves an empty string when the serial is cleared', () => {
+      const state = { ...initialState, bcscSecure: { ...initialState.bcscSecure, serial: 'S12345678' } }
+
+      expect(serialOf(state, undefined)).toBe('')
+    })
+  })
+
   describe('SET_REGISTERED_BUILD', () => {
     // The device-info mock reports version 4.0.0, build 100
     it('stores the running build as the registered build and persists it', () => {
