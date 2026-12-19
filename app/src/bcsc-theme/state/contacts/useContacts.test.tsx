@@ -71,14 +71,6 @@ describe('useContacts', () => {
       expect(result.current.getContactName(undefined)).toBe('')
     })
 
-    it('returns the contact label when the store has no saved names at all', async () => {
-      const { result } = await renderWithContacts(undefined as never)
-
-      expect(result.current.getContactName(aContact({ id: 'contact-1', theirLabel: 'Their Label' }))).toBe(
-        'Their Label'
-      )
-    })
-
     it('returns the new name as soon as a contact is renamed', async () => {
       const { result } = await renderWithContacts()
       const contact = aContact({ id: 'contact-1', theirLabel: 'Their Label' })

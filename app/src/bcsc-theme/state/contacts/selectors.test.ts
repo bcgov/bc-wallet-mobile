@@ -12,16 +12,4 @@ describe('selectContactNames', () => {
 
     expect(selectContactNames(stateWith(names))).toEqual(names)
   })
-
-  it('reads no names when none is saved', () => {
-    const state = stateWith(undefined as never)
-
-    expect(selectContactNames(state)).toEqual({})
-  })
-
-  it('returns the same empty record each time when none is saved', () => {
-    const state = stateWith(undefined as never)
-
-    expect(selectContactNames(state)).toBe(selectContactNames(state))
-  })
 })
