@@ -13,7 +13,7 @@ const aContact = (fields: Partial<DidCommConnectionRecord> & { id: string }) => 
 // Seeding is kept in these helpers so a later storage swap changes only them
 const PINS_KEY = 'PinnedContacts'
 const seedSavedPins = (ids: string[]) => PersistentStorage.storeValueForKey(PINS_KEY, ids)
-const savedPins = () => PersistentStorage.fetchValueForKey<string[]>(PINS_KEY)
+const fetchSavedPins = () => PersistentStorage.fetchValueForKey<string[]>(PINS_KEY)
 
 const wrapperWithNames = (alternateContactNames: Record<string, string> = {}) => {
   const Wrapper = ({ children }: PropsWithChildren) => (
@@ -36,10 +36,16 @@ const renderWithSavedPins = async (ids: string[]) => {
   return renderWithContacts()
 }
 
-// Waits for pin saves to settle, then discards the in-memory pins so the next render reads the saved ones
-const restartApp = async (expectedSavedPins: string[]) => {
-  await waitFor(async () => expect(await savedPins()).toEqual(expectedSavedPins))
+// Toggles one pin, waits for the save to settle, then restarts with only the saved pins in hand
+const toggleThenRestart = async (savedPins: string[], toggledId: string, expectedSavedPins: string[]) => {
+  const first = await renderWithSavedPins(savedPins)
+  act(() => {
+    first.result.current.togglePin(toggledId)
+  })
+  first.unmount()
+  await waitFor(async () => expect(await fetchSavedPins()).toEqual(expectedSavedPins))
   resetPinnedContactsForTests()
+  return renderWithContacts()
 }
 
 describe('useContacts', () => {
@@ -141,29 +147,15 @@ describe('useContacts', () => {
     })
 
     it('keeps a new pin after the app restarts', async () => {
-      const first = await renderWithContacts()
-      act(() => {
-        first.result.current.togglePin('contact-1')
-      })
-      first.unmount()
-      await restartApp(['contact-1'])
+      const { result } = await toggleThenRestart([], 'contact-1', ['contact-1'])
 
-      const { result } = await renderWithContacts()
-
-      await waitFor(() => expect(result.current.isPinned('contact-1')).toBe(true))
+      expect(result.current.isPinned('contact-1')).toBe(true)
     })
 
     it('keeps an unpin after the app restarts', async () => {
-      const first = await renderWithSavedPins(['contact-1', 'contact-2'])
-      act(() => {
-        first.result.current.togglePin('contact-1')
-      })
-      first.unmount()
-      await restartApp(['contact-2'])
+      const { result } = await toggleThenRestart(['contact-1', 'contact-2'], 'contact-1', ['contact-2'])
 
-      const { result } = await renderWithContacts()
-
-      await waitFor(() => expect(result.current.isPinned('contact-2')).toBe(true))
+      expect(result.current.isPinned('contact-2')).toBe(true)
       expect(result.current.isPinned('contact-1')).toBe(false)
     })
 
