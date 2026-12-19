@@ -7,7 +7,8 @@ import { selectContactNames } from './selectors'
 
 /**
  * The contacts the user pinned and the names the user gave them, and the only way to change either.
- * Pins load in the background the first time any screen asks, and are saved in the background.
+ * Pins load in the background the first time any screen asks, and `isPinned` is `false` until they have loaded.
+ * Pins are saved in the background.
  * Names are saved with the rest of the app preferences.
  *
  * @returns `isPinned` and `togglePin` for pinned contacts; `getContactName` and `renameContact` for contact names.
