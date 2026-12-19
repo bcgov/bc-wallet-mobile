@@ -31,6 +31,11 @@ const renderWithContacts = async (alternateContactNames: Record<string, string> 
   return rendered
 }
 
+const renderWithSavedPins = async (ids: string[]) => {
+  await seedSavedPins(ids)
+  return renderWithContacts()
+}
+
 // Waits for pin saves to settle, then discards the in-memory pins so the next render reads the saved ones
 const restartApp = async (expectedSavedPins: string[]) => {
   await waitFor(async () => expect(await savedPins()).toEqual(expectedSavedPins))
@@ -115,10 +120,9 @@ describe('useContacts', () => {
     })
 
     it('reports contacts pinned before this change as pinned', async () => {
-      await seedSavedPins(['contact-1', 'contact-2'])
-      const { result } = await renderWithContacts()
+      const { result } = await renderWithSavedPins(['contact-1', 'contact-2'])
 
-      await waitFor(() => expect(result.current.isPinned('contact-1')).toBe(true))
+      expect(result.current.isPinned('contact-1')).toBe(true)
       expect(result.current.isPinned('contact-2')).toBe(true)
       expect(result.current.isPinned('contact-3')).toBe(false)
     })
@@ -134,9 +138,7 @@ describe('useContacts', () => {
     })
 
     it('reports a pinned contact as not pinned once it is unpinned', async () => {
-      await seedSavedPins(['contact-1', 'contact-2'])
-      const { result } = await renderWithContacts()
-      await waitFor(() => expect(result.current.isPinned('contact-1')).toBe(true))
+      const { result } = await renderWithSavedPins(['contact-1', 'contact-2'])
 
       act(() => {
         result.current.togglePin('contact-1')
@@ -160,9 +162,7 @@ describe('useContacts', () => {
     })
 
     it('keeps an unpin after the app restarts', async () => {
-      await seedSavedPins(['contact-1', 'contact-2'])
-      const first = await renderWithContacts()
-      await waitFor(() => expect(first.result.current.isPinned('contact-1')).toBe(true))
+      const first = await renderWithSavedPins(['contact-1', 'contact-2'])
       act(() => {
         first.result.current.togglePin('contact-1')
       })
