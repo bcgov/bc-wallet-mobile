@@ -7,12 +7,10 @@ import { selectContactNames } from './selectors'
 
 /**
  * The contacts the user pinned and the names the user gave them, and the only way to change either.
- * Pins load in the background the first time any screen asks, and `isPinned` is `false` until they have loaded.
- * Pins are saved in the background.
- * Names are saved with the rest of the app preferences.
+ * Pins load in the background the first time any screen asks, so `isPinned` is `false` until they have loaded.
  *
- * @returns `isPinned` and `togglePin` for pinned contacts; `getContactName` and `renameContact` for contact names.
- *   Pin and name changes show at once. A failed background save is not reported to the caller, as before.
+ * @returns `isPinned` and `togglePin` for pins; `getContactName` and `renameContact` for names.
+ *   Changes show at once; a failed background save of a pin is not reported to the caller, as before.
  */
 export const useContacts = () => {
   const [store, dispatch] = useStore<BCState>()
@@ -34,9 +32,6 @@ export const useContacts = () => {
   /**
    * Gives a contact a name, replacing any name the user gave it before. The name is stored as given, so callers
    * trim and check it first.
-   *
-   * @param contactId - The ID of the contact to rename.
-   * @param name - The name to show from now on.
    */
   const renameContact = useCallback(
     (contactId: string, name: string) => {
