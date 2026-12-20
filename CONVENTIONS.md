@@ -421,8 +421,9 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 State that follows from other state is derived on read through a rule, a selector and a hook, never saved as a
 flag that something has to remember to set and clear. The three live together in `bcsc-theme/state/<domain>/`;
-`state/` holds only derived, UI-free state, not actions or API calls. The card expiry phase
-(`bcsc-theme/state/account/`) is the example:
+`state/` holds only derived, UI-free state, not actions or API calls. A domain may also keep its own
+storage module there (`state/contacts/pinned-contacts-store.ts`), used only by that domain's hook, so the hook alone
+knows where the data lives. The card expiry phase (`bcsc-theme/state/account/`) is the example:
 
 - `getAccountPhase` (`account-phase.ts`) is the only definition of "expired" and "expiring soon".
 - `selectAccountPhase` (`selectors.ts`) reads its inputs: verification and "card not active" (both through
