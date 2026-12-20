@@ -10,8 +10,8 @@ import { selectContactNames } from './selectors'
  * Pins load in the background the first time any screen asks, so `isPinned` is `false` until they have loaded.
  *
  * @returns `isPinned` and `togglePin` for pins; `getContactName` and `renameContact` for names.
- *   Changes show at once. A pin whose background save fails stays on screen, is logged without contact data, and
- *   is gone after a restart.
+ *   Changes show at once. A pin whose background save fails stays on screen and is logged without contact data;
+ *   a restart shows the pins as they were last saved.
  */
 export const useContacts = () => {
   const [store, dispatch] = useStore<BCState>()
