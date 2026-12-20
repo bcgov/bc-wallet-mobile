@@ -1,10 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useContacts } from '@/bcsc-theme/state/contacts/useContacts'
 import { initialState } from '@/store'
 import { DidCommBasicMessageRole } from '@credo-ts/didcomm'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'
 import { BasicAppContext } from '../../../../../__mocks__/helpers/app'
+import { ChatNavigation } from './chat-items'
 import { useContactChat } from './useContactChat'
 
 const mockUseConnectionById = jest.fn()
@@ -37,9 +37,12 @@ const renderChat = async (alternateContactNames: Record<string, string> = {}) =>
       {children}
     </BasicAppContext>
   )
-  const rendered = renderHook(() => ({ chat: useContactChat('conn-1', {} as any), contacts: useContacts() }), {
-    wrapper,
-  })
+  const rendered = renderHook(
+    () => ({ chat: useContactChat('conn-1', {} as unknown as ChatNavigation), contacts: useContacts() }),
+    {
+      wrapper,
+    }
+  )
   // The contacts hook starts loading saved pins on first use; let that settle inside act
   await act(async () => {})
   return rendered

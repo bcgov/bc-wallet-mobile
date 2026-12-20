@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import { CredentialNotificationRecord } from '@/hooks/notifications'
 import { initialState } from '@/store'
 import { act, render, screen } from '@testing-library/react-native'
 import React from 'react'
@@ -35,11 +35,11 @@ jest.mock('react-i18next', () => ({
 }))
 
 jest.mock('./NotificationCard', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
   const ReactInFactory = require('react')
   return {
     __esModule: true,
-    default: ({ title, description }: any) =>
+    default: ({ title, description }: { title: string; description: string }) =>
       ReactInFactory.createElement(
         'View',
         null,
@@ -60,7 +60,7 @@ const proofRequest = { ...baseRecord, type: 'ProofRecord', id: 'proof-1', state:
 const renderNotification = async (notification: unknown, alternateContactNames: Record<string, string> = {}) => {
   render(
     <BasicAppContext initialStateOverride={{ preferences: { ...initialState.preferences, alternateContactNames } }}>
-      <CredentialNotification notification={notification as any} />
+      <CredentialNotification notification={notification as CredentialNotificationRecord} />
     </BasicAppContext>
   )
   await act(async () => {})
