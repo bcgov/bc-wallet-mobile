@@ -1,11 +1,7 @@
 import { appLogger } from '@/utils/logger'
 import { PersistentStorage } from '@bifold/core'
 
-/**
- * The pinned contacts, kept in memory and saved to app storage. Private to `useContacts`: nothing else reads or
- * writes pins. The storage key and its JSON `string[]` format must not change, or pins saved by earlier builds
- * stop showing.
- */
+// The key and its JSON `string[]` format must not change, or pins saved by earlier builds stop showing.
 const PINNED_CONTACTS_KEY = 'PinnedContacts'
 
 let pinnedIds: ReadonlySet<string> = new Set()
