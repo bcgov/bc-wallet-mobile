@@ -63,7 +63,6 @@ const renderNotification = async (notification: unknown, alternateContactNames: 
       <CredentialNotification notification={notification as any} />
     </BasicAppContext>
   )
-  // The contacts hook starts loading saved pins on first use; let that settle inside act
   await act(async () => {})
 }
 

@@ -48,7 +48,6 @@ jest.mock('@bifold/core', () => {
 const mockIsPinned = jest.fn()
 const mockTogglePin = jest.fn()
 
-// Applies the same fallback order as the real hook: saved name, label, alias, ID.
 const contactsWith = (savedNames: Record<string, string> = {}) => ({
   isPinned: mockIsPinned,
   togglePin: mockTogglePin,

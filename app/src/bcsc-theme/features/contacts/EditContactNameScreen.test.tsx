@@ -13,7 +13,6 @@ jest.mock('@bifold/react-hooks', () => ({
   useConnectionById: (id: string) => mockUseConnectionById(id),
 }))
 
-// Applies the same fallback order as the real hook: saved name, label, alias, ID.
 let mockSavedNames: Record<string, string> = {}
 
 jest.mock('@/bcsc-theme/state/contacts/useContacts', () => ({
