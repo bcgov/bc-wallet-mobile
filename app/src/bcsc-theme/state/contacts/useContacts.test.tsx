@@ -258,8 +258,7 @@ describe('useContacts', () => {
 
         expect(first.result.current.isPinned('contact-2')).toBe(true)
         expect(first.result.current.isPinned('contact-1')).toBe(true)
-        expect(warn).toHaveBeenCalledTimes(1)
-        expect(JSON.stringify(warn.mock.calls)).not.toContain('contact-')
+        expect(warn.mock.calls).toEqual([['Could not save the pinned contacts']])
 
         first.unmount()
         resetPinnedContactsForTests()
