@@ -223,7 +223,6 @@ describe('ContactsScreen', () => {
     })
 
     it('finds a contact with no name by its ID, which is what its row shows', () => {
-      mockContacts = contactsWith({ named: 'Sam' })
       mockUseConnections.mockReturnValue({
         records: [
           completedConnection({ id: 'abc-123', theirLabel: undefined, alias: undefined }),
@@ -234,6 +233,10 @@ describe('ContactsScreen', () => {
 
       search('abc')
       expect(screen.getByLabelText('abc-123')).toBeTruthy()
+
+      search('acme')
+      expect(screen.getByLabelText('Acme Corp')).toBeTruthy()
+      expect(screen.queryByLabelText('abc-123')).toBeNull()
 
       search('named-456')
       expect(screen.queryByLabelText('Acme Corp')).toBeNull()
