@@ -28,8 +28,6 @@ jest.mock('@bifold/core', () => {
     ThemedText: ({ children }: any) => ReactInFactory.createElement('Text', null, children),
     testIdWithKey: (k: string) => `id/${k}`,
     formatTime: () => 'date-stub',
-    getConnectionName: (record: any) => record?.theirLabel ?? record?.alias ?? '',
-    useStore: () => [{ preferences: { alternateContactNames: {} } }],
     useTheme: () => ({
       ColorPalette: {
         brand: {
@@ -50,8 +48,17 @@ jest.mock('@bifold/core', () => {
 const mockIsPinned = jest.fn()
 const mockTogglePin = jest.fn()
 
-jest.mock('./services/usePinnedContacts', () => ({
-  usePinnedContacts: () => ({ pinnedIds: new Set(), isPinned: mockIsPinned, togglePin: mockTogglePin }),
+// Applies the same fallback order as the real hook: saved name, label, alias, ID.
+const contactsWith = (savedNames: Record<string, string> = {}) => ({
+  isPinned: mockIsPinned,
+  togglePin: mockTogglePin,
+  getContactName: (record: any) =>
+    (record && (savedNames[record.id] || record.theirLabel || record.alias || record.id)) || '',
+})
+let mockContacts = contactsWith()
+
+jest.mock('@/bcsc-theme/state/contacts/useContacts', () => ({
+  useContacts: () => mockContacts,
 }))
 
 jest.mock('react-native-vector-icons/MaterialIcons', () => 'Icon')
@@ -73,6 +80,7 @@ describe('ContactsScreen', () => {
     mockNavigate.mockReset()
     mockIsPinned.mockReset().mockReturnValue(false)
     mockTogglePin.mockReset()
+    mockContacts = contactsWith()
   })
 
   const renderScreen = () => render(<ContactsScreen navigation={{ navigate: mockNavigate } as any} />)
@@ -188,17 +196,63 @@ describe('ContactsScreen', () => {
     expect(rows[0].props.accessibilityLabel).toBe('Beta Inc')
   })
 
-  it('matches contacts by alias and treats nameless contacts as empty', () => {
-    mockUseConnections.mockReturnValue({
-      records: [
-        completedConnection({ id: 'a', theirLabel: undefined, alias: 'Gamma Alias' }),
-        completedConnection({ id: 'b', theirLabel: undefined, alias: undefined }),
-      ],
+  describe('search', () => {
+    const search = (query: string) => fireEvent.changeText(screen.getByTestId('id/SearchContacts'), query)
+
+    it('finds a contact by the name the user gave it, ahead of its label', () => {
+      mockContacts = contactsWith({ a: 'Sam' })
+      mockUseConnections.mockReturnValue({ records: [completedConnection({ id: 'a', theirLabel: 'Acme Corp' })] })
+      renderScreen()
+
+      search('sam')
+      expect(screen.getByLabelText('Sam')).toBeTruthy()
+
+      search('acme')
+      expect(screen.queryByLabelText('Sam')).toBeNull()
     })
-    renderScreen()
-    fireEvent.changeText(screen.getByTestId('id/SearchContacts'), 'gamma')
-    // The alias-only contact matches; the nameless one (empty derived name) is filtered out.
-    expect(screen.getByLabelText('Gamma Alias')).toBeTruthy()
-    expect(screen.queryByText('gamma')).toBeNull()
+
+    it('finds a contact by its alias when it has no label', () => {
+      mockUseConnections.mockReturnValue({
+        records: [completedConnection({ id: 'a', theirLabel: undefined, alias: 'Gamma Alias' })],
+      })
+      renderScreen()
+
+      search('gamma')
+
+      expect(screen.getByLabelText('Gamma Alias')).toBeTruthy()
+    })
+
+    it('finds a contact with no name by its ID, which is what its row shows', () => {
+      mockContacts = contactsWith({ named: 'Sam' })
+      mockUseConnections.mockReturnValue({
+        records: [
+          completedConnection({ id: 'abc-123', theirLabel: undefined, alias: undefined }),
+          completedConnection({ id: 'named-456', theirLabel: 'Acme Corp' }),
+        ],
+      })
+      renderScreen()
+
+      search('abc')
+      expect(screen.getByLabelText('abc-123')).toBeTruthy()
+
+      search('named-456')
+      expect(screen.queryByLabelText('Acme Corp')).toBeNull()
+      expect(screen.queryByLabelText('named-456')).toBeNull()
+    })
+
+    it('follows a rename while the search is open', () => {
+      const records = [completedConnection({ id: 'a', theirLabel: 'Acme Corp' })]
+      mockUseConnections.mockReturnValue({ records })
+      mockContacts = contactsWith({ a: 'Sam' })
+      const view = renderScreen()
+      search('sam')
+      expect(screen.getByLabelText('Sam')).toBeTruthy()
+
+      mockContacts = contactsWith({ a: 'Robin' })
+      view.rerender(<ContactsScreen navigation={{ navigate: mockNavigate } as any} />)
+
+      // The query is unchanged, so only the rename can drop the contact from the results
+      expect(screen.queryByLabelText('Robin')).toBeNull()
+    })
   })
 })

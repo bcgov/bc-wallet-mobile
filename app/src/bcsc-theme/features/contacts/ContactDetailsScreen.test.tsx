@@ -12,14 +12,19 @@ const mockFormatTime = jest.fn()
 const mockNavigate = jest.fn()
 
 // Mutable store so individual tests can flip developer mode.
-const mockStore = { preferences: { alternateContactNames: {} as Record<string, string>, developerModeEnabled: false } }
+const mockStore = { preferences: { developerModeEnabled: false } }
 
 jest.mock('@bifold/react-hooks', () => ({
   useConnectionById: (id: string) => mockUseConnectionById(id),
 }))
 
-jest.mock('./services/usePinnedContacts', () => ({
-  usePinnedContacts: () => ({ isPinned: mockIsPinned, togglePin: mockTogglePin }),
+// Applies the same fallback order as the real hook: saved name, label, alias, ID.
+let mockSavedNames: Record<string, string> = {}
+const mockGetContactName = (record: any) =>
+  (record && (mockSavedNames[record.id] || record.theirLabel || record.alias || record.id)) || ''
+
+jest.mock('@/bcsc-theme/state/contacts/useContacts', () => ({
+  useContacts: () => ({ isPinned: mockIsPinned, togglePin: mockTogglePin, getContactName: mockGetContactName }),
 }))
 
 jest.mock('@bifold/core', () => {
@@ -30,7 +35,6 @@ jest.mock('@bifold/core', () => {
     ThemedText: ({ children }: any) => ReactInFactory.createElement('Text', null, children),
     testIdWithKey: (k: string) => `id/${k}`,
     formatTime: (...args: any[]) => mockFormatTime(...args),
-    getConnectionName: (record: any) => record?.theirLabel ?? record?.alias ?? '',
     useStore: () => [mockStore],
     useTheme: () => ({
       ColorPalette: {
@@ -67,6 +71,7 @@ describe('ContactDetailsScreen', () => {
     mockNavigate.mockReset()
     mockIsPinned.mockReset().mockReturnValue(false)
     mockTogglePin.mockReset()
+    mockSavedNames = {}
     mockFormatTime.mockReset().mockReturnValue('date-stub')
     mockStore.preferences.developerModeEnabled = false
     mockUseConnectionById.mockReset().mockReturnValue({
@@ -82,6 +87,13 @@ describe('ContactDetailsScreen', () => {
     expect(screen.getByText('Acme Corp')).toBeTruthy()
     expect(screen.getByText('BCSC.Contacts.Details.ConnectedAt')).toBeTruthy()
     expect(mockFormatTime).toHaveBeenCalledWith(new Date(0), { includeHour: true })
+  })
+
+  it('shows the name the user gave the contact instead of its label', () => {
+    mockSavedNames = { 'conn-1': 'Sam' }
+    renderScreen()
+    expect(screen.getByText('Sam')).toBeTruthy()
+    expect(screen.queryByText('Acme Corp')).toBeNull()
   })
 
   it('omits the connected-at timestamp when the connection has no createdAt', () => {

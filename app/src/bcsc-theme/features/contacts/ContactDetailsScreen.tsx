@@ -1,16 +1,9 @@
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
+import { useContacts } from '@/bcsc-theme/state/contacts/useContacts'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { TestIds } from '@/test-ids/registry'
 import { a11yLabel } from '@/utils/accessibility'
-import {
-  ScreenWrapper,
-  ThemedText,
-  formatTime,
-  getConnectionName,
-  testIdWithKey,
-  useStore,
-  useTheme,
-} from '@bifold/core'
+import { ScreenWrapper, ThemedText, formatTime, testIdWithKey, useStore, useTheme } from '@bifold/core'
 import { useConnectionById } from '@bifold/react-hooks'
 import { RouteProp } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -19,7 +12,6 @@ import { useTranslation } from 'react-i18next'
 import { Pressable, StyleSheet, View } from 'react-native'
 import CommunityIcon from 'react-native-vector-icons/MaterialCommunityIcons'
 import Icon from 'react-native-vector-icons/MaterialIcons'
-import { usePinnedContacts } from './services/usePinnedContacts'
 
 interface ContactDetailsScreenProps {
   navigation: StackNavigationProp<BCSCMainStackParams, BCSCScreens.ContactDetails>
@@ -56,13 +48,10 @@ const ContactDetailsScreen = ({ navigation, route }: ContactDetailsScreenProps) 
   const { Spacing, ColorPalette } = useTheme()
   const [store] = useStore()
   const connection = useConnectionById(connectionId)
-  const { isPinned, togglePin } = usePinnedContacts()
+  const { isPinned, togglePin, getContactName } = useContacts()
   const pinned = isPinned(connectionId)
 
-  const name = useMemo(
-    () => getConnectionName(connection, store.preferences.alternateContactNames),
-    [connection, store.preferences.alternateContactNames]
-  )
+  const name = useMemo(() => getContactName(connection), [connection, getContactName])
 
   const connectedAt = useMemo(() => {
     if (!connection?.createdAt) {
