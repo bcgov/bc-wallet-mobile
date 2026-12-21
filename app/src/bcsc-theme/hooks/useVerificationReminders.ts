@@ -7,8 +7,8 @@ import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 /**
- * The only way to schedule or cancel the "verify by" reminder notifications. Scheduling replaces any pending
- * reminders on a best-effort basis. Neither promise rejects: notification failures are logged and swallowed.
+ * Scheduling replaces any pending "verify by" reminder notifications on a best-effort basis. Neither promise
+ * rejects: notification failures are logged and swallowed.
  */
 export const useVerificationReminders = () => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
