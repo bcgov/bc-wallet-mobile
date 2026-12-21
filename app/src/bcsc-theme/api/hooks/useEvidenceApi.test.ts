@@ -55,6 +55,11 @@ describe('useEvidenceApi - verification deadline reconciliation', () => {
 
   const renderApi = () => renderHook(() => useEvidenceApi(apiClient)).result
 
+  const expectRemindersCancelledOnce = () => {
+    expect(cancelVerificationReminders).toHaveBeenCalledTimes(1)
+    expect(cancelVerificationReminders).toHaveBeenCalledWith(mockLogger)
+  }
+
   beforeEach(() => {
     jest.clearAllMocks()
     mockUpdateDeviceCodes.mockResolvedValue(undefined)
@@ -72,8 +77,7 @@ describe('useEvidenceApi - verification deadline reconciliation', () => {
       await result.current.getVerificationRequestStatus('v1')
     })
 
-    expect(cancelVerificationReminders).toHaveBeenCalledTimes(1)
-    expect(cancelVerificationReminders).toHaveBeenCalledWith(mockLogger)
+    expectRemindersCancelledOnce()
     expect(mockUpdateDeviceCodes).not.toHaveBeenCalled()
   })
 
@@ -85,8 +89,7 @@ describe('useEvidenceApi - verification deadline reconciliation', () => {
       await result.current.getVerificationRequestStatus('v1')
     })
 
-    expect(cancelVerificationReminders).toHaveBeenCalledTimes(1)
-    expect(cancelVerificationReminders).toHaveBeenCalledWith(mockLogger)
+    expectRemindersCancelledOnce()
     expect(mockUpdateDeviceCodes).not.toHaveBeenCalled()
   })
 
@@ -188,8 +191,7 @@ describe('useEvidenceApi - verification deadline reconciliation', () => {
       await result.current.sendVerificationRequest('v1', submitPayload)
     })
 
-    expect(cancelVerificationReminders).toHaveBeenCalledTimes(1)
-    expect(cancelVerificationReminders).toHaveBeenCalledWith(mockLogger)
+    expectRemindersCancelledOnce()
     expect(mockUpdateDeviceCodes).not.toHaveBeenCalled()
   })
 
