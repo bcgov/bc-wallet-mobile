@@ -216,5 +216,43 @@ describe('useDeviceCodes', () => {
 
       expect(scheduleVerificationReminders).not.toHaveBeenCalled()
     })
+
+    it('leaves them alone when storage cannot keep the new deadline', async () => {
+      jest.mocked(setAuthorizationRequest).mockRejectedValueOnce(new Error('storage unavailable'))
+      const { result } = renderWithDeviceCodes()
+
+      await act(async () => {
+        await expect(result.current.updateDeviceCodes({ deviceCodeExpiresAt: deadline })).rejects.toThrow()
+      })
+
+      expect(scheduleVerificationReminders).not.toHaveBeenCalled()
+    })
+
+    it('does not wait for them before a save resolves', async () => {
+      jest.mocked(scheduleVerificationReminders).mockReturnValueOnce(new Promise(() => {}))
+      const { result } = renderWithDeviceCodes()
+
+      await act(async () => {
+        await expect(result.current.updateDeviceCodes({ deviceCodeExpiresAt: deadline })).resolves.toBeUndefined()
+      })
+
+      expect(scheduleVerificationReminders).toHaveBeenCalled()
+    })
+
+    it('rejects the save when the deadline cannot be formatted, and schedules nothing', async () => {
+      const unformattable = new Date(deadline)
+      unformattable.toLocaleString = () => {
+        throw new RangeError('unsupported locale')
+      }
+      const { result } = renderWithDeviceCodes()
+
+      await act(async () => {
+        await expect(result.current.updateDeviceCodes({ deviceCodeExpiresAt: unformattable })).rejects.toThrow(
+          'unsupported locale'
+        )
+      })
+
+      expect(scheduleVerificationReminders).not.toHaveBeenCalled()
+    })
   })
 })
