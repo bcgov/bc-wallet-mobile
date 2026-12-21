@@ -1,6 +1,6 @@
 # Conventions
 
-Design and UI/UX decisions for bc-wallet-mobile. Add an entry here when a pattern is established or an approach is explicitly chosen over an alternative.
+Engineering and design conventions for bc-wallet-mobile. Add an entry here when a pattern is established or an approach is explicitly chosen over an alternative.
 
 ---
 
@@ -421,8 +421,9 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 State that follows from other state is derived on read through a rule, a selector and a hook, never saved as a
 flag that something has to remember to set and clear. The three live together in `bcsc-theme/state/<domain>/`;
-`state/` holds only derived, UI-free state, not actions or API calls. The card expiry phase
-(`bcsc-theme/state/account/`) is the example:
+`state/` is UI-free and makes no API calls. A store-backed domain's hook also owns that domain's writes: see
+"Writes" in [`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md). The card expiry
+phase (`bcsc-theme/state/account/`) is the example:
 
 - `getAccountPhase` (`account-phase.ts`) is the only definition of "expired" and "expiring soon".
 - `selectAccountPhase` (`selectors.ts`) reads its inputs: verification and "card not active" (both through
@@ -580,8 +581,8 @@ only says whether a PIN is right.
   after it for 1 day. The wrong PIN before each lock comes with a warning.
 - `pin-lockout-service.ts` (`bcsc-theme/features/auth/services/`) owns the attempt record, an AsyncStorage key
   of its own (`BCLocalStorageKeys.PinAttempts`), and is the only caller of native `verifyPIN`; ESLint blocks
-  the import everywhere else. Check a PIN with `verifyPinWithLockout` and read the lock with `readPinLockout`,
-  which works before the app is unlocked.
+  the import in the rest of `app/src/bcsc-theme`, apart from `*.test.ts` and `*.test.tsx` files. Check a PIN
+  with `verifyPinWithLockout` and read the lock with `readPinLockout`, which works before the app is unlocked.
 - The attempt is saved **before** the PIN is checked, so closing the app during a check cannot buy a guess
   that was never counted. If the record cannot be read or saved the PIN is not checked and the unlock fails
   with an error; a lock is never assumed away.
@@ -599,7 +600,8 @@ and the three are saved together and cleared together.
 - `device-registration.ts` (`bcsc-theme/services/`) is the only code that reads, saves and clears the
   registration. Hooks reach it through `saveRegistration` and `clearRegistration` in `useSecureActions`, which
   also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and any
-  `getToken`, `setToken` or `deleteToken` of `TokenType.Registration`, everywhere else.
+  `getToken`, `getTokenWithDiagnostics`, `setToken` or `deleteToken` of `TokenType.Registration`, everywhere
+  else in `app/src`, apart from `*.test.ts` and `*.test.tsx` files.
 - A registration the server returns (create, update, or a rotated token) is saved with one native call. It
   writes the token first, then the client ID and issuer; if the second write fails the first is put back, so a
   failed save leaves the previous registration in place.
@@ -732,15 +734,21 @@ its notification:
 **Why:** a user who started a login from a saved device and opened the app from its icon, rather than the
 notification, landed on Home with no login screen.
 
-## Comments: TSDoc on functions, "why not what" everywhere else
+## Comments: "why, not what"; a doc comment is TSDoc
 
-A function's doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`.
-Leave types out of the tags; the signature already has them. Leave out a tag that would only repeat the
-parameter name or its type (`@param props`, `@returns void`), and a doc block whose summary only restates the
-function's name. For an async function, say when the promise resolves or rejects if the type doesn't make it
-obvious. Every other comment explains why, an assumption, or an invariant, never what the next line
-does. No section banners and no commented-out code. `eslint-plugin-tsdoc` (`tsdoc/syntax`) checks the
-syntax: code samples go in fenced blocks under `@example`, and a literal `{`, `}` or `>` goes in backticks.
+Default to no comment. A comment explains why, an assumption, or an invariant, in 1–3 lines, never what the next
+line does. No section banners and no commented-out code.
+
+A doc comment goes on an exported function, hook or type, and only when it says something the signature can't:
+a side effect, a thrown error, a unit, an accepted range, what `null` means, or, for an async function, when the
+promise resolves or rejects. Internal helpers get none. Existing doc comments stay until the code they describe
+changes.
+
+A doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`. Leave types out
+of the tags; the signature already has them. Leave out a tag that would only repeat the parameter name or its
+type (`@param props`, `@returns void`), and a summary that only restates the name. Tag lines don't count toward
+the 1–3 lines. `eslint-plugin-tsdoc` (`tsdoc/syntax`) checks the syntax: code samples go in fenced blocks under
+`@example`, and a literal `{`, `}` or `>` goes in backticks.
 
 **Why:** the tags describe what the types can't (units, accepted ranges, what `null` means), and one shape
 for every doc comment is easier to read and review than a mix of TSDoc and bare summaries.
