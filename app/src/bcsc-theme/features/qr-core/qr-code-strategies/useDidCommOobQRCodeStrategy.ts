@@ -1,5 +1,6 @@
 import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { isDidCommInvitationCandidate } from '@/bcsc-theme/utils/didcomm-invitation'
 import { AppError, ErrorRegistry } from '@/errors'
 import { ensureAppError } from '@/errors/errorHandler'
@@ -54,6 +55,7 @@ export const useDidCommOobQRCodeStrategy = (
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const [store] = useStore<BCState>()
   const { nickname } = useAccount()
+  const { developerModeEnabled } = usePreferences()
   // Sent to the inviter as our label; mirrors the name shown by `WalletNameDisplay`
   const label = invitationLabel || nickname || 'My Wallet'
 
@@ -93,7 +95,7 @@ export const useDidCommOobQRCodeStrategy = (
       }
 
       if (invitation.goalCode === MEDIATOR_GOAL_CODE) {
-        if (store.preferences.developerModeEnabled && onMediatorInvitation) {
+        if (developerModeEnabled && onMediatorInvitation) {
           logger.info('[useDidCommOobQRCodeStrategy] mediator invitation handed to the developer-mode mediator picker')
           onMediatorInvitation(uri)
           return undefined
@@ -116,7 +118,7 @@ export const useDidCommOobQRCodeStrategy = (
 
       return outOfBandRecord.id
     },
-    [waitForAgent, logger, label, store.preferences.developerModeEnabled, onMediatorInvitation]
+    [waitForAgent, logger, label, developerModeEnabled, onMediatorInvitation]
   )
 
   const handle = useCallback(

@@ -2,6 +2,7 @@ import DevConfirmationGate from '@/bcsc-theme/components/DevConfirmationGate'
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
 import { mediatorLabel } from '@/bcsc-theme/features/agent/services/mediator-service'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { Switch } from '@/components/Switch'
 import { BCThemeNames, Mode } from '@/constants'
@@ -138,7 +139,7 @@ const RowDetail: React.FC<{ label: string; value: string }> = ({ label, value })
 const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ style }) => {
   const { t } = useTranslation()
   const { ColorPalette } = useTheme()
-  const [store] = useStore<BCState>()
+  const { selectedMediator } = usePreferences()
   const navigation = useNavigation()
   const route = useRoute()
 
@@ -159,12 +160,7 @@ const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ s
             <Row
               title={t('BCSC.ConfigureMediator.ScreenTitle')}
               endAdornment={<Icon name="chevron-right" size={24} color={ColorPalette.brand.primary} />}
-              subContent={
-                <RowDetail
-                  label={t('Developer.SelectedMediator')}
-                  value={mediatorLabel(store.preferences.selectedMediator)}
-                />
-              }
+              subContent={<RowDetail label={t('Developer.SelectedMediator')} value={mediatorLabel(selectedMediator)} />}
             />
           </ListButton>
         </ListButtonGroup>
@@ -176,6 +172,7 @@ const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ s
 const Developer: React.FC = () => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const { updateDeveloperMode } = usePreferences()
   const { client: apiClient } = useBCSCApiClientState()
   const { ColorPalette, Spacing, setTheme, themeName } = useTheme()
   const [logger] = useServices([TOKENS.UTIL_LOGGER]) as [RemoteLogger]
@@ -247,10 +244,7 @@ const Developer: React.FC = () => {
   }
 
   const toggleSwitch = () => {
-    dispatch({
-      type: DispatchAction.ENABLE_DEVELOPER_MODE,
-      payload: [!devMode],
-    })
+    updateDeveloperMode(!devMode)
     setDevMode(!devMode)
   }
 

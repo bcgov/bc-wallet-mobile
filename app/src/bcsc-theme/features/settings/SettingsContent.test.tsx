@@ -76,6 +76,26 @@ describe('SettingsContent', () => {
     expect(screen.getByTestId(tid('RemoveAccount'))).toBeTruthy()
   })
 
+  // The test i18n returns keys, so these check which string the row picks rather than its wording
+  describe('auto lock row', () => {
+    const authenticated = { authentication: { didAuthenticate: true }, bcscSecure: { hasCredentialRecord: true } }
+
+    it('shows the chosen minutes and spells the unit out for screen readers', async () => {
+      renderWithState({ ...authenticated, preferences: { autoLockTime: 3 } })
+      const row = await screen.findByTestId(tid('AutoLock'))
+      expect(within(row).getByText('AutoLockTimes.Preview')).toBeTruthy()
+      expect(row.props.accessibilityLabel).toBe('Settings.AutoLockTimeAccessibilityLabel')
+    })
+
+    it('shows Never rather than 0 min when auto lock is off', async () => {
+      renderWithState({ ...authenticated, preferences: { autoLockTime: 0 } })
+      const row = await screen.findByTestId(tid('AutoLock'))
+      expect(within(row).getByText('AutoLockTimes.Never')).toBeTruthy()
+      expect(within(row).queryByText('AutoLockTimes.Preview')).toBeNull()
+      expect(row.props.accessibilityLabel).toBeUndefined()
+    })
+  })
+
   it('shows the device-management rows for a device that IAS verified by transfer, before setup is finished', async () => {
     renderWithState({ authentication: { didAuthenticate: true }, bcscSecure: { refreshToken: 'token' } })
     expect(await screen.findByTestId(tid('ForgetPairings'))).toBeTruthy()

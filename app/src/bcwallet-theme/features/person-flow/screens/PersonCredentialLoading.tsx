@@ -113,6 +113,7 @@ const PersonCredentialLoading: React.FC<PersonProps> = ({ navigation }) => {
         const remoteAgentDetails = await connectToIASAgent(
           agent,
           store.developer.environment.iasAgentInviteUrl,
+          // BC Wallet code: reads the store directly rather than the BCSC usePreferences hook until the rework (#5197)
           store.preferences.walletName || 'BC Wallet'
         )
         setRemoteAgentDetails(remoteAgentDetails)
