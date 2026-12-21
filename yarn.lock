@@ -7828,7 +7828,7 @@ __metadata:
     react-native-safe-area-context: "npm:~5.7.0"
     react-native-screenguard: "npm:~1.1.0"
     react-native-screens: "npm:~4.26.0"
-    react-native-splash-screen: "npm:~3.3.0"
+    react-native-splash-screen: "npm:~3.3.4"
     react-native-sse: "npm:~1.2.1"
     react-native-svg: "npm:15.15.5"
     react-native-svg-transformer: "npm:~1.5.0"
@@ -16180,12 +16180,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-native-splash-screen@npm:~3.3.0":
-  version: 3.3.0
-  resolution: "react-native-splash-screen@npm:3.3.0"
+"react-native-splash-screen@npm:~3.3.4":
+  version: 3.3.4
+  resolution: "react-native-splash-screen@npm:3.3.4"
   peerDependencies:
     react-native: ">=0.57.0"
-  checksum: 10c0/0979585b4087dba0825c94393477fc0301210cfa09eae4a98336e91865765f3c774cf8b20c525b3cea74c588e1e4ff0aa9d7500292ad52979670aa59ab83f0a4
+  checksum: 10c0/df80043ced8dc9c022f50b94a7f6e24d4030f178c6c047d28017504a76fbaf367cc7324ff07ba77d73a8b978f84bd2f4f901a32e608f4ea9cfd3ab343cc9208d
   languageName: node
   linkType: hard
 
