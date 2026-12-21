@@ -100,7 +100,7 @@ Link Bifold (once per linking session)
 
 ```sh
 # from: bc-wallet-mobile/
-yarn link:bifold
+yarn link:bifold:external
 ```
 Note: Metro connection will need to be reloaded (R) or restarted after linking.
 

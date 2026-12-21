@@ -54,8 +54,9 @@ Roughly in order:
   See `docs/guides/error-handling.md`.
 - **Architecture** — new work is MVVM (no JSX in ViewModel hooks); existing work
   follows the pattern in the file it's in.
-- **App state** — derive it, don't store it. Each domain has a rule, a selector
-  and one hook that owns its writes. See `docs/guides/derived-state-refactor.md`.
+- **App state** — derive it, don't store it. Who owns a domain's writes: see
+  "Writes" and "Facts outside the store" in
+  `docs/guides/derived-state-refactor.md`.
 
 ### Do not comment on
 
