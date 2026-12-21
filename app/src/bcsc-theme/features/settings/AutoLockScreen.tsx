@@ -1,6 +1,5 @@
 import { RadioListScreen } from '@/bcsc-theme/components/RadioListScreen'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
-import { isProductionBundle } from '@/utils/environment'
 import { AutoLockTime } from '@bifold/core'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -27,8 +26,7 @@ export const AutoLockScreen: React.FC = () => {
           value: AutoLockTime.OneMinute,
           testID: `auto-lock-time-${AutoLockTime.OneMinute}`,
         },
-        // Testers on SIT/QA builds can turn auto-lock off; the production app always locks
-        ...(__DEV__ || !isProductionBundle()
+        ...(__DEV__
           ? [
               {
                 title: t('AutoLockTimes.Never'),

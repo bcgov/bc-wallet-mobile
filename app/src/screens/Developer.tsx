@@ -179,8 +179,9 @@ const Developer: React.FC = () => {
   const [credentialProvisioningMonitor] = useServices([TOKENS.UTIL_CREDENTIAL_PROVISIONING_MONITOR])
   const [environmentModalVisible, setEnvironmentModalVisible] = useState<boolean>(false)
   const [errorAlertTestModalVisible, setErrorAlertTestModalVisible] = useState<boolean>(false)
-  // BC Wallet only (hidden in BCSC mode): these toggles read and write the store directly on purpose, and
-  // are left for the BC Wallet rework rather than moved to usePreferences (#5197)
+  // The preference toggles below (verifier, dev credentials, connection inviter, dev verifier templates, wallet
+  // naming, prevent auto-lock, shareable link) are BC Wallet only and hidden in BCSC mode. They read and write the
+  // store directly on purpose, left for the BC Wallet rework rather than moved to usePreferences (#5197)
   const [useVerifierCapability, setUseVerifierCapability] = useState<boolean>(!!store.preferences.useVerifierCapability)
   const [acceptDevCredentials, setAcceptDevCredentials] = useState<boolean>(!!store.preferences.acceptDevCredentials)
   const [useConnectionInviterCapability, setConnectionInviterCapability] = useState(
