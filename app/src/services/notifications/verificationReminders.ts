@@ -13,6 +13,8 @@ import { Platform } from 'react-native'
  *
  * Scheduling/cancellation are best-effort: a notifee failure must never break the verification flow,
  * so everything is wrapped and only logged.
+ *
+ * App code reaches these functions through `useVerificationReminders`.
  */
 
 const CHANNEL_ID = 'verification-reminders'
