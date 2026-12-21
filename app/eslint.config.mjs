@@ -60,7 +60,6 @@ const sonarBorrowedRules = {
   'max-params': [{ max: 7 }], // S107
   'new-cap': [{ newIsCap: true, capIsNew: false, properties: false }], // S2430
   'no-async-promise-executor': [], // S6544
-  'no-await-in-loop': [], // S9382
   'no-caller': [], // S2685
   'no-case-declarations': [], // S6836
   'no-constant-binary-expression': [], // S6638
@@ -237,7 +236,7 @@ const sonarBorrowedRules = {
 // Rules that existing code still breaks are warnings, so nobody has to fix old code to get a PR through.
 // Every other rule is an error, so those issues can't come back. Once a rule here reaches zero warnings,
 // take it off the list.
-const sonarWarnOnly = [
+const sonarWarnOnly = new Set([
   '@typescript-eslint/await-thenable',
   '@typescript-eslint/no-base-to-string',
   '@typescript-eslint/no-redundant-type-constituents',
@@ -245,7 +244,6 @@ const sonarWarnOnly = [
   '@typescript-eslint/prefer-optional-chain',
   '@typescript-eslint/prefer-readonly',
   '@typescript-eslint/require-await',
-  'no-await-in-loop',
   'react/hook-use-state',
   'react/jsx-no-useless-fragment',
   'react/jsx-pascal-case',
@@ -277,8 +275,8 @@ const sonarWarnOnly = [
   'unicorn/prefer-single-call',
   'unicorn/prefer-string-replace-all',
   'unicorn/prefer-type-error',
-]
-const sonarSeverity = (name) => (sonarWarnOnly.includes(name) ? 'warn' : 'error')
+])
+const sonarSeverity = (name) => (sonarWarnOnly.has(name) ? 'warn' : 'error')
 const sonarRules = {
   ...Object.fromEntries(
     Object.entries(sonarjs.configs.recommended.rules).map(([name, level]) => [
