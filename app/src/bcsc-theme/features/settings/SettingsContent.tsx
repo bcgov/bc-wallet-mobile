@@ -1,4 +1,5 @@
 import { ListButton, ListButtonGroup } from '@/bcsc-theme/components/ListButton'
+import { useDeveloperModeUnlock } from '@/bcsc-theme/hooks/useDeveloperModeUnlock'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
@@ -18,7 +19,6 @@ import {
   testIdWithKey,
   ThemedText,
   TOKENS,
-  useDeveloperMode,
   useServices,
   useStore,
   useTheme,
@@ -561,7 +561,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
     onPressDeveloperMode()
   }
   // Bifold's hook writes developer mode itself rather than through usePreferences; kept on purpose (#5197)
-  const { incrementDeveloperMenuCounter } = useDeveloperMode(onDevModeTriggered)
+  const { incrementDeveloperMenuCounter } = useDeveloperModeUnlock(onDevModeTriggered)
 
   useFocusEffect(
     useCallback(() => {

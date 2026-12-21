@@ -233,6 +233,22 @@ describe('SettingsContent', () => {
     expect(baseProps.onContactUs).toHaveBeenCalled()
   })
 
+  it('turns developer mode on and opens it after eleven taps on the version', async () => {
+    renderWithState({ authentication: { didAuthenticate: true } })
+    const version = screen.getByText(/^Version /)
+
+    for (let i = 0; i < 10; i++) {
+      fireEvent.press(version)
+    }
+    expect(baseProps.onPressDeveloperMode).not.toHaveBeenCalled()
+    expect(screen.queryByTestId(tid('DeveloperMode'))).toBeNull()
+
+    fireEvent.press(version)
+
+    expect(baseProps.onPressDeveloperMode).toHaveBeenCalledTimes(1)
+    expect(await screen.findByTestId(tid('DeveloperMode'))).toBeTruthy()
+  })
+
   it('invokes onPressDeveloperMode when DeveloperMode row is pressed', async () => {
     renderWithState({
       authentication: { didAuthenticate: true },
