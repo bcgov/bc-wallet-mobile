@@ -599,9 +599,9 @@ and the three are saved together and cleared together.
 
 - `device-registration.ts` (`bcsc-theme/services/`) is the only code that reads, saves and clears the
   registration. Hooks reach it through `saveRegistration` and `clearRegistration` in `useSecureActions`, which
-  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and any
-  `getToken`, `getTokenWithDiagnostics`, `setToken` or `deleteToken` of `TokenType.Registration`, everywhere
-  else in `app/src`, apart from `*.test.ts` and `*.test.tsx` files.
+  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and direct
+  `getToken`, `getTokenWithDiagnostics`, `setToken` or `deleteToken` calls that pass `TokenType.Registration`,
+  everywhere else in `app/src`, apart from `*.test.ts` and `*.test.tsx` files.
 - A registration the server returns (create, update, or a rotated token) is saved with one native call. It
   writes the token first, then the client ID and issuer; if the second write fails the first is put back, so a
   failed save leaves the previous registration in place.
