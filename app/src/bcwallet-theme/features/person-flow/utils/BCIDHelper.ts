@@ -130,7 +130,6 @@ export const connectToIASAgent = async (
     throw AppError.fromErrorDefinition(ErrorRegistry.LEGACY_DID_ERROR)
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   const legacyConnectionDid = didRecord.metadata.get(legacyDidKey)!.unqualifiedDid
 
   if (typeof legacyConnectionDid !== 'string' || legacyConnectionDid.length <= 0) {
@@ -138,7 +137,6 @@ export const connectToIASAgent = async (
   }
 
   return {
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     connectionId: record.connectionRecord!.id,
     invitationId: invite.id,
     legacyConnectionDid,

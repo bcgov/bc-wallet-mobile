@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import React from 'react'
 import { StyleSheet, Text } from 'react-native'
@@ -6,7 +5,7 @@ import { StyleSheet, Text } from 'react-native'
 import { ListButton, ListButtonGroup } from './ListButton'
 
 jest.mock('@bifold/core', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     ThemedText: ({ children, style }: any) => ReactInFactory.createElement('Text', { style }, children),
@@ -21,7 +20,7 @@ jest.mock('@bifold/core', () => {
 // irrelevant to ListButton's own logic; stub it with a plain Pressable pass-through
 // so the style/testID/onPress/accessibilityLabel props still flow through unchanged.
 jest.mock('@/components/PressableOpacity', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     PressableOpacity: (props: any) => ReactInFactory.createElement('Pressable', props),

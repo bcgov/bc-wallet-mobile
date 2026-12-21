@@ -2,7 +2,7 @@
 // tag range. Requires OLDER_TAG and NEWER_TAG in the environment.
 const discussionTitle = require('./discussion-title.js')
 
-module.exports = async ({ github, context, core }) => {
+module.exports = async ({ github, context }) => {
   const { owner, repo } = context.repo
   const { OLDER_TAG, NEWER_TAG } = process.env
   const title = discussionTitle({ olderTag: OLDER_TAG, newerTag: NEWER_TAG })
