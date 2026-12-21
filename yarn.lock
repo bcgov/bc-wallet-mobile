@@ -4931,13 +4931,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@react-native-community/netinfo@npm:12.0.1":
-  version: 12.0.1
-  resolution: "@react-native-community/netinfo@npm:12.0.1"
+"@react-native-community/netinfo@npm:12.0.2":
+  version: 12.0.2
+  resolution: "@react-native-community/netinfo@npm:12.0.2"
   peerDependencies:
     react: "*"
     react-native: ">=0.59"
-  checksum: 10c0/66c5fab04ef3ffe9b1f2e3578e7d3052a8c3ae327d94fa41f7d95ec4db3de4dd4017bf486013f031cb1aa12909002492474f259ea6212471f730cca39239dd35
+  checksum: 10c0/f1cffb69c253278cd64caf593e8db784b8fb900370363d8845ddd114fbf33a171dee641b3b35fccaabd32f2c189a8c978a935f482318613789f00986357f9aaf
   languageName: node
   linkType: hard
 
@@ -7745,7 +7745,7 @@ __metadata:
     "@react-native-community/cli": "npm:20.1.0"
     "@react-native-community/cli-platform-android": "npm:20.1.3"
     "@react-native-community/cli-platform-ios": "npm:20.1.2"
-    "@react-native-community/netinfo": "npm:12.0.1"
+    "@react-native-community/netinfo": "npm:12.0.2"
     "@react-native-firebase/app": "npm:~24.0.0"
     "@react-native-firebase/crashlytics": "npm:~24.0.0"
     "@react-native-firebase/messaging": "npm:~24.0.0"
