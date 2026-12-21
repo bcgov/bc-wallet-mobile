@@ -12,12 +12,9 @@ jest.mock('@/services/notifications/verificationReminders', () => ({
 }))
 
 const mockUpdateDeviceCodes = jest.fn().mockResolvedValue(undefined)
-const mockUpdateVerificationRequest = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
-  default: jest.fn(() => ({
-    updateVerificationRequest: mockUpdateVerificationRequest,
-  })),
+  default: jest.fn(() => ({})),
 }))
 // The real hook reads the codes from the seeded store; only its write is replaced
 jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {

@@ -321,7 +321,7 @@ const Developer: React.FC = () => {
 
       dispatch({
         type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE,
-        payload: [{ enabled: remoteLoggingEnabled, expireAt: undefined }],
+        payload: [{ enabledAt: undefined, sessionId: undefined }],
       })
 
       return

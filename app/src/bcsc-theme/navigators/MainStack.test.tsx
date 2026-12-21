@@ -8,6 +8,7 @@ import { useBCSCAccount } from '../contexts/BCSCAccountContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
 import * as PairingModule from '../features/pairing'
 import { PairingNavigationListener, PairingPayload } from '../features/pairing/types'
+import ConnectionLoadingScreen from '../features/qr-core/ConnectionLoadingScreen'
 import { useSystemChecks } from '../hooks/useSystemChecks'
 import { useVerificationState } from '../state/verification/useVerificationState'
 import { BCSCScreens } from '../types/navigators'
@@ -93,7 +94,8 @@ jest.mock('../features/verification-response/useVerificationResponseListener', (
 jest.mock('../features/agent', () => ({
   AgentReadyGate: ({ children }: any) => children,
   BifoldScope: ({ children }: any) => children,
-  withAgentReadyGate: (Component: any) => Component,
+  // Tags what it wraps, so a test can tell a gated route from a bare one
+  withAgentReadyGate: (Component: any) => ({ gated: Component }),
 }))
 jest.mock('../components/FloatingHelpMenuHeaderButton', () => ({
   createFloatingHelpMenuButton: jest.fn(() => () => null),
@@ -305,6 +307,14 @@ describe('MainStack', () => {
 
     expect(screenNames).not.toContain(BCSCScreens.VerificationSuccess)
     expect(screenNames).toContain(BCSCScreens.MainSettings)
+  })
+
+  // Bifold's Connection screen reads the agent as it renders and throws without one
+  it('registers ConnectionLoading behind the agent gate', () => {
+    const screens = render(<MainStack />).UNSAFE_queryAllByType(jest.requireMock('@react-navigation/stack').Screen)
+    const connectionLoading = screens.find((screen) => screen.props.name === BCSCScreens.ConnectionLoading)
+
+    expect(connectionLoading?.props.component).toEqual({ gated: ConnectionLoadingScreen })
   })
 
   it("registers Bifold's proof-request stack, where a proof request's Change credential link opens the picker", () => {

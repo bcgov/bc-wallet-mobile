@@ -32,6 +32,11 @@ jest.mock('@bifold/core', () => ({
   },
 }))
 
+// The real hook imports the store module, which needs the defaultState this test's @bifold/core mock leaves out
+jest.mock('@/bcsc-theme/state/app-install/useAppInstall', () => ({
+  useAppInstall: () => ({ buildHistory: [] }),
+}))
+
 jest.mock('@/bcsc-theme/contexts/BCSCStackContext', () => ({
   useBCSCStack: () => ({ stack: 'BCSCMainStack' }),
 }))

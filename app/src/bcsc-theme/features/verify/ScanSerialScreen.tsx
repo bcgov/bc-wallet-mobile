@@ -1,4 +1,4 @@
-import { CameraIssue } from '@/bcsc-theme/components/CameraIssue'
+import { CameraIssue, CameraIssueType } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardScanner } from '@/bcsc-theme/hooks/useCardScanner'
@@ -209,7 +209,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   const { ColorPalette, Spacing } = useTheme()
   const { hasPermission, requestPermission } = useCameraPermission()
   const scanner = useCardScanner()
-  const { isLoading } = useAutoRequestPermission(hasPermission, requestPermission)
+  const { isLoading, requestFailed } = useAutoRequestPermission(hasPermission, requestPermission)
   const [torchOn, setTorchOn] = useState(false)
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [scanState, setScanState] = useState<ScanState>('scanning')
@@ -425,6 +425,15 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
     return <LoadingScreen />
   }
 
+  // Same layout as a failed camera, so "Enter manually" stays reachable
+  if (requestFailed) {
+    return (
+      <ScanSerialScreenWrapper onEnterManually={goToManualEntry}>
+        <CameraIssue type={CameraIssueType.PermissionFailed} />
+      </ScanSerialScreenWrapper>
+    )
+  }
+
   if (!hasPermission) {
     return (
       <PermissionDisabled
@@ -452,7 +461,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   if (cameraFailed) {
     return (
       <ScanSerialScreenWrapper onEnterManually={goToManualEntry} secondaryAction={tryAgainButton}>
-        <CameraIssue title={t('BCSC.CameraDisclosure.Error')} description={t('BCSC.CameraDisclosure.ErrorMessage')} />
+        <CameraIssue type={CameraIssueType.GeneralError} />
       </ScanSerialScreenWrapper>
     )
   }
@@ -460,7 +469,7 @@ const ScanSerialScreen: React.FC<ScanSerialScreenProps> = ({ navigation }: ScanS
   if (!device) {
     return (
       <ScanSerialScreenWrapper onEnterManually={goToManualEntry}>
-        <CameraIssue title={t('BCSC.Scan.CameraMissingTitle')} description={t('BCSC.Scan.CameraMissingDescription')} />
+        <CameraIssue type={CameraIssueType.NoScanDevice} />
       </ScanSerialScreenWrapper>
     )
   }

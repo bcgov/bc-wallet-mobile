@@ -25,7 +25,7 @@ jest.mock('@bifold/core', () => ({
   defaultState: { preferences: {}, tours: {}, onboarding: {}, loginAttempt: {}, migration: {} },
   mergeReducers: jest.fn((_base: any, custom: any) => custom),
   reducer: jest.fn(),
-  PersistentStorage: { storeValueForKey: jest.fn() },
+  PersistentStorage: { storeValueForKey: jest.fn(), removeValueForKey: jest.fn() },
   LocalStorageKeys: { Preferences: 'PreferencesState' },
 }))
 
@@ -35,6 +35,7 @@ import { BCSC_PROD_BUNDLE_ID } from './constants'
 import { IASEnvironment } from './utils/environment'
 
 const mockedStoreValueForKey = PersistentStorage.storeValueForKey as jest.Mock
+const mockedRemoveValueForKey = PersistentStorage.removeValueForKey as jest.Mock
 
 describe('reducer', () => {
   beforeEach(() => {
@@ -651,6 +652,223 @@ describe('reducer', () => {
       received(initialState, [{ status: 'cancelled', status_message: 'Face does not match' }])
 
       expect(mockedStoreValueForKey).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('an action that needs a payload', () => {
+    // Every field these actions write already holds a value, so an action that wrote over one would show
+    const populated: typeof initialState = {
+      ...initialState,
+      developer: {
+        ...initialState.developer,
+        environment: IASEnvironment.QA,
+        remoteDebugging: { enabledAt: new Date('2026-01-01T00:00:00.000Z'), sessionId: 123456 },
+      },
+      dismissPersonCredentialOffer: { personCredentialOfferDismissed: true },
+      bcsc: {
+        ...initialState.bcsc,
+        photoPath: 'file:///photo.jpg',
+        videoPath: 'file:///video.mp4',
+        videoDuration: 12,
+        dismissedBanners: { [BCSCBanner.APP_UPDATE_AVAILABLE]: { dismissedAt: 1000 } },
+        rateLimitRetryAt: { [RateLimitedAction.CardAdd]: '2026-01-01T00:10:00.000Z' },
+      },
+      bcscSecure: {
+        ...initialState.bcscSecure,
+        walletKey: 'wallet-key',
+        savedServices: ['service-a'],
+        additionalEvidenceData: [{ metadata: [], documentNumber: 'A1' }],
+      },
+    }
+
+    const photoMetadata = {
+      label: 'front',
+      content_type: 'image/jpeg',
+      content_length: 10,
+      date: 1767225600,
+      sha256: 'abc',
+      file_path: 'file:///new-photo.jpg',
+    }
+
+    const carried = [
+      {
+        name: 'REMOTE_DEBUGGING_STATUS_UPDATE',
+        entry: { enabledAt: new Date('2026-02-02T00:00:00.000Z'), sessionId: 654321 },
+        read: (state: typeof initialState) => state.developer.remoteDebugging,
+        expected: { enabledAt: new Date('2026-02-02T00:00:00.000Z'), sessionId: 654321 },
+      },
+      {
+        name: 'UPDATE_ENVIRONMENT',
+        entry: IASEnvironment.SIT,
+        read: (state: typeof initialState) => state.developer.environment,
+        expected: IASEnvironment.SIT,
+      },
+      {
+        name: 'PERSON_CREDENTIAL_OFFER_DISMISSED',
+        entry: { personCredentialOfferDismissed: false },
+        read: (state: typeof initialState) => state.dismissPersonCredentialOffer,
+        expected: { personCredentialOfferDismissed: false },
+      },
+      {
+        name: 'SAVE_PHOTO',
+        entry: { photoPath: 'file:///new-photo.jpg', photoMetadata },
+        read: (state: typeof initialState) => [state.bcsc.photoPath, state.bcsc.photoMetadata],
+        expected: ['file:///new-photo.jpg', photoMetadata],
+      },
+      {
+        name: 'SAVE_VIDEO',
+        entry: { videoPath: 'file:///new-video.mp4', videoDuration: 30 },
+        read: (state: typeof initialState) => [state.bcsc.videoPath, state.bcsc.videoDuration],
+        expected: ['file:///new-video.mp4', 30],
+      },
+      {
+        name: 'ADD_SAVED_SERVICE',
+        entry: 'service-b',
+        read: (state: typeof initialState) => state.bcscSecure.savedServices,
+        expected: ['service-a', 'service-b'],
+      },
+      {
+        name: 'UPDATE_SECURE_WALLET_KEY',
+        entry: 'new-wallet-key',
+        read: (state: typeof initialState) => state.bcscSecure.walletKey,
+        expected: 'new-wallet-key',
+      },
+      {
+        name: 'UPDATE_SECURE_EVIDENCE_METADATA',
+        entry: [{ metadata: [], documentNumber: 'B2' }],
+        read: (state: typeof initialState) => state.bcscSecure.additionalEvidenceData,
+        expected: [{ metadata: [], documentNumber: 'B2' }],
+      },
+      {
+        name: 'DISMISS_BANNER',
+        entry: { bannerId: BCSCBanner.IAS_SERVER_NOTIFICATION },
+        read: (state: typeof initialState) => state.bcsc.dismissedBanners,
+        expected: {
+          [BCSCBanner.APP_UPDATE_AVAILABLE]: { dismissedAt: 1000 },
+          [BCSCBanner.IAS_SERVER_NOTIFICATION]: { dismissedAt: 5000 },
+        },
+      },
+      {
+        name: 'RATE_LIMIT_RECEIVED',
+        entry: { action: RateLimitedAction.QRTransfer, retryAt: '2026-01-01T00:05:00.000Z' },
+        read: (state: typeof initialState) => state.bcsc.rateLimitRetryAt,
+        expected: {
+          [RateLimitedAction.CardAdd]: '2026-01-01T00:10:00.000Z',
+          [RateLimitedAction.QRTransfer]: '2026-01-01T00:05:00.000Z',
+        },
+      },
+    ] as const
+
+    beforeEach(() => {
+      jest.spyOn(Date, 'now').mockReturnValue(5000)
+    })
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it.each(carried)('$name leaves the state and storage untouched when it has no payload', ({ name }) => {
+      const result = reducer(populated, { type: BCDispatchAction[name] })
+
+      expect(result).toBe(populated)
+      expect(mockedStoreValueForKey).not.toHaveBeenCalled()
+      expect(mockedRemoveValueForKey).not.toHaveBeenCalled()
+    })
+
+    it.each(carried)('$name leaves the state and storage untouched when its payload is empty', ({ name }) => {
+      const result = reducer(populated, { type: BCDispatchAction[name], payload: [] })
+
+      expect(result).toBe(populated)
+      expect(mockedStoreValueForKey).not.toHaveBeenCalled()
+      expect(mockedRemoveValueForKey).not.toHaveBeenCalled()
+    })
+
+    it.each(carried)('$name applies the entry it carries', ({ name, entry, read, expected }) => {
+      const result = reducer(populated, { type: BCDispatchAction[name], payload: [entry] })
+
+      expect(read(result)).toEqual(expected)
+    })
+
+    // React reduces an action again when it retries a render after an error, so the second run must
+    // find the payload the first one read
+    it.each(carried)('$name gives the same result when the same action is reduced twice', ({ name, entry, read }) => {
+      const action = { type: BCDispatchAction[name], payload: [entry] }
+
+      const first = reducer(populated, action)
+      const second = reducer(populated, action)
+
+      expect(read(second)).toEqual(read(first))
+      expect(action.payload).toEqual([entry])
+    })
+
+    it('UPDATE_ENVIRONMENT still pins production on the production bundle without a payload', () => {
+      jest.mocked(getBundleId).mockReturnValueOnce(BCSC_PROD_BUNDLE_ID)
+
+      const result = reducer(populated, { type: BCDispatchAction.UPDATE_ENVIRONMENT })
+
+      expect(result.developer.environment).toBe(IASEnvironment.PROD)
+      expect(mockedStoreValueForKey).toHaveBeenCalledWith(BCLocalStorageKeys.Environment, IASEnvironment.PROD)
+    })
+
+    it('DISMISS_BANNER ignores an entry that names no banner', () => {
+      const result = reducer(populated, { type: BCDispatchAction.DISMISS_BANNER, payload: [{}] })
+
+      expect(result).toBe(populated)
+      expect(mockedStoreValueForKey).not.toHaveBeenCalled()
+    })
+
+    it('RATE_LIMIT_RECEIVED ignores an entry that names no action', () => {
+      const result = reducer(populated, {
+        type: BCDispatchAction.RATE_LIMIT_RECEIVED,
+        payload: [{ retryAt: '2026-01-01T00:05:00.000Z' }],
+      })
+
+      expect(result).toBe(populated)
+      expect(mockedStoreValueForKey).not.toHaveBeenCalled()
+    })
+
+    describe('an entry that clears a value', () => {
+      it('UPDATE_SECURE_WALLET_KEY clears the key when the entry is undefined', () => {
+        const result = reducer(populated, { type: BCDispatchAction.UPDATE_SECURE_WALLET_KEY, payload: [undefined] })
+
+        expect(result.bcscSecure.walletKey).toBeUndefined()
+      })
+
+      it('SAVE_VIDEO clears the video when the entry holds no path', () => {
+        const result = reducer(populated, {
+          type: BCDispatchAction.SAVE_VIDEO,
+          payload: [{ videoPath: undefined, videoDuration: undefined }],
+        })
+
+        expect(result.bcsc.videoPath).toBeUndefined()
+        expect(result.bcsc.videoDuration).toBeUndefined()
+      })
+
+      it('UPDATE_SECURE_EVIDENCE_METADATA clears the list when the entry is an empty list', () => {
+        const result = reducer(populated, { type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA, payload: [[]] })
+
+        expect(result.bcscSecure.additionalEvidenceData).toEqual([])
+      })
+
+      it('REMOTE_DEBUGGING_STATUS_UPDATE clears the record and removes it from storage when the entry holds no start time', () => {
+        const result = reducer(populated, {
+          type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE,
+          payload: [{ enabledAt: undefined, sessionId: undefined }],
+        })
+
+        expect(result.developer.remoteDebugging).toStrictEqual({ enabledAt: undefined, sessionId: undefined })
+        expect(mockedRemoveValueForKey).toHaveBeenCalledWith(BCLocalStorageKeys.RemoteDebugging)
+        expect(mockedStoreValueForKey).not.toHaveBeenCalled()
+      })
+    })
+
+    it('REMOTE_DEBUGGING_STATUS_UPDATE persists a record that has a start time', () => {
+      const remoteDebugging = { enabledAt: new Date('2026-02-02T00:00:00.000Z'), sessionId: 654321 }
+
+      reducer(populated, { type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE, payload: [remoteDebugging] })
+
+      expect(mockedStoreValueForKey).toHaveBeenCalledWith(BCLocalStorageKeys.RemoteDebugging, remoteDebugging)
+      expect(mockedRemoveValueForKey).not.toHaveBeenCalled()
     })
   })
 })

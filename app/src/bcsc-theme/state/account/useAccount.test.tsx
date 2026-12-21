@@ -112,6 +112,48 @@ describe('useAccount', () => {
     expect(result.current.account.nickname).toBe('Work phone')
   })
 
+  it('saves an accepted nickname natively and leaves the store nickname alone', async () => {
+    mockSetAccount.mockResolvedValue(undefined)
+    const { result } = renderWithAccount({ selectedNickname: 'Work phone' })
+
+    await act(() =>
+      result.current.account.persistNickname({
+        issuer: ISSUER,
+        securityMethod: AccountSecurityMethod.DeviceAuth,
+        nickname: 'Home phone',
+      })
+    )
+
+    expect(mockSetAccount).toHaveBeenCalledTimes(1)
+    expect(mockSetAccount).toHaveBeenCalledWith({
+      issuer: ISSUER,
+      securityMethod: AccountSecurityMethod.DeviceAuth,
+      nickname: 'Home phone',
+      didPostNicknameToServer: true,
+    })
+    expect(result.current.account.nickname).toBe('Work phone')
+  })
+
+  it('rejects with the native rejection when the nickname save fails', async () => {
+    const failure = Object.assign(new Error('native E_SET_ACCOUNT_ERROR'), { code: 'E_SET_ACCOUNT_ERROR' })
+    mockSetAccount.mockRejectedValue(failure)
+    const { result } = renderWithAccount({ selectedNickname: 'Work phone' })
+
+    let thrown: unknown
+    await act(async () => {
+      thrown = await result.current.account
+        .persistNickname({
+          issuer: ISSUER,
+          securityMethod: AccountSecurityMethod.DeviceAuth,
+          nickname: 'Home phone',
+        })
+        .catch((error: unknown) => error)
+    })
+
+    expect(thrown).toBe(failure)
+    expect(result.current.account.nickname).toBe('Work phone')
+  })
+
   it('shows hasAccount and didAuthenticate change together on successful authentication', () => {
     const { result, renders } = renderWithAccount({ hasAccount: false })
     expect(renders.at(-1)).toEqual({ hasAccount: false, didAuthenticate: false })
@@ -131,5 +173,6 @@ describe('useAccount', () => {
     expect(result.current.account).toBe(before)
     expect(result.current.account.createAccount).toBe(before.createAccount)
     expect(result.current.account.updateNickname).toBe(before.updateNickname)
+    expect(result.current.account.persistNickname).toBe(before.persistNickname)
   })
 })

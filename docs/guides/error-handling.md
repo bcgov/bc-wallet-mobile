@@ -55,7 +55,7 @@ To act on one specific failure, branch with `isAppError(error, AppEventCode.XXX)
 
 Map `bcsc-core` rejections with `throwNativeBcscError(error)` or `mapNativeBcscError(error)` (`app/src/bcsc-theme/utils/native-error-map.ts`). Mapped native codes become their specific `AppError`; unmapped ones become `UNMAPPED_NATIVE_ERROR` with the raw code kept on `cause`. An `AppError` passes through unchanged. A `decodePayload` / `decodeLoginChallenge` rejection uses `toDecodeAppError(error, fallback)` instead (see "Server keys" in [`CONVENTIONS.md`](../../CONVENTIONS.md)).
 
-The caller decides whether the failure is critical (surface it) or intentionally non-critical (log it and carry on).
+The caller decides whether the failure is critical (surface it) or intentionally non-critical (log it and carry on, unless the code that threw already logged it; see "Side effects" in [`derived-state-refactor.md`](derived-state-refactor.md)).
 
 **A user cancelling is not an error.** `E_DEVICE_AUTH_CANCELLED` is deliberately left out of the map (`native-error-map.ts`), so mapping it would turn Cancel into `UNMAPPED_NATIVE_ERROR`. Handle cancellation before mapping and show no alert. Only Android's `performDeviceAuthentication` rejects with that code. `unlockWithDeviceSecurity` resolves `{ success: false }` on cancel on both platforms, and `useAuthentication.tsx` returns quietly in that case. There is no shared constant or helper for the code; compare `error.code` after `isBcscNativeError(error)` (from `react-native-bcsc-core`) if you need to detect it.
 

@@ -467,7 +467,7 @@ describe('useVideoPrompts', () => {
         type: BCDispatchAction.UPDATE_VIDEO_PROMPTS,
         payload: [fetched.prompts],
       })
-      expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('Failed to persist'))
+      expect(mockLogger.error).toHaveBeenCalledWith('Failed to persist authorization request:', expect.any(Error))
     })
 
     it('tracks the in-flight refresh so callers can block actions bound to the outgoing sha', async () => {

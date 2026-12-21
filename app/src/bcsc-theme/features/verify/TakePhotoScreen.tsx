@@ -1,3 +1,4 @@
+import { CameraIssue, CameraIssueType } from '@/bcsc-theme/components/CameraIssue'
 import MaskedCamera from '@/bcsc-theme/components/MaskedCamera'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { useSelfiePhotoOutput } from '@/bcsc-theme/components/utils/camera-output'
@@ -8,7 +9,10 @@ import { useAutoRequestPermission } from '@/hooks/useAutoRequestPermission'
 import { MaskType, ScreenWrapper, useTheme } from '@bifold/core'
 import { RouteProp } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { StyleSheet } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { useCameraPermission } from 'react-native-vision-camera'
 
 type PhotoInstructionsScreenProps = {
@@ -20,6 +24,12 @@ const TakePhotoScreen = ({ navigation, route }: PhotoInstructionsScreenProps) =>
   const { t } = useTranslation()
   const { hasPermission, requestPermission } = useCameraPermission()
   const { ColorPalette } = useTheme()
+  const styles = StyleSheet.create({
+    cameraIssueContainer: {
+      flex: 1,
+      backgroundColor: ColorPalette.grayscale.black,
+    },
+  })
   const photoOutput = useSelfiePhotoOutput()
   const handlePhotoTaken = async (path: string) => {
     navigation.navigate(BCSCScreens.PhotoReview, {
@@ -28,10 +38,25 @@ const TakePhotoScreen = ({ navigation, route }: PhotoInstructionsScreenProps) =>
     })
   }
 
-  const { isLoading } = useAutoRequestPermission(hasPermission, requestPermission)
+  const { isLoading, requestFailed } = useAutoRequestPermission(hasPermission, requestPermission)
+
+  // Only turns the header on, so it never hides the missing-camera header MaskedCamera shows
+  useEffect(() => {
+    if (requestFailed) {
+      navigation.setOptions({ headerShown: true })
+    }
+  }, [navigation, requestFailed])
 
   if (isLoading) {
     return <LoadingScreen />
+  }
+
+  if (requestFailed) {
+    return (
+      <SafeAreaView style={styles.cameraIssueContainer}>
+        <CameraIssue type={CameraIssueType.PermissionFailed} />
+      </SafeAreaView>
+    )
   }
 
   if (!hasPermission) {
