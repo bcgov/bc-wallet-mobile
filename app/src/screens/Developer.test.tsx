@@ -1,7 +1,7 @@
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { Mode } from '@/constants'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCDispatchAction, BCState, initialState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import * as environment from '@/utils/environment'
 import { AuthProvider, ReducerAction, StoreContext, testIdWithKey, TOKENS, useServices, useStore } from '@bifold/core'
@@ -64,9 +64,12 @@ describe('Developer Screen', () => {
     jest.restoreAllMocks()
   })
 
+  // The screen is only reachable with developer mode on
+  const developerModeOn = { preferences: { ...initialState.preferences, developerModeEnabled: true } }
+
   test('screen renders correctly', () => {
     const tree = render(
-      <BasicAppContext>
+      <BasicAppContext initialStateOverride={developerModeOn}>
         <AuthProvider>
           <Developer />
         </AuthProvider>
@@ -74,6 +77,22 @@ describe('Developer Screen', () => {
     )
 
     expect(tree).toMatchSnapshot()
+  })
+
+  test('turns developer mode off from its switch', () => {
+    const { getByLabelText } = render(
+      <BasicAppContext initialStateOverride={developerModeOn}>
+        <AuthProvider>
+          <Developer />
+        </AuthProvider>
+      </BasicAppContext>
+    )
+    const toggle = getByLabelText('Developer.Toggle')
+    expect(toggle.props.accessibilityState.checked).toBe(true)
+
+    fireEvent.press(toggle)
+
+    expect(getByLabelText('Developer.Toggle').props.accessibilityState.checked).toBe(false)
   })
 
   test('shows the IAS section with the environment switch in BCSC mode on a non-production bundle', () => {

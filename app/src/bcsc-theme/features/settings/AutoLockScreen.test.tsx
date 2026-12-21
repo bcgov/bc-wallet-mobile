@@ -1,5 +1,6 @@
 import { AutoLockScreen } from '@/bcsc-theme/features/settings/AutoLockScreen'
 import { initialState } from '@/store'
+import * as environment from '@/utils/environment'
 import { AutoLockTime } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { fireEvent, render } from '@testing-library/react-native'
@@ -34,6 +35,7 @@ describe('AutoLockScreen', () => {
 
   afterEach(() => {
     jest.useRealTimers()
+    jest.restoreAllMocks()
     setDev(originalDev as boolean)
   })
 
@@ -82,8 +84,17 @@ describe('AutoLockScreen', () => {
     expect(utils.queryByLabelText(String(AutoLockTime.Never))).not.toBeNull()
   })
 
-  it('hides the "Never" option when __DEV__ is false', () => {
+  it('offers "Never" in a release build of a non-production bundle', () => {
     setDev(false)
+    jest.spyOn(environment, 'isProductionBundle').mockReturnValue(false)
+    const utils = renderScreen()
+
+    expect(utils.queryByLabelText(String(AutoLockTime.Never))).not.toBeNull()
+  })
+
+  it('hides "Never" in a release build of the production bundle', () => {
+    setDev(false)
+    jest.spyOn(environment, 'isProductionBundle').mockReturnValue(true)
     const utils = renderScreen()
 
     expect(utils.queryByLabelText(String(AutoLockTime.Never))).toBeNull()

@@ -125,6 +125,8 @@ export interface BCSCState {
   photoPath?: string
   videoPath?: string
   videoThumbnailPath?: string
+  // TODO: users change this in Settings like any other preference, so it could move to usePreferences
+  // rather than useOnboarding (#5271)
   analyticsOptIn: boolean
   accountSetupType?: AccountSetupType
   hasDismissedThirdPartyKeyboardAlert?: boolean
