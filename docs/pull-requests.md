@@ -84,7 +84,10 @@ Keep it in draft until:
 - **Sonar findings are addressed**, and Copilot's if you requested it. Fix each
   one or reply with why not, then mark Copilot's conversations resolved. For a
   Sonar issue you won't fix, **Accept** it in SonarQube or leave a comment
-  saying why.
+  saying why. `yarn lint` runs Sonar's rules in `app/src`, so most show up
+  there first. Where the rule is wrong, add
+  `// eslint-disable-next-line <rule> -- why` and Accept it in Sonar too, since
+  neither side reads the other's suppressions.
 - **You've run it.** On a device or simulator, through the flow you changed,
   including the unhappy path (offline, cancel, back, error).
 

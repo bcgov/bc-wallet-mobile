@@ -294,9 +294,7 @@ const refreshLedgerCache = async (poolService: IndyVdrPoolService, logger: Bifol
     // @ts-ignore:next-line
     const rawTransactions = await poolService.getAllPoolTransactions()
     const transactions = rawTransactions
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .map((item: any) => item.value)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .map(({ config, transactions }: any) => ({
         ...config,
         genesisTransactions: transactions.reduce((prev: string, curr: unknown) => prev + JSON.stringify(curr), ''),
