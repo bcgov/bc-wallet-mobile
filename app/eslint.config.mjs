@@ -19,13 +19,12 @@ const registrationOwnerImports = {
   message: registrationOwnerMessage,
 }
 
-// Account (#5283): the stored account is read and written through services/account and `useAccount`, so a
-// storage change touches those two only.
+// Account (#5283): the stored account is read through `readAccount` in services/account and written through
+// `useAccount`, so a storage change touches those two only.
 const accountOwnerImports = {
   group: ['react-native-bcsc-core'],
   importNames: ['getAccount', 'setAccount'],
-  message:
-    'Read and write the account through services/account (readAccount, createAccountIfMissing, saveAccountNickname) or the useAccount hook.',
+  message: 'Read the account through readAccount in services/account, and write it through the useAccount hook.',
 }
 
 export default [

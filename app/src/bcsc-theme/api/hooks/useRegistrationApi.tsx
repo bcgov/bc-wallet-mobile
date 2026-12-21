@@ -1,6 +1,7 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
-import { readAccount, saveAccountNickname } from '@/bcsc-theme/services/account'
+import { readAccount } from '@/bcsc-theme/services/account'
 import { DeviceRegistration, readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { getAttestationErrorLogContext } from '@/bcsc-theme/utils/attestation'
 import { confirmModulusRegistered } from '@/bcsc-theme/utils/jwk-modulus'
 import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
@@ -88,6 +89,7 @@ function confirmRegisteredKey(sentN: string, data: RegistrationResponseData, log
 const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: boolean = true) => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { saveRegistration } = useSecureActions()
+  const { persistNickname } = useAccount()
   /**
    * Retrieves platform-specific attestation for device verification.
    *
@@ -253,7 +255,7 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
       }
 
       try {
-        await saveAccountNickname({
+        await persistNickname({
           issuer,
           securityMethod: account.securityMethod,
           nickname: selectedNickname,
@@ -269,7 +271,7 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
         throw registrationSaveError
       }
     },
-    [logger, saveRegistration]
+    [logger, persistNickname, saveRegistration]
   )
 
   /**
