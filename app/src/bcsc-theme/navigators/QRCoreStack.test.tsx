@@ -338,7 +338,7 @@ describe('QRCoreStack', () => {
 
     // The display calls a Bifold connection hook as it renders, which throws until the agent is ready
     it('mounts the QR display tab behind the agent gate', () => {
-      jest.mocked(Bifold.useStore).mockReturnValue([{ preferences: { developerModeEnabled: true } }, jest.fn()] as any)
+      jest.mocked(usePreferences).mockReturnValue({ developerModeEnabled: true } as any)
       render(<QRCoreStack />)
       const screens = React.Children.toArray(capturedNavigatorProps.children) as any[]
       const display = screens.find((s) => s.props.name === BCSCQRCoreScreens.Display)
