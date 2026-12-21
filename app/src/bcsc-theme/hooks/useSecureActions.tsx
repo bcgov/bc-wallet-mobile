@@ -1,15 +1,15 @@
 import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
+import { saveEvidence } from '@/bcsc-theme/services/evidence'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction, BCSCSecureState, BCState, NonBCSCUserMetadata } from '@/store'
 import { throwNativeBcscError } from '@bcsc-theme/utils/native-error-map'
-import { DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
+import { BifoldLogger, DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback } from 'react'
 import { Platform } from 'react-native'
 import {
-  BarcodePayload,
   BCSCCardProcess,
   CredentialInfo,
   deleteAccountFlags,
@@ -19,7 +19,6 @@ import {
   deleteSavedServices,
   deleteToken,
   EvidenceMetadata,
-  EvidenceType,
   getAccount,
   getAccountFlags,
   getAuthorizationRequest,
@@ -27,13 +26,10 @@ import {
   getEvidence,
   getSavedServices,
   getToken,
-  isAccountRegistered,
   NativeAuthorizationRequest,
   NativeSavedService,
-  PhotoMetadata,
   setAuthorizationRequest,
   setCredential,
-  setEvidence,
   setSavedServices,
   setToken,
   TokenType,
@@ -96,7 +92,7 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  * ```
  */
 export const useSecureActions = () => {
-  const [store, dispatch] = useStore<BCState>()
+  const [, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
   const { verificationStarted } = useVerificationProgress()
@@ -137,23 +133,6 @@ export const useSecureActions = () => {
 
   const persistAuthorizationRequest = useCallback(
     (data: Partial<NativeAuthorizationRequest>) => saveAuthorizationRequestFields(data, logger),
-    [logger]
-  )
-
-  /**
-   * Persists evidence metadata to native secure storage.
-   * This includes document numbers, photo metadata, and evidence types.
-   */
-  const persistEvidenceData = useCallback(
-    async (evidenceData: EvidenceMetadata[]) => {
-      try {
-        await setEvidence(evidenceData)
-        logger.info('Evidence persisted to native storage')
-      } catch (error) {
-        logger.error('Failed to persist evidence metadata:', error as Error)
-        throwNativeBcscError(error)
-      }
-    },
     [logger]
   )
 
@@ -311,54 +290,6 @@ export const useSecureActions = () => {
   )
 
   /**
-   * Writes the credential record (v3 format, read on every unlock), then records it and clears the saved
-   * account details, which describe the registration this record replaces.
-   * The native write goes first and throws on failure, so the session never claims a record the next unlock lacks.
-   *
-   * @deprecated Use `saveCredentialRecord` from `useBCSCCredential` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const saveCredentialRecord = useCallback(async () => {
-    const account = await getAccount()
-    if (!account) {
-      throw new Error('Cannot complete verification: no account found')
-    }
-    if (!isAccountRegistered(account)) {
-      throw new Error('Cannot complete verification: the account has no registration')
-    }
-
-    await setCredential(createVerifiedCredential(account.issuer, account.clientID, store.bcscSecure.cardProcess))
-
-    dispatch({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-    // The saved account details describe the registration this record replaces; the next check saves the new ones
-    dispatch({
-      type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
-      payload: [undefined],
-    })
-  }, [dispatch, store.bcscSecure.cardProcess])
-
-  /**
-   * Finishes verification: saves the credential record, which throws on failure before anything below
-   * runs, then marks verification finished.
-   */
-  const completeVerification = useCallback(async () => {
-    await saveCredentialRecord()
-
-    // Verification is finished: nothing is left to resume on launch, and the user is no longer a
-    // first-time verifier (a later re-verification, e.g. a renewal, starts from Home)
-    dispatch({
-      type: BCDispatchAction.SET_VERIFICATION_STARTED,
-      payload: [false],
-    })
-    dispatch({
-      type: BCDispatchAction.SET_VERIFICATION_SKIPPED,
-      payload: [true],
-    })
-    // Clean up scheduled verification reminders, the user is verified
-    await cancelVerificationReminders(logger)
-  }, [dispatch, logger, saveCredentialRecord])
-
-  /**
    * Enters (or re-enters) the verification flow: RootStack shows the VerifyStack while the user is in
    * the verify flow, and marking it started makes every later launch resume it until the user is verified.
    */
@@ -386,276 +317,6 @@ export const useSecureActions = () => {
     },
     [dispatch]
   )
-
-  /**
-   * Update verification request data in secure state and persist to native storage.
-   * The ID is persisted as backCheckVerificationId in authorization request (matching v3).
-   * The SHA is kept in memory only (not persisted, matching v3 behavior).
-   *
-   * @deprecated Use `updateVerificationRequest` from `useVerificationRequest` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateVerificationRequest = useCallback(
-    async (verificationRequestId: string | undefined, verificationRequestSha: string | null) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_ID,
-        payload: [verificationRequestId],
-      })
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_SHA,
-        payload: [verificationRequestSha],
-      })
-
-      try {
-        // Persist ID to authorization request (SHA is not persisted in v3)
-        await persistAuthorizationRequest({ backCheckVerificationId: verificationRequestId })
-      } catch (error) {
-        logger.warn(
-          `[updateVerificationRequest] Failed to persist verification request id: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        )
-      }
-    },
-    [dispatch, persistAuthorizationRequest, logger]
-  )
-
-  /**
-   * Update verification options in secure state and persist to native storage
-   *
-   * @deprecated Use `updateVerificationOptions` from `useVerificationRequest` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateVerificationOptions = useCallback(
-    async (verificationOptions: DeviceVerificationOption[]) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_OPTIONS,
-        payload: [verificationOptions],
-      })
-
-      // Persist as space-separated string to match v3 format
-      const verificationOptionsString = verificationOptions.join(' ')
-      await persistAuthorizationRequest({ verificationOptions: verificationOptionsString })
-    },
-    [dispatch, persistAuthorizationRequest]
-  )
-
-  /**
-   * Add a new evidence type to secure state and persist to native storage
-   *
-   * @deprecated Use `addEvidenceType` from `useEvidence` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const addEvidenceType = useCallback(
-    async (evidenceType: EvidenceType) => {
-      const updatedEvidence = [...store.bcscSecure.additionalEvidenceData, { evidenceType, metadata: [] }]
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [updatedEvidence],
-      })
-
-      await persistEvidenceData(updatedEvidence)
-    },
-    [dispatch, persistEvidenceData, store.bcscSecure.additionalEvidenceData]
-  )
-
-  /**
-   * Update evidence metadata for a specific evidence type and persist to native storage
-   *
-   * @deprecated Use `updateEvidenceMetadata` from `useEvidence` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateEvidenceMetadata = useCallback(
-    async (evidenceType: EvidenceType, metadata: PhotoMetadata[], barcodes?: BarcodePayload[]) => {
-      const updatedEvidence = store.bcscSecure.additionalEvidenceData.map((evidence) =>
-        evidence.evidenceType?.evidence_type === evidenceType.evidence_type
-          ? { ...evidence, metadata, barcodes }
-          : evidence
-      )
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [updatedEvidence],
-      })
-
-      await persistEvidenceData(updatedEvidence)
-    },
-    [dispatch, persistEvidenceData, store.bcscSecure.additionalEvidenceData]
-  )
-
-  /**
-   * Update document number for a specific evidence type and persist to native storage
-   *
-   * @deprecated Use `updateEvidenceDocumentNumber` from `useEvidence` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateEvidenceDocumentNumber = useCallback(
-    async (evidenceType: EvidenceType, documentNumber: string) => {
-      const updatedEvidence = store.bcscSecure.additionalEvidenceData.map((evidence) =>
-        evidence.evidenceType?.evidence_type === evidenceType.evidence_type ? { ...evidence, documentNumber } : evidence
-      )
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [updatedEvidence],
-      })
-
-      await persistEvidenceData(updatedEvidence)
-    },
-    [dispatch, persistEvidenceData, store.bcscSecure.additionalEvidenceData]
-  )
-
-  /**
-   * Remove a specific evidence type from secure state and persist to native storage
-   *
-   * @deprecated Use `removeEvidenceByType` from `useEvidence` instead.
-   * Removed once every caller has moved to the hook.
-   *
-   * @param evidenceType - The evidence type to remove
-   * @returns The evidence metadata left
-   */
-  const removeEvidenceByType = useCallback(
-    async (evidenceType: EvidenceType) => {
-      const updatedEvidence = store.bcscSecure.additionalEvidenceData.filter(
-        (evidence) => evidence.evidenceType?.evidence_type !== evidenceType.evidence_type
-      )
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [updatedEvidence],
-      })
-
-      await persistEvidenceData(updatedEvidence)
-
-      return updatedEvidence
-    },
-    [dispatch, persistEvidenceData, store.bcscSecure.additionalEvidenceData]
-  )
-
-  /**
-   * Remove incomplete evidence entries and persist to native storage
-   *
-   * @deprecated Use `removeIncompleteEvidence` from `useEvidence` instead, which reads the current IDs itself.
-   * Removed once every caller has moved to the hook.
-   *
-   * @param evidence - Array of evidence metadata to filter and persist
-   * @returns An updated list of evidence metadata with incomplete entries removed
-   */
-  const removeIncompleteEvidence = useCallback(
-    async (evidence: EvidenceMetadata[]) => {
-      if (!evidence.length) {
-        return []
-      }
-
-      const updatedEvidence = evidence.filter((item) => isCardEvidenceComplete(item))
-
-      if (updatedEvidence.length === evidence.length) {
-        // Only persist if there was a change to avoid unnecessary writes
-        return evidence
-      }
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [updatedEvidence],
-      })
-
-      await persistEvidenceData(updatedEvidence)
-
-      return updatedEvidence
-    },
-    [dispatch, persistEvidenceData]
-  )
-
-  /**
-   * Keep only the first `count` evidence entries (dropping the rest) and persist. Used when the user
-   * navigates back to an evidence-type list to release the ID(s) selected from that list onward so
-   * they can be picked again, while keeping the ones collected before it.
-   *
-   * @deprecated Use `truncateEvidence` from `useEvidence` instead, which takes only the count.
-   * Removed once every caller has moved to the hook.
-   *
-   * @param evidence - Current evidence metadata array
-   * @param count - Number of leading entries to keep
-   * @returns The kept evidence metadata array
-   */
-  const truncateEvidence = useCallback(
-    async (evidence: EvidenceMetadata[], count: number) => {
-      if (evidence.length <= count) {
-        return evidence
-      }
-
-      const kept = evidence.slice(0, count)
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [kept],
-      })
-      await persistEvidenceData(kept)
-
-      return kept
-    },
-    [dispatch, persistEvidenceData]
-  )
-
-  /**
-   * Remove abandoned evidence entries (a card was selected but no photos were ever
-   * captured) and persist the result.
-   *
-   * Unlike {@link removeIncompleteEvidence}, this PRESERVES evidence whose photos are all
-   * captured but whose document number is still pending — the state a user is in while on
-   * EvidenceIDCollection. This is used during hydration (which runs on every unlock) so
-   * locking the app mid-collection doesn't discard the captured photos; the user resumes
-   * on EvidenceIDCollection instead of being bounced to the start of the ID flow.
-   *
-   * @deprecated Only for unlock's own cleanup, which stays here: `useEvidence` has no counterpart.
-   * Leaves the returned API once `useEvidence` saves the IDs itself.
-   *
-   * @param evidence - Array of evidence metadata to filter and persist
-   * @returns An updated list with abandoned (never-captured) entries removed
-   */
-  const removeAbandonedEvidence = useCallback(
-    async (evidence: EvidenceMetadata[]) => {
-      if (!evidence.length) {
-        return []
-      }
-
-      const updatedEvidence = evidence.filter(
-        (item) => isCardEvidenceComplete(item) || isEvidenceAwaitingDocumentNumber(item)
-      )
-
-      if (updatedEvidence.length === evidence.length) {
-        // Only persist if there was a change to avoid unnecessary writes
-        return evidence
-      }
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [updatedEvidence],
-      })
-
-      await persistEvidenceData(updatedEvidence)
-
-      return updatedEvidence
-    },
-    [dispatch, persistEvidenceData]
-  )
-
-  /**
-   * Clear all additional evidence data and persist to native storage
-   *
-   * @deprecated Use `clearAdditionalEvidence` from `useEvidence` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const clearAdditionalEvidence = useCallback(async () => {
-    // Clear evidence by persisting an empty array
-    dispatch({
-      type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-      payload: [[]],
-    })
-
-    await persistEvidenceData([])
-  }, [dispatch, persistEvidenceData])
 
   /**
    * Update a saved service bookmark status and persist to native storage.
@@ -1023,7 +684,7 @@ export const useSecureActions = () => {
         // Only drop abandoned selections (no photos captured). Evidence that has its photos
         // but no document number yet is in-progress collection — preserve it so a user who
         // locked the app on EvidenceIDCollection can resume there instead of losing the photo.
-        cleanedEvidence = await removeAbandonedEvidence(evidenceData)
+        cleanedEvidence = await dropAbandonedEvidence(evidenceData, logger)
       } catch (error) {
         // If removing abandoned evidence fails, log the error but continue hydration
         logger.error('Error removing abandoned evidence during hydration:', error as Error)
@@ -1032,7 +693,7 @@ export const useSecureActions = () => {
       const cardProcess = hydrateCardProcess(authRequest, cleanedEvidence)
 
       // The credential record is the persisted "verified" marker, written when the user finishes setup
-      // (see completeVerification). A device can hold a refresh token IAS still accepts without that record:
+      // (see useVerificationResponseViewModel.handleAccountSetup). A device can hold a refresh token IAS still accepts without that record:
       // the finish step never ran, or its write failed. Treating such a device as unverified is the
       // status mismatch users report, so once IAS has confirmed the device by issuing fresh tokens the
       // record is restored. Not while a started verification is still being resumed: that resume ends
@@ -1119,16 +780,7 @@ export const useSecureActions = () => {
       // mapped downstream (e.g. token persistence) passes through the mapper unchanged.
       throwNativeBcscError(error)
     }
-  }, [
-    logger,
-    apiClient,
-    isClientReady,
-    updateTokens,
-    saveRegistration,
-    removeAbandonedEvidence,
-    dispatch,
-    verificationStarted,
-  ])
+  }, [logger, apiClient, isClientReady, updateTokens, saveRegistration, dispatch, verificationStarted])
 
   /**
    * Clears secure state from store (does not delete from native storage).
@@ -1262,20 +914,8 @@ export const useSecureActions = () => {
     updateUserInfo,
     clearAuthorizationRequest,
     updateCardProcess,
-    saveCredentialRecord,
-    completeVerification,
     updateWalletKey,
-    updateVerificationRequest,
-    updateVerificationOptions,
     continueVerificationProcess,
-    addEvidenceType,
-    updateEvidenceMetadata,
-    updateEvidenceDocumentNumber,
-    removeEvidenceByType,
-    removeIncompleteEvidence,
-    truncateEvidence,
-    removeAbandonedEvidence,
-    clearAdditionalEvidence,
     updateSavedService,
     handleSuccessfulAuth,
     hydrateSecureState,
@@ -1285,6 +925,23 @@ export const useSecureActions = () => {
     deleteVerificationData,
     deleteScannedCardData: deleteCardInfo,
   }
+}
+
+/**
+ * Drops the IDs picked but never photographed, keeping one whose photos await its number, and saves the IDs
+ * when one was dropped.
+ * @param evidence - The IDs read from native storage
+ * @param logger - Logs the save's outcome
+ * @returns The IDs kept
+ */
+async function dropAbandonedEvidence(evidence: EvidenceMetadata[], logger: BifoldLogger): Promise<EvidenceMetadata[]> {
+  const kept = evidence.filter((item) => isCardEvidenceComplete(item) || isEvidenceAwaitingDocumentNumber(item))
+  if (kept.length === evidence.length) {
+    return evidence
+  }
+
+  await saveEvidence(kept, logger)
+  return kept
 }
 
 /**

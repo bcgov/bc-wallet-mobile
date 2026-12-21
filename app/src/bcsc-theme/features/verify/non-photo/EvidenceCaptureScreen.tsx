@@ -1,3 +1,4 @@
+import { CameraIssue, CameraIssueType } from '@/bcsc-theme/components/CameraIssue'
 import MaskedCamera from '@/bcsc-theme/components/MaskedCamera'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import PhotoReview from '@/bcsc-theme/components/PhotoReview'
@@ -17,11 +18,12 @@ import { useAutoRequestPermission } from '@/hooks/useAutoRequestPermission'
 import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { withAlert } from '@/utils/alert'
-import { ScreenWrapper, testIdWithKey, TOKENS, useServices, useStore } from '@bifold/core'
+import { ScreenWrapper, testIdWithKey, TOKENS, useServices, useStore, useTheme } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { ComponentProps, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { BCSCCardProcess, EvidenceType, PhotoMetadata } from 'react-native-bcsc-core'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { useCameraPermission } from 'react-native-vision-camera'
 import { BarcodeScannerOutputOptions, useBarcodeScannerOutput } from 'react-native-vision-camera-barcode-scanner'
 
@@ -75,6 +77,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
   const [capturedPhotos, setCapturedPhotos] = useState<PhotoMetadata[]>([])
   const { hasPermission, requestPermission } = useCameraPermission()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
+  const { ColorPalette } = useTheme()
   const scanner = useCardScanner()
   const bcscSerialRef = useRef<string | null>(null)
   const licenseRef = useRef<DriversLicenseMetadata | null>(null)
@@ -90,9 +93,12 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
     license: DriversLicenseMetadata | null
     checked: boolean
   }>({ serial: null, license: null, checked: false })
+  const { isLoading: isCameraLoading, requestFailed: cameraRequestFailed } = useAutoRequestPermission(
+    hasPermission,
+    requestPermission
+  )
   // Counts retakes, so a barcode answer that arrives late can tell its shot was discarded
   const retakeCountRef = useRef(0)
-  const { isLoading: isCameraLoading } = useAutoRequestPermission(hasPermission, requestPermission)
   const {
     failedToReadFromLocalStorageAlert,
     failedToWriteToLocalStorageAlert,
@@ -134,6 +140,10 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
   const styles = StyleSheet.create({
     container: {
       flex: 1,
+    },
+    cameraIssueContainer: {
+      flex: 1,
+      backgroundColor: ColorPalette.grayscale.black,
     },
   })
 
@@ -316,6 +326,14 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
 
   if (isCameraLoading) {
     return <LoadingScreen />
+  }
+
+  if (cameraRequestFailed) {
+    return (
+      <SafeAreaView style={styles.cameraIssueContainer}>
+        <CameraIssue type={CameraIssueType.PermissionFailed} />
+      </SafeAreaView>
+    )
   }
 
   if (!hasPermission) {

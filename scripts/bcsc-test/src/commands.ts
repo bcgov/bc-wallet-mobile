@@ -1,3 +1,4 @@
+import { updateAddress } from './address.ts'
 import { logout, switchClient, token } from './auth.ts'
 import { login } from './login.ts'
 import { setExpiry, setStatus } from './mobile-app.ts'
@@ -413,21 +414,53 @@ Needs the test-idv-accounts scope. Keyed by CSN, not usercode.`,
         summary: 'Update the address on a card',
         description: `Update the address on a card.
 
-Takes a CSN, not a usercode. City and province must match what the address line
-parses to; they are sent uppercase.`,
-        args: [{ name: 'csn', description: 'The card serial number, e.g. from `bcsc-test account create`' }],
+Takes a CSN, not a usercode. After a renew or replace, use the new CSN.
+
+IAS reads the city and province from the address lines, not from --city and
+--province, and holds the update for repair when they differ. --city and
+--province are uppercased and also sent as the second address line, so they match
+what the address parses to. Put only the street in --line1. Nothing is checked
+before sending. An address IAS cannot parse, such as an unknown two-letter
+province or a bad postal code, is accepted with a 200 and sent to address repair.
+Values longer than IAS stores may be rejected outright.
+
+A 200 means IAS accepted the update, not that it is applied: IAS applies it after
+responding. It changes the account address, not the address printed on the card.
+The update can later end Processed, Not Applied, On Hold or Error. It ends Not
+Applied for an unchanged address, or for a non-BC address on a photo or combo
+card; only a non-photo card accepts an address outside BC.
+
+A 400 means the CSN is not a card in effect, or the card lacks an ICBC client ID,
+PHN, issue date or known card type. Needs the test-idv-accounts scope.`,
+        args: [
+          {
+            name: 'csn',
+            description: 'The card serial number of a test card. This is a CSN, not a usercode.',
+          },
+        ],
         flags: [
-          { name: 'line1', value: 'string', description: 'The first address line (required)' },
-          { name: 'city', value: 'string', description: 'The city (required)' },
-          { name: 'province', value: 'string', description: 'The province code, e.g. BC (required)' },
-          { name: 'postal-code', value: 'string', description: 'The postal code (required)' },
+          { name: 'line1', value: 'string', description: 'The street line, e.g. 1 MAIN ST (required)' },
+          { name: 'city', value: 'string', description: 'The city, sent uppercase (required)' },
+          { name: 'province', value: 'string', description: 'The province code, e.g. BC, sent uppercase (required)' },
+          {
+            name: 'postal-code',
+            value: 'string',
+            description: 'The postal code, e.g. V8W1A1, sent uppercase (required)',
+          },
+          hostname,
           dryRun,
         ],
+        handler: updateAddress,
         examples: [
           {
             comment: 'Move a card to Victoria',
             command:
-              'bcsc-test address update "$CSN" --line1 "1 MAIN ST VICTORIA BC" --city VICTORIA --province BC --postal-code V8W1A1',
+              'bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1',
+          },
+          {
+            comment: 'Print the request without sending it',
+            command:
+              'bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1 --dry-run',
           },
         ],
       },

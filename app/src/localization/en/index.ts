@@ -959,6 +959,8 @@ const translation = {
       "CameraInterrupted": "Camera paused",
       "CameraInterruptedMessage": "The camera is in use by another app or is temporarily unavailable. It will resume on its own when it's available.",
       "CameraNotReady": "The camera isn't ready yet. Please try again.",
+      "RequestFailedTitle": "Camera couldn't start",
+      "RequestFailedDescription": "We couldn't get camera access. Go back and open the camera again.",
     },
     "PermissionDisabled": {
       "OpenSettings": "Open Settings",
@@ -1150,7 +1152,6 @@ const translation = {
         "StartRecordingButton": "Start Recording Video",
       },
       "VideoReview": {
-        "VideoErrorPath": "Video path and thumbnail path are required",
         "Heading": "Can you see and hear yourself clearly in the video?",
         "UseVideo": "Use this video",
         "RetakeVideo": "Retake video",
@@ -1287,7 +1288,6 @@ const translation = {
       "TakePhotoAccessibilityLabel": "Take photo",
     },
     "PhotoReview": {
-      "PathRequired": "Photo path is required",
       "UsePhoto": "Use this photo",
       "RetakePhoto": "Retake photo",
     },

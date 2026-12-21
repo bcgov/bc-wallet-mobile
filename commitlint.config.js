@@ -11,6 +11,8 @@ module.exports = {
       'test',
       'chore',
       'revert',
+      'build',
+      'release',
     ]],
     'type-case': [2, 'always', 'lower-case'],
     'type-empty': [2, 'never'],

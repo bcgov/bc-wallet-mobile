@@ -2,9 +2,9 @@
 
 20 labels, grouped by prefix. Most issues need none or one.
 
-Pick at most one `component/` and one `work/`. `ops/` marks where an issue came
-from and can sit alongside either. `status/` flags go on only while true — take
-them off when they stop being.
+`component/` and `work/` labels are optional, never more than one of each.
+`ops/` marks where an issue came from and can sit alongside either. `status/`
+flags go on only while true — take them off when they stop being.
 
 ## component/ — the area
 

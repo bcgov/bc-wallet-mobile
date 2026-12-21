@@ -1,6 +1,6 @@
 # Conventions
 
-Design and UI/UX decisions for bc-wallet-mobile. Add an entry here when a pattern is established or an approach is explicitly chosen over an alternative.
+Engineering and design conventions for bc-wallet-mobile. Add an entry here when a pattern is established or an approach is explicitly chosen over an alternative.
 
 ---
 
@@ -245,7 +245,11 @@ in place of the preview, with a title and a description that say what is wrong. 
 a denied permission only. The screen keeps its way out: the card scan screen keeps "Enter manually" (and adds
 Try again after a camera failure) in `ScanSerialScreenWrapper`, and the headerless photo and video screens turn
 the stack header on (`headerShown: !device`) so the user can go back. Runtime camera errors on the photo and
-video screens still go to the error modal (see above).
+video screens still go to the error modal (see above). A permission request that throws is not a denial either:
+when `useAutoRequestPermission` reports `requestFailed`, render
+`<CameraIssue type={CameraIssueType.PermissionFailed} />` (inside `ScanSerialScreenWrapper` on the card scan
+screen), and the user goes back and opens the camera again (#5312). The photo and video routes carry their
+progress header hidden, and the screen turns it on for a camera issue.
 
 **Why:** a phone without a usable rear camera showed "Camera permission required" with permission granted, or
 a generic error that took "Enter manually" with it (#5030).
@@ -415,9 +419,12 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 ## Derived state: compute it from its inputs, don't store a flag
 
-State that follows from other state is derived on read through a rule, a selector and a hook, never saved as a
-flag that something has to remember to set and clear. The three live together in `bcsc-theme/state/<domain>/`;
-`state/` holds only derived, UI-free state, not actions or API calls. The card expiry phase
+State that follows from other state is derived on read, never saved as a flag that something has to remember
+to set and clear. For store-backed state that means a rule, a selector and a hook, which live together in
+`bcsc-theme/state/<domain>/`; `state/` is UI-free and makes no API calls. A store-backed domain's hook also
+owns that domain's writes: see "Writes" in
+[`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md). Facts that live in device
+storage owned by one service follow "Facts outside the store" in the same guide. The card expiry phase
 (`bcsc-theme/state/account/`) is the example:
 
 - `getAccountPhase` (`account-phase.ts`) is the only definition of "expired" and "expiring soon".
@@ -576,8 +583,8 @@ only says whether a PIN is right.
   after it for 1 day. The wrong PIN before each lock comes with a warning.
 - `pin-lockout-service.ts` (`bcsc-theme/features/auth/services/`) owns the attempt record, an AsyncStorage key
   of its own (`BCLocalStorageKeys.PinAttempts`), and is the only caller of native `verifyPIN`; ESLint blocks
-  the import everywhere else. Check a PIN with `verifyPinWithLockout` and read the lock with `readPinLockout`,
-  which works before the app is unlocked.
+  the import in the rest of `app/src/bcsc-theme`, apart from `*.test.ts` and `*.test.tsx` files. Check a PIN
+  with `verifyPinWithLockout` and read the lock with `readPinLockout`, which works before the app is unlocked.
 - The attempt is saved **before** the PIN is checked, so closing the app during a check cannot buy a guess
   that was never counted. If the record cannot be read or saved the PIN is not checked and the unlock fails
   with an error; a lock is never assumed away.
@@ -594,8 +601,9 @@ and the three are saved together and cleared together.
 
 - `device-registration.ts` (`bcsc-theme/services/`) is the only code that reads, saves and clears the
   registration. Hooks reach it through `saveRegistration` and `clearRegistration` in `useSecureActions`, which
-  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and any
-  `getToken`, `setToken` or `deleteToken` of `TokenType.Registration`, everywhere else.
+  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and direct
+  `getToken`, `getTokenWithDiagnostics`, `setToken` or `deleteToken` calls that pass `TokenType.Registration`,
+  everywhere else in `app/src`, apart from `*.test.ts` and `*.test.tsx` files.
 - A registration the server returns (create, update, or a rotated token) is saved with one native call. It
   writes the token first, then the client ID and issuer; if the second write fails the first is put back, so a
   failed save leaves the previous registration in place.
@@ -728,15 +736,47 @@ its notification:
 **Why:** a user who started a login from a saved device and opened the app from its icon, rather than the
 notification, landed on Home with no login screen.
 
-## Comments: TSDoc on functions, "why not what" everywhere else
+## Comments: "why, not what"; a doc comment is TSDoc
 
-A function's doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`.
-Leave types out of the tags; the signature already has them. Leave out a tag that would only repeat the
-parameter name or its type (`@param props`, `@returns void`), and a doc block whose summary only restates the
-function's name. For an async function, say when the promise resolves or rejects if the type doesn't make it
-obvious. Every other comment explains why, an assumption, or an invariant, never what the next line
-does. No section banners and no commented-out code. `eslint-plugin-tsdoc` (`tsdoc/syntax`) checks the
-syntax: code samples go in fenced blocks under `@example`, and a literal `{`, `}` or `>` goes in backticks.
+Default to no comment. A comment explains why, an assumption, or an invariant, in 1–3 lines, never what the next
+line does. No section banners and no commented-out code.
+
+A doc comment goes on an exported function, hook or type, and only when it says something the signature can't:
+a side effect, a thrown error, a unit, an accepted range, what `null` means, or, for an async function, when the
+promise resolves or rejects. Internal helpers get none. Existing doc comments stay until the code they describe
+changes.
+
+A doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`. Leave types out
+of the tags; the signature already has them. Leave out a tag that would only repeat the parameter name or its
+type (`@param props`, `@returns void`), and a summary that only restates the name. Tag lines don't count toward
+the 1–3 lines. `eslint-plugin-tsdoc` (`tsdoc/syntax`) checks the syntax: code samples go in fenced blocks under
+`@example`, and a literal `{`, `}` or `>` goes in backticks.
 
 **Why:** the tags describe what the types can't (units, accepted ranges, what `null` means), and one shape
 for every doc comment is easier to read and review than a mix of TSDoc and bare summaries.
+
+## Render-time throws: wait or step back, never the error screen
+
+A throw while a component renders takes the whole app to the error boundary's "Problem" card: the store and
+navigation unmount with it, and the user loses their place. A screen does not throw for something it can
+wait out or walk away from.
+
+- **No agent yet, or no longer.** A screen that calls a Bifold hook that needs the agent as it renders
+  (`useAgent`, `useConnectionByOutOfBandId`), or renders a Bifold screen that does (`Connection`), is
+  registered through `withAgentReadyGate` (`features/agent/AgentReadyGate.tsx`), built once at module scope.
+  The gate shows a spinner until the agent is ready, and a retry when it failed to start. Guarding the ways
+  in is not enough: the agent can be torn down under a mounted screen (a factory reset, a restart that fails).
+- **Opened without its input.** A screen left without something it cannot render without (a route param, a
+  value in the store) calls `useStepBackWithoutInput` (`hooks/useStepBackWithoutInput.ts`) and renders
+  nothing. The hook logs the problem once and steps back once the screen is the one in view, to wherever the
+  screen's own back goes. Log which input is missing, never its value. When hooks follow the check, it lives
+  in an outer component that mounts the real screen only with its input (`TakeVideoScreen`,
+  `VideoReviewScreen`): returning early between hooks is its own crash the next time the input changes.
+
+A hook that cannot work without its context still throws (`useBCSCApiClient`, the missing-provider checks).
+Its callers have nothing to render without it, and the root keeps them from rendering at all: it drops the
+outgoing stack in the render that changes the phase (see "Root phase transitions"; pinned by
+`RootStack.phase-cut.test.tsx`).
+
+**Why:** the "Problem" card is for bugs nobody planned for. Each of these has a plain way out, and the card
+hid it behind a remount of the whole app.

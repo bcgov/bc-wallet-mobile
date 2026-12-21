@@ -11,6 +11,7 @@ jest.mock('@bifold/core', () => {
   return {
     ...actual,
     useStore: jest.fn(),
+    useServices: jest.fn(),
   }
 })
 
@@ -20,7 +21,6 @@ const mockContinueVerificationProcess = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
-    updateVerificationRequest: mockUpdateVerificationRequest,
     continueVerificationProcess: mockContinueVerificationProcess,
   })),
 }))
@@ -30,6 +30,17 @@ jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags', () => ({
     updateUserSubmittedVerificationVideo: mockUpdateUserSubmittedVerificationVideo,
   })),
 }))
+
+// Keeps the real hook on the store mock and replaces only the native-backed write
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/verification-request/useVerificationRequest')
+  return {
+    useVerificationRequest: () => ({
+      ...actual.useVerificationRequest(),
+      updateVerificationRequest: mockUpdateVerificationRequest,
+    }),
+  }
+})
 
 jest.mock('@/bcsc-theme/state/verification/useVerificationState', () => ({
   useVerificationState: jest.fn(),
@@ -42,6 +53,7 @@ describe('useCancelledReviewViewModel', () => {
     jest.clearAllMocks()
     // useVerificationMedia reads its fields from the same mocked store
     jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: {} } as any, mockDispatch])
+    jest.mocked(Bifold).useServices.mockReturnValue([{ warn: jest.fn() }] as any)
     jest.mocked(useVerificationState).mockReturnValue({
       isVerified: false,
       isDeviceVerifiedByIas: false,
