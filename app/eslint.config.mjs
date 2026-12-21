@@ -283,7 +283,7 @@ export default [
   },
   // Node scripts and tool configs, which are CommonJS and log to the console
   {
-    files: ['*.config.js', 'scripts/**', 'android/app/scripts/**'],
+    files: ['jest.config.js', 'metro.config.js', 'scripts/**', 'android/app/scripts/**'],
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
       'no-console': 'off',
