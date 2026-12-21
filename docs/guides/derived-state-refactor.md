@@ -17,13 +17,13 @@ read:   facts (store)  →  selector  →  rule (pure fn)  →  hook  →  UI
 write:  UI  →  hook  →  dispatch  →  reducer  →  facts (store)
 ```
 
-| Layer            | Job                                                                     | Must not                                             |
-| ---------------- | ----------------------------------------------------------------------- | ---------------------------------------------------- |
-| **Rule**         | Pure fn `(facts, now) => result`. The single definition of the concept. | Import React, the store, or read the clock.          |
-| **Selector**     | Picks facts out of state and calls the rule.                            | Contain business logic.                              |
-| **Hook**         | Reads through the selector and memoizes; exposes the domain's writes.   | Log, re-implement the rule, or write another domain. |
-| **Reducer**      | Applies the write to the facts and persists them.                       | Store a conclusion.                                  |
-| **UI / effects** | Branch on the result; call the hook's writes.                           | Re-derive the answer or dispatch directly.           |
+| Layer            | Job                                                                     | Must not                                                                                   |
+| ---------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **Rule**         | Pure fn `(facts, now) => result`. The single definition of the concept. | Import React, the store, or read the clock.                                                |
+| **Selector**     | Picks facts out of state and calls the rule.                            | Contain business logic.                                                                    |
+| **Hook**         | Reads through the selector and memoizes; exposes the domain's writes.   | Log the derived result (see Side effects), re-implement the rule, or write another domain. |
+| **Reducer**      | Applies the write to the facts and persists them.                       | Store a conclusion.                                                                        |
+| **UI / effects** | Branch on the result; call the hook's writes.                           | Re-derive the answer or dispatch directly.                                                 |
 
 ## Writes
 
@@ -67,7 +67,7 @@ Reference: PR #5128 (PIN lockout).
 
 ## Side effects
 
-- Logging, analytics, and push sync live in **one** effect keyed on the derived value, not in the hook (every hook consumer would log).
+- Logging, analytics, and push sync triggered by a derived value changing live in **one** effect keyed on that value, not in the hook (every hook consumer would log). A hook may log its own failed write once (`useVerificationRequest`).
 - Never log values that reveal PII (e.g. days until expiry reveals the expiry date).
 
 ## Testing
@@ -84,4 +84,4 @@ Reference: PR #5128 (PIN lockout).
 - Remove now-dead code (system checks, scopes, flags) in the same PR; grep for log lines or queries that referenced it.
 - Once a rule exists, move every reader of its raw inputs onto the rule or its selector and delete the helpers it replaces (`isUserVerified`, `useVerificationStatus`). Grep the store fields to prove it: only diagnostics (problem reports, logs) still read them directly. A store hook that takes over existing write functions follows the PR sequence in `store-hooks.md` instead.
 - Don't add re-render triggers (e.g. midnight timers) speculatively; recompute on store/context change until a need is shown.
-- Comments say why, 1–3 lines; enum variants with non-obvious meaning get one.
+- Enum variants with non-obvious meaning get a comment (see "Comments" in `CONVENTIONS.md`).

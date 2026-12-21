@@ -1,6 +1,6 @@
 # Moving data from native storage to app storage
 
-How to move a saved record from the native BCSC module (Swift and Kotlin) into app storage (TypeScript). It covers the storage tickets under #4341: #4426 and #5009–#5012. Other native work, such as notifications (#4420), PIN lockout (#4423) and the parked JWT tickets, needs its own approach.
+How to move a saved record from the native BCSC module (Swift and Kotlin) into app storage (TypeScript). It covers the storage tickets under #5309: #4426 and #5009–#5012. Moving logic rather than stored data out of native code (#5308: notifications, PIN lockout, the JWT and request bodies) took its own approach and is not covered here.
 
 In short: **import the data once, check it, then retire the native copy.** Every step must be safe to repeat if the app is closed partway through.
 
