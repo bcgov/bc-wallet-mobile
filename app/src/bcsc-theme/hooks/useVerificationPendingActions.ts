@@ -1,12 +1,15 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { interpretVerificationStatus, UNKNOWN_VERIFICATION_STATUS } from '@/bcsc-theme/utils/verification-status'
 import { isVerifiedByTokenExchange } from '@/bcsc-theme/utils/verification-token-exchange'
 import { VerificationRequestStatus } from '@/constants'
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCState } from '@/store'
 import { AbstractBifoldLogger, TOKENS, useServices, useStore } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { TFunction } from 'i18next'
@@ -79,15 +82,18 @@ const fetchStatusDecision = async (ctx: StatusFetchContext): Promise<StatusDecis
   }
 }
 
-type StoreDispatch = ReturnType<typeof useStore<BCState>>[1]
+type RecordVerificationRequestStatus = ReturnType<typeof useVerificationRequest>['recordVerificationRequestStatus']
 
 const recordAndNavigate = (
-  dispatch: StoreDispatch,
+  record: RecordVerificationRequestStatus,
   navigation: StackNavigationProp<BCSCVerifyStackParams>,
   decision: StatusDecision
 ): 'decided' | 'pending' => {
   if (decision.status !== UNKNOWN_VERIFICATION_STATUS) {
-    dispatch({ type: BCDispatchAction.VERIFICATION_STATUS_RECEIVED, payload: [decision] })
+    record(
+      decision.status,
+      decision.status === VerificationRequestStatus.CANCELLED ? decision.status_message : undefined
+    )
   }
   switch (decision.status) {
     case VerificationRequestStatus.VERIFIED:
@@ -102,13 +108,10 @@ const recordAndNavigate = (
   }
 }
 
-const clearSubmittedRequest = (dispatch: StoreDispatch) => {
-  dispatch({ type: BCDispatchAction.RESET_SEND_VIDEO })
-  dispatch({ type: BCDispatchAction.UPDATE_VIDEO_PROMPTS, payload: [undefined] })
-  dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT, payload: [undefined] })
+const clearSubmittedRequest = (resetVerificationMedia: () => void, clearVerificationRequestStatus: () => void) => {
+  resetVerificationMedia()
   // The request no longer exists, so a recorded pending status must not outlive it on Home
-  dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: [undefined] })
-  dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
+  clearVerificationRequestStatus()
 }
 
 /**
@@ -119,8 +122,9 @@ const clearSubmittedRequest = (dispatch: StoreDispatch) => {
  */
 export const useVerificationPendingActions = (navigation: StackNavigationProp<BCSCVerifyStackParams>) => {
   const { t } = useTranslation()
-  const [store, dispatch] = useStore<BCState>()
-  const { updateVerificationRequest, updateAccountFlags } = useSecureActions()
+  const [store] = useStore<BCState>()
+  const { resetVerificationMedia } = useVerificationMedia()
+  const { updateUserSubmittedVerificationVideo } = useAccountFlags()
   const { token } = useApi()
   const evidenceService = useEvidenceService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -135,7 +139,13 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
   const { cancelVerificationRequestAlert } = useAlerts(navigation)
   // Only these fields decide the check, so unrelated secure-state writes don't change its identity (the
   // pending screen re-checks whenever it does)
-  const { verificationRequestId, deviceCode, userCode } = store.bcscSecure
+  const { deviceCode, userCode } = useDeviceCodes()
+  const {
+    verificationRequestId,
+    updateVerificationRequest,
+    recordVerificationRequestStatus,
+    clearVerificationRequestStatus,
+  } = useVerificationRequest()
   const verified = selectVerificationState(store).isDeviceVerifiedByIas
 
   /** One status check. Never throws: a failure is logged and left to the next trigger. */
@@ -165,13 +175,24 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
       if (decision === 'abandoned') {
         return 'decided'
       }
-      return recordAndNavigate(dispatch, navigation, decision)
+      return recordAndNavigate(recordVerificationRequestStatus, navigation, decision)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       logger.error(`[useVerificationPendingActions] Failed to check status: ${message}`)
       return 'failed'
     }
-  }, [verified, verificationRequestId, deviceCode, userCode, evidenceService, navigation, t, token, logger, dispatch])
+  }, [
+    verified,
+    verificationRequestId,
+    deviceCode,
+    userCode,
+    evidenceService,
+    navigation,
+    t,
+    token,
+    logger,
+    recordVerificationRequestStatus,
+  ])
 
   const handleCheckStatus = useCallback(async () => {
     if (checkInFlightRef.current) {
@@ -205,10 +226,8 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
         logger.error(`Error cancelling verification request: ${error}`)
       } finally {
         await updateVerificationRequest(undefined, null)
-        clearSubmittedRequest(dispatch)
-        await updateAccountFlags({
-          userSubmittedVerificationVideo: false,
-        }).catch((error) => {
+        clearSubmittedRequest(resetVerificationMedia, clearVerificationRequestStatus)
+        await updateUserSubmittedVerificationVideo(false).catch((error) => {
           logger.error(`Error resetting account flags after cancelling verification: ${error}`)
         })
         navigation.reset({
@@ -223,8 +242,9 @@ export const useVerificationPendingActions = (navigation: StackNavigationProp<BC
     evidenceService,
     logger,
     updateVerificationRequest,
-    dispatch,
-    updateAccountFlags,
+    clearVerificationRequestStatus,
+    resetVerificationMedia,
+    updateUserSubmittedVerificationVideo,
     navigation,
   ])
 

@@ -14,11 +14,7 @@ import { withAccount } from './withAccountGuard'
 
 // Mock dependencies
 jest.mock('react-native-bcsc-core', () => ({
-  TokenType: {
-    Access: 0,
-    Refresh: 1,
-    Registration: 2,
-  },
+  TokenType: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').TokenType,
   getToken: jest.fn().mockResolvedValue(null),
   setToken: jest.fn().mockResolvedValue(true),
   deleteToken: jest.fn().mockResolvedValue(true),

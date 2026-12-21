@@ -1,6 +1,5 @@
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { isAxiosAppError } from '@/errors/appError'
-import { BCState } from '@/store'
-import { useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
 import { createPreVerificationJWT } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
@@ -73,15 +72,14 @@ export interface ServiceHours {
 }
 
 const useVideoCallApi = (apiClient: BCSCApiClient) => {
-  const [store] = useStore<BCState>()
+  const { deviceCode: savedDeviceCode } = useDeviceCodes()
 
   const _getDeviceCode = useCallback(() => {
-    const code = store.bcscSecure.deviceCode
-    if (!code) {
+    if (!savedDeviceCode) {
       throw new Error('Device code is missing. Re install the app and try again.')
     }
-    return code
-  }, [store.bcscSecure.deviceCode])
+    return savedDeviceCode
+  }, [savedDeviceCode])
 
   const createVideoSession = useCallback(async (): Promise<VideoSession> => {
     return withAccount(async (account) => {

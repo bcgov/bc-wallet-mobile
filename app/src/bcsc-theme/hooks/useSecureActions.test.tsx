@@ -1,10 +1,7 @@
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
-import {
-  cancelVerificationReminders,
-  scheduleVerificationReminders,
-} from '@/services/notifications/verificationReminders'
+import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
@@ -12,7 +9,6 @@ import { Platform } from 'react-native'
 import {
   AccountSecurityMethod,
   BCSCCardProcess,
-  BCSCCardType,
   clearRegistration,
   deleteAuthorizationRequest,
   deleteEvidence,
@@ -54,13 +50,9 @@ jest.mock('../utils/token-expiry', () => ({
   isTokenExpired: jest.fn(),
 }))
 jest.mock('react-native-bcsc-core', () => ({
-  AccountSecurityMethod: {
-    PinNoDeviceAuth: 'app_pin_no_device_authn',
-    PinWithDeviceAuth: 'app_pin_has_device_authn',
-    DeviceAuth: 'device_authentication',
-  },
-  TokenType: { Refresh: 0, Registration: 2, Access: 1 },
   // Delegate to the central manual mock so values can't drift from the real enums.
+  AccountSecurityMethod: jest.requireActual('../../../__mocks__/react-native-bcsc-core').AccountSecurityMethod,
+  TokenType: jest.requireActual('../../../__mocks__/react-native-bcsc-core').TokenType,
   BCSCCardProcess: jest.requireActual('../../../__mocks__/react-native-bcsc-core').BCSCCardProcess,
   BCSCCardType: jest.requireActual('../../../__mocks__/react-native-bcsc-core').BCSCCardType,
   BCSCAccountType: jest.requireActual('../../../__mocks__/react-native-bcsc-core').BCSCAccountType,
@@ -75,7 +67,7 @@ jest.mock('react-native-bcsc-core', () => ({
   setToken: jest.fn(),
   // Delegate to the central manual mock so the predicates can't drift from the real implementation.
   isBcscNativeError: jest.requireActual('../../../__mocks__/react-native-bcsc-core').isBcscNativeError,
-  isAccountRegistered: (account?: { clientID?: string } | null) => Boolean(account?.clientID),
+  isAccountRegistered: jest.requireActual('../../../__mocks__/react-native-bcsc-core').isAccountRegistered,
   getAccount: jest.fn(),
   getAccountFlags: jest.fn(),
   getAuthorizationRequest: jest.fn(),
@@ -92,16 +84,7 @@ jest.mock('react-native-bcsc-core', () => ({
 }))
 jest.mock('./useBCSCApiClient')
 jest.mock('@/services/notifications/verificationReminders', () => ({
-  scheduleVerificationReminders: jest.fn(),
   cancelVerificationReminders: jest.fn(),
-}))
-
-// LocaleStringFormat must resolve to a real locale so Date.toLocaleString doesn't throw; other keys
-// pass through so we can assert on them directly.
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => (key === 'BCSC.LocaleStringFormat' ? 'en-CA' : key),
-  }),
 }))
 
 const mockDispatch = jest.fn()
@@ -161,31 +144,12 @@ describe('useSecureActions', () => {
       })
     })
 
-    it('groups an Android account-flags write rejection under NATIVE_STORAGE_WRITE_FAILED', async () => {
-      jest.mocked(getAccountFlags).mockResolvedValueOnce({} as any)
-      jest.mocked(setAccountFlags).mockRejectedValueOnce(nativeError('E_SET_ACCOUNT_FLAGS_ERROR'))
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.updateAccountFlags({ isEmailVerified: true })).rejects.toMatchObject({
-        appEvent: AppEventCode.NATIVE_STORAGE_WRITE_FAILED,
-      })
-    })
-
     it('maps an authorization-request write rejection to NATIVE_STORAGE_WRITE_FAILED', async () => {
       jest.mocked(getAuthorizationRequest).mockResolvedValueOnce(undefined as any)
       jest.mocked(setAuthorizationRequest).mockRejectedValueOnce(nativeError('E_SET_AUTH_REQUEST_ERROR'))
       const { result } = renderHook(() => useSecureActions())
 
-      await expect(result.current.updateVerificationOptions([])).rejects.toMatchObject({
-        appEvent: AppEventCode.NATIVE_STORAGE_WRITE_FAILED,
-      })
-    })
-
-    it('maps an evidence write rejection to NATIVE_STORAGE_WRITE_FAILED', async () => {
-      jest.mocked(setEvidence).mockRejectedValueOnce(nativeError('E_SET_EVIDENCE_ERROR'))
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.addEvidenceType({ evidence_type: 'drivers_licence' } as any)).rejects.toMatchObject({
+      await expect(result.current.updateCardProcess(BCSCCardProcess.BCSCPhoto)).rejects.toMatchObject({
         appEvent: AppEventCode.NATIVE_STORAGE_WRITE_FAILED,
       })
     })
@@ -227,292 +191,67 @@ describe('useSecureActions', () => {
     })
   })
 
-  describe('updateResidentialAddressDraft', () => {
-    it('keeps the draft in the store only, writing nothing to native storage', () => {
-      const draft = { streetAddress: '123 Main St', streetAddress2: '', city: '', province: null, postalCode: '' }
-      const { result } = renderHook(() => useSecureActions())
-
-      act(() => {
-        result.current.updateResidentialAddressDraft(draft)
-      })
-
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_SECURE_RESIDENTIAL_ADDRESS_DRAFT,
-        payload: [draft],
-      })
-      expect(setAuthorizationRequest).not.toHaveBeenCalled()
-      expect(setAccountFlags).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('removeIncompleteEvidence', () => {
-    it('should return empty array when given empty evidence', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(mockDispatch).not.toHaveBeenCalled()
-      expect(setEvidence).not.toHaveBeenCalled()
-    })
-
-    it('should keep evidence that has both photos and documentNumber', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const completeEvidence = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        documentNumber: 'DL123',
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([completeEvidence])
-      })
-
-      expect(cleaned).toEqual([completeEvidence])
-      // Nothing was removed, so we should skip the persist/dispatch
-      expect(setEvidence).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should keep single-sided evidence (e.g. passport) with one photo and documentNumber', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const completePassport = makeEvidence({
-        evidenceType: { evidence_type: 'canadian_passport', image_sides: [{}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any],
-        documentNumber: 'P123',
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([completePassport])
-      })
-
-      expect(cleaned).toEqual([completePassport])
-      expect(setEvidence).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should remove two-sided evidence missing a side', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const noPhotos = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any],
-        documentNumber: 'DL123',
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([noPhotos])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(setEvidence).toHaveBeenCalledWith([])
-    })
-
-    it('should remove evidence with no documentNumber', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const noDocNumber = makeEvidence({
-        evidenceType: { evidence_type: 'passport', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([noDocNumber])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(setEvidence).toHaveBeenCalledWith([])
-    })
-
-    it('should keep complete entries and remove incomplete ones', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const complete = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        documentNumber: 'DL456',
-      })
-      const incomplete = makeEvidence({
-        evidenceType: { evidence_type: 'passport', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'page.jpg' } as any, { uri: 'page2.jpg' } as any],
-        // no documentNumber
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeIncompleteEvidence([complete, incomplete])
-      })
-
-      expect(cleaned).toEqual([complete])
-      expect(setEvidence).toHaveBeenCalledWith([complete])
-    })
-
-    it('should dispatch updated evidence to store when incomplete entries are removed', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const complete = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        documentNumber: 'DL789',
-      })
-      const incomplete = makeEvidence({
-        evidenceType: { evidence_type: 'other_two_sided', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'page.jpg' } as any],
-        documentNumber: 'P123',
-      })
-
-      await act(async () => {
-        await result.current.removeIncompleteEvidence([complete, incomplete])
-      })
-
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [[complete]],
-      })
-    })
-  })
-
-  describe('truncateEvidence', () => {
-    const first = makeEvidence({
-      evidenceType: { evidence_type: 'passport', image_sides: [{}] } as any,
-      metadata: [{ uri: 'p.jpg' } as any],
-      documentNumber: 'P1',
-    })
-    const second = makeEvidence({
+  describe('hydrateSecureState abandoned evidence', () => {
+    const complete = makeEvidence({
       evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-      metadata: [{ uri: 'f.jpg' } as any, { uri: 'b.jpg' } as any],
-      documentNumber: 'DL1',
+      metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
+      documentNumber: 'DL456',
+    })
+    // Every side captured, number pending: the user locked the app on the number form
+    const awaitingNumber = makeEvidence({
+      evidenceType: { evidence_type: 'passport', image_sides: [{}] } as any,
+      metadata: [{ uri: 'page.jpg' } as any],
+    })
+    // Picked from the list but never photographed
+    const abandoned = makeEvidence({
+      evidenceType: { evidence_type: 'other_two_sided', image_sides: [{}, {}] } as any,
+      metadata: [],
     })
 
-    it('keeps the first N entries, drops the rest, and persists (release the 2nd ID, keep the 1st)', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      let kept: EvidenceMetadata[] = []
-      await act(async () => {
-        kept = await result.current.truncateEvidence([first, second], 1)
-      })
-
-      expect(kept).toEqual([first])
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA,
-        payload: [[first]],
-      })
-      expect(setEvidence).toHaveBeenCalledWith([first])
+    beforeEach(() => {
+      jest.mocked(getAccount).mockResolvedValue(null as any)
+      jest.mocked(getToken).mockResolvedValue(null as any)
+      jest.mocked(getAccountFlags).mockResolvedValue({} as any)
+      jest.mocked(getCredential).mockResolvedValue(null as any)
+      jest.mocked(getSavedServices).mockResolvedValue([] as any)
+      jest.mocked(getAuthorizationRequest).mockResolvedValue({} as any)
     })
 
-    it('is a no-op when the count already covers every entry', async () => {
+    const unlockWith = async (evidence: EvidenceMetadata[]) => {
+      jest.mocked(getEvidence).mockResolvedValue(evidence)
       const { result } = renderHook(() => useSecureActions())
-
-      let kept: EvidenceMetadata[] = []
       await act(async () => {
-        kept = await result.current.truncateEvidence([first], 1)
+        await result.current.hydrateSecureState()
       })
+    }
 
-      expect(kept).toEqual([first])
-      expect(mockDispatch).not.toHaveBeenCalled()
+    it('keeps an ID whose photos await its number, so the user resumes on the number form', async () => {
+      await unlockWith([complete, awaitingNumber])
+
+      expect(captureHydrateField('additionalEvidenceData')).toEqual([complete, awaitingNumber])
       expect(setEvidence).not.toHaveBeenCalled()
     })
 
-    it('drops everything when truncating to 0 (back to the first list)', async () => {
-      const { result } = renderHook(() => useSecureActions())
+    it('drops a selection with no photos and saves the IDs left', async () => {
+      await unlockWith([complete, awaitingNumber, abandoned])
 
-      let kept: EvidenceMetadata[] = []
-      await act(async () => {
-        kept = await result.current.truncateEvidence([first, second], 0)
-      })
-
-      expect(kept).toEqual([])
-      expect(setEvidence).toHaveBeenCalledWith([])
+      expect(captureHydrateField('additionalEvidenceData')).toEqual([complete, awaitingNumber])
+      expect(setEvidence).toHaveBeenCalledWith([complete, awaitingNumber])
     })
-  })
 
-  describe('removeAbandonedEvidence', () => {
-    it('should return empty array when given empty evidence', async () => {
-      const { result } = renderHook(() => useSecureActions())
+    it('saves nothing when no ID is saved', async () => {
+      await unlockWith([])
 
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeAbandonedEvidence([])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(mockDispatch).not.toHaveBeenCalled()
+      expect(captureHydrateField('additionalEvidenceData')).toEqual([])
       expect(setEvidence).not.toHaveBeenCalled()
     })
 
-    it('should preserve in-progress evidence (all photos captured, document number pending)', async () => {
-      const { result } = renderHook(() => useSecureActions())
+    it('finishes unlocking with the IDs as read when that save fails', async () => {
+      jest.mocked(setEvidence).mockRejectedValueOnce(new Error('storage unavailable'))
 
-      // User captured all sides but hasn't entered the document number yet — they were on
-      // EvidenceIDCollection. This must survive hydration so they can resume there.
-      const inProgress = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        // no documentNumber
-      })
+      await unlockWith([complete, abandoned])
 
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeAbandonedEvidence([inProgress])
-      })
-
-      expect(cleaned).toEqual([inProgress])
-      // Nothing removed → no persist/dispatch
-      expect(setEvidence).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should remove an abandoned selection with no photos captured', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const abandoned = makeEvidence({
-        evidenceType: { evidence_type: 'passport', image_sides: [{}] } as any,
-        metadata: [],
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeAbandonedEvidence([abandoned])
-      })
-
-      expect(cleaned).toEqual([])
-      expect(setEvidence).toHaveBeenCalledWith([])
-    })
-
-    it('should keep complete and in-progress entries while removing abandoned ones', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      const complete = makeEvidence({
-        evidenceType: { evidence_type: 'drivers_licence', image_sides: [{}, {}] } as any,
-        metadata: [{ uri: 'front.jpg' } as any, { uri: 'back.jpg' } as any],
-        documentNumber: 'DL456',
-      })
-      const inProgress = makeEvidence({
-        evidenceType: { evidence_type: 'passport', image_sides: [{}] } as any,
-        metadata: [{ uri: 'page.jpg' } as any],
-        // no documentNumber — resumable
-      })
-      const abandoned = makeEvidence({
-        evidenceType: { evidence_type: 'other_two_sided', image_sides: [{}, {}] } as any,
-        metadata: [],
-      })
-
-      let cleaned: EvidenceMetadata[] = []
-      await act(async () => {
-        cleaned = await result.current.removeAbandonedEvidence([complete, inProgress, abandoned])
-      })
-
-      expect(cleaned).toEqual([complete, inProgress])
-      expect(setEvidence).toHaveBeenCalledWith([complete, inProgress])
+      expect(captureHydrateField('additionalEvidenceData')).toEqual([complete, abandoned])
     })
   })
 
@@ -1852,121 +1591,6 @@ describe('useSecureActions', () => {
     })
   })
 
-  describe('completeVerification', () => {
-    const account = { id: 'account-1', issuer: 'https://idsit.gov.bc.ca', clientID: 'client-1' }
-
-    beforeEach(() => {
-      jest.mocked(getAccount).mockResolvedValue(account as any)
-    })
-
-    it('persists the credential record first, then dispatches CREDENTIAL_RECORD_SAVED, ends the started verification and latches SET_VERIFICATION_SKIPPED=true', async () => {
-      jest.mocked(Bifold.useStore).mockReturnValue([
-        {
-          bcsc: {},
-          bcscSecure: { isHydrated: true, additionalEvidenceData: [], cardProcess: BCSCCardProcess.BCSCPhoto },
-        } as any,
-        mockDispatch,
-      ])
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.completeVerification()
-      })
-
-      expect(setCredential).toHaveBeenCalledWith(
-        expect.objectContaining({
-          issuer: account.issuer,
-          subject: account.clientID,
-          bcscEvent: 'Authorization',
-          cardType: BCSCCardType.PhotoCard,
-        })
-      )
-      // The record is what the next unlock reads, so it is on disk before the session says verified
-      expect(jest.mocked(setCredential).mock.invocationCallOrder[0]).toBeLessThan(
-        mockDispatch.mock.invocationCallOrder[0]
-      )
-      expect(mockDispatch).toHaveBeenCalledWith({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-      // Nothing is left to resume on launch: an expired card later is renewed from Home
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.SET_VERIFICATION_STARTED,
-        payload: [false],
-      })
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.SET_VERIFICATION_SKIPPED,
-        payload: [true],
-      })
-    })
-
-    it('clears the saved account details after the record is written, together with the record fact', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.completeVerification()
-      })
-
-      const clear = {
-        type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA,
-        payload: [undefined],
-      }
-      expect(mockDispatch).toHaveBeenCalledWith(clear)
-      expect(jest.mocked(setCredential).mock.invocationCallOrder[0]).toBeLessThan(
-        mockDispatch.mock.invocationCallOrder[mockDispatch.mock.calls.findIndex(([a]) => a.type === clear.type)]
-      )
-    })
-
-    it('cancels pending verification reminders when verification completes', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.completeVerification()
-      })
-
-      expect(cancelVerificationReminders).toHaveBeenCalledTimes(1)
-    })
-
-    it('throws and leaves the store alone when the credential record cannot be written', async () => {
-      jest.mocked(setCredential).mockRejectedValueOnce(new Error('write failed'))
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.completeVerification()).rejects.toThrow('write failed')
-
-      expect(cancelVerificationReminders).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-      )
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.SET_VERIFICATION_STARTED })
-      )
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA })
-      )
-    })
-
-    it('throws and leaves the store alone when there is no account to attach the record to', async () => {
-      jest.mocked(getAccount).mockResolvedValue(null as any)
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.completeVerification()).rejects.toThrow('no account found')
-
-      expect(setCredential).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-      )
-    })
-
-    it('throws and leaves the store alone when the account has no registration to verify', async () => {
-      jest.mocked(getAccount).mockResolvedValue({ id: 'account-1', issuer: 'https://idsit.gov.bc.ca' } as any)
-      const { result } = renderHook(() => useSecureActions())
-
-      await expect(result.current.completeVerification()).rejects.toThrow('the account has no registration')
-
-      expect(setCredential).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: BCDispatchAction.CREDENTIAL_RECORD_SAVED })
-      )
-    })
-  })
-
   describe('continueVerificationProcess', () => {
     it('marks verification started and the user in the verify flow', () => {
       const { result } = renderHook(() => useSecureActions())
@@ -2145,83 +1769,6 @@ describe('useSecureActions', () => {
       expect(setAuthorizationRequest).toHaveBeenCalledWith(expect.objectContaining({ csn: '123456789' }))
     })
 
-    it('persists verifiedEmail to authorization request when email and isEmailVerified are both truthy', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateUserInfo({ email: 'user@example.com', isEmailVerified: true })
-      })
-
-      expect(setAuthorizationRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ verifiedEmail: 'user@example.com' })
-      )
-    })
-
-    it('does NOT persist verifiedEmail when email is provided but isEmailVerified is false (auto-lock bug)', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateUserInfo({ email: 'user@example.com', isEmailVerified: false })
-      })
-
-      expect(setAuthorizationRequest).not.toHaveBeenCalledWith(
-        expect.objectContaining({ verifiedEmail: expect.anything() })
-      )
-    })
-
-    it('does NOT persist verifiedEmail when isEmailVerified is omitted', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateUserInfo({ email: 'user@example.com' })
-      })
-
-      expect(setAuthorizationRequest).not.toHaveBeenCalledWith(
-        expect.objectContaining({ verifiedEmail: expect.anything() })
-      )
-    })
-
-    it('persists emailAddress to accountFlags whenever email is provided, even if unverified', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateUserInfo({ email: 'user@example.com', isEmailVerified: false })
-      })
-
-      expect(setAccountFlags).toHaveBeenCalledWith(
-        expect.objectContaining({ emailAddress: 'user@example.com', isEmailVerified: false })
-      )
-    })
-
-    it('persists isEmailVerified=true to accountFlags when verification completes', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateUserInfo({ email: 'user@example.com', isEmailVerified: true })
-      })
-
-      expect(setAccountFlags).toHaveBeenCalledWith(
-        expect.objectContaining({ emailAddress: 'user@example.com', isEmailVerified: true })
-      )
-    })
-
-    it('dispatches email and isEmailVerified to the in-memory store', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateUserInfo({ email: 'user@example.com', isEmailVerified: false })
-      })
-
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_SECURE_EMAIL_ADDRESS,
-        payload: ['user@example.com'],
-      })
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_SECURE_IS_EMAIL_VERIFIED,
-        payload: [false],
-      })
-    })
-
     it('merges with existing authorization request data when persisting', async () => {
       jest.mocked(getAuthorizationRequest).mockResolvedValue({
         deviceCode: 'existing-device-code',
@@ -2239,28 +1786,6 @@ describe('useSecureActions', () => {
           deviceCode: 'existing-device-code',
           userCode: 'EXISTING',
           csn: '987654321',
-        })
-      )
-    })
-
-    it('merges with existing account flags when persisting email fields', async () => {
-      jest.mocked(getAccountFlags).mockResolvedValue({
-        userSkippedEmailVerification: false,
-        userSubmittedVerificationVideo: true,
-      } as any)
-
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateUserInfo({ email: 'user@example.com', isEmailVerified: true })
-      })
-
-      expect(setAccountFlags).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userSkippedEmailVerification: false,
-          userSubmittedVerificationVideo: true,
-          emailAddress: 'user@example.com',
-          isEmailVerified: true,
         })
       )
     })
@@ -2526,36 +2051,6 @@ describe('useSecureActions', () => {
       })
 
       expect(captureHydratedName()).toEqual({ first: 'Jane', last: "O'Brien-Smith", middle: 'Marie' })
-    })
-  })
-
-  describe('updateDeviceCodes', () => {
-    it('persists the expiry and schedules reminders when an expiry is provided', async () => {
-      const expiresAt = new Date('2026-06-08T12:00:00Z')
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateDeviceCodes({ deviceCode: 'dc', userCode: 'uc', deviceCodeExpiresAt: expiresAt })
-      })
-
-      expect(setAuthorizationRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ expiry: Math.floor(expiresAt.getTime() / 1000), deviceCode: 'dc', userCode: 'uc' })
-      )
-      expect(scheduleVerificationReminders).toHaveBeenCalledWith(
-        expiresAt,
-        { title: 'BCSC.VerificationReminder.Title', body: 'BCSC.VerificationReminder.Body' },
-        mockLogger
-      )
-    })
-
-    it('does not schedule reminders when no expiry is provided', async () => {
-      const { result } = renderHook(() => useSecureActions())
-
-      await act(async () => {
-        await result.current.updateDeviceCodes({ deviceCode: 'dc' })
-      })
-
-      expect(scheduleVerificationReminders).not.toHaveBeenCalled()
     })
   })
 

@@ -108,6 +108,9 @@ from accessibility until available, then disables it for good once pressed so re
 taps cannot cancel twice. Video-call setup also shows its longer-wait message at that threshold;
 cancelling stops setup and returns to Start Video Call. Video submission preserves its
 existing cancellation destination: verification-method selection (#4585).
+When video submission fails after its automatic retries, Try again appears above Cancel and both show at
+once, without the 10-second delay; Cancel stays while a retry runs. Try again resends only the uploads that
+didn't finish (#4826).
 Startup and post-call verification checks have no Cancel control. Post-call checks
 show the existing verification message without a progress bar.
 
@@ -242,7 +245,11 @@ in place of the preview, with a title and a description that say what is wrong. 
 a denied permission only. The screen keeps its way out: the card scan screen keeps "Enter manually" (and adds
 Try again after a camera failure) in `ScanSerialScreenWrapper`, and the headerless photo and video screens turn
 the stack header on (`headerShown: !device`) so the user can go back. Runtime camera errors on the photo and
-video screens still go to the error modal (see above).
+video screens still go to the error modal (see above). A permission request that throws is not a denial either:
+when `useAutoRequestPermission` reports `requestFailed`, render
+`<CameraIssue type={CameraIssueType.PermissionFailed} />` (inside `ScanSerialScreenWrapper` on the card scan
+screen), and the user goes back and opens the camera again (#5312). The photo and video routes carry their
+progress header hidden, and the screen turns it on for a camera issue.
 
 **Why:** a phone without a usable rear camera showed "Camera permission required" with permission granted, or
 a generic error that took "Enter manually" with it (#5030).
@@ -705,6 +712,26 @@ keeps them that way under the phone's colour inversion settings:
 **Why:** with colour inversion on, the Add device QR code showed light on dark and the other phone could not scan it
 (#4768).
 
+## Login pushes: take the request from wherever the OS left it
+
+A login request from a saved device reaches the login screen however the user opens the app, not only when they tap
+its notification:
+
+- The FCM background handler is registered at module scope (`createFcm`, called from `App.tsx`), not from a React
+  effect. A push to an Android app that isn't running starts its JS without mounting `<App>`, and the handler
+  captures the request there for when the app opens.
+- On iOS, each time the app comes to the foreground it takes the login requests still in Notification Centre and
+  removes them, so a later tap can't reopen a used request. iOS runs no app code for a push to a force-quit app, and
+  may not wake a backgrounded one. Android can't do the same, as the notification it shows doesn't carry the push's
+  data; it already clears all notifications when the app opens.
+- Every route goes through the same background capture: held in memory, only the newest kept, dropped once expired,
+  and handed to `PairingService`, which opens the login screen after unlock. A request already handed off isn't
+  handed off again until it expires, whichever route brings it back: Notification Centre can still show one that a
+  tap or an earlier read has handled.
+
+**Why:** a user who started a login from a saved device and opened the app from its icon, rather than the
+notification, landed on Home with no login screen.
+
 ## Comments: TSDoc on functions, "why not what" everywhere else
 
 A function's doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`.
@@ -717,3 +744,29 @@ syntax: code samples go in fenced blocks under `@example`, and a literal `{`, `}
 
 **Why:** the tags describe what the types can't (units, accepted ranges, what `null` means), and one shape
 for every doc comment is easier to read and review than a mix of TSDoc and bare summaries.
+
+## Render-time throws: wait or step back, never the error screen
+
+A throw while a component renders takes the whole app to the error boundary's "Problem" card: the store and
+navigation unmount with it, and the user loses their place. A screen does not throw for something it can
+wait out or walk away from.
+
+- **No agent yet, or no longer.** A screen that calls a Bifold hook that needs the agent as it renders
+  (`useAgent`, `useConnectionByOutOfBandId`), or renders a Bifold screen that does (`Connection`), is
+  registered through `withAgentReadyGate` (`features/agent/AgentReadyGate.tsx`), built once at module scope.
+  The gate shows a spinner until the agent is ready, and a retry when it failed to start. Guarding the ways
+  in is not enough: the agent can be torn down under a mounted screen (a factory reset, a restart that fails).
+- **Opened without its input.** A screen left without something it cannot render without (a route param, a
+  value in the store) calls `useStepBackWithoutInput` (`hooks/useStepBackWithoutInput.ts`) and renders
+  nothing. The hook logs the problem once and steps back once the screen is the one in view, to wherever the
+  screen's own back goes. Log which input is missing, never its value. When hooks follow the check, it lives
+  in an outer component that mounts the real screen only with its input (`TakeVideoScreen`,
+  `VideoReviewScreen`): returning early between hooks is its own crash the next time the input changes.
+
+A hook that cannot work without its context still throws (`useBCSCApiClient`, the missing-provider checks).
+Its callers have nothing to render without it, and the root keeps them from rendering at all: it drops the
+outgoing stack in the render that changes the phase (see "Root phase transitions"; pinned by
+`RootStack.phase-cut.test.tsx`).
+
+**Why:** the "Problem" card is for bugs nobody planned for. Each of these has a plain way out, and the card
+hid it behind a remount of the whole app.

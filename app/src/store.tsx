@@ -146,7 +146,7 @@ export interface BCSCState {
    *
    * Only the prompt answers it: starting verification later from Home leaves it alone, so it still tells
    * a first-time verifier from one who skipped. Whether a launch resumes verification is
-   * `verificationStarted`, not this. Set `true` when verification completes (see completeVerification) and
+   * `verificationStarted`, not this. Set `true` when verification completes (see useVerificationResponseViewModel.handleAccountSetup) and
    * reset to `undefined` by CLEAR_BCSC. Intentionally on plain (AsyncStorage) state, not secure state, so
    * an app uninstall clears it — iOS Keychain-backed secure state would survive a reinstall.
    */
@@ -155,7 +155,7 @@ export interface BCSCState {
    * Whether the user has entered identity verification (the prompt's Continue, a Home card, a renewal, a
    * restart) and not finished it, whether or not they skipped the prompt first. RootStack resumes a
    * started, unfinished verification at its last incomplete step on every launch. Cleared when
-   * verification completes (see completeVerification) and by CLEAR_BCSC. Plain state for the same reason as
+   * verification completes (see useVerificationResponseViewModel.handleAccountSetup) and by CLEAR_BCSC. Plain state for the same reason as
    * `verificationSkipped`.
    */
   verificationStarted?: boolean
@@ -179,9 +179,15 @@ export interface BCSCSecureState {
   /** Whether secure state has been loaded from native storage */
   isHydrated: boolean
 
-  /** The device holds a credential record, active or not */
+  /**
+   * The device holds a credential record, active or not.
+   * @deprecated Read and write through `useBCSCCredential` (`selectBCSCCredential` outside React) instead.
+   */
   hasCredentialRecord: boolean
-  /** The record read at unlock says cancelled or expired; later expiry is saved with the account details */
+  /**
+   * The record read at unlock says cancelled or expired; later expiry is saved with the account details.
+   * @deprecated Read and write through `useBCSCCredential` (`selectBCSCCredential` outside React) instead.
+   */
   credentialDeactivated: boolean
   /** The user is in the verify flow this session */
   inVerifyFlow: boolean
@@ -193,11 +199,20 @@ export interface BCSCSecureState {
   /** Access token (largely unused from storage or state) */
   accessToken?: string
 
-  /** Device code from authorization server */
+  /**
+   * Device code from authorization server
+   * @deprecated Read and write through `useDeviceCodes` (`selectDeviceCodes` outside React) instead.
+   */
   deviceCode?: string
-  /** User code for device authorization */
+  /**
+   * User code for device authorization
+   * @deprecated Read and write through `useDeviceCodes` (`selectDeviceCodes` outside React) instead.
+   */
   userCode?: string
-  /** Expiration time for device code */
+  /**
+   * Expiration time for device code
+   * @deprecated Read and write through `useDeviceCodes` (`selectDeviceCodes` outside React) instead.
+   */
   deviceCodeExpiresAt?: Date
   /** Identification process type (e.g., 'IDIM L3 Remote BCSC Photo Identity Verification') */
   cardProcess?: BCSCCardProcess
@@ -205,36 +220,70 @@ export interface BCSCSecureState {
   birthdate?: Date
   /** BC Services Card serial number */
   serial?: string
-  /** Whether user's email has been verified */
+  /**
+   * Whether user's email has been verified
+   * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
+   */
   isEmailVerified?: boolean
-  /** Verification request ID for evidence upload */
+  /**
+   * Verification request ID for evidence upload
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationRequestId?: string
-  /** SHA hash for verification request */
+  /**
+   * SHA hash for verification request
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationRequestSha?: string
-  /** Status of a submitted verification request, as last reported by the server */
+  /**
+   * Status of a submitted verification request, as last reported by the server
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationRequestStatus?: VerificationRequestStatus
-  /** Optional message accompanying a cancelled verification request */
+  /**
+   * Optional message accompanying a cancelled verification request
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationRequestStatusMessage?: string
-  /** Available verification options from authorization request */
+  /**
+   * Available verification options from authorization request
+   * @deprecated Read through `useVerificationRequest` (or `selectVerificationRequest` outside React) instead.
+   */
   verificationOptions?: DeviceVerificationOption[]
 
-  /** Metadata for users verifying with non-BCSC cards (name, address) */
+  /**
+   * Metadata for users verifying with non-BCSC cards (name, address)
+   * @deprecated Read and write through `useNonBCSCIdentity` (`selectNonBCSCIdentity` outside React) instead.
+   */
   userMetadata?: NonBCSCUserMetadata
-  /** In memory only: the address form as the user left it this session (see ResidentialAddressDraft) */
+  /**
+   * In memory only: the address form as the user left it this session (see ResidentialAddressDraft)
+   * @deprecated Read and write through `useNonBCSCIdentity` (`selectNonBCSCIdentity` outside React) instead.
+   */
   residentialAddressDraft?: ResidentialAddressDraft
 
-  /** Whether user chose to skip email verification */
+  /**
+   * Whether user chose to skip email verification
+   * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
+   */
   userSkippedEmailVerification?: boolean
-  /** User's email address (if entered but not yet verified) */
+  /**
+   * User's email address (if entered but not yet verified)
+   * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
+   */
   emailAddress?: string
-  /** Temporary email ID for pending verification */
-  temporaryEmailId?: string
-  /** Whether user has submitted a verification video */
+  /**
+   * Whether user has submitted a verification video
+   * @deprecated Read and write through `useAccountFlags` (`selectAccountFlags` outside React) instead.
+   */
   userSubmittedVerificationVideo?: boolean
   /** Timestamp of when the verification video upload process completed successfully */
   verificationVideoSubmittedAt?: Date
 
-  /** Additional evidence data for non-BCSC verification */
+  /**
+   * Additional evidence data for non-BCSC verification
+   * @deprecated Read and write through `useEvidence` (`selectAdditionalEvidence` outside React) instead.
+   */
   additionalEvidenceData: EvidenceMetadata[] // initialized as an empty array to prevent ?.length usage
 
   /**
@@ -333,7 +382,6 @@ enum BCSCDispatchAction {
   UPDATE_SECURE_IS_EMAIL_VERIFIED = 'bcsc/updateSecureIsEmailVerified',
   UPDATE_SECURE_USER_SKIPPED_EMAIL_VERIFICATION = 'bcsc/updateSecureUserSkippedEmailVerification',
   UPDATE_SECURE_EMAIL_ADDRESS = 'bcsc/updateSecureEmailAddress',
-  UPDATE_SECURE_TEMPORARY_EMAIL_ID = 'bcsc/updateSecureTemporaryEmailId',
   UPDATE_SECURE_USER_SUBMITTED_VERIFICATION_VIDEO = 'bcsc/updateSecureUserSubmittedVerificationVideo',
   UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT = 'bcsc/updateSecureVerificationVideoSubmittedAt',
   UPDATE_SECURE_VERIFICATION_REQUEST_ID = 'bcsc/updateSecureVerificationRequestId',
@@ -585,6 +633,14 @@ const applyVerificationRequestId = (state: BCState, verificationRequestId?: stri
   return { ...state, bcscSecure }
 }
 
+/**
+ * Reads the entry an action carries and leaves the payload as it was. React reduces an action again
+ * when it retries a render after an error, and a case that took its entry with `pop()` finds none then.
+ *
+ * @returns The last payload entry, or undefined when the action carries none.
+ */
+const readPayloadEntry = <T,>(action: ReducerAction<BCDispatchAction>): T | undefined => action.payload?.at(-1)
+
 const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCState => {
   switch (action.type) {
     case MediatorDispatchAction.REMOVE_AVAILABLE_MEDIATOR: {
@@ -611,7 +667,11 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case RemoteDebuggingDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE: {
-      const { enabledAt, sessionId } = (action.payload || []).pop()
+      const remoteDebugging = readPayloadEntry<RemoteDebuggingState>(action)
+      if (!remoteDebugging) {
+        return state
+      }
+      const { enabledAt, sessionId } = remoteDebugging
       const developer = { ...state.developer, remoteDebugging: { enabledAt, sessionId } }
       const newState = { ...state, developer }
 
@@ -627,7 +687,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case DeveloperDispatchAction.UPDATE_ENVIRONMENT: {
-      const environment: IASEnvironment = isProductionBundle() ? IASEnvironment.PROD : (action?.payload || []).pop()
+      const environment = isProductionBundle() ? IASEnvironment.PROD : readPayloadEntry<IASEnvironment>(action)
+      if (!environment) {
+        return state
+      }
       const developer = { ...state.developer, environment }
 
       void PersistentStorage.storeValueForKey<IASEnvironment>(BCLocalStorageKeys.Environment, developer.environment)
@@ -654,7 +717,11 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, developer }
     }
     case DismissPersonCredentialOfferDispatchAction.PERSON_CREDENTIAL_OFFER_DISMISSED: {
-      const { personCredentialOfferDismissed } = (action?.payload || []).pop()
+      const dismissal = readPayloadEntry<DismissPersonCredentialOffer>(action)
+      if (!dismissal) {
+        return state
+      }
+      const { personCredentialOfferDismissed } = dismissal
       const dismissPersonCredentialOffer = { ...state.dismissPersonCredentialOffer, personCredentialOfferDismissed }
       const newState = { ...state, dismissPersonCredentialOffer }
 
@@ -699,13 +766,21 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case BCSCDispatchAction.SAVE_PHOTO: {
-      const { photoPath, photoMetadata } = (action.payload ?? []).pop()
+      const photo = readPayloadEntry<Pick<BCSCState, 'photoPath' | 'photoMetadata'>>(action)
+      if (!photo) {
+        return state
+      }
+      const { photoPath, photoMetadata } = photo
       const bcsc = { ...state.bcsc, photoPath, photoMetadata }
       const newState = { ...state, bcsc }
       return newState
     }
     case BCSCDispatchAction.SAVE_VIDEO: {
-      const { videoPath, videoDuration } = (action.payload ?? []).pop()
+      const video = readPayloadEntry<Pick<BCSCState, 'videoPath' | 'videoDuration'>>(action)
+      if (!video) {
+        return state
+      }
+      const { videoPath, videoDuration } = video
       const bcsc = { ...state.bcsc, videoPath, videoDuration }
       const newState = { ...state, bcsc }
       return newState
@@ -729,7 +804,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case BCSCDispatchAction.ADD_SAVED_SERVICE: {
-      const serviceId = (action.payload ?? []).pop()
+      const serviceId = readPayloadEntry<string>(action)
+      if (!serviceId) {
+        return state
+      }
       const savedServices = [...new Set([...state.bcscSecure.savedServices, serviceId])]
       const bcscSecure = { ...state.bcscSecure, savedServices }
       return { ...state, bcscSecure }
@@ -771,12 +849,12 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_DEVICE_CODE: {
-      const deviceCode = (action?.payload || []).pop() ?? ''
+      const deviceCode = (action?.payload || []).pop() ?? undefined
       const bcscSecure = { ...state.bcscSecure, deviceCode }
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_USER_CODE: {
-      const userCode = (action?.payload || []).pop() ?? ''
+      const userCode = (action?.payload || []).pop() ?? undefined
       const bcscSecure = { ...state.bcscSecure, userCode }
       return { ...state, bcscSecure }
     }
@@ -835,11 +913,6 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       const bcscSecure = { ...state.bcscSecure, emailAddress }
       return { ...state, bcscSecure }
     }
-    case BCSCDispatchAction.UPDATE_SECURE_TEMPORARY_EMAIL_ID: {
-      const temporaryEmailId = (action?.payload || []).pop() ?? undefined
-      const bcscSecure = { ...state.bcscSecure, temporaryEmailId }
-      return { ...state, bcscSecure }
-    }
     case BCSCDispatchAction.UPDATE_SECURE_USER_SUBMITTED_VERIFICATION_VIDEO: {
       const userSubmittedVerificationVideo = (action?.payload || []).pop() ?? undefined
       const bcscSecure = { ...state.bcscSecure, userSubmittedVerificationVideo }
@@ -892,6 +965,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_WALLET_KEY: {
+      // An entry of undefined clears the key, so only an action that carries no entry is ignored
+      if (!action.payload?.length) {
+        return state
+      }
       const [walletKey] = action.payload as [string | undefined]
       const bcscSecure = { ...state.bcscSecure, walletKey }
       return { ...state, bcscSecure }
@@ -902,7 +979,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_EVIDENCE_METADATA: {
-      const additionalEvidenceData: EvidenceMetadata[] = (action?.payload || []).pop()
+      const additionalEvidenceData = readPayloadEntry<EvidenceMetadata[]>(action)
+      if (!additionalEvidenceData) {
+        return state
+      }
       const bcscSecure = { ...state.bcscSecure, additionalEvidenceData }
       return { ...state, bcscSecure }
     }
@@ -925,10 +1005,13 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
 
     case BCSCDispatchAction.DISMISS_BANNER: {
-      const payload: { bannerId: BCSCBanner } = (action?.payload || []).pop()
+      const bannerId = readPayloadEntry<{ bannerId?: BCSCBanner }>(action)?.bannerId
+      if (!bannerId) {
+        return state
+      }
       const dismissedBanners = {
         ...state.bcsc.dismissedBanners,
-        [payload.bannerId]: { dismissedAt: Date.now() },
+        [bannerId]: { dismissedAt: Date.now() },
       }
 
       const bcsc = { ...state.bcsc, dismissedBanners }
@@ -1007,8 +1090,14 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
 
     case BCSCDispatchAction.RATE_LIMIT_RECEIVED: {
-      const { action: limitedAction, retryAt } = (action?.payload || []).pop()
-      const bcsc = { ...state.bcsc, rateLimitRetryAt: { ...state.bcsc.rateLimitRetryAt, [limitedAction]: retryAt } }
+      const limit = readPayloadEntry<{ action?: RateLimitedAction; retryAt?: string }>(action)
+      if (!limit?.action) {
+        return state
+      }
+      const bcsc = {
+        ...state.bcsc,
+        rateLimitRetryAt: { ...state.bcsc.rateLimitRetryAt, [limit.action]: limit.retryAt },
+      }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
       return newState

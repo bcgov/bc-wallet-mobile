@@ -1,7 +1,6 @@
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { isAppError, isAxiosAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
-import { getAuthorizationRequest } from 'react-native-bcsc-core'
 import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './system-checks'
 
 /**
@@ -74,8 +73,8 @@ export class VerificationSessionExpiredSystemCheck implements SystemCheckStrateg
 
       return !expired
     } catch (error) {
-      // Non-blocking: a native-storage read failure must not reject runSystemChecks' Promise.all,
-      // which would skip the other checks in this scope. Treat the session as valid.
+      // Non-blocking: a failed read must not reject runSystemChecks' Promise.all, which would skip the
+      // other checks in this scope. Treat the session as valid.
       this.utils.logger.warn(
         '[VerificationSessionExpiredSystemCheck] Failed to read device_code expiry; treating session as valid',
         { error }
@@ -110,20 +109,4 @@ export class VerificationSessionExpiredSystemCheck implements SystemCheckStrateg
     )
     return this.navigation.navigate(BCSCModals.VerificationSessionExpired)
   }
-}
-
-/**
- * Reads the pending verification session's `device_code` expiry from native storage.
- *
- * Returns null when there is no pending `device_code` (i.e. no in-progress verification); otherwise the
- * expiry as a Date (native persists it as a Unix-seconds timestamp).
- *
- * @returns The pending device_code expiry, or null when none is pending.
- */
-export async function getPendingDeviceCodeExpiry(): Promise<Date | null> {
-  const authRequest = await getAuthorizationRequest()
-  if (!authRequest?.deviceCode || !authRequest.expiry) {
-    return null
-  }
-  return new Date(authRequest.expiry * 1000)
 }

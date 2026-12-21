@@ -459,10 +459,11 @@ export const TestIds = {
     videoExpired: {
       retake: 'VideoExpiredRetake',
     },
-    /** `EvidenceUploading` — uploads on mount with no confirm step; `cancelUpload` is its only control. */
+    /** `EvidenceUploading` — uploads on mount with no confirm step; `retryUpload` shows above `cancelUpload` after a failed upload. */
     evidenceUploading: {
       screen: 'UploadingScreen',
       cancelUpload: 'CancelUpload',
+      retryUpload: 'RetryUpload',
     },
     /** `SuccessfullySent` — the post-upload confirmation. `goToHome` is the screen's ONLY way out:
      *  hardware back is disabled. Its label depends on the verifier: "Go to home" leaves for Home
@@ -711,14 +712,21 @@ export const TestIds = {
       torchToggle: 'TorchToggle',
     },
     /** The `MyQRCode` tab's body (dev-mode only, per `qrCore.displayTab`). `loading` and `error` are
-     *  mutually exclusive state containers — neither renders once the code is up. `editNickname` opens
-     *  the same nickname form as `main.editNickname`. */
+     *  mutually exclusive state containers — neither renders once the code is up. `loading` is also
+     *  what the tab's agent gate shows until the Credo agent is ready. `editNickname` opens the same
+     *  nickname form as `main.editNickname`. */
     qrDisplay: {
       walletName: 'WalletName',
       editNickname: 'EditNickname',
       share: 'Share',
       loading: 'QRDisplay.Loading',
       error: 'QRDisplay.Error',
+    },
+    /** `ConnectionLoadingScreen` (the QR-scan handshake, and the offer or proof request it renders
+     *  inline with the `credential` / `proof` ids) is `withAgentReadyGate`-wrapped: `loading` shows
+     *  only while the Credo agent is not ready. */
+    connectionLoading: {
+      loading: 'ConnectionLoading.Loading',
     },
     /** Main settings (minimal — the full screen is modeled later). `profile` is verified-gated. */
     /** Main settings menu (`SettingsContent.tsx`). The `AuthenticatedSection` rows render once

@@ -8,6 +8,7 @@ import { deleteToken, TokenType } from 'react-native-bcsc-core'
 import { withAccount } from '../api/hooks/withAccountGuard'
 import { DeviceRegistration, readDeviceRegistration } from '../services/device-registration'
 import { useRegistrationService } from '../services/hooks/useRegistrationService'
+import { useBCSCCredential } from '../state/bcsc-credential/useBCSCCredential'
 import { useSecureActions } from './useSecureActions'
 import { discardInFlightVerificationRequests } from './useVideoPrompts'
 
@@ -48,6 +49,7 @@ export const useVerificationReset = () => {
   const [store, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { clearSecureState, clearRegistration, deleteVerificationData } = useSecureActions()
+  const { clearCredentialMetadata } = useBCSCCredential()
   const navigation = useNavigation<NavigationProp<ParamListBase>>()
   const { factoryResetAlert } = useAlerts(navigation)
   const registrationService = useRegistrationService()
@@ -116,7 +118,7 @@ export const useVerificationReset = () => {
 
           // After the deletes succeed: if one fails, the record or token read back at the next unlock
           // still carries its expiry reason. Not in CLEAR_SECURE_STATE, which lock and logout share.
-          dispatch({ type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA, payload: [undefined] })
+          clearCredentialMetadata()
 
           // Register the device again. The account keeps its security method and nickname.
           logger.info('[useVerificationReset] Creating new IAS registration...')
@@ -138,6 +140,7 @@ export const useVerificationReset = () => {
       logger,
       clearSecureState,
       clearRegistration,
+      clearCredentialMetadata,
       deleteRegistration,
       deleteVerificationData,
       registrationService,

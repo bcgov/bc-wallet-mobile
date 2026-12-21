@@ -2,6 +2,9 @@ import { DeviceVerificationOption } from '@/bcsc-theme/api/hooks/useAuthorizatio
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { getResumeStepRoute } from '@/bcsc-theme/utils/resume-step-route'
 import { BCState } from '@/store'
@@ -16,7 +19,10 @@ export const useEnterBirthdateViewModel = (
   const [store] = useStore<BCState>()
   const authorizationService = useAuthorizationService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { updateUserInfo, updateDeviceCodes, updateCardProcess, updateVerificationOptions } = useSecureActions()
+  const { updateUserInfo, updateCardProcess } = useSecureActions()
+  const { updateDeviceCodes } = useDeviceCodes()
+  const { updateEmail } = useAccountFlags()
+  const { updateVerificationOptions } = useVerificationRequest()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
 
   const authorizeDevice = useCallback(
@@ -28,8 +34,8 @@ export const useEnterBirthdateViewModel = (
       )
 
       const expiresAt = new Date(Date.now() + deviceAuth.expires_in * 1000)
-      await updateUserInfo({
-        email: deviceAuth.verified_email,
+      await updateEmail({
+        emailAddress: deviceAuth.verified_email,
         isEmailVerified: !!deviceAuth.verified_email,
       })
       await updateDeviceCodes({
@@ -73,6 +79,7 @@ export const useEnterBirthdateViewModel = (
       logger,
       store,
       updateUserInfo,
+      updateEmail,
       updateDeviceCodes,
       updateCardProcess,
       updateVerificationOptions,

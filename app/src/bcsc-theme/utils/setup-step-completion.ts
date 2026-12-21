@@ -1,5 +1,9 @@
 import { AccountSetupType, BCState } from '@/store'
-import { BCSCCardProcess, EvidenceMetadata } from 'react-native-bcsc-core'
+import { BCSCCardProcess } from 'react-native-bcsc-core'
+import { selectAccountFlags } from '../state/account-flags/selectors'
+import { selectDeviceCodes } from '../state/device-codes/selectors'
+import { EvidenceEntry, selectAdditionalEvidence } from '../state/evidence/selectors'
+import { selectVerificationProgress } from '../state/verification-progress/selectors'
 import { selectVerificationState } from '../state/verification/selectors'
 
 /**
@@ -8,7 +12,7 @@ import { selectVerificationState } from '../state/verification/selectors'
  * - It has at least 1 photo | NOTE: Some evidence types may only require a photo (e.g. passport)
  * - It has a document number entered
  */
-const isEvidenceComplete = (evidence: EvidenceMetadata): boolean => {
+const isEvidenceComplete = (evidence: EvidenceEntry): boolean => {
   const hasRequiredPhotos = evidence.metadata.length >= 1
   const hasDocumentNumber = Boolean(evidence.documentNumber)
   return hasRequiredPhotos && hasDocumentNumber
@@ -21,15 +25,16 @@ interface IdStepStatus {
 }
 
 const computeIdStepStatus = (store: BCState): IdStepStatus => {
-  const { cardProcess, serial, additionalEvidenceData } = store.bcscSecure
+  const { cardProcess, serial } = store.bcscSecure
+  const additionalEvidence = selectAdditionalEvidence(store)
   const hasSerial = Boolean(serial)
   const isCombinedCard = cardProcess === BCSCCardProcess.BCSCPhoto
   const isPhotoCard = cardProcess === BCSCCardProcess.BCSCPhoto
   const isNonPhotoCard = cardProcess === BCSCCardProcess.BCSCNonPhoto
   const isNonBCSCCards = cardProcess === BCSCCardProcess.NonBCSC
 
-  const completedEvidenceCount = additionalEvidenceData.filter(isEvidenceComplete).length
-  const hasCompletedPhotoIdEvidence = additionalEvidenceData.some(
+  const completedEvidenceCount = additionalEvidence.filter(isEvidenceComplete).length
+  const hasCompletedPhotoIdEvidence = additionalEvidence.some(
     (item) => item.evidenceType?.has_photo && isEvidenceComplete(item)
   )
 
@@ -102,16 +107,16 @@ export interface StepCompletionResult {
  * to compute the next step before React commits the dispatched updates.
  */
 export const computeSetupStepCompletion = (store: BCState): StepCompletionResult => {
-  const { emailAddress, isEmailVerified, userSkippedEmailVerification, deviceCode, userSubmittedVerificationVideo } =
-    store.bcscSecure
+  const { deviceCode } = selectDeviceCodes(store)
+  const { emailAddress, isEmailVerified, userSkippedEmailVerification, userSubmittedVerificationVideo } =
+    selectAccountFlags(store)
 
   const idStatus = computeIdStepStatus(store)
 
-  const step4Completed = Boolean(selectVerificationState(store).isVerified || userSubmittedVerificationVideo)
+  const step4Completed = selectVerificationState(store).isVerified || userSubmittedVerificationVideo
   const step1Completed = step4Completed || idStatus.registered
   const step2Completed = step4Completed || (step1Completed && Boolean(deviceCode))
-  const emailStepSatisfied =
-    (Boolean(emailAddress) && Boolean(isEmailVerified)) || Boolean(userSkippedEmailVerification)
+  const emailStepSatisfied = (Boolean(emailAddress) && isEmailVerified) || userSkippedEmailVerification
   const step3Completed = step4Completed || (step1Completed && emailStepSatisfied)
 
   const focused = {
@@ -119,7 +124,7 @@ export const computeSetupStepCompletion = (store: BCState): StepCompletionResult
     step2: step1Completed && !step2Completed,
     step3: step1Completed && step2Completed && !step3Completed,
     step4: step1Completed && step2Completed && step3Completed,
-    step5: store.bcsc.accountSetupType === AccountSetupType.TransferAccount,
+    step5: selectVerificationProgress(store).accountSetupType === AccountSetupType.TransferAccount,
   }
 
   return {

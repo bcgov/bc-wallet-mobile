@@ -113,6 +113,14 @@ const ScopedEditContactName = withAgentReadyGate(
 )
 const ScopedRemoveContact = withAgentReadyGate(RemoveContactScreen, testIdWithKey(TestIds.main.contactRemove.loading))
 
+// Bifold's Connection screen, and the offer or proof request it renders, read the agent as they render
+// and throw without one. Every way in waits for the agent, but it can be torn down under the screen
+// (a factory reset, a restart that fails), so the screen waits behind the gate as well.
+const ScopedConnectionLoading = withAgentReadyGate(
+  ConnectionLoadingScreen,
+  testIdWithKey(TestIds.main.connectionLoading.loading)
+)
+
 /**
  * Holds the loading screen until the system checks that decide the Home notification card have settled,
  * in addition to the server status check. Home renders that card straight out of the store, so a check
@@ -255,14 +263,23 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
   useConnectionInvitationDeepLink()
 
   useEffect(() => {
+    // While the account loads only the loading view renders, so no navigator could show the screen.
+    // Staying unsubscribed makes PairingService buffer a request that arrives meanwhile.
+    if (isLoadingAccount) {
+      return
+    }
+
     const unsubscribe = pairingService.onNavigationRequest(({ screen, params }) => {
       if (screen === BCSCScreens.ServiceLogin) {
         navigation.navigate(BCSCScreens.ServiceLogin, params as BCSCMainStackParams[BCSCScreens.ServiceLogin])
       }
     })
 
+    // After subscribing: processing a pending request emits only to the listeners registered by then
+    pairingService.processPendingPairing()
+
     return unsubscribe
-  }, [pairingService, navigation])
+  }, [pairingService, navigation, isLoadingAccount])
 
   useVerificationResponseListener()
 
@@ -370,7 +387,7 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
           />
           <Stack.Screen
             name={BCSCScreens.ConnectionLoading}
-            component={ConnectionLoadingScreen}
+            component={ScopedConnectionLoading}
             options={({ route }) => {
               // Offers / proof requests opened from a home notification land directly on
               // the offer / request view, so keep the default back button — backing out

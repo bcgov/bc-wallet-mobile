@@ -29,6 +29,10 @@ jest.mock('@react-navigation/bottom-tabs', () => {
     createBottomTabNavigator: () => ({ Navigator, Screen }),
   }
 })
+// Tags what it wraps, so a test can tell a gated tab from a bare one
+jest.mock('../features/agent', () => ({
+  withAgentReadyGate: (Component: unknown) => ({ gated: Component }),
+}))
 jest.mock('../features/pairing/ManualPairing', () => 'ManualPairing')
 jest.mock('../features/qr-core/QRDisplay', () => 'QRDisplay')
 jest.mock('../features/qr-core/QRScannerScreen', () => 'QRScannerScreen')
@@ -328,6 +332,16 @@ describe('QRCoreStack', () => {
       render(<QRCoreStack />)
       const screens = React.Children.toArray(capturedNavigatorProps.children) as any[]
       expect(screens.some((s) => s.props.name === BCSCQRCoreScreens.Display)).toBe(true)
+    })
+
+    // The display calls a Bifold connection hook as it renders, which throws until the agent is ready
+    it('mounts the QR display tab behind the agent gate', () => {
+      jest.mocked(Bifold.useStore).mockReturnValue([{ preferences: { developerModeEnabled: true } }, jest.fn()] as any)
+      render(<QRCoreStack />)
+      const screens = React.Children.toArray(capturedNavigatorProps.children) as any[]
+      const display = screens.find((s) => s.props.name === BCSCQRCoreScreens.Display)
+
+      expect(display.props.component).toEqual({ gated: 'QRDisplay' })
     })
   })
 })

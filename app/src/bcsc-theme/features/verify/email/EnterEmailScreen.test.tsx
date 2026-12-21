@@ -1,20 +1,24 @@
+import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
 import { ErrorAlertProvider } from '@/contexts/ErrorAlertContext'
 import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
+import { AccountSetupType, BCState, initialState } from '@/store'
 import { testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
+import { CommonActions } from '@react-navigation/native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
 import React from 'react'
 import { Alert, ScrollView, TextInput } from 'react-native'
 import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { BCSCScreens } from '../../../types/navigators'
+import { getResumeStepRoute } from '../../../utils/resume-step-route'
 import EnterEmailScreen from './EnterEmailScreen'
 
 const mockCreateEmailVerification = jest.fn()
-const mockUpdateUserInfo = jest.fn().mockResolvedValue(undefined)
-const mockUpdateAccountFlags = jest.fn().mockResolvedValue(undefined)
+const mockUpdateEmail = jest.fn().mockResolvedValue(undefined)
+const mockUpdateUserSkippedEmailVerification = jest.fn().mockResolvedValue(undefined)
 
 jest.mock('@/bcsc-theme/api/hooks/useApi', () => {
   return {
@@ -27,13 +31,17 @@ jest.mock('@/bcsc-theme/api/hooks/useApi', () => {
   }
 })
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
-    updateUserInfo: mockUpdateUserInfo,
-    updateAccountFlags: mockUpdateAccountFlags,
-  })),
-}))
+// Reads come from the seeded store; only the writes are stubbed
+jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/account-flags/useAccountFlags')
+  return {
+    useAccountFlags: () => ({
+      ...actual.useAccountFlags(),
+      updateEmail: mockUpdateEmail,
+      updateUserSkippedEmailVerification: mockUpdateUserSkippedEmailVerification,
+    }),
+  }
+})
 
 describe('EnterEmailScreen', () => {
   let mockNavigation: any
@@ -326,8 +334,8 @@ describe('EnterEmailScreen', () => {
         expect(mockNavigation.navigate).toHaveBeenCalled()
       })
 
-      expect(mockUpdateAccountFlags).toHaveBeenCalledWith({ userSkippedEmailVerification: false })
-      expect(mockUpdateUserInfo).toHaveBeenCalledWith({ email: 'user@test.com', isEmailVerified: false })
+      expect(mockUpdateUserSkippedEmailVerification).toHaveBeenCalledWith(false)
+      expect(mockUpdateEmail).toHaveBeenCalledWith({ emailAddress: 'user@test.com', isEmailVerified: false })
     })
 
     it('should submit and persist the trimmed, lower-cased address', async () => {
@@ -356,8 +364,8 @@ describe('EnterEmailScreen', () => {
 
       await waitFor(() => {
         expect(mockCreateEmailVerification).toHaveBeenCalledWith('jane.doe+tag@some-company.com')
-        expect(mockUpdateUserInfo).toHaveBeenCalledWith({
-          email: 'jane.doe+tag@some-company.com',
+        expect(mockUpdateEmail).toHaveBeenCalledWith({
+          emailAddress: 'jane.doe+tag@some-company.com',
           isEmailVerified: false,
         })
       })
@@ -425,6 +433,44 @@ describe('EnterEmailScreen', () => {
   })
 
   describe('Skip functionality', () => {
+    const onEmailStep: Partial<BCState> = {
+      bcsc: { ...initialState.bcsc, accountSetupType: AccountSetupType.AddAccount },
+      bcscSecure: {
+        ...initialState.bcscSecure,
+        cardProcess: BCSCCardProcess.BCSCPhoto,
+        serial: '123456789',
+        deviceCode: 'device-code',
+      },
+    }
+
+    const renderScreen = () =>
+      render(
+        <BasicAppContext initialStateOverride={onEmailStep}>
+          <ErrorAlertProvider>
+            <EnterEmailScreen
+              navigation={mockNavigation}
+              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
+            />
+          </ErrorAlertProvider>
+        </BasicAppContext>
+      )
+
+    const pressSkip = (tree: ReturnType<typeof renderScreen>) => {
+      act(() => {
+        fireEvent.press(tree.getByTestId(testIdWithKey('SkipEmail')))
+      })
+      const [, , buttons] = (Alert.alert as jest.Mock).mock.calls[0]
+      return { cancelButton: buttons[0], confirmButton: buttons[1] }
+    }
+
+    beforeEach(() => {
+      mockNavigation.isFocused = jest.fn(() => true)
+    })
+
+    it('starts from a store whose next step is email entry', () => {
+      expect(getResumeStepRoute({ ...initialState, ...onEmailStep } as BCState).name).toBe(BCSCScreens.EnterEmail)
+    })
+
     it('should show alert when Skip button is pressed', () => {
       const { getByTestId } = render(
         <BasicAppContext>
@@ -452,60 +498,49 @@ describe('EnterEmailScreen', () => {
       )
     })
 
-    it('should not navigate when alert is cancelled', () => {
-      const { getByTestId } = render(
-        <BasicAppContext>
-          <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
-          </ErrorAlertProvider>
-        </BasicAppContext>
-      )
+    it('should not save or navigate when alert is cancelled', () => {
+      const { cancelButton } = pressSkip(renderScreen())
 
-      const skipButton = getByTestId(testIdWithKey('SkipEmail'))
-      act(() => {
-        fireEvent.press(skipButton)
-      })
-
-      // Get the cancel button callback
-      const alertCall = (Alert.alert as jest.Mock).mock.calls[0]
-      const cancelButton = alertCall[2][0]
-
-      // Cancel button should not have an onPress handler (or it should not navigate)
       expect(cancelButton.onPress).toBeUndefined()
+      expect(mockUpdateEmail).not.toHaveBeenCalled()
+      expect(mockUpdateUserSkippedEmailVerification).not.toHaveBeenCalled()
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled()
       expect(mockNavigation.goBack).not.toHaveBeenCalled()
     })
 
-    it('should navigate back when skip is confirmed', async () => {
-      const { getByTestId } = render(
-        <BasicAppContext>
-          <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
-          </ErrorAlertProvider>
-        </BasicAppContext>
-      )
-
-      const skipButton = getByTestId(testIdWithKey('SkipEmail'))
-      act(() => {
-        fireEvent.press(skipButton)
-      })
-
-      // Get the confirm button callback and execute it
-      const alertCall = (Alert.alert as jest.Mock).mock.calls[0]
-      const confirmButton = alertCall[2][1]
+    it('should save the skip and reset to the next step when skip is confirmed', async () => {
+      const { confirmButton } = pressSkip(renderScreen())
 
       await act(async () => {
         await confirmButton.onPress()
       })
 
-      await waitFor(() => {
-        expect(mockNavigation.goBack).toHaveBeenCalled()
+      expect(mockUpdateEmail).toHaveBeenCalledWith({ emailAddress: BCSC_EMAIL_NOT_PROVIDED, isEmailVerified: true })
+      expect(mockUpdateUserSkippedEmailVerification).toHaveBeenCalledWith(true)
+      expect(mockNavigation.dispatch).toHaveBeenCalledWith(
+        CommonActions.reset({ index: 0, routes: [{ name: BCSCScreens.VerificationMethodSelection }] })
+      )
+      expect(mockNavigation.goBack).not.toHaveBeenCalled()
+    })
+
+    it('should save the skip but not navigate when the screen lost focus during the save', async () => {
+      let finishSave: () => void = () => {}
+      mockUpdateUserSkippedEmailVerification.mockImplementationOnce(
+        () => new Promise<void>((resolve) => (finishSave = resolve))
+      )
+      const { confirmButton } = pressSkip(renderScreen())
+
+      const pending = confirmButton.onPress()
+      await waitFor(() => expect(mockUpdateUserSkippedEmailVerification).toHaveBeenCalled())
+      mockNavigation.isFocused.mockReturnValue(false)
+      await act(async () => {
+        finishSave()
+        await pending
       })
+
+      expect(mockUpdateEmail).toHaveBeenCalledWith({ emailAddress: BCSC_EMAIL_NOT_PROVIDED, isEmailVerified: true })
+      expect(mockUpdateUserSkippedEmailVerification).toHaveBeenCalledWith(true)
+      expect(mockNavigation.dispatch).not.toHaveBeenCalled()
     })
   })
 

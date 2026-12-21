@@ -1,8 +1,10 @@
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
+import { selectDeviceCodes } from '@/bcsc-theme/state/device-codes/selectors'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { selectAdditionalEvidence } from '@/bcsc-theme/state/evidence/selectors'
 import { BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useRef } from 'react'
-import useSecureActions from './useSecureActions'
 
 /**
  * Undoes the device authorization an abandoned transfer may have left. IAS still considers the client registered from
@@ -13,7 +15,7 @@ import useSecureActions from './useSecureActions'
 export const useAbandonedTransferCleanup = () => {
   const [store] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { clearDeviceCodes } = useSecureActions()
+  const { clearDeviceCodes } = useDeviceCodes()
   const registrationService = useRegistrationService()
   const storeRef = useRef(store)
   const registrationServiceRef = useRef(registrationService)
@@ -24,7 +26,8 @@ export const useAbandonedTransferCleanup = () => {
 
   return useCallback(async () => {
     const { bcscSecure } = storeRef.current
-    if (!bcscSecure.deviceCode || bcscSecure.serial || bcscSecure.additionalEvidenceData.length) {
+    const { deviceCode } = selectDeviceCodes(storeRef.current)
+    if (!deviceCode || bcscSecure.serial || selectAdditionalEvidence(storeRef.current).length) {
       return
     }
 

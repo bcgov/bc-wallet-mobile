@@ -8,6 +8,7 @@ import { useAccount } from '../contexts/BCSCAccountContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
 import * as PairingModule from '../features/pairing'
 import { PairingNavigationListener, PairingPayload } from '../features/pairing/types'
+import ConnectionLoadingScreen from '../features/qr-core/ConnectionLoadingScreen'
 import { useSystemChecks } from '../hooks/useSystemChecks'
 import { useVerificationState } from '../state/verification/useVerificationState'
 import { BCSCScreens } from '../types/navigators'
@@ -23,11 +24,13 @@ const mockOnNavigationRequest = jest.fn((listener: PairingNavigationListener) =>
   return mockUnsubscribe
 })
 const mockConsumePendingPairing = jest.fn((): PairingPayload | null => null)
+const mockProcessPendingPairing = jest.fn()
 const mockLogger = { error: jest.fn() }
 
 const makePairingService = () => ({
   consumePendingPairing: mockConsumePendingPairing,
   onNavigationRequest: mockOnNavigationRequest,
+  processPendingPairing: mockProcessPendingPairing,
 })
 
 jest.mock('@bifold/core')
@@ -91,7 +94,8 @@ jest.mock('../features/verification-response/useVerificationResponseListener', (
 jest.mock('../features/agent', () => ({
   AgentReadyGate: ({ children }: any) => children,
   BifoldScope: ({ children }: any) => children,
-  withAgentReadyGate: (Component: any) => Component,
+  // Tags what it wraps, so a test can tell a gated route from a bare one
+  withAgentReadyGate: (Component: any) => ({ gated: Component }),
 }))
 jest.mock('../components/FloatingHelpMenuHeaderButton', () => ({
   createFloatingHelpMenuButton: jest.fn(() => () => null),
@@ -214,6 +218,46 @@ describe('MainStack', () => {
     expect(mockUnsubscribe).toHaveBeenCalled()
   })
 
+  describe('pairing requests while the account loads', () => {
+    it('does not listen for pairing requests while the account loads, so they are buffered', () => {
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+
+      render(<MainStack />)
+
+      expect(mockOnNavigationRequest).not.toHaveBeenCalled()
+      expect(mockProcessPendingPairing).not.toHaveBeenCalled()
+    })
+
+    it('listens, then processes the buffered request, once the account has loaded', () => {
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      const view = render(<MainStack />)
+
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      view.rerender(<MainStack />)
+
+      expect(mockOnNavigationRequest).toHaveBeenCalledTimes(1)
+      expect(mockProcessPendingPairing).toHaveBeenCalledTimes(1)
+      // Processing first would emit to nobody and drop the request
+      expect(mockOnNavigationRequest.mock.invocationCallOrder[0]).toBeLessThan(
+        mockProcessPendingPairing.mock.invocationCallOrder[0]
+      )
+    })
+
+    it('unsubscribes when the account starts loading again', () => {
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      const view = render(<MainStack />)
+
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      view.rerender(<MainStack />)
+
+      expect(mockUnsubscribe).toHaveBeenCalled()
+    })
+
+    afterEach(() => {
+      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+    })
+  })
+
   it('calls pairingPayloadToServiceLoginParams when there is a valid pending pairing', () => {
     const payload: PairingPayload = { serviceTitle: 'My Service', pairingCode: 'abc123', source: 'manual' }
     mockConsumePendingPairing.mockReturnValue(payload)
@@ -263,6 +307,14 @@ describe('MainStack', () => {
 
     expect(screenNames).not.toContain(BCSCScreens.VerificationSuccess)
     expect(screenNames).toContain(BCSCScreens.MainSettings)
+  })
+
+  // Bifold's Connection screen reads the agent as it renders and throws without one
+  it('registers ConnectionLoading behind the agent gate', () => {
+    const screens = render(<MainStack />).UNSAFE_queryAllByType(jest.requireMock('@react-navigation/stack').Screen)
+    const connectionLoading = screens.find((screen) => screen.props.name === BCSCScreens.ConnectionLoading)
+
+    expect(connectionLoading?.props.component).toEqual({ gated: ConnectionLoadingScreen })
   })
 
   it("registers Bifold's proof-request stack, where a proof request's Change credential link opens the picker", () => {

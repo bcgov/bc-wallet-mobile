@@ -3,6 +3,10 @@ import BCSCApiClient from '@/bcsc-theme/api/client'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
+import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { selectVerificationRequestCheck, selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import {
   VerificationRequestCheck,
@@ -22,10 +26,7 @@ import { TermsOfUseSystemCheck } from '@/services/system-checks/TermsOfUseSystem
 import { UpdateAppSystemCheck } from '@/services/system-checks/UpdateAppSystemCheck'
 import { UpdateDeviceRegistrationSystemCheck } from '@/services/system-checks/UpdateDeviceRegistrationSystemCheck'
 import { VerificationRequestStatusSystemCheck } from '@/services/system-checks/VerificationRequestStatusSystemCheck'
-import {
-  getPendingDeviceCodeExpiry,
-  VerificationSessionExpiredSystemCheck,
-} from '@/services/system-checks/VerificationSessionExpiredSystemCheck'
+import { VerificationSessionExpiredSystemCheck } from '@/services/system-checks/VerificationSessionExpiredSystemCheck'
 import { BCState } from '@/store'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import { BifoldLogger, TOKENS, useServices, useStore } from '@bifold/core'
@@ -57,7 +58,7 @@ const updateRegistration = ({
 }) =>
   registrationService.updateRegistration(selectedNickname, {
     // Automatic check: a transient keychain-unavailable failure retries on the
-    // next launch (SET_REGISTERED_BUILD only dispatches on success) — no modal.
+    // next launch (the build is only registered on success) — no modal.
     suppressTransientAlerts: true,
   })
 
@@ -168,6 +169,9 @@ const getMainStackSessionKey = (isVerified: boolean, requestCheck: VerificationR
 export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const deviceCodes = useDeviceCodes()
+  const { installId, registeredBuild, updateInstallId, registerCurrentBuild } = useAppInstall()
+  const { credentialMetadata, replaceCredentialMetadataIfUnchanged } = useBCSCCredential()
   const { client, isClientReady } = useBCSCApiClientState()
   const configApi = useConfigApi(client as BCSCApiClient)
   const evidenceApi = useEvidenceApi(client as BCSCApiClient)
@@ -176,13 +180,14 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const tokenService = useTokenService()
   const registrationService = useRegistrationService()
   const { saveRegistration } = useSecureActions()
+  const { recordVerificationRequestStatus } = useVerificationRequest()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const navigation = useNavigation()
   const { isNavigationReady } = useNavigationContainer()
   const accountContext = useContext(BCSCAccountContext)
   const { emitAlert } = useErrorAlert()
   const { serverStatus: cachedServerStatus, refresh: refreshServerStatus } = useServerStatus()
-  const credentialMetadataRef = useRef(store.bcsc.credentialMetadata)
+  const credentialMetadataRef = useRef(credentialMetadata)
   const utils = useMemo(() => ({ dispatch, translation: t, logger }), [dispatch, logger, t])
   const registeredThisLaunchRef = useRef(false)
 
@@ -196,8 +201,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const requestCheck = useMemo(() => selectVerificationRequestCheck(store), [store])
 
   useEffect(() => {
-    credentialMetadataRef.current = store.bcsc.credentialMetadata
-  }, [store.bcsc.credentialMetadata])
+    credentialMetadataRef.current = credentialMetadata
+  }, [credentialMetadata])
 
   useEffect(() => {
     isDeviceVerifiedByIasRef.current = isDeviceVerifiedByIas
@@ -207,7 +212,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     const serverStatus = cachedServerStatus ?? (await refreshServerStatus({ force: true })).serverStatus
 
     const systemChecks: SystemCheckStrategy[] = [
-      new InstallIdSystemCheck(store.bcsc.installId, dispatch),
+      new InstallIdSystemCheck(installId, updateInstallId),
       new AnalyticsSystemCheck(
         store.bcsc.analyticsOptIn,
         store.developer.environment.analyticsAppId,
@@ -234,12 +239,12 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     cachedServerStatus,
     refreshServerStatus,
     client,
-    dispatch,
     isBCServicesCardBundle,
     logger,
     navigation,
     store.bcsc.analyticsOptIn,
-    store.bcsc.installId,
+    installId,
+    updateInstallId,
     store.developer.environment.analyticsAppId,
     utils,
   ])
@@ -277,7 +282,14 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
 
     if (shouldRunIdTokenChecks) {
       systemChecks.push(
-        new EventReasonAlertsSystemCheck(getIdToken, emitAlert, credentialMetadataRef.current, utils, navigation)
+        new EventReasonAlertsSystemCheck(
+          getIdToken,
+          emitAlert,
+          credentialMetadataRef.current,
+          replaceCredentialMetadataIfUnchanged,
+          utils,
+          navigation
+        )
       )
     }
 
@@ -290,7 +302,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     // decides which of them applies
     if (requestCheck.type === VerificationRequestCheckType.RequestStatus) {
       const { verificationRequestId } = requestCheck
-      const { deviceCode, userCode } = store.bcscSecure
+      const { deviceCode, userCode } = deviceCodes
       systemChecks.push(
         new VerificationRequestStatusSystemCheck(
           () => evidenceService.getVerificationRequestStatus(verificationRequestId),
@@ -304,19 +316,24 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
             }
             return tokenApi.checkDeviceCodeStatus(deviceCode, userCode)
           },
+          recordVerificationRequestStatus,
           utils
         )
       )
     } else if (requestCheck.type === VerificationRequestCheckType.PendingRecovery) {
       const { deviceCode, userCode } = requestCheck
       systemChecks.push(
-        new PendingVerificationRecoverySystemCheck(() => {
-          // Token exists, nothing to check
-          if (store.bcscSecure.refreshToken) {
-            return Promise.resolve(true)
-          }
-          return tokenService.checkVerificationStatus(deviceCode, userCode)
-        }, utils)
+        new PendingVerificationRecoverySystemCheck(
+          () => {
+            // Token exists, nothing to check
+            if (store.bcscSecure.refreshToken) {
+              return Promise.resolve(true)
+            }
+            return tokenService.checkVerificationStatus(deviceCode, userCode)
+          },
+          recordVerificationRequestStatus,
+          utils
+        )
       )
     }
 
@@ -333,7 +350,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     if (shouldUpdateRegistration) {
       systemChecks.push(
         new UpdateDeviceRegistrationSystemCheck(
-          store.bcsc.registeredBuild,
+          registeredBuild,
           async () => {
             const response = await updateRegistration({
               registrationService,
@@ -342,6 +359,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
             registeredThisLaunchRef.current = true
             return response
           },
+          registerCurrentBuild,
           utils
         )
       )
@@ -371,10 +389,12 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   }, [
     isVerified,
     requestCheck,
+    deviceCodes,
     store.bcscSecure,
     store.bcsc.acceptedTermsOfUseVersion,
     store.bcsc.selectedNickname,
-    store.bcsc.registeredBuild,
+    registeredBuild,
+    registerCurrentBuild,
     store.bcsc.lastKeyRotationAttemptAt,
     navigation,
     utils,
@@ -388,6 +408,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     client,
     logger,
     saveRegistration,
+    recordVerificationRequestStatus,
+    replaceCredentialMetadataIfUnchanged,
   ])
 
   /**
@@ -409,17 +431,19 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
       requestCheck.type === VerificationRequestCheckType.RequestStatus
         ? () => evidenceApi.getVerificationRequestStatus(requestCheck.verificationRequestId)
         : undefined
+    const { deviceCode, deviceCodeExpiresAt } = deviceCodes
+    const pendingDeadline = deviceCode && deviceCodeExpiresAt ? deviceCodeExpiresAt : null
 
     return [
       new VerificationSessionExpiredSystemCheck(
-        getPendingDeviceCodeExpiry,
+        () => Promise.resolve(pendingDeadline),
         requestWithDeviceCode,
         () => isDeviceVerifiedByIasRef.current,
         navigation,
         utils
       ),
     ]
-  }, [evidenceApi, isDeviceVerifiedByIas, navigation, requestCheck, utils])
+  }, [deviceCodes, evidenceApi, isDeviceVerifiedByIas, navigation, requestCheck, utils])
 
   return useMemo(() => {
     return {

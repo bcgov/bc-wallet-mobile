@@ -5,7 +5,7 @@ import useEvidenceApi, {
   VerificationSubmitResponseData,
 } from '@/bcsc-theme/api/hooks/useEvidenceApi'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
-import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { VerificationRequestStatus } from '@/constants'
 import { AppError, isAppError, isAxiosAppError } from '@/errors/appError'
@@ -37,7 +37,7 @@ const trackAlreadyRecordedSubmit = (submitError: AppError): void => {
 export const useEvidenceService = () => {
   const { client } = useBCSCApiClientState()
   const evidenceApi = useEvidenceApi(client as BCSCApiClient)
-  const { updateVerificationRequest } = useSecureActions()
+  const { updateVerificationRequest } = useVerificationRequest()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const navigation = useNavigation<NavigationProp<ParamListBase>>()
   const alerts = useAlerts(navigation)

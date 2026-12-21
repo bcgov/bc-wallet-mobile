@@ -47,7 +47,7 @@ describe('useQuickLoginURL', () => {
     jest.mocked(BcscCore).getAccountReadStatus = jest.fn().mockResolvedValue({ status: 'ok' })
     jest
       .mocked(BcscCore.isAccountRegistered)
-      .mockImplementation(((account?: { clientID?: string } | null) => Boolean(account?.clientID)) as any)
+      .mockImplementation(jest.requireActual('react-native-bcsc-core').isAccountRegistered)
   })
 
   it('should return error when no initiate login uri', async () => {

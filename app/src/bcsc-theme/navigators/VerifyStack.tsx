@@ -76,8 +76,8 @@ import VideoInstructionsScreen from '../features/verify/send-video/VideoInstruct
 import VideoReviewScreen from '../features/verify/send-video/VideoReviewScreen'
 import VideoTooLongScreen from '../features/verify/send-video/VideoTooLongScreen'
 import { WebViewScreen } from '../features/webview/WebViewScreen'
-import useSecureActions from '../hooks/useSecureActions'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
+import { useEvidence } from '../state/evidence/useEvidence'
 import { getResumeStepRoute } from '../utils/resume-step-route'
 
 /**
@@ -121,7 +121,7 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
   const { t } = useTranslation()
   const defaultStackOptions = useDefaultStackOptions(theme)
   const [store] = useStore<BCState>()
-  const { clearAdditionalEvidence } = useSecureActions()
+  const { clearAdditionalEvidence } = useEvidence()
   const resumeRoute = getResumeStepRoute(store)
   // Opening on the prompt (rather than swapping stacks to reach it) lets prompt → setup question
   // animate as an in-stack slide. Everyone else resumes at the step they left off on.
@@ -299,7 +299,12 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         component={PhotoInstructionsScreen}
         options={{ header: createProgressHeader(5, 30) }}
       />
-      <Stack.Screen name={BCSCScreens.TakePhoto} component={TakePhotoScreen} options={{ headerShown: false }} />
+      <Stack.Screen
+        name={BCSCScreens.TakePhoto}
+        component={TakePhotoScreen}
+        // The header will only show on a failed camera
+        options={{ header: createProgressHeader(5, 30), headerShown: false }}
+      />
       <Stack.Screen
         name={BCSCScreens.PhotoReview}
         component={PhotoReviewScreen}
@@ -310,7 +315,12 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         component={VideoInstructionsScreen}
         options={{ header: createProgressHeader(5, 50) }}
       />
-      <Stack.Screen name={BCSCScreens.TakeVideo} component={TakeVideoScreen} options={{ headerShown: false }} />
+      <Stack.Screen
+        name={BCSCScreens.TakeVideo}
+        component={TakeVideoScreen}
+        // The header will only show on a failed camera
+        options={{ header: createProgressHeader(5, 50), headerShown: false }}
+      />
       <Stack.Screen
         name={BCSCScreens.VideoReview}
         component={VideoReviewScreen}

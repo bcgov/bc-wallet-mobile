@@ -1,5 +1,6 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import BulletPointWithText from '@/components/BulletPointWithText'
 import { BC_SERVICE_LOCATION_URL } from '@/constants'
 import { BCState } from '@/store'
@@ -31,6 +32,7 @@ type VerifyInPersonScreenProps = {
 const VerifyInPersonScreen = ({ navigation }: VerifyInPersonScreenProps) => {
   const { Spacing, ColorPalette, Buttons } = useTheme()
   const [store] = useStore<BCState>()
+  const { deviceCode, userCode, deviceCodeExpiresAt } = useDeviceCodes()
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
   const { token } = useApi()
@@ -63,12 +65,12 @@ const VerifyInPersonScreen = ({ navigation }: VerifyInPersonScreenProps) => {
       setLoading(true)
       setError(false)
 
-      if (!store.bcscSecure.deviceCode || !store.bcscSecure.userCode) {
+      if (!deviceCode || !userCode) {
         throw new Error(t('BCSC.VerifyIdentity.DeviceCodeError'))
       }
 
       // checkDeviceCodeStatus already calls updateTokens internally, no need to call it again
-      await token.checkDeviceCodeStatus(store.bcscSecure.deviceCode, store.bcscSecure.userCode)
+      await token.checkDeviceCodeStatus(deviceCode, userCode)
 
       navigation.navigate(BCSCScreens.VerificationSuccess)
     } catch (e) {
@@ -160,7 +162,7 @@ const VerifyInPersonScreen = ({ navigation }: VerifyInPersonScreenProps) => {
           adjustsFontSizeToFit
         >
           {/* User codes are 8 digits and are to be formatted as XXXX-XXXX in UI */}
-          {`${store.bcscSecure.userCode?.slice(0, 4)}-${store.bcscSecure.userCode?.slice(4, 8)}`}
+          {`${userCode?.slice(0, 4)}-${userCode?.slice(4, 8)}`}
         </ThemedText>
       </View>
       <View>
@@ -168,7 +170,7 @@ const VerifyInPersonScreen = ({ navigation }: VerifyInPersonScreenProps) => {
           {t('BCSC.VerifyIdentity.YouMustCompleteThisBy')}
         </ThemedText>
         <ThemedText variant={'headingTwo'} style={styles.dataValue}>
-          {store.bcscSecure.deviceCodeExpiresAt?.toLocaleString(t('BCSC.LocaleStringFormat'), {
+          {deviceCodeExpiresAt?.toLocaleString(t('BCSC.LocaleStringFormat'), {
             month: 'long',
             day: 'numeric',
             year: 'numeric',

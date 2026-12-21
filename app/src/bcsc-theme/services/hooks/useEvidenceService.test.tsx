@@ -31,11 +31,20 @@ jest.mock('@bifold/core', () => ({
 jest.mock('@/contexts/NavigationContainerContext', () => ({
   navigationRef: { isReady: () => false, getCurrentRoute: () => undefined },
 }))
+// Stubs the device codes hook so automocking useEvidenceApi doesn't load the store, which needs the real @bifold/core.
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => ({ useDeviceCodes: jest.fn() }))
+// Stubs the install hook so the real useAlerts, through ErrorAlertContext, doesn't load the store
+jest.mock('@/bcsc-theme/state/app-install/useAppInstall', () => ({ useAppInstall: jest.fn() }))
 
 const mockUpdateVerificationRequest = jest.fn().mockResolvedValue(undefined)
+// useEvidenceApi imports it, and the real one loads the store, which this suite's thin @bifold/core mock can't back
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
-  useSecureActions: jest.fn(() => ({
+  default: jest.fn(),
+  useSecureActions: jest.fn(),
+}))
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => ({
+  useVerificationRequest: jest.fn(() => ({
     updateVerificationRequest: mockUpdateVerificationRequest,
   })),
 }))

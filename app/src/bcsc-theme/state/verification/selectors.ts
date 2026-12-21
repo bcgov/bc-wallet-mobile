@@ -1,15 +1,19 @@
 import { BCState } from '@/store'
+import { selectBCSCCredential } from '../bcsc-credential/selectors'
+import { selectDeviceCodes } from '../device-codes/selectors'
+import { selectVerificationRequest } from '../verification-request/selectors'
 import { isCardInactive } from './card-inactive'
 import { getVerificationRequestCheck, VerificationRequestCheck } from './verification-request-check'
 import { getVerificationState, VerificationState } from './verification-state'
 
 /** Reads the verification rule's inputs from the store. */
 export const selectVerificationState = (state: BCState): VerificationState => {
-  const { hasCredentialRecord, credentialDeactivated, inVerifyFlow, refreshToken } = state.bcscSecure
+  const { inVerifyFlow, refreshToken } = state.bcscSecure
+  const { hasCredentialRecord, credentialDeactivated, credentialMetadata } = selectBCSCCredential(state)
   const cardInactive = isCardInactive({
     recordDeactivated: credentialDeactivated,
-    savedEvent: state.bcsc.credentialMetadata?.bcscEvent,
-    savedReason: state.bcsc.credentialMetadata?.bcscReason,
+    savedEvent: credentialMetadata?.bcscEvent,
+    savedReason: credentialMetadata?.bcscReason,
     hasRegistration: hasCredentialRecord || Boolean(refreshToken),
   })
 
@@ -26,7 +30,8 @@ export const selectVerificationState = (state: BCState): VerificationState => {
  * `isVerified` comes from `selectVerificationState`, the one definition of "verified".
  */
 export const selectVerificationRequestCheck = (state: BCState): VerificationRequestCheck => {
-  const { verificationRequestId, deviceCode, userCode, deviceCodeExpiresAt } = state.bcscSecure
+  const { deviceCode, userCode, deviceCodeExpiresAt } = selectDeviceCodes(state)
+  const { verificationRequestId } = selectVerificationRequest(state)
 
   return getVerificationRequestCheck({
     isVerified: selectVerificationState(state).isVerified,

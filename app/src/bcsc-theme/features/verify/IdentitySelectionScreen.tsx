@@ -3,6 +3,7 @@ import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
@@ -38,6 +39,7 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
   const { t } = useTranslation()
   const { Spacing } = useTheme()
   const [store] = useStore<BCState>()
+  const { deviceCode, userCode } = useDeviceCodes()
   const { updateCardProcess, deleteScannedCardData: deleteCardInfo } = useSecureActions()
   const verificationReset = useVerificationReset()
   const loadingScreen = useLoadingScreen()
@@ -47,11 +49,7 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (event) => {
-      if (
-        (event.data.action.type === 'GO_BACK' || event.data.action.type === 'POP') &&
-        store.bcscSecure.deviceCode &&
-        store.bcscSecure.userCode
-      ) {
+      if ((event.data.action.type === 'GO_BACK' || event.data.action.type === 'POP') && deviceCode && userCode) {
         // If the user has registered and backs out, reset the card registration process. The pop goes
         // ahead (the setup question is beneath), so the reset keeps the user in the verify flow rather than
         // unmounting the flow to Home, and the overlay stops the user racing the re-registration from
@@ -62,7 +60,7 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
     })
 
     return unsubscribe
-  }, [verificationReset, navigation, store.bcscSecure?.deviceCode, store.bcscSecure?.userCode, loadingScreen])
+  }, [verificationReset, navigation, deviceCode, userCode, loadingScreen])
 
   const hasScannedCardData = Boolean(store.bcscSecure.birthdate || store.bcscSecure.serial)
 

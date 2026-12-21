@@ -1,4 +1,5 @@
 import { VerificationResponseService } from '@/bcsc-theme/features/verification-response'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { AppEventCode } from '@/events/appEventCode'
 import { useNavigation } from '@mocks/@react-navigation/native'
 import { mockAppError } from '@mocks/helpers/error'
@@ -31,6 +32,8 @@ jest.mock('@react-navigation/native', () => ({
   createNavigatorFactory: jest.fn(),
 }))
 
+jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({ __esModule: true, default: () => ({}) }))
+
 // Mock bifold services
 const mockLogger = {
   info: jest.fn(),
@@ -50,13 +53,15 @@ jest.mock('@bifold/core', () => ({
   useStore: jest.fn(() => [
     {
       bcscSecure: {
-        deviceCode: 'test-device-code',
-        userCode: 'test-user-code',
         verificationRequestId: 'test-verification-request-id',
       },
     },
     mockStoreDispatch,
   ]),
+}))
+
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => ({
+  useDeviceCodes: jest.fn(() => ({ deviceCode: 'test-device-code', userCode: 'test-user-code' })),
 }))
 
 // Mock the API
@@ -128,10 +133,7 @@ describe('useVerificationResponseListener', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { useStore } = require('@bifold/core')
     const originalUseStore = useStore.getMockImplementation()
-    useStore.mockReturnValue([
-      { bcscSecure: { deviceCode: 'test-device-code', userCode: 'test-user-code' } },
-      mockStoreDispatch,
-    ])
+    useStore.mockReturnValue([{ bcscSecure: {} }, mockStoreDispatch])
     try {
       rerender({})
       await act(async () => {
@@ -338,49 +340,42 @@ describe('useVerificationResponseListener', () => {
     })
 
     it('should not proceed if verificationRequestId is missing', async () => {
-      // Override the store mock for this test
+      // Override the store mock for this test; every useStore() call in a render reads the seed
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { useStore } = require('@bifold/core')
-      useStore.mockReturnValueOnce([
-        {
-          bcscSecure: {
-            deviceCode: 'test-device-code',
-            userCode: 'test-user-code',
-            verificationRequestId: undefined,
-          },
-        },
-      ])
+      const originalUseStore = useStore.getMockImplementation()
+      useStore.mockReturnValue([{ bcscSecure: { verificationRequestId: undefined } }, mockStoreDispatch])
 
-      triggerReview()
+      try {
+        triggerReview()
 
-      await waitFor(() => {
-        expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('verificationRequestId undefined'))
-      })
+        await waitFor(() => {
+          expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('verificationRequestId undefined'))
+        })
+      } finally {
+        useStore.mockImplementation(originalUseStore)
+      }
 
       expect(mockGetVerificationRequestStatus).not.toHaveBeenCalled()
       expect(mockCheckDeviceCodeStatus).not.toHaveBeenCalled()
     })
 
     it('should not proceed if deviceCode is missing', async () => {
-      // Override the store mock for this test
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { useStore } = require('@bifold/core')
-      useStore.mockReturnValueOnce([
-        {
-          bcscSecure: {
-            deviceCode: undefined,
-            userCode: 'test-user-code',
-            verificationRequestId: 'test-verification-request-id',
-          },
-        },
-      ])
+      const originalUseDeviceCodes = jest.mocked(useDeviceCodes).getMockImplementation()
+      jest
+        .mocked(useDeviceCodes)
+        .mockReturnValue({ deviceCode: undefined, userCode: 'test-user-code' } as ReturnType<typeof useDeviceCodes>)
 
-      triggerReview()
+      try {
+        triggerReview()
 
-      // Validation happens before API call, so getVerificationRequestStatus should NOT be called
-      await waitFor(() => {
-        expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('Missing deviceCode undefined'))
-      })
+        // Validation happens before API call, so getVerificationRequestStatus should NOT be called
+        await waitFor(() => {
+          expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('Missing deviceCode undefined'))
+        })
+      } finally {
+        jest.mocked(useDeviceCodes).mockImplementation(originalUseDeviceCodes)
+      }
 
       expect(mockGetVerificationRequestStatus).not.toHaveBeenCalled()
       expect(mockCheckDeviceCodeStatus).not.toHaveBeenCalled()

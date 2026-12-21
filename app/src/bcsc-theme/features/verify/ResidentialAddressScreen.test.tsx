@@ -29,20 +29,31 @@ jest.mock('react-native-keyboard-controller', () => {
 
 const mockUpdateUserMetadata = jest.fn().mockResolvedValue(undefined)
 const mockUpdateDeviceCodes = jest.fn().mockResolvedValue(undefined)
-const mockUpdateVerificationOptions = jest.fn().mockResolvedValue(undefined)
 const mockUpdateCardProcess = jest.fn().mockResolvedValue(undefined)
 const mockUpdateResidentialAddressDraft = jest.fn()
 
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
-    updateUserMetadata: mockUpdateUserMetadata,
-    updateDeviceCodes: mockUpdateDeviceCodes,
-    updateVerificationOptions: mockUpdateVerificationOptions,
     updateCardProcess: mockUpdateCardProcess,
-    updateResidentialAddressDraft: mockUpdateResidentialAddressDraft,
   })),
 }))
+// The real hook reads the name, address and draft from the seeded store; only its writes are replaced
+jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity')
+  return {
+    useNonBCSCIdentity: () => ({
+      ...actual.useNonBCSCIdentity(),
+      updateUserMetadata: mockUpdateUserMetadata,
+      updateResidentialAddressDraft: mockUpdateResidentialAddressDraft,
+    }),
+  }
+})
+// The real hook reads the codes from the seeded store; only its write is replaced
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/device-codes/useDeviceCodes')
+  return { useDeviceCodes: () => ({ ...actual.useDeviceCodes(), updateDeviceCodes: mockUpdateDeviceCodes }) }
+})
 
 describe('ResidentialAddress', () => {
   let mockNavigation: any
