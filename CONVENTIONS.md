@@ -419,11 +419,13 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 ## Derived state: compute it from its inputs, don't store a flag
 
-State that follows from other state is derived on read through a rule, a selector and a hook, never saved as a
-flag that something has to remember to set and clear. The three live together in `bcsc-theme/state/<domain>/`;
-`state/` is UI-free and makes no API calls. A store-backed domain's hook also owns that domain's writes: see
-"Writes" in [`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md). The card expiry
-phase (`bcsc-theme/state/account/`) is the example:
+State that follows from other state is derived on read, never saved as a flag that something has to remember
+to set and clear. For store-backed state that means a rule, a selector and a hook, which live together in
+`bcsc-theme/state/<domain>/`; `state/` is UI-free and makes no API calls. A store-backed domain's hook also
+owns that domain's writes: see "Writes" in
+[`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md). Facts that live in device
+storage owned by one service follow "Facts outside the store" in the same guide. The card expiry phase
+(`bcsc-theme/state/account/`) is the example:
 
 - `getAccountPhase` (`account-phase.ts`) is the only definition of "expired" and "expiring soon".
 - `selectAccountPhase` (`selectors.ts`) reads its inputs: verification and "card not active" (both through

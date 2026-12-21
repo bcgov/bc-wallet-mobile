@@ -67,7 +67,8 @@ Reference: PR #5128 (PIN lockout).
 
 ## Side effects
 
-- Logging, analytics, and push sync triggered by a derived value changing live in **one** effect keyed on that value, not in the hook (every hook consumer would log). A hook may log its own failed write once (`useVerificationRequest`).
+- Logging, analytics, and push sync triggered by a derived value changing live in **one** effect keyed on that value, not in the hook (every hook consumer would log).
+- Log each failure once, in the service that throws it. A hook that catches the failure to stay non-throwing doesn't log it again (`useVerificationRequest`).
 - Never log values that reveal PII (e.g. days until expiry reveals the expiry date).
 
 ## Testing
