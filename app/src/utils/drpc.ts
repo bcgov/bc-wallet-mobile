@@ -45,7 +45,6 @@ export const sendDrpcRequest = async (
   agent: BCAgent,
   connectionId: string,
   request: Omit<DrpcRequest, 'id' | 'jsonrpc'>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): Promise<DrpcResponsePromise<any>> => {
   const fullRequest = { jsonrpc: '2.0', id: Math.floor(Math.random() * 900000) + 100000, ...request } as DrpcRequest
 

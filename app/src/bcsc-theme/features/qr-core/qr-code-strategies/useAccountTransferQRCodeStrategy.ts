@@ -2,6 +2,7 @@ import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { readAccount } from '@/bcsc-theme/services/account'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
@@ -16,7 +17,7 @@ import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useRoute } from '@react-navigation/native'
 import { useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { createDeviceSignedJWT, getAccount, isAccountRegistered } from 'react-native-bcsc-core'
+import { createDeviceSignedJWT, isAccountRegistered } from 'react-native-bcsc-core'
 import uuid from 'react-native-uuid'
 import { QRCodeStrategy, QRError } from '../useQRScanner'
 
@@ -88,7 +89,7 @@ export const useAccountTransferQRCodeStrategy = (
   const transferAccount = useCallback(
     async (transferToken: string) => {
       updateStep('getAccount')
-      const account = await getAccount()
+      const account = await readAccount()
 
       if (!account) {
         throw new QRError('Local account not found')

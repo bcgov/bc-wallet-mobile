@@ -23,6 +23,10 @@ const SHIPPED = new Set([
   'verification decline',
   'mobile-app set-expiry',
   'mobile-app set-status',
+  'card suspend',
+  'card unsuspend',
+  'card cancel',
+  'card renew',
   'address update',
 ])
 const isShipped = (group: GroupSpec, command: CommandSpec): boolean => SHIPPED.has(`${group.name} ${command.name}`)

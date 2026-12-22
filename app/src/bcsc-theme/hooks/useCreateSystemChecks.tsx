@@ -2,7 +2,9 @@ import BCSCApiClient from '@/bcsc-theme/api/client'
 
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
+import { readAccount } from '@/bcsc-theme/services/account'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
@@ -33,7 +35,6 @@ import { BifoldLogger, TOKENS, useServices, useStore } from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getAccount } from 'react-native-bcsc-core'
 import { getBundleId } from 'react-native-device-info'
 import { SystemCheckStrategy } from '../../services/system-checks/system-checks'
 import useConfigApi from '../api/hooks/useConfigApi'
@@ -76,7 +77,7 @@ const rotateKey = async ({
   // Read fresh, not the store fallback: UpdateDeviceRegistrationSystemCheck's onFail may have rotated it this pass.
   // Both native reads reject (not resolve null) on failure, so each degrades on its own: with no account
   // there is no client ID, and with no readable token the fallback is used.
-  const account = await getAccount().catch(() => null)
+  const account = await readAccount().catch(() => null)
   const stored = await readStoredDeviceRegistration(account).catch(
     (): StoredDeviceRegistration => ({ clientId: account?.clientID, issuer: account?.issuer })
   )
@@ -169,6 +170,7 @@ const getMainStackSessionKey = (isVerified: boolean, requestCheck: VerificationR
 export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const { nickname } = useAccount()
   const deviceCodes = useDeviceCodes()
   const { installId, registeredBuild, updateInstallId, registerCurrentBuild } = useAppInstall()
   const { credentialMetadata, replaceCredentialMetadataIfUnchanged } = useBCSCCredential()
@@ -274,8 +276,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     const shouldRunIdTokenChecks = !!store.bcscSecure.refreshToken && !refreshTokenExpired
     // Needs the user's chosen nickname: without one (e.g. during initial onboarding) the check fails with
     // "No client name found for registration update" on every launch until setup completes.
-    const shouldUpdateRegistration =
-      isBCServicesCardBundle && !!store.bcscSecure.registrationAccessToken && !!store.bcsc.selectedNickname
+    const shouldUpdateRegistration = isBCServicesCardBundle && !!store.bcscSecure.registrationAccessToken && !!nickname
     // Key rotation (#3876): gated like the registration update but deliberately skips selectedNickname
     // (rotation doesn't need one).
     const shouldRotateKey = isBCServicesCardBundle && !!store.bcscSecure.registrationAccessToken && isVerified
@@ -354,7 +355,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
           async () => {
             const response = await updateRegistration({
               registrationService,
-              selectedNickname: store.bcsc.selectedNickname,
+              selectedNickname: nickname,
             })
             registeredThisLaunchRef.current = true
             return response
@@ -392,7 +393,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     deviceCodes,
     store.bcscSecure,
     store.bcsc.acceptedTermsOfUseVersion,
-    store.bcsc.selectedNickname,
+    nickname,
     registeredBuild,
     registerCurrentBuild,
     store.bcsc.lastKeyRotationAttemptAt,

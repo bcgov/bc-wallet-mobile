@@ -20,7 +20,7 @@ import Developer from '../../screens/Developer'
 import { createFloatingHelpMenuButton } from '../components/FloatingHelpMenuHeaderButton'
 import { createHeaderBackButton } from '../components/HeaderBackButton'
 import { WaitingScreenContent } from '../components/WaitingScreenContent'
-import { useAccount } from '../contexts/BCSCAccountContext'
+import { useBCSCAccount } from '../contexts/BCSCAccountContext'
 import { LoadingScreen, useLoadingScreen } from '../contexts/BCSCLoadingContext'
 import { useBCSCStack } from '../contexts/BCSCStackContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
@@ -206,7 +206,7 @@ interface MainStackProps {
 
 const MainStack = ({ enteredByCut = false }: MainStackProps) => {
   const { currentStep } = useTour()
-  const { isLoadingAccount } = useAccount()
+  const { isLoadingAccount } = useBCSCAccount()
   const { isVerified } = useVerificationState()
   const theme = useTheme()
   const { t } = useTranslation()
