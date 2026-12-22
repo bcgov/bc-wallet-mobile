@@ -49,7 +49,8 @@ const DELETED_VERIFICATION_REQUEST_STATUS = 500
 
 const SESSION_EXPIRED_STATUS = 401
 
-/** True once `verificationSessionExpiredErrorPolicy` has opened the session expired screen for this failure. */
+// On these evidence calls a handled 401 means `verificationSessionExpiredErrorPolicy` ran,
+// though not necessarily that its screen opened.
 const isSessionExpired = (error: unknown): boolean =>
   isHandledAppError(error) && isAxiosAppError(error, SESSION_EXPIRED_STATUS)
 
