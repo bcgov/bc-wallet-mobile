@@ -93,7 +93,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
 
   const { isProcessing, handleScan, resetLock } = useQRScanner(strategies)
 
-  // A "Verify instead" that the user walked away from leaves the lock held, with no popup to release it
+  // A scan or a "Verify instead" that finished behind the help page navigated nowhere and left the lock held
   useFocusEffect(
     useCallback(() => {
       resetLock()
