@@ -1,6 +1,6 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { computeSetupStepCompletion } from '@/bcsc-theme/utils/setup-step-completion'
 import { AccountSetupType, BCSCSecureState, BCState, initialState } from '@/store'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 // structuredClone, not a spread: `{ ...initialState }` clones only the top level, so nested
 // bcsc/bcscSecure objects would stay shared references and leak between tests.
@@ -18,7 +18,7 @@ const makeNamedStore = (bcscSecure: Partial<BCSCSecureState> = {}): BCState => {
 }
 
 const ID_COMPLETE: Partial<BCSCSecureState> = {
-  cardProcess: BCSCCardProcess.BCSCPhoto,
+  cardProcess: CardProcess.BCSCPhoto,
   serial: '123456789',
   emailAddress: 'steveBrule@email.com',
 }
@@ -52,7 +52,7 @@ describe('computeSetupStepCompletion', () => {
       expect(computeSetupStepCompletion(store).id.completed).toBe(false)
       expect(computeSetupStepCompletion(store).id.focused).toBe(true)
 
-      store.bcscSecure.cardProcess = BCSCCardProcess.BCSCPhoto
+      store.bcscSecure.cardProcess = CardProcess.BCSCPhoto
       store.bcscSecure.serial = '123456789'
       store.bcscSecure.emailAddress = 'steveBrule@email.com'
 
@@ -63,7 +63,7 @@ describe('computeSetupStepCompletion', () => {
 
     it('NonPhoto Card: should not show needs additional card when only cardType is set (user backed out before serial)', () => {
       // Note: serial is NOT set - simulates user selecting card type but backing out
-      const store = makeNamedStore({ cardProcess: BCSCCardProcess.BCSCNonPhoto })
+      const store = makeNamedStore({ cardProcess: CardProcess.BCSCNonPhoto })
 
       const result = computeSetupStepCompletion(store)
 
@@ -75,7 +75,7 @@ describe('computeSetupStepCompletion', () => {
 
     it('Other Card: should not show needs additional card when only cardType is set (user backed out before evidence)', () => {
       // Note: no evidence data - simulates user selecting card type but backing out
-      const store = makeNamedStore({ cardProcess: BCSCCardProcess.NonBCSC })
+      const store = makeNamedStore({ cardProcess: CardProcess.NonBCSC })
 
       const result = computeSetupStepCompletion(store)
 
@@ -93,7 +93,7 @@ describe('computeSetupStepCompletion', () => {
       expect(result.id.focused).toBe(true)
       expect(result.id.nonPhotoBcscNeedsAdditionalCard).toBe(false)
 
-      store.bcscSecure.cardProcess = BCSCCardProcess.BCSCNonPhoto
+      store.bcscSecure.cardProcess = CardProcess.BCSCNonPhoto
       store.bcscSecure.serial = '123456789'
       store.bcscSecure.emailAddress = 'steveBrule@email.com'
 
@@ -126,7 +126,7 @@ describe('computeSetupStepCompletion', () => {
       expect(result.id.focused).toBe(true)
       expect(result.id.nonBcscNeedsAdditionalCard).toBe(false)
 
-      store.bcscSecure.cardProcess = BCSCCardProcess.NonBCSC
+      store.bcscSecure.cardProcess = CardProcess.NonBCSC
 
       result = computeSetupStepCompletion(store)
       expect(result.id.completed).toBe(false)
@@ -223,7 +223,7 @@ describe('computeSetupStepCompletion', () => {
     it('should be focused with NonPhoto card type when serial available but email is falsey', () => {
       const store = makeNamedStore({
         ...ADDRESS_COMPLETE,
-        cardProcess: BCSCCardProcess.BCSCNonPhoto,
+        cardProcess: CardProcess.BCSCNonPhoto,
         emailAddress: '',
         additionalEvidenceData: [
           {
@@ -338,7 +338,7 @@ describe('computeSetupStepCompletion', () => {
       expect(result.id.completed).toBe(false)
       expect(result.id.focused).toBe(true)
 
-      store.bcscSecure.cardProcess = BCSCCardProcess.BCSCPhoto
+      store.bcscSecure.cardProcess = CardProcess.BCSCPhoto
       store.bcscSecure.serial = '123456789'
       store.bcscSecure.emailAddress = 'steveBrule@email.com'
 
@@ -380,13 +380,13 @@ describe('computeSetupStepCompletion', () => {
     })
 
     it('should return address when address step is focused', () => {
-      const store = makeNamedStore({ cardProcess: BCSCCardProcess.BCSCPhoto, serial: '123456789' })
+      const store = makeNamedStore({ cardProcess: CardProcess.BCSCPhoto, serial: '123456789' })
       expect(computeSetupStepCompletion(store).currentStep).toBe('address')
     })
 
     it('should return email when email step is focused', () => {
       const store = makeNamedStore({
-        cardProcess: BCSCCardProcess.BCSCPhoto,
+        cardProcess: CardProcess.BCSCPhoto,
         serial: '123456789',
         deviceCode: 'ABCDEFGH',
       })
@@ -395,7 +395,7 @@ describe('computeSetupStepCompletion', () => {
 
     it('should return verify when verify step is focused', () => {
       const store = makeNamedStore({
-        cardProcess: BCSCCardProcess.BCSCPhoto,
+        cardProcess: CardProcess.BCSCPhoto,
         serial: '123456789',
         deviceCode: 'ABCDEFGH',
         emailAddress: 'test@email.com',
@@ -420,13 +420,13 @@ describe('computeSetupStepCompletion', () => {
     })
 
     it('should be false when some steps are completed', () => {
-      const store = makeNamedStore({ cardProcess: BCSCCardProcess.BCSCPhoto, serial: '123456789' })
+      const store = makeNamedStore({ cardProcess: CardProcess.BCSCPhoto, serial: '123456789' })
       expect(computeSetupStepCompletion(store).allCompleted).toBe(false)
     })
 
     it('should be true when all steps are completed', () => {
       const store = makeNamedStore({
-        cardProcess: BCSCCardProcess.BCSCPhoto,
+        cardProcess: CardProcess.BCSCPhoto,
         serial: '123456789',
         deviceCode: 'ABCDEFGH',
         emailAddress: 'test@email.com',

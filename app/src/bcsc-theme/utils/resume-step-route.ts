@@ -1,6 +1,6 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { BCState } from '@/store'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { selectAccountFlags } from '../state/account-flags/selectors'
 import { selectDeviceCodes } from '../state/device-codes/selectors'
 import { selectAdditionalEvidence } from '../state/evidence/selectors'
@@ -45,7 +45,7 @@ const getIdStepRoute = (store: BCState, idCompletion: StepCompletionResult['id']
     }
   }
   if (idCompletion.nonBcscNeedsAdditionalCard) {
-    return { name: BCSCScreens.EvidenceTypeList, params: { cardProcess: BCSCCardProcess.NonBCSC } }
+    return { name: BCSCScreens.EvidenceTypeList, params: { cardProcess: CardProcess.NonBCSC } }
   }
   if (idCompletion.nonPhotoBcscNeedsAdditionalCard) {
     return { name: BCSCScreens.AdditionalIdentificationRequired }
@@ -112,7 +112,7 @@ export const getResumeStepRoute = (store: BCState): ResumeStepRoute => {
     case 'address':
       return { name: BCSCScreens.ResidentialAddress }
     case 'email':
-      return { name: BCSCScreens.EnterEmail, params: { cardProcess: store.bcscSecure.cardProcess as BCSCCardProcess } }
+      return { name: BCSCScreens.EnterEmail, params: { cardProcess: store.bcscSecure.cardProcess as CardProcess } }
     case 'verify':
       return { name: BCSCScreens.VerificationMethodSelection }
     case 'transfer':

@@ -1,12 +1,12 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ClientMetadata } from '@/bcsc-theme/api/hooks/useMetadataApi'
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { TOKENS, useServices } from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from 'react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 interface FilterServiceClientsResult {
   serviceClients: ClientMetadata[]
@@ -29,9 +29,9 @@ export interface ServiceClientsFilter {
    * Note: Explicitly setting this to null will return no services.
    *
    * @see `getCardProcessForCardType` in `card-utils.ts`
-   * @example BCSCCardProcess.NonPhoto would filter out services that do not support non-photo cards
+   * @example CardProcess.BCSCNonPhoto would filter out services that do not support non-photo cards
    */
-  cardProcessFilter?: BCSCCardProcess | null
+  cardProcessFilter?: CardProcess | null
   /**
    * Filter service clients that require a BC Address on file
    */

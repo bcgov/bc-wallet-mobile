@@ -5,6 +5,7 @@ import PhotoReview from '@/bcsc-theme/components/PhotoReview'
 import { useEvidencePhotoOutput } from '@/bcsc-theme/components/utils/camera-output'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardScanner } from '@/bcsc-theme/hooks/useCardScanner'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { buildBarcodePayload } from '@/bcsc-theme/utils/barcode'
@@ -22,7 +23,7 @@ import { ScreenWrapper, testIdWithKey, TOKENS, useServices, useStore, useTheme }
 import { StackNavigationProp } from '@react-navigation/stack'
 import { ComponentProps, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { BCSCCardProcess, EvidenceType, PhotoMetadata } from 'react-native-bcsc-core'
+import { EvidenceType, PhotoMetadata } from 'react-native-bcsc-core'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useCameraPermission } from 'react-native-vision-camera'
 import { BarcodeScannerOutputOptions, useBarcodeScannerOutput } from 'react-native-vision-camera-barcode-scanner'
@@ -68,8 +69,8 @@ enum CaptureState {
 const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps) => {
   const { cardType } = route.params
   const [store] = useStore<BCState>()
-  const isNonBCSCFlow = store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC
-  const isNonPhotoBcscFlow = store.bcscSecure.cardProcess === BCSCCardProcess.BCSCNonPhoto
+  const isNonBCSCFlow = store.bcscSecure.cardProcess === CardProcess.NonBCSC
+  const isNonPhotoBcscFlow = store.bcscSecure.cardProcess === CardProcess.BCSCNonPhoto
   const { updateEvidenceMetadata, removeEvidenceByType } = useEvidence()
   const [currentIndex, setCurrentIndex] = useState(0)
   const [captureState, setCaptureState] = useState<CaptureState>(CaptureState.CAPTURING)
@@ -176,7 +177,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
 
     // By type rather than by position, so an ID chosen since is never the one removed
     await removeEvidenceByType(cardType)
-    navigation.navigate(BCSCScreens.EvidenceTypeList, { cardProcess: BCSCCardProcess.NonBCSC })
+    navigation.navigate(BCSCScreens.EvidenceTypeList, { cardProcess: CardProcess.NonBCSC })
     documentExpiredAlert()
   }
 
@@ -242,7 +243,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
       // merge keeps the list's photo filter as the user left it
       navigation.navigate({
         name: BCSCScreens.EvidenceTypeList,
-        params: { cardProcess: BCSCCardProcess.BCSCNonPhoto },
+        params: { cardProcess: CardProcess.BCSCNonPhoto },
         merge: true,
       })
       bcscCardAlreadyAddedAlert()

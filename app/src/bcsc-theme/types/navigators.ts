@@ -1,6 +1,7 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { Screens, Stacks } from '@bifold/core'
 import { NavigatorScreenParams } from '@react-navigation/native'
-import { BCSCCardProcess, EvidenceType } from 'react-native-bcsc-core'
+import { EvidenceType } from 'react-native-bcsc-core'
 import { DeviceAuthorizationError } from '../features/verify/deviceAuthorizationError'
 import { BCSCReason } from '../utils/id-token'
 import { FormattedServicePeriod } from '../utils/service-hours-formatter'
@@ -243,7 +244,7 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.UnknownCardType]: undefined
   [BCSCScreens.DeviceAuthorizationError]: { errorType: DeviceAuthorizationError }
   [BCSCScreens.BirthdateLockout]: undefined
-  [BCSCScreens.EnterEmail]: { cardProcess: BCSCCardProcess }
+  [BCSCScreens.EnterEmail]: { cardProcess: CardProcess }
   [BCSCScreens.EmailConfirmation]: { emailAddressId: string }
   [BCSCScreens.EmailVerified]: undefined
   [BCSCScreens.VerificationMethodSelection]: undefined
@@ -269,7 +270,7 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.AdditionalIdentificationRequired]: undefined
   [BCSCScreens.DualIdentificationRequired]: undefined
   [BCSCScreens.IDPhotoInformation]: { cardType: EvidenceType }
-  [BCSCScreens.EvidenceTypeList]: { cardProcess: BCSCCardProcess; photoFilter?: 'photo' | 'nonPhoto' }
+  [BCSCScreens.EvidenceTypeList]: { cardProcess: CardProcess; photoFilter?: 'photo' | 'nonPhoto' }
   [BCSCScreens.EvidenceCapture]: { cardType: EvidenceType }
   [BCSCScreens.EvidenceIDCollection]: { cardType: EvidenceType; documentNumber?: string }
   [BCSCScreens.StartCall]: undefined

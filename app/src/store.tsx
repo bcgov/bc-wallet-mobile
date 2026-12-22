@@ -9,11 +9,12 @@ import {
   ReducerAction,
 } from '@bifold/core'
 import { getInitialEnvironment, IASEnvironment, isProductionBundle } from '@utils/environment'
-import { AccountSecurityMethod, BCSCCardProcess, EvidenceMetadata, PhotoMetadata } from 'react-native-bcsc-core'
+import { AccountSecurityMethod, EvidenceMetadata, PhotoMetadata } from 'react-native-bcsc-core'
 import Config from 'react-native-config'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import { DeviceVerificationOption } from './bcsc-theme/api/hooks/useAuthorizationApi'
 import { VerificationPrompt, VerificationStatusResponseData } from './bcsc-theme/api/hooks/useEvidenceApi'
+import type { CardProcess } from './bcsc-theme/state/card-info/card-process'
 import type { RateLimitedAction } from './bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCBanner } from './bcsc-theme/types/banners'
 import { ProvinceCode } from './bcsc-theme/utils/address-utils'
@@ -217,7 +218,7 @@ export interface BCSCSecureState {
    */
   deviceCodeExpiresAt?: Date
   /** Identification process type (e.g., 'IDIM L3 Remote BCSC Photo Identity Verification') */
-  cardProcess?: BCSCCardProcess
+  cardProcess?: CardProcess
   /** User's birthdate from BC Services Card - used during verification */
   birthdate?: Date
   /** BC Services Card serial number */

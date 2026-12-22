@@ -1,4 +1,5 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { popToThenPush, RouteToPush } from '@/bcsc-theme/utils/pop-to-then-navigate'
 import { useAlerts } from '@/hooks/useAlerts'
@@ -6,7 +7,6 @@ import { BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { NavigationProp, useFocusEffect } from '@react-navigation/native'
 import { useCallback, useRef, useState } from 'react'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 /**
  * Moves the user from a failed or wrong card scan into the non-BCSC flow: saves the card process,
@@ -64,7 +64,7 @@ export const useEnterNonBcscFlow = (
         if (hasScannedCardData) {
           await deleteScannedCardData()
         }
-        await updateCardProcess(BCSCCardProcess.NonBCSC)
+        await updateCardProcess(CardProcess.NonBCSC)
 
         // The user went back while the writes ran; don't pull them into the flow they left.
         if (!navigation.isFocused()) {
