@@ -4,7 +4,7 @@ import { useVerificationProgress } from '@/bcsc-theme/state/verification-progres
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
 import { AccountSetupType } from '@/store'
-import { CommonActions } from '@react-navigation/native'
+import { CommonActions, useFocusEffect } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { default as React, useCallback, useMemo } from 'react'
 import { useAccountTransferQRCodeStrategy } from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
@@ -65,7 +65,14 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
     [accountTransferQRCodeStrategy, pairingCodeStrategy]
   )
 
-  const { isProcessing, handleScan } = useQRScanner(strategies)
+  const { isProcessing, handleScan, resetLock } = useQRScanner(strategies)
+
+  // A scan that finished behind the help page navigated nowhere and left the lock held
+  useFocusEffect(
+    useCallback(() => {
+      resetLock()
+    }, [resetLock])
+  )
 
   return <QRScanner isProcessing={isProcessing} onScan={handleScan} />
 }

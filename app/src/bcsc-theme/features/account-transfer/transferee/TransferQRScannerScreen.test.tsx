@@ -2,9 +2,9 @@ import * as abandonedTransferCleanupModule from '@/bcsc-theme/hooks/useAbandoned
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import * as useAlertsModule from '@/hooks/useAlerts'
 import { AccountSetupType, BCState, initialState } from '@/store'
-import { useStore } from '@bifold/core'
+import { ScanCamera, useStore } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
-import { CommonActions } from '@react-navigation/native'
+import { CommonActions, useFocusEffect } from '@react-navigation/native'
 import { act, render } from '@testing-library/react-native'
 import React from 'react'
 import * as accountTransferStrategyModule from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
@@ -83,6 +83,30 @@ describe('TransferQRScanner', () => {
     act(() => onRateLimited())
 
     expect(mockNavigation.navigate).not.toHaveBeenCalled()
+  })
+
+  it('can scan again on return after a wait arrived behind another screen', async () => {
+    const retryAt = new Date(Date.now() + 10 * 60 * 1000).toISOString()
+    const { UNSAFE_getByType } = render(
+      <BasicAppContext
+        initialStateOverride={{ bcsc: { ...initialState.bcsc, rateLimitRetryAt: { qrTransfer: retryAt } } }}
+      >
+        <TransferQRScannerScreen navigation={mockNavigation} />
+      </BasicAppContext>
+    )
+    const scan = () =>
+      act(async () => {
+        await UNSAFE_getByType(ScanCamera).props.handleCodeScan('https://example.com/selfsetup.html?token')
+      })
+
+    mockNavigation.isFocused.mockReturnValueOnce(false)
+    await scan()
+    expect(mockNavigation.navigate).not.toHaveBeenCalled()
+
+    act(() => jest.mocked(useFocusEffect).mock.calls.forEach(([onFocus]) => onFocus()))
+    await scan()
+
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.TransferAccountInstructions)
   })
 
   it('shows the invalid QR code alert without navigating when a pairing code is scanned', () => {
