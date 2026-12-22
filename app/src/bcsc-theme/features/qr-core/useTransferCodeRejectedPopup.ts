@@ -1,6 +1,6 @@
 import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { useAlerts } from '@/hooks/useAlerts'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 type TransferCodeRejectedPopupOptions = {
   /** The scanner screen's navigation; a scanner the user has left shows and navigates nothing. */
@@ -21,6 +21,9 @@ export const useTransferCodeRejectedPopup = ({
   const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
   const [awaitingRetry, setAwaitingRetry] = useState(false)
   const [isCleaningUp, setIsCleaningUp] = useState(false)
+  // A ref, so a focus effect that reads it doesn't re-run when the popup or its cleanup comes and goes
+  const holdsScanLockRef = useRef(false)
+  holdsScanLockRef.current = awaitingRetry || isCleaningUp
 
   const handleVerifyInstead = useCallback(async () => {
     // Set before the first await, in the same event that closes the popup, so the camera does not restart
@@ -44,7 +47,14 @@ export const useTransferCodeRejectedPopup = ({
 
   const endRetry = useCallback(() => setAwaitingRetry(false), [])
 
-  return { awaitingRetry, isCleaningUp, onRejected, endRetry }
+  // A refocus behind the popup must not release the lock: the camera would submit codes the user can't see
+  const unlessHoldingScanLock = useCallback((release: () => void) => {
+    if (!holdsScanLockRef.current) {
+      release()
+    }
+  }, [])
+
+  return { awaitingRetry, isCleaningUp, onRejected, endRetry, unlessHoldingScanLock }
 }
 
 /**

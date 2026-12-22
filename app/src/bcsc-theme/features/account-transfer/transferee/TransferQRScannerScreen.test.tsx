@@ -200,6 +200,33 @@ describe('TransferQRScanner', () => {
     expect(mockNavigation.navigate).not.toHaveBeenCalled()
   })
 
+  it('stays put if the user left during the login code "Verify instead" cleanup', async () => {
+    const pairingCodeScannedDuringTransferAlert = jest.fn()
+    jest
+      .spyOn(useAlertsModule, 'useAlerts')
+      .mockReturnValue({ pairingCodeScannedDuringTransferAlert } as unknown as useAlertsModule.AppAlerts)
+    const pairingCodeStrategySpy = jest.spyOn(pairingCodeStrategyModule, 'usePairingCodeQRCodeStrategy')
+    jest
+      .spyOn(abandonedTransferCleanupModule, 'useAbandonedTransferCleanup')
+      .mockReturnValue(jest.fn().mockResolvedValue(undefined))
+
+    render(
+      <BasicAppContext>
+        <TransferQRScannerScreen navigation={mockNavigation} />
+      </BasicAppContext>
+    )
+    const onPairingCodeScanned = pairingCodeStrategySpy.mock.calls.at(-1)![0]
+    act(() => onPairingCodeScanned('ABC123'))
+    const [, onVerifyInstead] = pairingCodeScannedDuringTransferAlert.mock.calls[0]
+
+    mockNavigation.isFocused.mockReturnValueOnce(false)
+    await act(async () => {
+      await onVerifyInstead()
+    })
+
+    expect(mockNavigation.dispatch).not.toHaveBeenCalled()
+  })
+
   describe('when the server rejects the transfer code', () => {
     const qrUrl = (token: string) => `https://example.com/selfsetup.html?${token}`
     const rejection = () =>
@@ -229,6 +256,7 @@ describe('TransferQRScanner', () => {
     }
 
     const passRescanDelay = () => act(() => jest.advanceTimersByTime(1000))
+    const refocus = () => act(() => jest.mocked(useFocusEffect).mock.calls.forEach(([onFocus]) => onFocus()))
 
     beforeEach(() => {
       // Earlier cases leave their hook spies in place
@@ -253,6 +281,39 @@ describe('TransferQRScanner', () => {
 
       expect(getAllByText('Alerts.TransferCodeRejected.Title')).toHaveLength(1)
       expect(mockNavigation.dispatch).not.toHaveBeenCalled()
+    })
+
+    it('accepts no scan after a refocus with the popup open, until "Try again"', async () => {
+      const { scan, press } = renderScanner()
+      await scan('expired')
+
+      refocus()
+      await scan('fresh')
+      expect(mockVerifyAttestation).toHaveBeenCalledTimes(1)
+
+      await press(0)
+      passRescanDelay()
+      await scan('fresh')
+      expect(mockVerifyAttestation).toHaveBeenCalledTimes(2)
+    })
+
+    it('accepts no scan after a refocus during the "Verify instead" cleanup', async () => {
+      let finishCleanup!: () => void
+      jest
+        .spyOn(abandonedTransferCleanupModule, 'useAbandonedTransferCleanup')
+        .mockReturnValue(() => new Promise<void>((resolve) => (finishCleanup = resolve)))
+      const { scan, press } = renderScanner()
+      await scan('expired')
+      await press(1)
+
+      refocus()
+      await scan('fresh')
+      expect(mockVerifyAttestation).toHaveBeenCalledTimes(1)
+
+      await act(async () => finishCleanup())
+      refocus()
+      await scan('fresh')
+      expect(mockVerifyAttestation).toHaveBeenCalledTimes(2)
     })
 
     it('shows one popup, resends nothing on "Try again", and sends a new code', async () => {

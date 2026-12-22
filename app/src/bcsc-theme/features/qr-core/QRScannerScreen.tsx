@@ -128,10 +128,11 @@ const QRScannerScreen: React.FC = () => {
 
   const { isProcessing, handleScan, resetLock } = useQRScanner(strategies)
 
+  const { unlessHoldingScanLock } = rejectedCodePopup
   useFocusEffect(
     useCallback(() => {
-      resetLock()
-    }, [resetLock])
+      unlessHoldingScanLock(resetLock)
+    }, [resetLock, unlessHoldingScanLock])
   )
 
   const retryProps = useTransferCodeRetryProps(rejectedCodePopup, { isProcessing, resetLock })

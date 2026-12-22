@@ -3,11 +3,12 @@ import { AppError, ErrorRegistry } from '@/errors'
 import { initialState } from '@/store'
 import { ScanCamera, testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
-import { useNavigation } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
 import React from 'react'
 import { createDeviceSignedJWT, getAccount } from 'react-native-bcsc-core'
+import * as abandonedTransferCleanupModule from '../../hooks/useAbandonedTransferCleanup'
 import { clearRejectedTransferCodes } from './qr-code-strategies/useAccountTransferQRCodeStrategy'
 import QRScannerScreen from './QRScannerScreen'
 
@@ -46,9 +47,10 @@ describe('QRScannerScreen with a transfer code the server rejects', () => {
 
   afterEach(() => {
     jest.useRealTimers()
+    jest.restoreAllMocks()
   })
 
-  it('shows one popup, resends nothing on "Try again", and sends a new code', async () => {
+  const renderScanner = () => {
     const view = render(
       <BasicAppContext
         initialStateOverride={{ bcscSecure: { ...initialState.bcscSecure, deviceCode: 'saved-device-code' } }}
@@ -60,12 +62,55 @@ describe('QRScannerScreen with a transfer code the server rejects', () => {
       act(async () => {
         await view.UNSAFE_getByType(ScanCamera).props.handleCodeScan(qrUrl(token))
       })
-    const tryAgain = async () => {
-      await act(async () => {
-        fireEvent.press(view.getByTestId(testIdWithKey('AlertAction0')))
+    const press = (button: number) =>
+      act(async () => {
+        fireEvent.press(view.getByTestId(testIdWithKey(`AlertAction${button}`)))
       })
+    const tryAgain = async () => {
+      await press(0)
       act(() => jest.advanceTimersByTime(1000))
     }
+
+    return { ...view, scan, press, tryAgain }
+  }
+
+  const refocus = () => act(() => jest.mocked(useFocusEffect).mock.calls.forEach(([onFocus]) => onFocus()))
+
+  it('accepts no scan after a refocus with the popup open, until "Try again"', async () => {
+    const { scan, tryAgain } = renderScanner()
+    await scan('expired')
+
+    refocus()
+    await scan('fresh')
+    expect(mockVerifyAttestation).toHaveBeenCalledTimes(1)
+
+    await tryAgain()
+    await scan('fresh')
+    expect(mockVerifyAttestation).toHaveBeenCalledTimes(2)
+  })
+
+  it('accepts no scan after a refocus during the "Verify instead" cleanup', async () => {
+    let finishCleanup!: () => void
+    jest
+      .spyOn(abandonedTransferCleanupModule, 'useAbandonedTransferCleanup')
+      .mockReturnValue(() => new Promise<void>((resolve) => (finishCleanup = resolve)))
+    const { scan, press } = renderScanner()
+    await scan('expired')
+    await press(1)
+
+    refocus()
+    await scan('fresh')
+    expect(mockVerifyAttestation).toHaveBeenCalledTimes(1)
+
+    await act(async () => finishCleanup())
+    refocus()
+    await scan('fresh')
+    expect(mockVerifyAttestation).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows one popup, resends nothing on "Try again", and sends a new code', async () => {
+    const view = renderScanner()
+    const { scan, tryAgain } = view
 
     await scan('expired')
     expect(view.getAllByText('Alerts.TransferCodeRejected.Title')).toHaveLength(1)

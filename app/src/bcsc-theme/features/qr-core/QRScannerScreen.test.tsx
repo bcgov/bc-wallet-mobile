@@ -197,6 +197,30 @@ describe('QRScannerScreen', () => {
       expect(latestProps().restartAfterAlert).toBe(true)
     })
 
+    it('keeps the focus effect the same, and the lock held, while the popup and its cleanup are up', async () => {
+      const finishCleanup = holdCleanup()
+      render(<QRScannerScreen />)
+      const focusEffect = mockUseFocusEffect.mock.calls.at(-1)![0]
+      await act(async () => latestProps().onScan('pairing'))
+
+      act(() => onRejected())
+      focus()
+      await act(async () => latestProps().onScan('pairing'))
+      act(() => {
+        void verifyInstead()()
+      })
+      focus()
+      await act(async () => latestProps().onScan('pairing'))
+
+      expect(pairingHandle).toHaveBeenCalledTimes(1)
+      expect(mockUseFocusEffect.mock.calls.at(-1)![0]).toBe(focusEffect)
+
+      await finishCleanup()
+      focus()
+      await act(async () => latestProps().onScan('pairing'))
+      expect(pairingHandle).toHaveBeenCalledTimes(2)
+    })
+
     it('releases the scan lock on restart', async () => {
       render(<QRScannerScreen />)
       await act(async () => latestProps().onScan('pairing'))

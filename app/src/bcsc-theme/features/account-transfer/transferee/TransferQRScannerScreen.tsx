@@ -53,7 +53,9 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
       async () => {
         // action: "Verify instead" - a failed transfer may have authorized this device; undo it, then verify here
         await cleanUpAbandonedTransfer()
-        verifyOnThisDevice()
+        if (navigation.isFocused()) {
+          verifyOnThisDevice()
+        }
       }
     )
   }, [cleanUpAbandonedTransfer, navigation, pairingCodeScannedDuringTransferAlert, verifyOnThisDevice])
@@ -81,11 +83,12 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
 
   const { isProcessing, handleScan, resetLock } = useQRScanner(strategies)
 
+  const { unlessHoldingScanLock } = rejectedCodePopup
   // A wait, rejection or "Verify instead" that arrived behind another screen navigated nowhere and left the lock held
   useFocusEffect(
     useCallback(() => {
-      resetLock()
-    }, [resetLock])
+      unlessHoldingScanLock(resetLock)
+    }, [resetLock, unlessHoldingScanLock])
   )
 
   const retryProps = useTransferCodeRetryProps(rejectedCodePopup, { isProcessing, resetLock })
