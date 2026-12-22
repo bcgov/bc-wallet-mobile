@@ -1,4 +1,5 @@
 import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { isDidCommInvitationCandidate } from '@/bcsc-theme/utils/didcomm-invitation'
 import { AppError, ErrorRegistry } from '@/errors'
 import { ensureAppError } from '@/errors/errorHandler'
@@ -52,8 +53,9 @@ export const useDidCommOobQRCodeStrategy = (
   const { waitForAgent } = useBCSCAgent()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const [store] = useStore<BCState>()
+  const { nickname } = useAccount()
   // Sent to the inviter as our label; mirrors the name shown by `WalletNameDisplay`
-  const label = invitationLabel || store.bcsc.selectedNickname || 'My Wallet'
+  const label = invitationLabel || nickname || 'My Wallet'
 
   const matches = useCallback((uri: string): boolean => {
     return isDidCommInvitationCandidate(uri) || isOpenIdCredentialOffer(uri) || isOpenIdPresentationRequest(uri)
