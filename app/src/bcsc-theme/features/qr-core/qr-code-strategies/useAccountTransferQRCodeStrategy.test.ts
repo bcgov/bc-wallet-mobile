@@ -492,6 +492,22 @@ describe('useAccountTransferQRCodeStrategy', () => {
       expect(onRejected).toHaveBeenCalledTimes(2)
     })
 
+    it('shows the wait, not the popup, for a remembered code scanned during a wait', async () => {
+      await setup().handle(qrValue('waiting'))
+      const retryAt = new Date(Date.now() + 10 * 60 * 1000).toISOString()
+      jest
+        .mocked(Bifold)
+        .useStore.mockReturnValue([
+          { bcsc: { rateLimitRetryAt: { qrTransfer: retryAt } }, bcscSecure: {} } as any,
+          jest.fn(),
+        ])
+
+      await setup().handle(qrValue('waiting'))
+
+      expect(onRateLimited).toHaveBeenCalledTimes(1)
+      expect(onRejected).toHaveBeenCalledTimes(1)
+    })
+
     it('sends the code again once the remembered codes are cleared', async () => {
       await setup().handle(qrValue('cleared'))
       clearRejectedTransferCodes()
