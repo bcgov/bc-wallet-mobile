@@ -172,14 +172,16 @@ const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ s
 const Developer: React.FC = () => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
-  const { updateDeveloperMode } = usePreferences()
+  const { developerModeEnabled, updateDeveloperMode } = usePreferences()
   const { client: apiClient } = useBCSCApiClientState()
   const { ColorPalette, Spacing, setTheme, themeName } = useTheme()
   const [logger] = useServices([TOKENS.UTIL_LOGGER]) as [RemoteLogger]
   const [credentialProvisioningMonitor] = useServices([TOKENS.UTIL_CREDENTIAL_PROVISIONING_MONITOR])
   const [environmentModalVisible, setEnvironmentModalVisible] = useState<boolean>(false)
   const [errorAlertTestModalVisible, setErrorAlertTestModalVisible] = useState<boolean>(false)
-  const [devMode, setDevMode] = useState<boolean>(true)
+  // The preference toggles below (verifier, dev credentials, connection inviter, dev verifier templates, wallet
+  // naming, prevent auto-lock, shareable link) are BC Wallet only and hidden in BCSC mode. They read and write the
+  // store directly on purpose, left for the BC Wallet rework rather than moved to usePreferences (#5197)
   const [useVerifierCapability, setUseVerifierCapability] = useState<boolean>(!!store.preferences.useVerifierCapability)
   const [acceptDevCredentials, setAcceptDevCredentials] = useState<boolean>(!!store.preferences.acceptDevCredentials)
   const [useConnectionInviterCapability, setConnectionInviterCapability] = useState(
@@ -244,8 +246,7 @@ const Developer: React.FC = () => {
   }
 
   const toggleSwitch = () => {
-    updateDeveloperMode(!devMode)
-    setDevMode(!devMode)
+    updateDeveloperMode(!developerModeEnabled)
   }
 
   const toggleVerifierCapabilitySwitch = () => {
@@ -480,7 +481,7 @@ const Developer: React.FC = () => {
             <ToggleRow
               title={t('Developer.DeveloperMode')}
               bold
-              value={devMode}
+              value={developerModeEnabled}
               onToggle={toggleSwitch}
               accessibilityLabel={t('Developer.Toggle')}
               testID={testIdWithKey(TestIds.developer.toggleDeveloper)}
