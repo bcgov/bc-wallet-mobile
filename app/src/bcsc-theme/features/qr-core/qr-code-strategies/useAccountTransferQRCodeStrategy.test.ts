@@ -7,10 +7,15 @@ import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
 import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
+import { useRoute } from '@react-navigation/native'
 import { renderHook } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
 import { createDeviceSignedJWT, getAccount } from 'react-native-bcsc-core'
-import { extractTransferToken, useAccountTransferQRCodeStrategy } from './useAccountTransferQRCodeStrategy'
+import {
+  clearRejectedTransferCodes,
+  extractTransferToken,
+  useAccountTransferQRCodeStrategy,
+} from './useAccountTransferQRCodeStrategy'
 
 jest.mock('@/bcsc-theme/api/hooks/useApi')
 
@@ -94,10 +99,12 @@ describe('useAccountTransferQRCodeStrategy', () => {
   const onSuccess = jest.fn()
   const onAlreadyVerified = jest.fn()
   const onRateLimited = jest.fn()
+  const onRejected = jest.fn()
   let mockApiClient: { tokens: unknown }
 
   const setup = (alreadyVerifiedHandler?: () => void) =>
-    renderHook(() => useAccountTransferQRCodeStrategy(onSuccess, alreadyVerifiedHandler, onRateLimited)).result.current
+    renderHook(() => useAccountTransferQRCodeStrategy(onSuccess, alreadyVerifiedHandler, onRateLimited, onRejected))
+      .result.current
 
   beforeEach(() => {
     jest.clearAllMocks()
@@ -429,6 +436,139 @@ describe('useAccountTransferQRCodeStrategy', () => {
       await expect(setup().handle(validQrValue)).rejects.toBe(error)
 
       expect(onRateLimited).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('rejected transfer code', () => {
+    // The remembered codes outlive a test, so each case scans its own
+    const qrValue = (token: string) => `https://example.com/selfsetup.html?${token}`
+    const axiosAppError = (status: number, data = '', requestBody?: string) =>
+      new AppError('rejected', ErrorRegistry.BAD_REQUEST, {
+        cause: new AxiosError('failed', 'ERR_BAD_REQUEST', { data: requestBody } as any, undefined, {
+          status,
+          data,
+          headers: {},
+        } as any),
+        track: false,
+      })
+    const storeWithDeviceCode = (bcscSecure: object) =>
+      jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure } as any, jest.fn()])
+    const rejectionLog = () =>
+      mockLogger.warn.mock.calls.find(([message]) => message.includes('Transfer code rejected'))![1]
+
+    beforeEach(() => {
+      clearRejectedTransferCodes()
+      jest.mocked(useRoute).mockReturnValue({ name: 'Scanner' } as any)
+      mockVerifyAttestation.mockRejectedValue(axiosAppError(400))
+    })
+
+    it('hands a 400 on the submission to the screen, without asking for a token', async () => {
+      await expect(setup().handle(qrValue('rejected'))).resolves.toBeUndefined()
+
+      expect(onRejected).toHaveBeenCalledTimes(1)
+      expect(mockDeviceToken).not.toHaveBeenCalled()
+      expect(mockUpdateTokens).not.toHaveBeenCalled()
+      expect(onSuccess).not.toHaveBeenCalled()
+    })
+
+    it('does not send a rejected code again, from either scanner', async () => {
+      await setup().handle(qrValue('resent'))
+      mockAuthorizeDevice.mockClear()
+      mockVerifyAttestation.mockClear()
+
+      await setup().handle(qrValue('resent'))
+
+      expect(onRejected).toHaveBeenCalledTimes(2)
+      expect(mockAuthorizeDevice).not.toHaveBeenCalled()
+      expect(mockVerifyAttestation).not.toHaveBeenCalled()
+      expect(onSuccess).not.toHaveBeenCalled()
+    })
+
+    it('sends a different code, and reports its rejection too', async () => {
+      const strategy = setup()
+      await strategy.handle(qrValue('first'))
+      await strategy.handle(qrValue('second'))
+
+      expect(mockVerifyAttestation).toHaveBeenLastCalledWith(expect.objectContaining({ attestation: 'second' }))
+      expect(onRejected).toHaveBeenCalledTimes(2)
+    })
+
+    it('sends the code again once the remembered codes are cleared', async () => {
+      await setup().handle(qrValue('cleared'))
+      clearRejectedTransferCodes()
+      await setup().handle(qrValue('cleared'))
+
+      expect(mockVerifyAttestation).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+      ['a network error', () => mockVerifyAttestation.mockRejectedValueOnce(new Error('network'))],
+      ['a server error', () => mockVerifyAttestation.mockRejectedValueOnce(axiosAppError(500))],
+      ['a 429 with no Retry-After', () => mockVerifyAttestation.mockRejectedValueOnce(axiosAppError(429))],
+      [
+        'a 400 from the token request',
+        () => {
+          mockVerifyAttestation.mockResolvedValueOnce({ success: true })
+          mockDeviceToken.mockRejectedValueOnce(axiosAppError(400))
+        },
+      ],
+    ])('can send the code again after %s', async (label, fail) => {
+      mockVerifyAttestation.mockResolvedValue({ success: true })
+      fail()
+
+      await expect(setup().handle(qrValue(label))).rejects.toThrow()
+      await setup().handle(qrValue(label))
+
+      expect(mockVerifyAttestation).toHaveBeenCalledTimes(2)
+      expect(onRejected).not.toHaveBeenCalled()
+      expect(onSuccess).toHaveBeenCalledTimes(1)
+    })
+
+    it('logs where the rejection happened, and never the code', async () => {
+      const token = 'secret-transfer-token'
+      mockVerifyAttestation.mockRejectedValue(axiosAppError(400, token, `attestation=${token}`))
+
+      await setup().handle(qrValue(token))
+      await setup().handle(qrValue(token))
+
+      const logged = JSON.stringify(Object.values(mockLogger).flatMap((log) => log.mock.calls))
+      expect(logged).not.toContain(token)
+      expect(logged).not.toContain('selfsetup')
+      expect(rejectionLog()).toEqual({
+        code: 'network.err_209_bad_request.2107',
+        status: 400,
+        accountTransferFailedDuring: 'verifyAttestation',
+        accountTransferRegisteredAccountDuringScan: true,
+        accountTransferScanner: 'Scanner',
+        accountTransferDeviceCodeExpired: false,
+      })
+      expect(mockLogger.info).toHaveBeenCalledWith(expect.stringContaining('already rejected'), { scanner: 'Scanner' })
+    })
+
+    it.each([
+      ['an expired', new Date(Date.now() - 1000), true],
+      ['a current', new Date(Date.now() + 60 * 60 * 1000), false],
+      ['an undated', undefined, undefined],
+    ])('logs whether the saved device code sent was past its expiry: %s code', async (label, expiresAt, expired) => {
+      storeWithDeviceCode({ deviceCode: 'saved-code', deviceCodeExpiresAt: expiresAt })
+
+      await setup().handle(qrValue(label))
+
+      expect(rejectionLog()).toMatchObject({
+        accountTransferRegisteredAccountDuringScan: false,
+        accountTransferDeviceCodeExpired: expired,
+      })
+    })
+
+    it("does not report an earlier scan's registration", async () => {
+      const strategy = setup()
+      await strategy.handle(qrValue('registers'))
+      mockAuthorizeDevice.mockRejectedValue(new Error('network'))
+      const thrown = await Promise.resolve(strategy.handle(qrValue('fails'))).catch((error: unknown) => error)
+
+      expect(strategy.toErrorModal?.(thrown)?.error.context).toMatchObject({
+        accountTransferRegisteredAccountDuringScan: false,
+      })
     })
   })
 

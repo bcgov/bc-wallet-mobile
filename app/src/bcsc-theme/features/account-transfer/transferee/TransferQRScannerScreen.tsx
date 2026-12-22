@@ -4,12 +4,13 @@ import { useVerificationProgress } from '@/bcsc-theme/state/verification-progres
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
 import { AccountSetupType } from '@/store'
-import { CommonActions } from '@react-navigation/native'
+import { CommonActions, useFocusEffect } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { default as React, useCallback, useMemo } from 'react'
 import { useAccountTransferQRCodeStrategy } from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import { usePairingCodeQRCodeStrategy } from '../../qr-core/qr-code-strategies/usePairingCodeQRCodeStrategy'
 import { useQRScanner } from '../../qr-core/useQRScanner'
+import { useTransferCodeRejectedPopup } from '../../qr-core/useTransferCodeRejectedPopup'
 
 type TransferQRScannerScreenProps = {
   navigation: StackNavigationProp<BCSCVerifyStackParams>
@@ -25,6 +26,25 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   const { pairingCodeScannedDuringTransferAlert } = useAlerts()
   const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
 
+  const chooseAddAccount = useCallback(() => {
+    updateAccountSetupType(AccountSetupType.AddAccount)
+  }, [updateAccountSetupType])
+
+  const resetToIdentitySelection = useCallback(() => {
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 1,
+        routes: [{ name: BCSCScreens.AccountSetup }, { name: BCSCScreens.IdentitySelection }],
+      })
+    )
+  }, [navigation])
+
+  const { awaitingRetry, isCleaningUp, onRejected, endRetry } = useTransferCodeRejectedPopup({
+    navigation,
+    onCleanedUp: chooseAddAccount,
+    onVerify: resetToIdentitySelection,
+  })
+
   const verificationSuccess = useCallback(() => {
     navigation.navigate(BCSCScreens.VerificationSuccess)
   }, [navigation])
@@ -38,16 +58,17 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
       async () => {
         // action: "Verify instead" - a failed transfer may have authorized this device; undo it, then verify here
         await cleanUpAbandonedTransfer()
-        updateAccountSetupType(AccountSetupType.AddAccount)
-        navigation.dispatch(
-          CommonActions.reset({
-            index: 1,
-            routes: [{ name: BCSCScreens.AccountSetup }, { name: BCSCScreens.IdentitySelection }],
-          })
-        )
+        chooseAddAccount()
+        resetToIdentitySelection()
       }
     )
-  }, [cleanUpAbandonedTransfer, navigation, pairingCodeScannedDuringTransferAlert, updateAccountSetupType])
+  }, [
+    chooseAddAccount,
+    cleanUpAbandonedTransfer,
+    navigation,
+    pairingCodeScannedDuringTransferAlert,
+    resetToIdentitySelection,
+  ])
 
   // The instructions screen shows the wait and keeps scanning off until it ends
   const onRateLimited = useCallback(() => {
@@ -58,16 +79,40 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   }, [navigation])
 
   const pairingCodeStrategy = usePairingCodeQRCodeStrategy(onPairingCodeScanned)
-  const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(verificationSuccess, undefined, onRateLimited)
+  const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(
+    verificationSuccess,
+    undefined,
+    onRateLimited,
+    onRejected
+  )
 
   const strategies = useMemo(
     () => [accountTransferQRCodeStrategy, pairingCodeStrategy],
     [accountTransferQRCodeStrategy, pairingCodeStrategy]
   )
 
-  const { isProcessing, handleScan } = useQRScanner(strategies)
+  const { isProcessing, handleScan, resetLock } = useQRScanner(strategies)
 
-  return <QRScanner isProcessing={isProcessing} onScan={handleScan} />
+  // A "Verify instead" that the user walked away from leaves the lock held, with no popup to release it
+  useFocusEffect(
+    useCallback(() => {
+      resetLock()
+    }, [resetLock])
+  )
+
+  const onRestart = useCallback(() => {
+    endRetry()
+    resetLock()
+  }, [endRetry, resetLock])
+
+  return (
+    <QRScanner
+      isProcessing={isProcessing || isCleaningUp}
+      onScan={handleScan}
+      restartAfterAlert={awaitingRetry}
+      onRestart={onRestart}
+    />
+  )
 }
 
 export default TransferQRScannerScreen

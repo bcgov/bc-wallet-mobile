@@ -1,5 +1,6 @@
 import { useCardStatus } from '@/bcsc-theme/hooks/useCardStatus'
 import { BCSCQRCoreScreens, BCSCScreens } from '@/bcsc-theme/types/navigators'
+import { AccountSetupType } from '@/store'
 import { useFocusEffect } from '@react-navigation/native'
 import { act, render } from '@testing-library/react-native'
 import React from 'react'
@@ -15,6 +16,25 @@ const mockParentNavigate = jest.fn()
 const mockParentReplace = jest.fn()
 const mockIsFocused = jest.fn(() => true)
 
+const mockTransferCodeRejectedAlert = jest.fn()
+const mockCleanUpAbandonedTransfer = jest.fn()
+const mockUpdateAccountSetupType = jest.fn()
+let mockAccountSetupType: string | undefined
+
+jest.mock('@/hooks/useAlerts', () => ({
+  useAlerts: () => ({ transferCodeRejectedAlert: mockTransferCodeRejectedAlert }),
+}))
+jest.mock('@/bcsc-theme/hooks/useAbandonedTransferCleanup', () => ({
+  useAbandonedTransferCleanup: () => mockCleanUpAbandonedTransfer,
+}))
+jest.mock('@/bcsc-theme/state/verification-progress/useVerificationProgress', () => ({
+  useVerificationProgress: () => ({
+    accountSetupType: mockAccountSetupType,
+    updateAccountSetupType: mockUpdateAccountSetupType,
+  }),
+}))
+// Only the setup type enum is needed, and the real module pulls in the app store
+jest.mock('@/store', () => ({ AccountSetupType: { AddAccount: 'add', TransferAccount: 'transfer' } }))
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
 jest.mock('@bifold/core', () => ({
   Screens: {},
@@ -59,17 +79,21 @@ describe('QRScannerScreen', () => {
   let onTransferSuccess: () => void
   let onAlreadyVerified: () => void
   let onRateLimited: () => void
+  let onRejected: () => void
   let onConnectionFound: (id: string) => void
   let onMediatorInvitation: (uri: string) => void
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mockAccountSetupType = undefined
+    mockCleanUpAbandonedTransfer.mockResolvedValue(undefined)
     pairingHandle = jest.fn().mockResolvedValue(undefined)
     ;(usePairingCodeQRCodeStrategy as jest.Mock).mockImplementation((cb) => {
       onPairingCodeFound = cb
       return { matches: (u: string) => u === 'pairing', handle: pairingHandle }
     })
-    ;(useAccountTransferQRCodeStrategy as jest.Mock).mockImplementation((success, verified, rateLimited) => {
+    ;(useAccountTransferQRCodeStrategy as jest.Mock).mockImplementation((success, verified, rateLimited, rejected) => {
+      onRejected = rejected
       onTransferSuccess = success
       onAlreadyVerified = verified
       onRateLimited = rateLimited
@@ -155,6 +179,109 @@ describe('QRScannerScreen', () => {
     onRateLimited()
 
     expect(mockParentReplace).not.toHaveBeenCalled()
+  })
+
+  describe('rejected transfer code', () => {
+    const verifyInstead = () => mockTransferCodeRejectedAlert.mock.calls.at(-1)![0] as () => Promise<void>
+    const holdCleanup = () => {
+      let finish!: () => void
+      mockCleanUpAbandonedTransfer.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)))
+      return () => act(async () => finish())
+    }
+
+    it('raises the alert, and restarts the camera once it closes', () => {
+      render(<QRScannerScreen />)
+      act(() => onRejected())
+
+      expect(mockTransferCodeRejectedAlert).toHaveBeenCalledTimes(1)
+      expect(latestProps().restartAfterAlert).toBe(true)
+    })
+
+    it('releases the scan lock on restart', async () => {
+      render(<QRScannerScreen />)
+      await act(async () => latestProps().onScan('pairing'))
+      act(() => onRejected())
+
+      act(() => latestProps().onRestart())
+      await act(async () => latestProps().onScan('pairing'))
+
+      expect(latestProps().restartAfterAlert).toBe(false)
+      expect(pairingHandle).toHaveBeenCalledTimes(2)
+    })
+
+    it('shows loading through the cleanup, then opens the verify prompt, every time', async () => {
+      render(<QRScannerScreen />)
+
+      for (const attempt of [1, 2]) {
+        const finishCleanup = holdCleanup()
+        act(() => onRejected())
+        act(() => {
+          void verifyInstead()()
+        })
+
+        expect(latestProps()).toMatchObject({ isProcessing: true, restartAfterAlert: false })
+        expect(mockParentNavigate).toHaveBeenCalledTimes(attempt - 1)
+
+        await finishCleanup()
+
+        expect(latestProps().isProcessing).toBe(false)
+        expect(mockParentNavigate).toHaveBeenCalledTimes(attempt)
+        expect(mockParentNavigate).toHaveBeenLastCalledWith(BCSCScreens.MainVerifyPrompt)
+      }
+      expect(mockCleanUpAbandonedTransfer).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not navigate if the user left the scanner during the cleanup', async () => {
+      mockAccountSetupType = AccountSetupType.TransferAccount
+      const finishCleanup = holdCleanup()
+      render(<QRScannerScreen />)
+      act(() => onRejected())
+      act(() => {
+        void verifyInstead()()
+      })
+
+      mockIsFocused.mockReturnValueOnce(false)
+      await finishCleanup()
+
+      expect(mockParentNavigate).not.toHaveBeenCalled()
+      expect(mockUpdateAccountSetupType).toHaveBeenCalledWith(AccountSetupType.AddAccount)
+    })
+
+    it('replaces a saved transfer choice, after the cleanup', async () => {
+      mockAccountSetupType = AccountSetupType.TransferAccount
+      render(<QRScannerScreen />)
+      act(() => onRejected())
+
+      await act(async () => verifyInstead()())
+
+      expect(mockUpdateAccountSetupType).toHaveBeenCalledWith(AccountSetupType.AddAccount)
+      expect(mockCleanUpAbandonedTransfer.mock.invocationCallOrder[0]).toBeLessThan(
+        mockUpdateAccountSetupType.mock.invocationCallOrder[0]
+      )
+    })
+
+    it.each([
+      ['no', undefined],
+      ['an add-account', AccountSetupType.AddAccount],
+    ])('leaves %s setup choice alone', async (_label, setupType) => {
+      mockAccountSetupType = setupType
+      render(<QRScannerScreen />)
+      act(() => onRejected())
+
+      await act(async () => verifyInstead()())
+
+      expect(mockUpdateAccountSetupType).not.toHaveBeenCalled()
+    })
+
+    it('shows nothing once the user has left the scanner', () => {
+      render(<QRScannerScreen />)
+      mockIsFocused.mockReturnValueOnce(false)
+
+      act(() => onRejected())
+
+      expect(mockTransferCodeRejectedAlert).not.toHaveBeenCalled()
+      expect(latestProps().restartAfterAlert).toBe(false)
+    })
   })
 
   it('navigates the parent stack to the connection screen when a connection is found', () => {

@@ -328,6 +328,18 @@ export const emailRateLimitErrorPolicy: ErrorHandlingPolicy = {
   },
 }
 
+// Matches the condition the transfer strategy treats as a rejected code, which shows its own popup instead
+export const attestationRejectedErrorPolicy: ErrorHandlingPolicy = {
+  matches: (_error, context) => {
+    return context.statusCode === 400 && context.endpoint === context.apiEndpoints.attestation
+  },
+  handle: (_error, context) => {
+    context.logger.info(
+      '[AttestationRejectedErrorPolicy] Suppressing global alert — the scanner shows the rejected-code popup'
+    )
+  },
+}
+
 // Submitting a scanned transfer code answers 429 with Retry-After once a client has tried too often;
 // the scanner that sent it shows the wait. Polling (`{attestation}/{jwtID}`) is not matched.
 export const attestationRateLimitErrorPolicy: ErrorHandlingPolicy = {
@@ -596,6 +608,8 @@ export const invalidRegistrationRequestErrorPolicy: ErrorHandlingPolicy = {
 
 // Aggregate of all client error handling policies
 export const ClientErrorHandlingPolicies: ErrorHandlingPolicy[] = [
+  // First, so no policy keyed on an error code claims the same response
+  attestationRejectedErrorPolicy,
   alreadyRegisteredErrorPolicy,
   digitalServiceCardAccountUnavailableErrorPolicy,
   verificationSessionExpiredErrorPolicy,

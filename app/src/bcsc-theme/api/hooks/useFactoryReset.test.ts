@@ -2,6 +2,7 @@ import { useFactoryReset } from '@/bcsc-theme/api/hooks/useFactoryReset'
 import { useBCSCAgentSafe } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { purgeWalletStore } from '@/bcsc-theme/features/agent/services/agent-service'
 import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
+import { clearRejectedTransferCodes } from '@/bcsc-theme/features/qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
@@ -36,6 +37,9 @@ jest.mock('@/bcsc-theme/features/agent/services/agent-service', () => ({
 }))
 jest.mock('@/bcsc-theme/features/auth/services/pin-lockout-service', () => ({
   clearPinAttempts: jest.fn(),
+}))
+jest.mock('@/bcsc-theme/features/qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy', () => ({
+  clearRejectedTransferCodes: jest.fn(),
 }))
 jest.mock('react-native-config', () => ({ Config: { INDY_VDR_PROXY_URL: '' } }))
 
@@ -148,6 +152,21 @@ describe('useFactoryReset', () => {
     expect(clearPinAttempts).toHaveBeenCalledWith(logger)
     expect(bcscCore.removeAccount.mock.invocationCallOrder[0]).toBeLessThan(clearedAt)
     expect(clearedAt).toBeLessThan(dispatch.mock.invocationCallOrder[0])
+  })
+
+  it('forgets the rejected transfer codes with the account', async () => {
+    const { bcscCore } = setupFactoryReset()
+
+    const hook = renderHook(() => useFactoryReset())
+
+    await act(async () => {
+      await hook.result.current()
+    })
+
+    expect(clearRejectedTransferCodes).toHaveBeenCalledTimes(1)
+    expect(bcscCore.removeAccount.mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(clearRejectedTransferCodes).mock.invocationCallOrder[0]
+    )
   })
 
   it('reads the registration from storage, so it works before secure state has been hydrated', async () => {

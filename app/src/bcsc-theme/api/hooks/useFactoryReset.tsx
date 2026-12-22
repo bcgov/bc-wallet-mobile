@@ -1,6 +1,7 @@
 import { useBCSCAgentSafe } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { purgeWalletStore } from '@/bcsc-theme/features/agent/services/agent-service'
 import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
+import { clearRejectedTransferCodes } from '@/bcsc-theme/features/qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
@@ -165,6 +166,7 @@ export const useFactoryReset = () => {
         // The PIN is gone with the account, so its wrong attempts must not follow the next one.
         // Only once the account is removed: a reset that fails part-way keeps the lock.
         await clearPinAttempts(logger)
+        clearRejectedTransferCodes()
 
         // Reset BCSC state to initial state. CLEAR_BCSC (which flips hasAccount to
         // false) must dispatch BEFORE clearSecureState (which resets bcscSecure,
