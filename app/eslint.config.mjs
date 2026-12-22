@@ -23,6 +23,14 @@ const registrationOwnerImports = {
   message: registrationOwnerMessage,
 }
 
+// Account (#5283): the stored account is read through `readAccount` in services/account and written through
+// `useAccount`, so a storage change touches those two only.
+const accountOwnerImports = {
+  group: ['react-native-bcsc-core'],
+  importNames: ['getAccount', 'setAccount'],
+  message: 'Read the account through readAccount in services/account, and write it through the useAccount hook.',
+}
+
 const sonarPlugins = {
   sonarjs,
   unicorn,
@@ -230,7 +238,7 @@ export default [
           message: registrationOwnerMessage,
         },
       ],
-      'no-restricted-imports': ['error', { patterns: [registrationOwnerImports] }],
+      'no-restricted-imports': ['error', { patterns: [registrationOwnerImports, accountOwnerImports] }],
     },
   },
   {
@@ -245,6 +253,7 @@ export default [
           // A module banned more than once goes here, in `patterns`.
           patterns: [
             registrationOwnerImports,
+            accountOwnerImports,
             // PIN lockout (#4423): wrong PINs are counted in TypeScript, so a PIN checked anywhere but
             // the lockout service is a guess that never counts towards a lock.
             {

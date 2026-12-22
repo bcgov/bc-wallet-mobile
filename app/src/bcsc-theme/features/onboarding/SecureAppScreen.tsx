@@ -1,6 +1,7 @@
 import { SecurityMethodSelector } from '@/bcsc-theme/features/auth/components/SecurityMethodSelector'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { BCSCOnboardingStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { toAppError } from '@/bcsc-theme/utils/native-error-map'
 import { ErrorRegistry } from '@/errors/errorRegistry'
@@ -9,13 +10,7 @@ import { TOKENS, useServices, useStore } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  AccountSecurityMethod,
-  getAccount,
-  setAccount,
-  setAccountSecurityMethod,
-  setupDeviceSecurity,
-} from 'react-native-bcsc-core'
+import { AccountSecurityMethod, setAccountSecurityMethod, setupDeviceSecurity } from 'react-native-bcsc-core'
 
 interface SecureAppScreenProps {
   navigation: StackNavigationProp<BCSCOnboardingStackParams, BCSCScreens.OnboardingSecureApp>
@@ -26,23 +21,21 @@ export const SecureAppScreen = ({ navigation }: SecureAppScreenProps): React.Rea
   const { handleSuccessfulAuth } = useSecureActions()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const client = useBCSCApiClient()
+  const { createAccount } = useAccount()
   const [, dispatch] = useStore<BCState>()
 
   const handleDeviceAuthPress = useCallback(async () => {
     try {
       // IMPORTANT: Account must exist before setting up device security. A new account has no client ID
       // until the device registers; an existing account is kept as is.
-      const account = await getAccount()
-      if (!account) {
-        await setAccount({
-          issuer: client.endpoints.issuer,
-          securityMethod: AccountSecurityMethod.DeviceAuth,
-        })
-      }
+      const created = await createAccount({
+        issuer: client.endpoints.issuer,
+        getSecurityMethod: () => AccountSecurityMethod.DeviceAuth,
+      })
 
       const { success, walletKey } = await setupDeviceSecurity()
       if (success) {
-        if (account) {
+        if (!created) {
           await setAccountSecurityMethod(AccountSecurityMethod.DeviceAuth)
           dispatch({
             type: BCDispatchAction.UPDATE_SECURE_SECURITY_METHOD,
@@ -59,7 +52,7 @@ export const SecureAppScreen = ({ navigation }: SecureAppScreenProps): React.Rea
       const appError = toAppError(error, ErrorRegistry.DEVICE_AUTHORIZATION_ERROR)
       logger.error(`Error completing device security setup: ${appError.technicalMessage ?? appError.message}`)
     }
-  }, [client.endpoints.issuer, dispatch, handleSuccessfulAuth, logger])
+  }, [client.endpoints.issuer, createAccount, dispatch, handleSuccessfulAuth, logger])
 
   const handlePINPress = useCallback(() => {
     navigation.navigate(BCSCScreens.OnboardingCreatePIN)

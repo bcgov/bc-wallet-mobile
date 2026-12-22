@@ -1,8 +1,9 @@
+import { readAccount } from '@/bcsc-theme/services/account'
 import { createVerifiedCredential } from '@/bcsc-theme/utils/bcsc-credential'
 import { BCDispatchAction, BCState, CredentialMetadata } from '@/store'
 import { useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
-import { getAccount, isAccountRegistered, setCredential } from 'react-native-bcsc-core'
+import { isAccountRegistered, setCredential } from 'react-native-bcsc-core'
 import { BCSCCredential, selectBCSCCredential } from './selectors'
 
 /**
@@ -21,7 +22,7 @@ export const useBCSCCredential = () => {
   const cardProcess = store.bcscSecure.cardProcess
 
   const saveCredentialRecord = useCallback(async () => {
-    const account = await getAccount()
+    const account = await readAccount()
     if (!account) {
       throw new Error('Cannot save credential record: no account found')
     }
