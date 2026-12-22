@@ -1,6 +1,7 @@
 import { ListButton, ListButtonGroup } from '@/bcsc-theme/components/ListButton'
 import { useDeveloperModeUnlock } from '@/bcsc-theme/hooks/useDeveloperModeUnlock'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { toAppError } from '@/bcsc-theme/utils/native-error-map'
@@ -549,6 +550,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
   const [store, dispatch] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
   const { developerModeEnabled } = usePreferences()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const accountSecurityMethod = store.bcscSecure.securityMethod
@@ -615,7 +617,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
     }
 
     try {
-      await Analytics.initializeTracker(store.developer.environment.analyticsAppId)
+      await Analytics.initializeTracker(environment.analyticsAppId)
       dispatch({ type: BCDispatchAction.UPDATE_ANALYTICS_OPT_IN, payload: [true] })
     } catch (error) {
       logger.error(

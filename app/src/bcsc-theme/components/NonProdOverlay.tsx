@@ -1,6 +1,6 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { navigationRef } from '@/contexts/NavigationContainerContext'
-import { BCState } from '@/store'
-import { ThemedText, useStore, useTheme } from '@bifold/core'
+import { ThemedText, useTheme } from '@bifold/core'
 import React, { PropsWithChildren, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -18,11 +18,11 @@ const SHOW_SCREEN_NAME_DELAY_MS = 500
  * they are lifted, so testers can tell which screen they are on.
  */
 const NonProdOverlay: React.FC<PropsWithChildren> = ({ children }) => {
-  const [store] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
   const { Spacing, ColorPalette } = useTheme()
   const [screenName, setScreenName] = useState<string>()
 
-  const envName = store.developer.environment.name.split(' ')[0].toUpperCase()
+  const envName = environment.name.split(' ')[0].toUpperCase()
   const isProd = envName.includes('PROD') && !envName.includes('PREPROD')
 
   const showScreenNameGesture = useMemo(

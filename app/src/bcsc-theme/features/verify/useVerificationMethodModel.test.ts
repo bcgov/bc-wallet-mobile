@@ -67,6 +67,7 @@ describe('useVerificationMethodModel', () => {
     },
     developer: {
       environment: IASEnvironment.DEV,
+      remoteDebugging: {},
     },
   }
 

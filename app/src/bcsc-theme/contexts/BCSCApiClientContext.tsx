@@ -1,3 +1,4 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useAlerts } from '@/hooks/useAlerts'
 import { useResumeStepRoute } from '@/hooks/useResumeStepRoute'
 import { BCState } from '@/store'
@@ -36,6 +37,7 @@ export const BCSCApiClientContext = createContext<BCSCApiClientContextType | nul
 export const BCSCApiClientProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { t } = useTranslation()
   const [store] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
   const [client, setClient] = useState<BCSCApiClient | null>(BCSC_API_CLIENT_SINGLETON)
   const [error, setError] = useState<string | null>(null)
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -99,7 +101,7 @@ export const BCSCApiClientProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     // Only attempt to configure the client if the store is loaded and the IAS API base URL is available
-    if (!store.stateLoaded || !store.developer.environment.iasApiBaseUrl) {
+    if (!store.stateLoaded || !environment.iasApiBaseUrl) {
       return
     }
 
@@ -110,7 +112,7 @@ export const BCSCApiClientProvider: React.FC<{ children: React.ReactNode }> = ({
       let newClient = BCSC_API_CLIENT_SINGLETON
 
       try {
-        newClient = new BCSCApiClient(store.developer.environment.iasApiBaseUrl, logger as RemoteLogger)
+        newClient = new BCSCApiClient(environment.iasApiBaseUrl, logger as RemoteLogger)
         await newClient.fetchEndpointsAndConfig()
 
         // Non-blocking warm-up: primes the in-memory/persisted JWK cache so the first inner-JWS
@@ -129,7 +131,7 @@ export const BCSCApiClientProvider: React.FC<{ children: React.ReactNode }> = ({
         if (isTransientRequestError(err)) {
           const failure = err as { code?: string; appEvent?: string; response?: { status?: number } }
           logger.warn('[BCSCApiClient] Config fetch failed, using fallback endpoints and config:', {
-            environment: store.developer.environment.name,
+            environment: environment.name,
             errorCode: failure?.code,
             appEvent: failure?.appEvent,
             status: failure?.response?.status,
@@ -139,9 +141,7 @@ export const BCSCApiClientProvider: React.FC<{ children: React.ReactNode }> = ({
           return
         }
 
-        const errorMessage = `Failed to configure BCSC client for ${store.developer.environment.name}: ${
-          (err as Error)?.message
-        }`
+        const errorMessage = `Failed to configure BCSC client for ${environment.name}: ${(err as Error)?.message}`
 
         setClientAndSingleton(null)
         setError(errorMessage)
@@ -149,7 +149,7 @@ export const BCSCApiClientProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     void configureClient()
-  }, [logger, store.developer.environment.iasApiBaseUrl, store.developer.environment.name, store.stateLoaded])
+  }, [logger, environment.iasApiBaseUrl, environment.name, store.stateLoaded])
 
   useEffect(() => {
     // Update the client's error handler whenever it or the handler changes
