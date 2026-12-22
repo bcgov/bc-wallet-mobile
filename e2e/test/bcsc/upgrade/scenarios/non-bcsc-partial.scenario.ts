@@ -1,6 +1,11 @@
 import { Timeouts } from '../../../../src/constants.js'
 import { unlockWithPin } from '../../../../src/flows/auth.js'
-import { arrangeNonBcscUser, capability, nonBcscDocsOf, type PrevBuild } from '../../../../src/flows/prev-build/types.js'
+import {
+  arrangeNonBcscUser,
+  capability,
+  nonBcscDocsOf,
+  type PrevBuild,
+} from '../../../../src/flows/prev-build/types.js'
 import { resumeVerification } from '../../../../src/flows/verify.js'
 import { installCurrentBuildOverRunningApp, relaunchAfterInstall } from '../../../../src/helpers/app-install.js'
 import { annotate } from '../../../../src/helpers/sauce.js'

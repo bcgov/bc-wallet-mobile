@@ -1,0 +1,5 @@
+ias-fake/
+.yarn/
+.appium/
+reports/
+artifacts/

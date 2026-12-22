@@ -3,7 +3,14 @@ import type { Lineage, SourcePlatform } from '../flows/prev-build/sources.js'
 import type { SessionTestRecord } from '../helpers/session-record.js'
 import type { A11yPlatformSummary } from './a11y-summary.js'
 import type { CellResult, EvaluatedSection, FailureDetail, PlatformTotals } from './evaluate.js'
-import { laneOf, mintedIdentities, versionOf, type AttemptOutcome, type SessionAttempt, type SessionGroup } from './sessions.js'
+import {
+  laneOf,
+  mintedIdentities,
+  versionOf,
+  type AttemptOutcome,
+  type SessionAttempt,
+  type SessionGroup,
+} from './sessions.js'
 import { specTitles } from './spec-titles.js'
 import { PLATFORM_LABEL, PLATFORMS, type Platform, type RunnerError } from './types.js'
 import { LINEAGE_LABEL } from './upgrade-map.js'
@@ -84,7 +91,10 @@ export function failureSignature(platform: Platform, file: string, checkpoint: s
 function cell(text: string): string {
   const escaped = text.replaceAll('\\', String.raw`\\`).replaceAll('|', String.raw`\|`)
   // each whitespace run holding a newline becomes one space; split on plain \s+ cannot backtrack super-linearly
-  return escaped.split(/(\s+)/).map((part) => (part.includes('\n') ? ' ' : part)).join('')
+  return escaped
+    .split(/(\s+)/)
+    .map((part) => (part.includes('\n') ? ' ' : part))
+    .join('')
 }
 
 function formatDuration(sec: number): string {
@@ -124,7 +134,9 @@ function renderSectionTable(sections: EvaluatedSection[], firstColumn: string, r
   const lines = [`| ${firstColumn} | ${rowColumn} | iOS | Android | Note |`, '| --- | --- | --- | --- | --- |']
   for (const { section, rows } of sections) {
     for (const { row, cells } of rows) {
-      const note = [row.note, row.link ? `[${row.link.split('/').pop()}](${row.link})` : undefined].filter(Boolean).join(' · ')
+      const note = [row.note, row.link ? `[${row.link.split('/').pop()}](${row.link})` : undefined]
+        .filter(Boolean)
+        .join(' · ')
       lines.push(
         `| ${cell(section.title)} | ${cell(row.label)} | ${formatCell(cells.ios, row.platforms.ios)} | ${formatCell(cells.android, row.platforms.android)} | ${cell(note)} |`
       )
@@ -140,7 +152,9 @@ function renderA11yPlatform(summary: A11yPlatformSummary): string[] {
     ? `${summary.errorsTotal} errors on ${summary.errorScreens.length} screens (${summary.newErrorsTotal} NEW)`
     : 'no errors'
   const warningLine = `warning-only screens: ${summary.warningOnlyScreens} (${summary.warningsTotal} warnings, ${summary.newWarningsTotal} new)`
-  lines.push(`**${PLATFORM_LABEL[summary.platform]}** — ${engine}, ${summary.screens} screens · ${errorLine} · ${warningLine}`)
+  lines.push(
+    `**${PLATFORM_LABEL[summary.platform]}** — ${engine}, ${summary.screens} screens · ${errorLine} · ${warningLine}`
+  )
   if (summary.unavailable.length) {
     const reasons = [...new Set(summary.unavailable.map((entry) => entry.reason))].join(' | ')
     lines.push(`⚠️ engine unavailable on ${summary.unavailable.length} screens: ${cell(reasons)}`)
@@ -175,7 +189,10 @@ function renderHeader(model: BriefModel): string[] {
 function renderPlatformTable(model: BriefModel): string[] {
   const platforms = PLATFORMS.filter((platform) => model.platforms[platform])
   if (!platforms.length) return []
-  const out = ['| Platform | Suites | Checkpoints | ✅ | ❌ | ⛔ | ⏭️ | Time |', '| --- | --- | --- | --- | --- | --- | --- | --- |']
+  const out = [
+    '| Platform | Suites | Checkpoints | ✅ | ❌ | ⛔ | ⏭️ | Time |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+  ]
   for (const platform of platforms) {
     const totals = model.platforms[platform]
     if (!totals) continue
@@ -191,7 +208,9 @@ function renderWarnings(model: BriefModel): string[] {
   const out: string[] = []
   for (const error of model.runnerErrors) {
     const where = error.platform ? PLATFORM_LABEL[error.platform] : error.source
-    out.push(`⚠️ A worker never got a session on ${where}: ${cell(error.message)} (the specs it would have run show ⬜)`)
+    out.push(
+      `⚠️ A worker never got a session on ${where}: ${cell(error.message)} (the specs it would have run show ⬜)`
+    )
   }
   for (const warning of model.warnings) out.push(`⚠️ ${warning}`)
   if (out.length) out.push('')
@@ -208,10 +227,17 @@ function renderFailures(model: BriefModel): string[] {
     const job = failure.jobUrl ? ` · [Sauce job](${failure.jobUrl})` : ''
     const sig = ` · sig \`${failureSignature(failure.platform, failure.file, failure.checkpoint)}\``
     // The weekly upgrade brief runs one wrapper under several versions: the version tells them apart.
-    const where = [PLATFORM_LABEL[failure.platform], model.upgrades ? versionOf(failure.source) : undefined, failure.suite].filter(Boolean).join(' · ')
+    const where = [
+      PLATFORM_LABEL[failure.platform],
+      model.upgrades ? versionOf(failure.source) : undefined,
+      failure.suite,
+    ]
+      .filter(Boolean)
+      .join(' · ')
     out.push(`- **${where}** → ${checkpoint} — ${failure.message}${blocked}${terminated}${job}${sig}`)
   }
-  if (model.failures.length > FAILURES_SHOWN) out.push(`- …and ${model.failures.length - FAILURES_SHOWN} more in brief.json`)
+  if (model.failures.length > FAILURES_SHOWN)
+    out.push(`- …and ${model.failures.length - FAILURES_SHOWN} more in brief.json`)
   if (model.failures.length) out.push('')
   return out
 }
@@ -229,7 +255,9 @@ function firstAttemptSummary(first: SessionAttempt, failed: SessionTestRecord | 
  * five to ten minutes of device time a night and is noticed only once it fails twice.
  */
 function renderRetried(model: BriefModel): string[] {
-  const rescued = model.sessions.filter((group) => group.attempts.length > 1 && group.attempts.at(-1)?.outcome === 'pass')
+  const rescued = model.sessions.filter(
+    (group) => group.attempts.length > 1 && group.attempts.at(-1)?.outcome === 'pass'
+  )
   const out = [`### Retried and passed (${rescued.length})`, '']
   if (!rescued.length) {
     out.push('None — every journey either passed first time or failed outright.', '')
@@ -257,15 +285,27 @@ function renderSessions(model: BriefModel): string[] {
   if (!model.sessions.length) return []
   const attempts = model.sessions.reduce((n, group) => n + group.attempts.length, 0)
   const minted = mintedIdentities(model.sessions)
-  const counts = [`${model.sessions.length} journeys`, `${attempts} attempts`, ...(minted > 0 ? [`${minted} test ${minted === 1 ? 'identity' : 'identities'} minted`] : [])]
-  const out = ['<details>', `<summary>Sessions (${counts.join(' · ')})</summary>`, '', '| Lane | Platform | Journey | Attempts |', '| --- | --- | --- | --- |']
+  const counts = [
+    `${model.sessions.length} journeys`,
+    `${attempts} attempts`,
+    ...(minted > 0 ? [`${minted} test ${minted === 1 ? 'identity' : 'identities'} minted`] : []),
+  ]
+  const out = [
+    '<details>',
+    `<summary>Sessions (${counts.join(' · ')})</summary>`,
+    '',
+    '| Lane | Platform | Journey | Attempts |',
+    '| --- | --- | --- | --- |',
+  ]
   for (const group of model.sessions) {
     const journey = specTitles(group.file)?.describes[0] ?? group.file
     const cells = group.attempts.map((attempt, index) => {
       const label = `${ATTEMPT_SYMBOL[attempt.outcome]} ${index + 1}`
       return attempt.jobUrl ? `[${label}](${attempt.jobUrl})` : label
     })
-    out.push(`| ${cell(laneOf(group.source))} | ${PLATFORM_LABEL[group.platform]} | ${cell(journey)} | ${cells.join(' · ')} |`)
+    out.push(
+      `| ${cell(laneOf(group.source))} | ${PLATFORM_LABEL[group.platform]} | ${cell(journey)} | ${cells.join(' · ')} |`
+    )
   }
   out.push('', '</details>', '')
   return out
@@ -276,16 +316,25 @@ function renderA11ySection(model: BriefModel): string[] {
   if (!model.a11y.length) out.push('No audit output in these reports.', '')
   for (const summary of model.a11y) out.push(...renderA11yPlatform(summary), '')
   if (model.a11y.length) {
-    const baseline = model.baselineGeneratedAt ? `generated ${model.baselineGeneratedAt}` : 'not found — every finding reads as NEW'
-    out.push(`_Baseline: e2e/a11y-baseline.json (${baseline}). A NEW finding fails the lane's roll-up checkpoint; regenerate with \`yarn a11y:baseline --reports <dir>\` once the findings are triaged._`, '')
+    const baseline = model.baselineGeneratedAt
+      ? `generated ${model.baselineGeneratedAt}`
+      : 'not found — every finding reads as NEW'
+    out.push(
+      `_Baseline: e2e/a11y-baseline.json (${baseline}). A NEW finding fails the lane's roll-up checkpoint; regenerate with \`yarn a11y:baseline --reports <dir>\` once the findings are triaged._`,
+      ''
+    )
   }
   return out
 }
 
 function renderLegend(model: BriefModel): string[] {
   const sources = model.sources.length ? model.sources.map((source) => `\`${source}\``).join(', ') : 'none'
-  const na = model.upgrades ? '➖ n/a (the lineage cannot arrange the state, or the version never shipped on the platform)' : '➖ n/a on this platform'
-  const map = model.upgrades ? '`e2e/src/upgrade-matrix.ts` (rendered through `e2e/src/brief/upgrade-map.ts`)' : '`e2e/src/brief/coverage-map.ts`'
+  const na = model.upgrades
+    ? '➖ n/a (the lineage cannot arrange the state, or the version never shipped on the platform)'
+    : '➖ n/a on this platform'
+  const map = model.upgrades
+    ? '`e2e/src/upgrade-matrix.ts` (rendered through `e2e/src/brief/upgrade-map.ts`)'
+    : '`e2e/src/brief/coverage-map.ts`'
   const flag = model.upgrades ? ' --upgrades' : ''
   return [
     '### Legend',
@@ -317,8 +366,17 @@ function renderUpgrades(model: BriefModel): string[] {
   for (const entry of model.upgrades ?? []) {
     const booted = bootedFact(entry)
     const only = entry.platforms.length === 1 ? `${PLATFORM_LABEL[entry.platforms[0]]} only` : undefined
-    const facts = [LINEAGE_LABEL[entry.lineage], only, booted, entry.note].filter(Boolean).map((fact) => cell(fact as string))
-    out.push(`#### From ${entry.version}`, '', facts.join(' · '), '', ...renderSectionTable(entry.sections, 'State', 'Path'), '')
+    const facts = [LINEAGE_LABEL[entry.lineage], only, booted, entry.note]
+      .filter(Boolean)
+      .map((fact) => cell(fact as string))
+    out.push(
+      `#### From ${entry.version}`,
+      '',
+      facts.join(' · '),
+      '',
+      ...renderSectionTable(entry.sections, 'State', 'Path'),
+      ''
+    )
   }
   return out
 }

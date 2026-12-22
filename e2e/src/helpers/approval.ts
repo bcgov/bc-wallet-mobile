@@ -7,7 +7,7 @@ import { approvalSourceFor } from '../support/approval-routes.js'
 import { getTestUser, getUsercode } from '../support/context.js'
 import { clearQueuedSubmission } from '../support/send-video-queue.js'
 import { withDriverKeepalive } from './driver-keepalive.js'
-import { type PersonaLabel, personaLabel } from './redact.js'
+import { personaLabel, type PersonaLabel } from './redact.js'
 
 /**
  * Normalizes BIRTH_DATE to YYYY-MM-DD regardless of input format.
@@ -188,9 +188,12 @@ async function approveInPersonThroughApi(usercode: string, flow: ApproveInPerson
     await withDriverKeepalive(() => decideVerification(usercode, 'COUNTER', 'APPROVE'))
   } catch (error: unknown) {
     const elapsedMs = Date.now() - startedAt
-    throw new Error(`In-person approval failed after ${elapsedMs}ms (flow=${flow}, source=api): ${describeError(error)}`, {
-      cause: error,
-    })
+    throw new Error(
+      `In-person approval failed after ${elapsedMs}ms (flow=${flow}, source=api): ${describeError(error)}`,
+      {
+        cause: error,
+      }
+    )
   }
   console.log(`[approval] The test API recorded the approval in ${Date.now() - startedAt}ms`)
 }
@@ -368,7 +371,9 @@ export function resolveDrainScope(scope?: DrainScope): DrainScope {
  * else's request is never rejected: at the head of the regular queue it is moved to the Specialist
  * Review queue for a person to work, at the head of the specialist queue it is left alone.
  */
-export async function drainSendVideoQueue(options: DrainSendVideoQueueOptions = {}): Promise<DrainSendVideoQueueResult> {
+export async function drainSendVideoQueue(
+  options: DrainSendVideoQueueOptions = {}
+): Promise<DrainSendVideoQueueResult> {
   const scope = resolveDrainScope(options.scope)
   const timeoutMs = options.timeoutMs ?? DRAIN_TIMEOUT_MS
   console.log(`[queue] ${options.dryRun ? 'Inspecting' : 'Draining'} the send-video review queue (scope=${scope})`)

@@ -14,7 +14,7 @@ export async function getTempEmailAddress(): Promise<{ email: string; token: str
   try {
     const response = await fetch(`${TEMP_EMAIL_API}?f=get_email_address`)
 
-    const { email_addr, sid_token } = await response.json()
+    const { email_addr, sid_token } = (await response.json()) as { email_addr: string; sid_token: string }
 
     // The address itself stays out of the log: it is the inbox the confirmation code lands in.
     console.log(`Created a temporary email address at ${new URL(TEMP_EMAIL_API).host}`)

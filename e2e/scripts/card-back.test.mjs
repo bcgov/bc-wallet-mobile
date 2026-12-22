@@ -55,7 +55,10 @@ function readTracks(text) {
   assert.ok(track2, 'track 2 is malformed')
   const { expiry, birthDate } = track2.groups
   assert.ok(within(expiry.slice(2), 1, 12), 'track 2 expires in no such month')
-  assert.ok(within(birthDate.slice(4, 6), 1, 12) && within(birthDate.slice(6), 1, 31), 'track 2 holds no such birthdate')
+  assert.ok(
+    within(birthDate.slice(4, 6), 1, 12) && within(birthDate.slice(6), 1, 31),
+    'track 2 holds no such birthdate'
+  )
   const track3 = text.slice(track1[0].length + track2[0].length)
   assert.equal(track3.length, TRACK_3_LENGTH, 'track 3 is not 82 characters')
   assert.ok(track3.startsWith('_%') && track3.endsWith('?'), 'track 3 lacks a sentinel')

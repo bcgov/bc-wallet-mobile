@@ -23,11 +23,7 @@
  */
 import { resolvePrevApp } from '../../src/flows/prev-build/sources.js'
 import { ANDROID_TIME_ZONE_CAPS, UPGRADE_SEND_VIDEO_SPECS, UPGRADE_STANDARD_SPECS } from '../wdio.shared.conf.js'
-import {
-  config as sauceConfig,
-  sauceRdcOptions,
-  sauceRdcOptionsNoCameraInjection,
-} from './wdio.shared.sauce.conf.js'
+import { config as sauceConfig, sauceRdcOptions, sauceRdcOptionsNoCameraInjection } from './wdio.shared.sauce.conf.js'
 
 const prev = resolvePrevApp('android')
 

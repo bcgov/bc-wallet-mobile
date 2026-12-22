@@ -11,10 +11,10 @@
  * appends it to $GITHUB_STEP_SUMMARY when set, and exits non-zero only when the drain itself failed
  * (login, network) — stopping with work still queued is a warning, not a failure.
  */
+import dotenv from 'dotenv'
 import { appendFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import dotenv from 'dotenv'
 import { type DrainScope, drainSendVideoQueue, renderDrainSummary, resolveDrainScope } from '../src/helpers/approval.js'
 
 dotenv.config({ path: resolve(dirname(fileURLToPath(import.meta.url)), '../.env.e2e') })

@@ -9,8 +9,8 @@ import dotenv from 'dotenv'
 import { getE2EConfig } from '../src/e2eConfig.js'
 import { lineageOf, PREV_VERSION_ENV } from '../src/flows/prev-build/sources.js'
 import { acceptSystemAlert } from '../src/helpers/alerts.js'
-import { upgradeSpecsFor, type UpgradeState } from '../src/upgrade-matrix.js'
 import { recordSessionEnd, recordSessionStart, recordTestResult } from '../src/helpers/session-record.js'
+import { upgradeSpecsFor, type UpgradeState } from '../src/upgrade-matrix.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -78,7 +78,9 @@ export const NON_DEVICE_AUTH_SPECS = ALL_SPEC_FILES.filter((path) => !isDeviceAu
 const isUpgradeSpec = (path: string) => /\/upgrade\/[^/]+\.spec\.ts$/.test(path)
 const isUpgradeSendVideoSpec = (path: string) => /\/upgrade\/upgrade-send-video-[^/]+\.spec\.ts$/.test(path)
 export const UPGRADE_SEND_VIDEO_SPECS = ALL_SPEC_FILES.filter(isUpgradeSendVideoSpec)
-export const UPGRADE_STANDARD_SPECS = ALL_SPEC_FILES.filter((path) => isUpgradeSpec(path) && !isUpgradeSendVideoSpec(path))
+export const UPGRADE_STANDARD_SPECS = ALL_SPEC_FILES.filter(
+  (path) => isUpgradeSpec(path) && !isUpgradeSendVideoSpec(path)
+)
 
 /**
  * The upgrade suites are STATE GROUPS, one per column of the weekly upgrade matrix. Each boots the

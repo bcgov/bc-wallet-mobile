@@ -5,9 +5,7 @@
     "module": "NodeNext",
     "moduleResolution": "Node16",
     "removeComments": true,
-    "noImplicitAny": true,
-    "strictPropertyInitialization": true,
-    "strictNullChecks": true,
+    "strict": true,
     "types": [
       "node",
       "@wdio/types",

@@ -6,12 +6,7 @@ import {
   Timeouts,
   WRONG_TEST_PIN,
 } from '../../../src/constants.js'
-import {
-  backgroundAppFor,
-  relaunchApp,
-  selectAccountLandingIfPresent,
-  unlockWithPin,
-} from '../../../src/flows/auth.js'
+import { backgroundAppFor, relaunchApp, selectAccountLandingIfPresent, unlockWithPin } from '../../../src/flows/auth.js'
 import { skipToHome } from '../../../src/flows/onboarding.js'
 import { expectWebViewOpen } from '../../../src/helpers/webview.js'
 import { AccountLandingScreen, EnterPINScreen, LockoutScreen } from '../../../src/screens/auth.js'

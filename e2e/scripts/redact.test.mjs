@@ -31,7 +31,10 @@ test('a birthdate is masked however it is written', () => {
 test('a usercode read this session is masked bare or dashed, and words of its shape are not', () => {
   registerUsercode('QRST7890')
   assert.equal(redactSensitiveText('decided QRST7890, shown as qrst-7890'), 'decided <code>, shown as <code>')
-  assert.equal(redactSensitiveText('status VERIFIED, card NONPHOTO, then DECLINED'), 'status VERIFIED, card NONPHOTO, then DECLINED')
+  assert.equal(
+    redactSensitiveText('status VERIFIED, card NONPHOTO, then DECLINED'),
+    'status VERIFIED, card NONPHOTO, then DECLINED'
+  )
 })
 
 test('ordinary screen text is left alone', () => {

@@ -1,6 +1,14 @@
 import type { CoverageRow, CoverageSection, Proof } from './coverage-map.js'
 import { sanitizeTitle } from './junit.js'
-import type { CellStatus, CheckpointStatus, Platform, PlatformRun, RunResults, SuiteResult, TestResult } from './types.js'
+import type {
+  CellStatus,
+  CheckpointStatus,
+  Platform,
+  PlatformRun,
+  RunResults,
+  SuiteResult,
+  TestResult,
+} from './types.js'
 
 /**
  * Coverage rows × platforms → cells. A row's automated status is the roll-up of its proving
@@ -110,7 +118,8 @@ function proofTitles(proof: Proof, titlesOf: SpecTitleLookup): string[] {
   return (proof.sources ?? [proof.file]).flatMap((file) => titlesOf(file) ?? [])
 }
 
-const suiteFailed = (suite: SuiteResult): boolean => suite.hookFailures.length > 0 || suite.tests.some((test) => test.status === 'fail')
+const suiteFailed = (suite: SuiteResult): boolean =>
+  suite.hookFailures.length > 0 || suite.tests.some((test) => test.status === 'fail')
 
 /** Did any describe in the file fail — so a describe with no result never got its turn. */
 function fileBailed(file: string, run: PlatformRun | undefined): boolean {
@@ -216,19 +225,40 @@ export function collectFailures(results: RunResults, titlesOf: SpecTitleLookup =
   for (const run of Object.values(results)) {
     // Several describes can share a file: the remainder is the FILE's.
     const reportedByFile = new Map<string, TestResult[]>()
-    for (const suite of run.suites) reportedByFile.set(suite.file, [...(reportedByFile.get(suite.file) ?? []), ...suite.tests])
+    for (const suite of run.suites)
+      reportedByFile.set(suite.file, [...(reportedByFile.get(suite.file) ?? []), ...suite.tests])
     for (const suite of run.suites) {
       // Bail's unreported remainder lands on the failing checkpoint, or on the hook when nothing ran.
       const unreported = unreportedTitles(titlesOf(suite.file) ?? [], reportedByFile.get(suite.file) ?? []).length
       const failedTest = suite.tests.some((test) => test.status === 'fail')
-      const where = { platform: suite.platform, file: suite.file, suite: suite.title, source: suite.source, jobUrl: suite.jobUrl, terminated: suite.terminated }
+      const where = {
+        platform: suite.platform,
+        file: suite.file,
+        suite: suite.title,
+        source: suite.source,
+        jobUrl: suite.jobUrl,
+        terminated: suite.terminated,
+      }
       for (const hook of suite.hookFailures) {
-        failures.push({ ...where, checkpoint: hook.title, message: hook.message, blockedAfter: failedTest ? 0 : unreported, kind: 'hook' })
+        failures.push({
+          ...where,
+          checkpoint: hook.title,
+          message: hook.message,
+          blockedAfter: failedTest ? 0 : unreported,
+          kind: 'hook',
+        })
       }
       suite.tests.forEach((test, index) => {
         if (test.status !== 'fail') return
-        const blockedAfter = suite.tests.slice(index + 1).filter((later) => later.status === 'blocked').length + unreported
-        failures.push({ ...where, checkpoint: test.name, message: test.message ?? 'failed', blockedAfter, kind: 'test' })
+        const blockedAfter =
+          suite.tests.slice(index + 1).filter((later) => later.status === 'blocked').length + unreported
+        failures.push({
+          ...where,
+          checkpoint: test.name,
+          message: test.message ?? 'failed',
+          blockedAfter,
+          kind: 'test',
+        })
       })
     }
   }
@@ -236,7 +266,15 @@ export function collectFailures(results: RunResults, titlesOf: SpecTitleLookup =
 }
 
 export function platformTotals(run: PlatformRun): PlatformTotals {
-  const totals: PlatformTotals = { suites: run.suites.length, checkpoints: 0, passed: 0, failed: 0, blocked: 0, skipped: 0, timeSec: 0 }
+  const totals: PlatformTotals = {
+    suites: run.suites.length,
+    checkpoints: 0,
+    passed: 0,
+    failed: 0,
+    blocked: 0,
+    skipped: 0,
+    timeSec: 0,
+  }
   for (const suite of run.suites) {
     totals.timeSec += suite.timeSec
     totals.failed += suite.hookFailures.length

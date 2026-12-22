@@ -67,7 +67,7 @@ async function dumpTransactionDiagnostics(): Promise<void> {
     log('recent endorser transactions:')
     for (const txn of recent) log(`  state=${txn.state} created=${txn.created_at} updated=${txn.updated_at}`)
   } catch (error) {
-    log(`(transaction diagnostics unavailable: ${error instanceof Error ? error.message : error})`)
+    log(`(transaction diagnostics unavailable: ${error instanceof Error ? error.message : String(error)})`)
   }
 }
 
@@ -136,7 +136,7 @@ async function ensureSchema(issuerDid: string): Promise<string> {
     pollUntil(
       async () => {
         const found = await adminFetch<{ schema?: { attrNames?: string[] } } | undefined>(
-          `/schemas/${encodeURIComponent(schemaId as string)}`,
+          `/schemas/${encodeURIComponent(schemaId)}`,
           { allowStatuses: [404] }
         )
         return found?.schema?.attrNames ? found.schema : undefined

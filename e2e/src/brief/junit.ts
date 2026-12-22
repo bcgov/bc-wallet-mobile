@@ -1,7 +1,15 @@
+import { load } from 'cheerio'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { load } from 'cheerio'
-import type { CheckpointStatus, Platform, ReportDir, RunResults, RunnerError, SuiteResult, TestResult } from './types.js'
+import type {
+  CheckpointStatus,
+  Platform,
+  ReportDir,
+  RunnerError,
+  RunResults,
+  SuiteResult,
+  TestResult,
+} from './types.js'
 
 /**
  * JUnit XML (as `@wdio/junit-reporter` writes it) → suite results.
@@ -86,7 +94,11 @@ export function parseJunitXml(xml: string, source: string, hint?: Platform): Par
       $suite.children('testcase').each((_, tcEl) => {
         const failure = $(tcEl).children('failure')
         if (failure.length) {
-          runnerErrors.push({ platform: hint, message: firstLine(failure.attr('message')) ?? 'unknown runner error', source })
+          runnerErrors.push({
+            platform: hint,
+            message: firstLine(failure.attr('message')) ?? 'unknown runner error',
+            source,
+          })
         }
       })
       return
@@ -153,7 +165,12 @@ export interface LoadedJunit {
  * Read every `junit/*.xml` under the report dirs. The same suite can appear twice (a retried spec, or
  * two artifacts of one platform): the latest `timestamp` wins.
  */
-function noteSuite(latest: Map<string, SuiteResult>, sources: Map<Platform, Set<string>>, suite: SuiteResult, dirName: string): void {
+function noteSuite(
+  latest: Map<string, SuiteResult>,
+  sources: Map<Platform, Set<string>>,
+  suite: SuiteResult,
+  dirName: string
+): void {
   const key = `${suite.platform}|${suite.file}|${sanitizeTitle(suite.title)}`
   const seen = latest.get(key)
   if (!seen || suite.timestamp >= seen.timestamp) latest.set(key, suite)
@@ -185,7 +202,9 @@ export function loadJunitReports(reportDirs: ReportDir[]): LoadedJunit {
     const junitDir = join(dir.path, 'junit')
     if (!existsSync(junitDir)) continue
     const hint = platformFromDirName(dir.name)
-    for (const entry of readdirSync(junitDir).filter((name) => name.endsWith('.xml')).sort((a, b) => a.localeCompare(b))) {
+    for (const entry of readdirSync(junitDir)
+      .filter((name) => name.endsWith('.xml'))
+      .sort((a, b) => a.localeCompare(b))) {
       const xml = readFileSync(join(junitDir, entry), 'utf8')
       if (!xml.trim()) {
         emptyFiles.push({ source: dir.name, cid: /^wdio-(.+)\.xml$/.exec(entry)?.[1] ?? entry })

@@ -129,7 +129,7 @@ interface RawIosIssue {
 /** `rect` as WDA reports it (`{x, y, width, height}`) → `x,y w×h`; undefined when absent. */
 function formatRect(rect: unknown): string | undefined {
   if (!rect || typeof rect !== 'object') return undefined
-  const { x, y, width, height } = rect as Record<string, unknown>
+  const { x, y, width, height } = rect as Record<string, number>
   if ([x, y, width, height].some((v) => typeof v !== 'number')) return undefined
   return `${x},${y} ${width}×${height}`
 }
@@ -141,7 +141,10 @@ function formatRect(rect: unknown): string | undefined {
  */
 function normalizeIosIssue(raw: RawIosIssue): A11yIssue {
   const attrs = raw.elementAttributes ?? {}
-  const str = (key: string): string => (typeof attrs[key] === 'string' ? (attrs[key] as string).trim() : '')
+  const str = (key: string): string => {
+    const attr = attrs[key]
+    return typeof attr === 'string' ? attr.trim() : ''
+  }
   const type = shortIosName(str('type'), IOS_ELEMENT_PREFIX)
   const identifier = str('rawIdentifier') || str('name')
   const label = str('label')
@@ -169,9 +172,9 @@ function normalizeIosIssue(raw: RawIosIssue): A11yIssue {
 
 async function auditIos(types: IosAuditType[]): Promise<A11yEngineResult> {
   try {
-    const raw = (await driver.execute('mobile: performAccessibilityAudit', {
+    const raw = await driver.execute<RawIosIssue[], [{ auditTypes: string[] }]>('mobile: performAccessibilityAudit', {
       auditTypes: types.map((type) => IOS_AUDIT_TYPES[type]),
-    })) as RawIosIssue[]
+    })
     return { engine: 'xcuitest-audit', issues: (Array.isArray(raw) ? raw : []).map(normalizeIosIssue) }
   } catch (err) {
     // iOS < 17, a WDA without the route, a blocked grid, or a payload the normalizer rejects — reported, never thrown.

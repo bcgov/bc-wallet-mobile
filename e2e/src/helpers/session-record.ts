@@ -1,7 +1,7 @@
+import type { Frameworks } from '@wdio/types'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Frameworks } from '@wdio/types'
 
 /**
  * One JSON record per WebDriver session under `reports/sessions/`, written by the config hooks as the
@@ -96,7 +96,8 @@ const statusOf = (result: HookTestResult): SessionTestRecord['status'] => {
 /** The `afterTest` hook: one line per checkpoint, and the first error that says the session is gone. */
 export function recordTestResult(test: { parent?: string; title: string }, result: HookTestResult): void {
   if (!current) return
-  const error = result.error?.message ?? (result.error ? String(result.error) : undefined)
+  const thrown = result.error as { message?: string } | string | undefined
+  const error = typeof thrown === 'string' ? thrown : thrown?.message
   const status = statusOf(result)
   const message = status === 'fail' ? (error ?? 'failed').split('\n')[0].trim().slice(0, MESSAGE_MAX) : undefined
   current.record.tests.push({ suite: test.parent ?? '', title: test.title, status, ...(message && { message }) })

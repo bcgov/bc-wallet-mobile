@@ -35,7 +35,9 @@ interface Args {
 }
 
 function usage(message: string): never {
-  console.error(`[brief] ${message}\nusage: yarn brief --reports <dir> [--reports <dir>…] [--out brief.md] [--json brief.json] [--baseline file] [--title text] [--run-url url] [--lane name=result]… [--upgrades]`)
+  console.error(
+    `[brief] ${message}\nusage: yarn brief --reports <dir> [--reports <dir>…] [--out brief.md] [--json brief.json] [--baseline file] [--title text] [--run-url url] [--lane name=result]… [--upgrades]`
+  )
   process.exit(2)
 }
 
@@ -87,7 +89,14 @@ const args = parseArgs(process.argv.slice(2))
 const reportDirs = resolveReportDirs(args.reports)
 console.error(`[brief] ${reportDirs.length} report dir(s): ${reportDirs.map((dir) => dir.name).join(', ') || '(none)'}`)
 
-const model = buildBrief({ reportDirs, baselinePath: args.baseline, title: args.title, runUrl: args.runUrl, lanes: args.lanes, upgrades: args.upgrades })
+const model = buildBrief({
+  reportDirs,
+  baselinePath: args.baseline,
+  title: args.title,
+  runUrl: args.runUrl,
+  lanes: args.lanes,
+  upgrades: args.upgrades,
+})
 const markdown = renderMarkdown(model)
 
 if (args.json) writeFileSync(args.json, JSON.stringify(model, null, 2))

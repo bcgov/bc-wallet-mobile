@@ -220,7 +220,7 @@ export async function composeScanTarget(source: string | Buffer, options: ScanTa
   const asset = sharp(input)
   const { width, height } = await asset.metadata()
   if (!width || !height) {
-    throw new Error(`composeScanTarget: could not read dimensions of ${typeof source === 'string' ? input : 'buffer'}`)
+    throw new Error(`composeScanTarget: could not read dimensions of ${typeof input === 'string' ? input : 'buffer'}`)
   }
 
   const scaled = widthFraction

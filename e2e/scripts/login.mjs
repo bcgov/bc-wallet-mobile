@@ -1270,7 +1270,15 @@ async function transferClaimedRequestToSpecialist(fetchWithCookies, $detail, det
  * @param {SendVideoReviewInput} input
  * @param {AbortSignal} [signal]
  */
-async function submitSendVideoDecision(fetchWithCookies, $detail, detailUrl, requestIdentifier, csrfToken, input, signal) {
+async function submitSendVideoDecision(
+  fetchWithCookies,
+  $detail,
+  detailUrl,
+  requestIdentifier,
+  csrfToken,
+  input,
+  signal
+) {
   const decisionTitle = input.decision === 'approve' ? REVIEW_READY_TITLE : REJECT_NOTE_TITLE
   const suspiciousActivityValue = input.decision === 'approve' ? AFFIRMATIVE_ANSWER : '2'
   const continueResponse = await fetchWithCookies(BACKCHECK_CONTINUE_URL, {

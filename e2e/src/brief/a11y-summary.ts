@@ -89,8 +89,14 @@ function loadPlatformDir(dir: string, source: string): LoadedA11y | undefined {
   const latestPerScreen = new Map<string, string>()
   for (const name of names) latestPerScreen.set(screenFileOf(name), name)
   if (!latestPerScreen.size) return undefined
-  const reports = [...latestPerScreen.values()].map((name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as A11yAuditReport)
-  return { reports, source, stamp: stampOf([...latestPerScreen.values()].sort((a, b) => a.localeCompare(b)).pop() ?? '') }
+  const reports = [...latestPerScreen.values()].map(
+    (name) => JSON.parse(readFileSync(join(dir, name), 'utf8')) as A11yAuditReport
+  )
+  return {
+    reports,
+    source,
+    stamp: stampOf([...latestPerScreen.values()].sort((a, b) => a.localeCompare(b)).pop() ?? ''),
+  }
 }
 
 /** The latest audit output per platform across the report dirs. */
@@ -126,7 +132,9 @@ export function buildBaseline(loaded: Partial<Record<Platform, LoadedA11y>>): A1
     if (!reports) continue
     const screens: Record<string, string[]> = {}
     for (const report of [...reports].sort((a, b) => a.screen.localeCompare(b.screen))) {
-      screens[report.screen] = [...new Set(report.issues.map((issue) => issue.signature))].sort((a, b) => a.localeCompare(b))
+      screens[report.screen] = [...new Set(report.issues.map((issue) => issue.signature))].sort((a, b) =>
+        a.localeCompare(b)
+      )
     }
     baseline[platform] = screens
   }
@@ -164,7 +172,9 @@ export function summarizeA11y(
       newWarningsTotal: 0,
       errorsTotal: 0,
       newErrorsTotal: 0,
-      byRule: countRules(entry.reports.flatMap((report) => report.issues.filter((issue) => issue.severity === 'error'))),
+      byRule: countRules(
+        entry.reports.flatMap((report) => report.issues.filter((issue) => issue.severity === 'error'))
+      ),
     }
     for (const report of entry.reports) {
       const { inBaseline, newIssues } = diffScreen(report, known)
@@ -190,7 +200,9 @@ export function summarizeA11y(
         summary.warningOnlyScreens++
       }
     }
-    summary.errorScreens.sort((a, b) => b.newErrors - a.newErrors || b.errors - a.errors || a.screen.localeCompare(b.screen))
+    summary.errorScreens.sort(
+      (a, b) => b.newErrors - a.newErrors || b.errors - a.errors || a.screen.localeCompare(b.screen)
+    )
     summaries.push(summary)
   }
   return summaries

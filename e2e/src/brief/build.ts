@@ -16,7 +16,14 @@ import { loadJunitReports, type LoadedJunit } from './junit.js'
 import type { BriefModel, LaneResult, UpgradeVersionBrief } from './render.js'
 import { applySessions, groupAttempts, loadSessions, markTerminated, versionOf, type SessionGroup } from './sessions.js'
 import { specTitles } from './spec-titles.js'
-import { PLATFORM_LABEL, PLATFORMS, type Platform, type ReportDir, type RunnerError, type SuiteResult } from './types.js'
+import {
+  PLATFORM_LABEL,
+  PLATFORMS,
+  type Platform,
+  type ReportDir,
+  type RunnerError,
+  type SuiteResult,
+} from './types.js'
 import { allUpgradeProofs, upgradeSections } from './upgrade-map.js'
 
 /** Report dirs in → a brief model out. Shared by the CLI and the fixture self-test. */
@@ -86,16 +93,25 @@ const suiteFailed = (suite: SuiteResult): boolean =>
 function sessionWarnings(sessions: SessionGroup[], emptyFiles: { source: string; cid: string }[]): string[] {
   const warnings: string[] = []
   for (const platform of PLATFORMS) {
-    const lost = sessions.filter((group) => group.platform === platform && group.attempts.at(-1)?.outcome === 'lost').length
-    if (lost) warnings.push(`${lost} ${PLATFORM_LABEL[platform]} journey(s) lost their session mid-run (the app stopped answering the driver) — rebuilt from the session records and marked 🔌 below.`)
+    const lost = sessions.filter(
+      (group) => group.platform === platform && group.attempts.at(-1)?.outcome === 'lost'
+    ).length
+    if (lost)
+      warnings.push(
+        `${lost} ${PLATFORM_LABEL[platform]} journey(s) lost their session mid-run (the app stopped answering the driver) — rebuilt from the session records and marked 🔌 below.`
+      )
   }
-  const recorded = new Set(sessions.flatMap((group) => group.attempts.map((attempt) => `${attempt.source}|${attempt.cid}`)))
+  const recorded = new Set(
+    sessions.flatMap((group) => group.attempts.map((attempt) => `${attempt.source}|${attempt.cid}`))
+  )
   const orphans = new Map<string, number>()
   for (const file of emptyFiles) {
     if (!recorded.has(`${file.source}|${file.cid}`)) orphans.set(file.source, (orphans.get(file.source) ?? 0) + 1)
   }
   for (const [source, count] of orphans) {
-    warnings.push(`${count} worker report(s) in ${source} are empty (the session was terminated before the reporter wrote) and no session record exists — those journeys show ⬜.`)
+    warnings.push(
+      `${count} worker report(s) in ${source} are empty (the session was terminated before the reporter wrote) and no session record exists — those journeys show ⬜.`
+    )
   }
   return warnings
 }
@@ -175,11 +191,15 @@ function upgradeVersions(reportDirs: ReportDir[], warnings: string[]): UpgradeSo
   for (const dir of reportDirs) {
     const version = versionOf(dir.name)
     if (!version) {
-      warnings.push(`${dir.name} names no previous version (expected e2e-reports-<suite>-<version>-<platform>-<os>) — ignored.`)
+      warnings.push(
+        `${dir.name} names no previous version (expected e2e-reports-<suite>-<version>-<platform>-<os>) — ignored.`
+      )
       continue
     }
     if (sources.some((source) => source.version === version)) continue
-    warnings.push(`${version} is not in ${MANIFEST_FILE} — its reports are shown under the lineage the version implies.`)
+    warnings.push(
+      `${version} is not in ${MANIFEST_FILE} — its reports are shown under the lineage the version implies.`
+    )
     sources.push({ version, releaseTag: '', platforms: ['android', 'ios'], lineage: lineageOf(version) })
   }
   return sources.sort((a, b) => compareVersions(a.version, b.version))
@@ -213,7 +233,9 @@ export function buildBrief(options: BuildOptions): BriefModel {
       const run = loadRun(dirs)
       collect(collected, run, titlesOf, `from ${source.version}`)
       if (!dirs.length) warnings.push(`No reports for the upgrade from ${source.version}.`)
-      const apps = run.sessions.flatMap((group) => group.attempts.map((attempt) => attempt.app)).filter((app): app is string => Boolean(app))
+      const apps = run.sessions
+        .flatMap((group) => group.attempts.map((attempt) => attempt.app))
+        .filter((app): app is string => Boolean(app))
       upgrades.push({
         version: source.version,
         lineage: source.lineage,
@@ -237,13 +259,18 @@ export function buildBrief(options: BuildOptions): BriefModel {
   const platforms: BriefModel['platforms'] = {}
   for (const platform of PLATFORMS) {
     const totals = collected.totals.get(platform)
-    if (totals) platforms[platform] = { ...totals, label: platformLabel(platform, collected.sources.get(platform) ?? []) }
+    if (totals)
+      platforms[platform] = { ...totals, label: platformLabel(platform, collected.sources.get(platform) ?? []) }
     else if (reportDirs.length) warnings.push(`No ${PLATFORM_LABEL[platform]} results in these reports.`)
   }
 
   const lanes: LaneResult[] = (options.lanes ?? []).map((lane) => {
     const sources = reportDirs.filter((dir) => dir.name.includes(`-${lane.name}-`)).map((dir) => dir.name)
-    return { ...lane, hasReports: sources.length > 0, failedSuites: collected.suites.filter((suite) => sources.includes(suite.source) && suiteFailed(suite)).length }
+    return {
+      ...lane,
+      hasReports: sources.length > 0,
+      failedSuites: collected.suites.filter((suite) => sources.includes(suite.source) && suiteFailed(suite)).length,
+    }
   })
 
   const now = options.now ?? new Date()

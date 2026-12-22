@@ -96,7 +96,11 @@ describe('Device-auth journey: onboarding, unlock and the security switch', () =
   it('switches to a PIN from App Security and the Change PIN row appears', async () => {
     await HomeScreen.tap('menu')
     await SettingsScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
-    assert.equal(await SettingsScreen.isVisible('changePin'), false, 'Change PIN must be absent for a device-auth account')
+    assert.equal(
+      await SettingsScreen.isVisible('changePin'),
+      false,
+      'Change PIN must be absent for a device-auth account'
+    )
 
     await SettingsScreen.link('appSecurity')
     await AppSecurityScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
@@ -128,7 +132,11 @@ describe('Device-auth journey: onboarding, unlock and the security switch', () =
     await matchBiometric() // "Authenticate to change your security method"
 
     await SettingsScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
-    assert.equal(await SettingsScreen.isVisible('changePin'), false, 'Change PIN must disappear once the method is device auth again')
+    assert.equal(
+      await SettingsScreen.isVisible('changePin'),
+      false,
+      'Change PIN must disappear once the method is device auth again'
+    )
     await SettingsScreen.back.tap()
     await HomeScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
 
