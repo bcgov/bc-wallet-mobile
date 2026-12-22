@@ -26,24 +26,19 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   const { pairingCodeScannedDuringTransferAlert } = useAlerts()
   const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
 
-  const chooseAddAccount = useCallback(() => {
+  // Save the choice only with the reset: a user who left is still in the transfer, and the setup question undoes
+  // a failed transfer only while that is the saved choice
+  const verifyOnThisDevice = useCallback(() => {
     updateAccountSetupType(AccountSetupType.AddAccount)
-  }, [updateAccountSetupType])
-
-  const resetToIdentitySelection = useCallback(() => {
     navigation.dispatch(
       CommonActions.reset({
         index: 1,
         routes: [{ name: BCSCScreens.AccountSetup }, { name: BCSCScreens.IdentitySelection }],
       })
     )
-  }, [navigation])
+  }, [navigation, updateAccountSetupType])
 
-  const rejectedCodePopup = useTransferCodeRejectedPopup({
-    navigation,
-    onCleanedUp: chooseAddAccount,
-    onVerify: resetToIdentitySelection,
-  })
+  const rejectedCodePopup = useTransferCodeRejectedPopup({ navigation, onVerify: verifyOnThisDevice })
 
   const verificationSuccess = useCallback(() => {
     navigation.navigate(BCSCScreens.VerificationSuccess)
@@ -58,17 +53,10 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
       async () => {
         // action: "Verify instead" - a failed transfer may have authorized this device; undo it, then verify here
         await cleanUpAbandonedTransfer()
-        chooseAddAccount()
-        resetToIdentitySelection()
+        verifyOnThisDevice()
       }
     )
-  }, [
-    chooseAddAccount,
-    cleanUpAbandonedTransfer,
-    navigation,
-    pairingCodeScannedDuringTransferAlert,
-    resetToIdentitySelection,
-  ])
+  }, [cleanUpAbandonedTransfer, navigation, pairingCodeScannedDuringTransferAlert, verifyOnThisDevice])
 
   // The instructions screen shows the wait and keeps scanning off until it ends
   const onRateLimited = useCallback(() => {

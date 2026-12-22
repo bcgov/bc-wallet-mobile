@@ -6,7 +6,7 @@ type TransferCodeRejectedPopupOptions = {
   /** The scanner screen's navigation; a scanner the user has left shows and navigates nothing. */
   navigation: { isFocused: () => boolean }
   /** Runs after "Verify instead" has cleaned up, whether or not the user is still on the scanner. */
-  onCleanedUp: () => void
+  onCleanedUp?: () => void
   /** Leaves the scanner for verification. */
   onVerify: () => void
 }
@@ -28,7 +28,7 @@ export const useTransferCodeRejectedPopup = ({
     setIsCleaningUp(true)
     await cleanUpAbandonedTransfer()
     setIsCleaningUp(false)
-    onCleanedUp()
+    onCleanedUp?.()
     if (navigation.isFocused()) {
       onVerify()
     }

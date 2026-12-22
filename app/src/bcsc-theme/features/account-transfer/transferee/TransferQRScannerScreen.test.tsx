@@ -289,12 +289,21 @@ describe('TransferQRScanner', () => {
 
     const renderRejected = () => {
       const strategySpy = jest.spyOn(accountTransferStrategyModule, 'useAccountTransferQRCodeStrategy')
+      let accountSetupType: AccountSetupType | undefined
+      const SetupTypeProbe = () => {
+        accountSetupType = useStore<BCState>()[0].bcsc.accountSetupType
+        return null
+      }
       const view = render(
-        <BasicAppContext>
+        <BasicAppContext
+          initialStateOverride={{ bcsc: { ...initialState.bcsc, accountSetupType: AccountSetupType.TransferAccount } }}
+        >
           <TransferQRScannerScreen navigation={mockNavigation} />
+          <SetupTypeProbe />
         </BasicAppContext>
       )
       return {
+        savedSetupType: () => accountSetupType,
         ...view,
         reject: () => act(() => strategySpy.mock.calls.at(-1)![3]()),
         verifyInstead: () => transferCodeRejectedAlert.mock.calls.at(-1)![0](),
@@ -312,7 +321,7 @@ describe('TransferQRScanner', () => {
     })
 
     it('cleans up, then switches to verifying on this device, every time', async () => {
-      const { reject, verifyInstead } = renderRejected()
+      const { reject, verifyInstead, savedSetupType } = renderRejected()
 
       for (const attempt of [1, 2]) {
         reject()
@@ -322,13 +331,14 @@ describe('TransferQRScanner', () => {
         expect(mockNavigation.dispatch).toHaveBeenCalledTimes(attempt)
         expect(mockNavigation.dispatch).toHaveBeenLastCalledWith(identitySelectionReset)
       }
+      expect(savedSetupType()).toBe(AccountSetupType.AddAccount)
       expect(mockNavigation.navigate).not.toHaveBeenCalled()
     })
 
-    it('does not reset if the user left the scanner during the cleanup', async () => {
+    it('stays in the transfer if the user left the scanner during the cleanup', async () => {
       let finishCleanup!: () => void
       cleanUpAbandonedTransfer.mockImplementation(() => new Promise<void>((resolve) => (finishCleanup = resolve)))
-      const { reject, verifyInstead } = renderRejected()
+      const { reject, verifyInstead, savedSetupType } = renderRejected()
       reject()
       act(() => {
         void verifyInstead()
@@ -338,6 +348,7 @@ describe('TransferQRScanner', () => {
       await act(async () => finishCleanup())
 
       expect(mockNavigation.dispatch).not.toHaveBeenCalled()
+      expect(savedSetupType()).toBe(AccountSetupType.TransferAccount)
     })
   })
 })
