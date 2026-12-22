@@ -440,7 +440,6 @@ describe('useAccountTransferQRCodeStrategy', () => {
   })
 
   describe('rejected transfer code', () => {
-    // The remembered codes outlive a test, so each case scans its own
     const qrValue = (token: string) => `https://example.com/selfsetup.html?${token}`
     const axiosAppError = (status: number, data = '', requestBody?: string) =>
       new AppError('rejected', ErrorRegistry.BAD_REQUEST, {
