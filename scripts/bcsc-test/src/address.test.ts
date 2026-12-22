@@ -6,6 +6,7 @@ import { afterEach, describe, it, mock } from 'node:test'
 import { run } from './cli.ts'
 import { writeCachedToken, writeHosts } from './config.ts'
 import type { Io } from './spec.ts'
+import { bodyText } from './test-support.ts'
 
 const HOST = 'iddev.gov.bc.ca'
 const URL = `https://${HOST}/test/idv/v1/accounts/G0009012/address-update`
@@ -66,7 +67,7 @@ describe('address update', () => {
       assert.equal(init.method, 'POST')
       assert.equal(init.redirect, 'manual')
       assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${TOKEN}`)
-      assert.deepEqual(JSON.parse(init.body as string), BODY)
+      assert.deepEqual(JSON.parse(await bodyText(init.body)), BODY)
       assert.match(stdout, new RegExp(`IAS accepted the address update for G0009012 on ${HOST} \\(update 42\\)`))
       assert.match(stdout, /processed after the response and may not be applied/)
     })
@@ -187,7 +188,7 @@ describe('address update', () => {
         'v8w1a1',
       ])
       assert.equal(code, 0)
-      assert.deepEqual(JSON.parse(sentRequest(fetchMock, 0)[1].body as string), BODY)
+      assert.deepEqual(JSON.parse(await bodyText(sentRequest(fetchMock, 0)[1].body)), BODY)
     })
 
     it('--help explains that IAS reads city and province from the address lines', async () => {
@@ -222,7 +223,7 @@ describe('address update', () => {
       const { code } = await invoke(['--line1', '?', '--city', 'Nowhere', '--province', 'zz', '--postal-code', '123'])
       assert.equal(code, 0)
       assert.equal(fetchMock.mock.callCount(), 1)
-      assert.deepEqual(JSON.parse(sentRequest(fetchMock, 0)[1].body as string), {
+      assert.deepEqual(JSON.parse(await bodyText(sentRequest(fetchMock, 0)[1].body)), {
         cardAddressLine1: '?',
         cardAddressLine2: 'NOWHERE ZZ',
         city: 'NOWHERE',
