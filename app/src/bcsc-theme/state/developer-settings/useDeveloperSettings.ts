@@ -34,14 +34,14 @@ export const useDeveloperSettings = () => {
     [dispatch]
   )
 
-  const toggleProxy = useCallback(
-    () => dispatch({ type: BCDispatchAction.TOGGLE_PROXY, payload: [!proxyEnabled] }),
-    [dispatch, proxyEnabled]
+  const updateProxy = useCallback(
+    (enabled: boolean) => dispatch({ type: BCDispatchAction.TOGGLE_PROXY, payload: [enabled] }),
+    [dispatch]
   )
 
-  const toggleAppToAppPersonFlow = useCallback(
-    () => dispatch({ type: BCDispatchAction.TOGGLE_APP_TO_APP_PERSON_FLOW, payload: [!appToAppPersonFlowEnabled] }),
-    [dispatch, appToAppPersonFlowEnabled]
+  const updateAppToAppPersonFlow = useCallback(
+    (enabled: boolean) => dispatch({ type: BCDispatchAction.TOGGLE_APP_TO_APP_PERSON_FLOW, payload: [enabled] }),
+    [dispatch]
   )
 
   const recordRemoteLoggingSession = useCallback(
@@ -67,9 +67,9 @@ export const useDeveloperSettings = () => {
       environment,
       updateEnvironment,
       proxyEnabled,
-      toggleProxy,
+      updateProxy,
       appToAppPersonFlowEnabled,
-      toggleAppToAppPersonFlow,
+      updateAppToAppPersonFlow,
       remoteLoggingSessionId,
       recordRemoteLoggingSession,
       clearRemoteLoggingSession,
@@ -78,9 +78,9 @@ export const useDeveloperSettings = () => {
       environment,
       updateEnvironment,
       proxyEnabled,
-      toggleProxy,
+      updateProxy,
       appToAppPersonFlowEnabled,
-      toggleAppToAppPersonFlow,
+      updateAppToAppPersonFlow,
       remoteLoggingSessionId,
       recordRemoteLoggingSession,
       clearRemoteLoggingSession,

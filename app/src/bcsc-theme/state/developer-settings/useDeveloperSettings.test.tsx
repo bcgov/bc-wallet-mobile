@@ -67,6 +67,20 @@ describe('useDeveloperSettings', () => {
     expect(result.current.settings).toBe(before)
   })
 
+  it('keeps the same writes after a setting changes', () => {
+    const { result } = renderWithSettings({ enableProxy: false, enableAppToAppPersonFlow: false })
+    const before = result.current.settings
+
+    act(() => {
+      before.updateProxy(true)
+      before.updateAppToAppPersonFlow(true)
+    })
+
+    expect(result.current.settings).toMatchObject({ proxyEnabled: true, appToAppPersonFlowEnabled: true })
+    expect(result.current.settings.updateProxy).toBe(before.updateProxy)
+    expect(result.current.settings.updateAppToAppPersonFlow).toBe(before.updateAppToAppPersonFlow)
+  })
+
   describe('environment', () => {
     it('returns the new environment after a switch', () => {
       const { result } = renderWithSettings({ environment: IASEnvironment.SIT })
@@ -94,12 +108,12 @@ describe('useDeveloperSettings', () => {
     const { result } = renderWithSettings({ enableProxy: false })
 
     act(() => {
-      result.current.settings.toggleProxy()
+      result.current.settings.updateProxy(true)
     })
     expect(result.current.settings.proxyEnabled).toBe(true)
 
     act(() => {
-      result.current.settings.toggleProxy()
+      result.current.settings.updateProxy(false)
     })
     expect(result.current.settings.proxyEnabled).toBe(false)
   })
@@ -108,12 +122,12 @@ describe('useDeveloperSettings', () => {
     const { result } = renderWithSettings({ enableAppToAppPersonFlow: false })
 
     act(() => {
-      result.current.settings.toggleAppToAppPersonFlow()
+      result.current.settings.updateAppToAppPersonFlow(true)
     })
     expect(result.current.settings.appToAppPersonFlowEnabled).toBe(true)
 
     act(() => {
-      result.current.settings.toggleAppToAppPersonFlow()
+      result.current.settings.updateAppToAppPersonFlow(false)
     })
     expect(result.current.settings.appToAppPersonFlowEnabled).toBe(false)
   })
