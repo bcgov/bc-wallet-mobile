@@ -413,8 +413,8 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 - When something that fails silently could explain a step's failure, pass its health as that step's
   `context`, only on the steps it could explain. Use status codes only, never values: `getPushTokenStatus`
-  (placeholder push tokens) and `getAccountReadStatus` from bcsc-core (why `getAccount` resolved null). Call
-  `getAccountReadStatus` only after `getAccount` returns null, and never let a diagnostic call replace the
+  (placeholder push tokens) and `getAccountReadStatus` from bcsc-core (why `readAccount` resolved null). Call
+  `getAccountReadStatus` only after `readAccount` returns null, and never let a diagnostic call replace the
   real failure. `withAccount` already does this: its `AccountNotFoundError` carries the status as `readContext`.
 
 ## Derived state: compute it from its inputs, don't store a flag
