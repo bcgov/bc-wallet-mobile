@@ -328,6 +328,28 @@ describe('ErrorAlertContext', () => {
     })
   })
 
+  describe('isAlertVisible', () => {
+    it('should stay true from the alert until a button dismisses it, across a replacement alert', () => {
+      const { result } = renderHook(() => useErrorAlert(), { wrapper })
+      expect(result.current.isAlertVisible).toBe(false)
+
+      act(() => {
+        result.current.emitAlert('First', 'Description')
+      })
+      expect(result.current.isAlertVisible).toBe(true)
+
+      act(() => {
+        result.current.emitAlert('Second', 'Description')
+      })
+      expect(result.current.isAlertVisible).toBe(true)
+
+      act(() => {
+        mockBCSCAlertModal.mock.calls.at(-1)![0].onDismiss()
+      })
+      expect(result.current.isAlertVisible).toBe(false)
+    })
+  })
+
   describe('emitErrorModal() options', () => {
     const appError = new AppError(
       'Account transfer unavailable',

@@ -20,13 +20,17 @@ const RESCAN_DELAY_MS = 1000
 export interface QRScannerProps {
   isProcessing: boolean
   onScan: (value: string) => Promise<void>
+  /** Restart the camera once no alert is showing, for a scan that ended in one. */
+  restartAfterAlert?: boolean
+  /** Called just before that restart, to release the scan lock. */
+  onRestart?: () => void
 }
 
 /**
  * Presentational QR scanner shared by every scan entry point. It owns the camera UI only; what a scanned
  * value means (strategies, API calls, navigation) belongs to the screen's ViewModel.
  */
-const QRScanner = ({ isProcessing, onScan }: QRScannerProps) => {
+const QRScanner = ({ isProcessing, onScan, restartAfterAlert, onRestart }: QRScannerProps) => {
   const { ColorPalette, Spacing } = useTheme()
   const { t } = useTranslation()
   const [torchActive, setTorchActive] = useState(false)
@@ -36,7 +40,7 @@ const QRScanner = ({ isProcessing, onScan }: QRScannerProps) => {
     requestPermission
   )
   const [scannerKey, setScannerKey] = useState(0)
-  const { isErrorModalVisible } = useErrorAlert()
+  const { isErrorModalVisible, isAlertVisible } = useErrorAlert()
   const modalWasVisibleRef = useRef(false)
   const hasFocused = useRef(false)
 
@@ -87,6 +91,21 @@ const QRScanner = ({ isProcessing, onScan }: QRScannerProps) => {
     const timer = setTimeout(() => setScannerKey((prevKey) => prevKey + 1), RESCAN_DELAY_MS)
     return () => clearTimeout(timer)
   }, [isErrorModalVisible])
+
+  // Keyed on the alert being gone rather than on a button, since another alert can replace it
+  useEffect(() => {
+    if (!restartAfterAlert || isAlertVisible) {
+      return
+    }
+
+    const timer = setTimeout(() => {
+      onRestart?.()
+      if (!isProcessingRef.current) {
+        setScannerKey((prevKey) => prevKey + 1)
+      }
+    }, RESCAN_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [restartAfterAlert, isAlertVisible, onRestart])
 
   if (isPermissionLoading) {
     return <LoadingScreen />
