@@ -5,14 +5,12 @@ import { isDidCommInvitationCandidate } from '@/bcsc-theme/utils/didcomm-invitat
 import { AppError, ErrorRegistry } from '@/errors'
 import { ensureAppError } from '@/errors/errorHandler'
 import { AppEventCode } from '@/events/appEventCode'
-import { BCState } from '@/store'
 import {
   isDidCommInvitation,
   isOpenIdCredentialOffer,
   isOpenIdPresentationRequest,
   TOKENS,
   useServices,
-  useStore,
 } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -53,7 +51,6 @@ export const useDidCommOobQRCodeStrategy = (
   const { t } = useTranslation()
   const { waitForAgent } = useBCSCAgent()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const [store] = useStore<BCState>()
   const { nickname } = useAccount()
   const { developerModeEnabled } = usePreferences()
   // Sent to the inviter as our label; mirrors the name shown by `WalletNameDisplay`
