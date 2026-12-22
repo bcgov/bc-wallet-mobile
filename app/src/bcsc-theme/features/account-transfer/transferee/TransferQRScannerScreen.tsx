@@ -67,7 +67,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
 
   const { isProcessing, handleScan, resetLock } = useQRScanner(strategies)
 
-  // A scan that finished behind the help page navigated nowhere and left the lock held
+  // A wait that arrived behind another screen navigated nowhere and left the lock held
   useFocusEffect(
     useCallback(() => {
       resetLock()

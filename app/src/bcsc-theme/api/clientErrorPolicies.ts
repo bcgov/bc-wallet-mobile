@@ -329,7 +329,7 @@ export const emailRateLimitErrorPolicy: ErrorHandlingPolicy = {
 }
 
 // Submitting a scanned transfer code answers 429 with Retry-After once a client has tried too often;
-// the scanner that sent it shows the wait. Polling (`{attestation}/{jwtID}`) is not matched.
+// the scanner that sent it moves on to the wait. Polling (`{attestation}/{jwtID}`) is not matched.
 export const attestationRateLimitErrorPolicy: ErrorHandlingPolicy = {
   matches: (error, context) => {
     return (
