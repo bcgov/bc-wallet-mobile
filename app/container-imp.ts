@@ -383,6 +383,7 @@ export class AppContainer implements Container {
       let tours = initialState.tours
       let onboarding = initialState.onboarding
       let personCredOfferDissmissed = initialState.dismissPersonCredentialOffer
+      // eslint-disable-next-line sonarjs/deprecation -- the startup load fills these fields from storage
       let { environment, remoteDebugging, enableProxy, enableAppToAppPersonFlow } = initialState.developer
       let bcsc = initialState.bcsc
       let mode = initialState.mode
@@ -475,6 +476,7 @@ export class AppContainer implements Container {
         mode,
       } as BCState
 
+      // eslint-disable-next-line sonarjs/deprecation -- the startup load resumes the saved session
       const { enabledAt, sessionId } = state.developer.remoteDebugging
       if (enabledAt && sessionId) {
         const override = expirationOverrideInMinutes(enabledAt, autoDisableRemoteLoggingIntervalInMinutes)
