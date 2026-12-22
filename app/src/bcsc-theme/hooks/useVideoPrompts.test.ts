@@ -1,10 +1,13 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import useVideoPrompts, { discardInFlightVerificationRequests, PromptsResult } from '@/bcsc-theme/hooks/useVideoPrompts'
+import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
 import { BCDispatchAction } from '@/store'
+import { Analytics } from '@/utils/analytics/analytics-singleton'
 import * as Bifold from '@bifold/core'
+import { mockEvidenceError } from '@mocks/helpers/evidence-error'
 import { act, renderHook } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
 import { setAuthorizationRequest } from 'react-native-bcsc-core'
@@ -637,6 +640,116 @@ describe('useVideoPrompts', () => {
         type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_ID,
         payload: ['old-id'],
       })
+    })
+  })
+
+  describe('when the server ends the verification session', () => {
+    const CREATE = { method: 'post', path: '/v1/verifications' }
+    const REFRESH = { method: 'get', path: '/v1/verifications/existing-id/prompts' }
+    const mockNavigationDispatch = jest.fn()
+
+    const sessionExpired = (request: typeof CREATE) =>
+      mockEvidenceError(401, request, { dispatch: mockNavigationDispatch }).appError
+
+    const expectSilentOutcome = (outcome: PromptsResult | undefined) => {
+      expect(outcome).toEqual({ ready: false, discarded: true })
+      expect(mockNavigationDispatch).toHaveBeenCalledWith(
+        expect.objectContaining({ payload: { name: BCSCModals.VerificationSessionExpired } })
+      )
+      expect(mockDispatch).not.toHaveBeenCalled()
+      expect(setAuthorizationRequest).not.toHaveBeenCalled()
+      expect(mockLogger.error).not.toHaveBeenCalled()
+      expect(Analytics.trackErrorEvent).not.toHaveBeenCalledWith(
+        expect.objectContaining({ code: AppEventCode.VIDEO_PROMPTS_MISSING })
+      )
+    }
+
+    const refresh = async () => {
+      const { result } = renderHook(() => useVideoPrompts())
+
+      let outcome: PromptsResult | undefined
+      await act(async () => {
+        outcome = await result.current.refreshPrompts()
+      })
+
+      return outcome
+    }
+
+    beforeEach(() => {
+      jest.spyOn(Analytics, 'trackErrorEvent')
+    })
+
+    it('stays silent when the create is rejected', async () => {
+      mockEvidenceApi.createVerificationRequest.mockRejectedValue(sessionExpired(CREATE))
+
+      expectSilentOutcome(await refresh())
+    })
+
+    it('stays silent when the refresh of an open request is rejected', async () => {
+      mockStoreWith({ bcscSecure: { verificationRequestId: 'existing-id' } })
+      mockEvidenceApi.getVerificationRequestPrompts.mockRejectedValue(sessionExpired(REFRESH))
+
+      expectSilentOutcome(await refresh())
+      expect(mockEvidenceApi.createVerificationRequest).not.toHaveBeenCalled()
+    })
+
+    it('stays silent when the replacement for a deleted request is rejected', async () => {
+      mockStoreWith({ bcscSecure: { verificationRequestId: 'existing-id' } })
+      const deleted = mockEvidenceError(500, REFRESH, { alerts: { serverErrorAlert: jest.fn() } })
+      mockEvidenceApi.getVerificationRequestPrompts.mockRejectedValue(deleted.appError)
+      mockEvidenceApi.createVerificationRequest.mockRejectedValue(sessionExpired(CREATE))
+
+      expectSilentOutcome(await refresh())
+      expect(mockEvidenceApi.createVerificationRequest).toHaveBeenCalledTimes(1)
+    })
+
+    it('gives every caller that joined the request the same silent outcome', async () => {
+      const create = deferred<any>()
+      mockEvidenceApi.createVerificationRequest.mockReturnValue(create.promise)
+      const first = renderHook(() => useVideoPrompts())
+      const second = renderHook(() => useVideoPrompts())
+
+      let outcomes: PromptsResult[] = []
+      await act(async () => {
+        const calls = [first.result.current.refreshPrompts(), second.result.current.refreshPrompts()]
+        create.reject(sessionExpired(CREATE))
+        outcomes = await Promise.all(calls)
+      })
+
+      outcomes.forEach(expectSilentOutcome)
+      expect(outcomes).toHaveLength(2)
+      expect(mockEvidenceApi.createVerificationRequest).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays silent when ensuring a request is rejected', async () => {
+      mockEvidenceApi.createVerificationRequest.mockRejectedValue(sessionExpired(CREATE))
+      const { result } = renderHook(() => useVideoPrompts())
+
+      let outcome: PromptsResult | undefined
+      await act(async () => {
+        outcome = await result.current.ensureVerificationRequest()
+      })
+
+      expectSilentOutcome(outcome)
+    })
+
+    it('still reports a 2412 for a failure another policy has already handled', async () => {
+      const serverErrorAlert = jest.fn()
+      const { appError } = mockEvidenceError(502, CREATE, { alerts: { serverErrorAlert } })
+      mockEvidenceApi.createVerificationRequest.mockRejectedValue(appError)
+
+      const error = failureOf(await refresh())
+
+      expect(serverErrorAlert).toHaveBeenCalledWith(appError)
+      expect(appError.handled).toBe(true)
+      expect(error.appEvent).toBe(AppEventCode.VIDEO_PROMPTS_MISSING)
+      expect(error.cause).toBe(appError)
+    })
+
+    it('still reports a 2412 for a 401 that no policy took', async () => {
+      mockEvidenceApi.createVerificationRequest.mockRejectedValue(apiError(401))
+
+      expect(failureOf(await refresh()).appEvent).toBe(AppEventCode.VIDEO_PROMPTS_MISSING)
     })
   })
 
