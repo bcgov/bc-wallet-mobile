@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { TEST_PIN, Timeouts, UPDATED_TEST_PIN, WRONG_TEST_PIN } from '../../../src/constants.js'
 import { unlockWithPin } from '../../../src/flows/auth.js'
 import { skipToHome } from '../../../src/flows/onboarding.js'
-import { findByA11yLabel, rowShowsWord } from '../../../src/helpers/a11y.js'
+import { findByA11yLabel, rowLabelIncludes, rowShowsWord } from '../../../src/helpers/a11y.js'
 import { acceptSystemAlert } from '../../../src/helpers/alerts.js'
 import { returnFromBrowserHandoff } from '../../../src/helpers/browser-handoff.js'
 import { getCurrentAppId } from '../../../src/helpers/deep-link.js'
@@ -203,7 +203,7 @@ describe('Main journey: settings', () => {
     await AutoLockScreen.link('time3') // saved immediately on tap
     await AutoLockScreen.back.tap()
     await SettingsScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
-    assert.ok(await rowShowsWord(SettingsRowIds.autoLock, '3 min'), 'Auto Lock row should show "3 min"')
+    assert.ok(await rowLabelIncludes(SettingsRowIds.autoLock, '3 minutes'), 'Auto Lock row label should say 3 minutes')
   })
 
   it('auto-locks after the inactivity timeout and re-unlocks with the changed PIN', async () => {
