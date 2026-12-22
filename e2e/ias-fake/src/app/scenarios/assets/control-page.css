@@ -1,0 +1,198 @@
+/* The control page's Tailwind input. `yarn style:generate` compiles it into control-page.style.ts.
+   Tokens are the IAS Fake design system's (docs/design-system.md). */
+@import 'tailwindcss' source(none);
+@source './control-page.ts';
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-surface: light-dark(#ffffff, #16191d);
+  --color-surface-subtle: light-dark(#faf9f8, #1d2126);
+  --color-surface-info: light-dark(#f1f8fe, #14273b);
+  --color-text: light-dark(#2d2d2d, #e9e7e4);
+  --color-text-secondary: light-dark(#474543, #b9b6b2);
+  --color-primary: light-dark(#013366, #8bbcf0);
+  --color-primary-hover: light-dark(#1e5189, #b0d2f6);
+  --color-on-primary: light-dark(#ffffff, #04172b);
+  --color-primary-text: light-dark(#013366, #8bbcf0);
+  --color-link: light-dark(#255a90, #8bbcf0);
+  --color-accent: #fcba19;
+  --color-border: light-dark(#d8d8d8, #363b42);
+  --color-input-border: light-dark(#898785, #868d96);
+  --color-focus: light-dark(#2e5dd7, #7aa2ff);
+  --color-info-border: light-dark(#053662, #5b8fc9);
+  --color-warn-bg: light-dark(#fef1d8, #33280e);
+  --color-warn-border: light-dark(#f8bb47, #c99325);
+  --color-danger: light-dark(#ce3e39, #f07a75);
+  --color-danger-bg: light-dark(#f4e1e2, #3b1c1d);
+  --color-success: light-dark(#42814a, #7cc486);
+  --color-success-bg: light-dark(#f6fff8, #132a1b);
+  --color-header-bg: light-dark(#ffffff, #0f1a26);
+  --color-footer-bg: light-dark(#013366, #0f1a26);
+  --color-on-footer: light-dark(#ffffff, #e9e7e4);
+
+  --font-sans: 'BC Sans', 'Noto Sans', Verdana, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-display: 32px;
+  --text-display--line-height: 1.25;
+  --text-heading: 24px;
+  --text-heading--line-height: 32px;
+  --text-app-title: 20px;
+  --text-app-title--line-height: 28px;
+  --text-subheading: 18px;
+  --text-subheading--line-height: 28px;
+  --text-lede: 18px;
+  --text-lede--line-height: 28px;
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+  --text-body-sm: 15px;
+  --text-body-sm--line-height: 1.5;
+  --text-hint: 14px;
+  --text-hint--line-height: 20px;
+  --text-badge: 12px;
+  --text-badge--line-height: 16px;
+  --text-code: 14px;
+  --text-code--line-height: 1.4;
+  --text-log: 13px;
+  --text-log--line-height: 1.4;
+
+  --radius-box: 4px;
+  --container-page: 1100px;
+  --container-measure: 760px;
+  --spacing-logo: 56px;
+
+  --shadow-header: 0 2px 4px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.4));
+}
+
+/* Relative to the page at /__fake/ui, so a path prefix in front of the fake still reaches the fonts. */
+@font-face {
+  font-family: 'BC Sans';
+  src: url('ui/assets/BCSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'BC Sans';
+  src: url('ui/assets/BCSans-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  [data-theme='light'] {
+    color-scheme: light;
+  }
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-surface font-sans text-body text-text;
+  }
+  a {
+    @apply text-link underline hover:no-underline;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+  code {
+    @apply font-mono text-code;
+  }
+  h2 {
+    @apply text-heading font-bold;
+  }
+  h3 {
+    @apply mt-8 text-subheading font-bold;
+  }
+}
+
+@layer components {
+  .nav-link {
+    @apply block border-b-4 border-transparent px-[14px] py-3 text-text no-underline hover:border-border;
+  }
+  .callout {
+    @apply my-5 rounded-box border-l-6 px-[18px] py-[14px] text-text;
+  }
+  .callout-info {
+    @apply border-info-border bg-surface-info;
+  }
+  .callout-not-production {
+    @apply border-danger bg-surface-info;
+  }
+  .callout-warn {
+    @apply border-warn-border bg-warn-bg;
+  }
+  .hint {
+    @apply mt-1 text-hint text-text-secondary;
+  }
+  .version-row {
+    @apply flex flex-wrap items-end gap-3 border-b border-border py-3 sm:grid sm:grid-cols-[5rem_10rem_minmax(0,1fr)_auto];
+  }
+  .notice-row {
+    @apply flex flex-wrap items-end gap-3 border-b border-border py-3 sm:grid sm:grid-cols-[5rem_minmax(0,2fr)_minmax(0,1fr)_auto];
+  }
+  .notice-row > .version-label {
+    @apply basis-full sm:basis-auto;
+  }
+  .version-label {
+    @apply flex min-w-0 flex-col gap-1 text-hint text-text-secondary;
+  }
+  .log {
+    @apply mt-2 overflow-x-auto rounded-box border border-border bg-surface-subtle px-4 py-3 font-mono text-log text-text;
+  }
+  .log > li {
+    @apply whitespace-pre;
+  }
+}
+
+/* The scripts create these nodes and tests find them by class, so they keep plain class names. */
+@layer components {
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-box border-2 border-primary px-[18px] py-[10px] text-body font-bold disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-primary text-on-primary enabled:hover:border-primary-hover enabled:hover:bg-primary-hover;
+  }
+  .btn-secondary {
+    @apply bg-surface text-primary-text enabled:hover:border-primary-hover enabled:hover:bg-primary-hover enabled:hover:text-on-primary;
+  }
+  .btn-sm {
+    @apply px-3 py-1 text-hint;
+  }
+  .field {
+    @apply rounded-box border border-input-border bg-surface px-3 py-2 text-body-sm text-text;
+  }
+  .client {
+    @apply w-full cursor-pointer rounded-box border border-input-border bg-surface px-[10px] py-[6px] text-left text-body-sm text-text hover:border-primary;
+  }
+  .client.selected {
+    @apply border-2 border-primary bg-surface-info px-[9px] py-[5px] font-bold;
+  }
+  /* Fixed columns, with a slot kept for the status field, so every row's controls line up whether it shows or not. */
+  .row {
+    @apply flex flex-wrap items-center gap-2 border-b border-border py-2 sm:grid sm:grid-cols-[minmax(0,1fr)_16rem_4rem_5rem_auto];
+  }
+  .route {
+    @apply min-w-0 basis-full font-mono text-code break-all sm:basis-auto;
+  }
+  .menu {
+    @apply w-56 sm:w-full;
+  }
+  .amount {
+    @apply w-20 sm:col-start-3 sm:w-full;
+  }
+  .lifetime {
+    @apply sm:col-start-4 sm:w-full;
+  }
+  .row > .set {
+    @apply sm:col-start-5;
+  }
+  .error {
+    @apply font-bold text-danger;
+  }
+}

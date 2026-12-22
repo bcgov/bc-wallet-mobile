@@ -16,6 +16,7 @@ on:
       - scripts/**
       - patch/**
       - e2e/**
+      - '!e2e/ias-fake/**'
       - .yarn/**
       - package.json
       - yarn.lock
@@ -227,6 +228,10 @@ jobs:
           # affect a native build, and rebuilding five variants for it is waste.
           build_relevant() {
             local file="$1"
+            # A test double with its own workflow (ias-fake.yml); no build uses it.
+            if [[ "$file" =~ ^e2e/ias-fake/ ]]; then
+              return 1
+            fi
             # Source, native modules, variant config, build scripts, and the
             # E2E specs, which the smoke run exercises against this build.
             if [[ "$file" =~ ^(app|packages|variants|scripts|patch|e2e|\.yarn)/ ]]; then

@@ -1,0 +1,5 @@
+export const NIMBUS_JWE_PLAINTEXT = 'nimbus.fixture.plaintext'
+
+// Built with Nimbus 9.37.3 (the version the Android app pins), encrypted to DEVICE_KEY_A as kid rsa1.
+export const NIMBUS_JWE =
+  'eyJraWQiOiJyc2ExIiwiY3R5IjoiSldUIiwiZW5jIjoiQTI1NkNCQy1IUzUxMiIsImFsZyI6IlJTQTFfNSJ9.fOZBesC_QlXUkgv-6ECOVc_SRBQND6t4q9kuVy64yyBLIs4Fa10mK4V8Niojt_yUv8ZGKvPesBBbu7-u7IuUWUnT_vNMrjahe4FazNq1eCIET3XeXv1Qpedot81FO-kHsssXkG_H9ejEH7grpfjQSBNCCuI37HVafCRrxyLofz--EjlwsVffuQnvfV7SDSlQKONozxxSldfpkpZe6F6nJ17ztaa9WrDLglRnuuU87tjgb7SPTvH31CxELEeZ54UXLY3ane2W3nTISPQUVUko-NLgyVjhqfAXAAKckVE-9kGTKC-9QRWc81-uiBgP0Pr8Kpo-_dQgqW4lJYfz8xK19A.3oOWQWZxDFIhzFcCC6QC1A.T0f9qzMyUbjADs3mXtnKJIgMl6AXpaX8zBUMbzPnwSw.2WoGugbNNDiCveHiM-_6iLOr2ohYT2TXZAOHSb4u7AM'

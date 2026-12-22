@@ -809,6 +809,8 @@ e2e/
 │   ├── setup-drivers.mjs                    # installs Appium drivers (yarn setup)
 │   └── start-android-emulator.mjs           # launches emulator with DNS (yarn emulator:android)
 │
+├── ias-fake/                                # in-memory fake of the IAS API; its own Yarn project (see ias-fake/README.md)
+│
 ├── configs/
 │   ├── wdio.shared.conf.ts                  # base WDIO config (framework, reporters, suites, hooks)
 │   ├── local/                               # local Appium: emulator/simulator + real-device caps

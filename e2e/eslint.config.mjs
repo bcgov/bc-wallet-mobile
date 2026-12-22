@@ -29,7 +29,7 @@ const sonarWarnOnly = [
 
 export default [
   {
-    ignores: ['.yarn/', 'node_modules/', '.appium/'],
+    ignores: ['.yarn/', 'node_modules/', '.appium/', 'ias-fake/'],
   },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,

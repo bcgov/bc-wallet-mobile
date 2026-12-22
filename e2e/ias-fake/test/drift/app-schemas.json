@@ -1,0 +1,659 @@
+{
+  "schemasSha256": "b15f879fcccfba1d05fa0f9876827c6b57017c8642a3871ca98d34daec916ce6",
+  "schemas": {
+    "TokenResponse": {
+      "source": "app/src/bcsc-theme/api/hooks/useTokens.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "access_token": { "type": "string" },
+          "expires_in": { "type": "number" },
+          "id_token": { "type": "string" },
+          "refresh_token": { "type": "string" },
+          "scope": { "type": "string" },
+          "token_type": { "type": "string" }
+        },
+        "required": ["access_token", "expires_in", "id_token", "refresh_token", "scope", "token_type"],
+        "definitions": {}
+      }
+    },
+    "IdToken": {
+      "source": "app/src/bcsc-theme/utils/id-token.ts",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "sub": { "type": "string" },
+          "aud": { "type": "string" },
+          "iss": { "type": "string" },
+          "exp": { "type": "number" },
+          "iat": { "type": "string" },
+          "jti": { "type": "string" },
+          "family_name": { "type": "string" },
+          "given_name": { "type": "string" },
+          "middle_name": { "type": "string" },
+          "bcsc_card_type": {
+            "anyOf": [
+              { "$ref": "#/definitions/BCSCCardType.ComboCard" },
+              { "$ref": "#/definitions/BCSCCardType.PhotoCard" },
+              { "$ref": "#/definitions/BCSCCardType.NonPhotoCard" },
+              { "$ref": "#/definitions/BCSCCardType.NonBcsc" }
+            ]
+          },
+          "bcsc_event": { "$ref": "#/definitions/BCSCEvent" },
+          "bcsc_reason": { "$ref": "#/definitions/BCSCReason" },
+          "bcsc_status_date": { "type": "number" },
+          "acr": { "type": "number" },
+          "bcsc_devices_count": { "type": "number" },
+          "bcsc_max_devices": { "type": "number" },
+          "hasActivePersonCredential": { "type": "boolean" },
+          "bcsc_account_type": { "$ref": "#/definitions/BCSCAccountType" }
+        },
+        "required": [
+          "sub",
+          "aud",
+          "iss",
+          "exp",
+          "iat",
+          "jti",
+          "family_name",
+          "given_name",
+          "bcsc_card_type",
+          "bcsc_event",
+          "bcsc_reason",
+          "bcsc_status_date",
+          "acr",
+          "bcsc_devices_count",
+          "bcsc_max_devices",
+          "hasActivePersonCredential",
+          "bcsc_account_type"
+        ],
+        "definitions": {
+          "BCSCCardType.ComboCard": { "type": "string", "const": "BC Services Card Combo" },
+          "BCSCCardType.PhotoCard": { "type": "string", "const": "BC Services Card Photo" },
+          "BCSCCardType.NonPhotoCard": { "type": "string", "const": "BC Services Card Non-Photo" },
+          "BCSCCardType.NonBcsc": { "type": "string", "const": "N/A" },
+          "BCSCEvent": { "type": "string", "enum": ["Authorization", "Renewal", "Replace", "Cancel", "Expire"] },
+          "BCSCReason": {
+            "type": "string",
+            "enum": [
+              "Approved by Agent",
+              "Renewed by Card Renew",
+              "Replaced by Card Replace",
+              "Canceled by Card Cancel",
+              "Expired by System",
+              "Canceled by Agent",
+              "Canceled by User",
+              "Canceled by Additional Card",
+              "Canceled by Card Type Change",
+              "Canceled due to Inactivity",
+              "Canceled by Card Expire"
+            ]
+          },
+          "BCSCAccountType": {
+            "type": "string",
+            "enum": ["BC Services Card with photo", "BC Services Card without photo", "Other - no BC Services Card"]
+          }
+        }
+      }
+    },
+    "DeviceAuthorizationResponse": {
+      "source": "app/src/bcsc-theme/api/hooks/useAuthorizationApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "device_code": { "type": "string" },
+          "user_code": { "type": "string" },
+          "verified_email": { "type": "string" },
+          "attestation_uri": { "type": "string" },
+          "verification_options": { "type": "string" },
+          "evidence_upload_uri": { "type": "string" },
+          "video_service_hours": { "type": "string" },
+          "process": { "$ref": "#/definitions/CardProcess" },
+          "expires_in": { "type": "number" }
+        },
+        "required": ["device_code", "user_code", "attestation_uri", "verification_options", "process", "expires_in"],
+        "definitions": {
+          "CardProcess": {
+            "type": "string",
+            "enum": [
+              "IDIM L3 Remote BCSC Photo Identity Verification",
+              "IDIM L3 Remote BCSC Non-Photo Identity Verification",
+              "IDIM L3 Remote Non-BCSC Identity Verification",
+              "N/A"
+            ]
+          }
+        }
+      }
+    },
+    "RegistrationResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useRegistrationApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "client_id": { "type": "string" },
+          "client_id_issued_at": { "type": "number" },
+          "registration_access_token": { "type": "string" },
+          "registration_client_uri": { "type": "string" },
+          "redirect_uris": { "type": "array", "items": { "type": "string" } },
+          "client_name": { "type": "string" },
+          "token_endpoint_auth_method": { "type": "string" },
+          "scope": { "type": "string" },
+          "grant_types": { "type": "array", "items": { "type": "string" } },
+          "response_types": { "type": "array", "items": { "type": "string" } },
+          "jwks": {
+            "type": "object",
+            "properties": {
+              "keys": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kty": { "type": "string" },
+                    "e": { "type": "string" },
+                    "kid": { "type": "string" },
+                    "alg": { "type": "string" },
+                    "n": { "type": "string" }
+                  },
+                  "required": ["kty", "e", "kid", "alg", "n"]
+                }
+              }
+            },
+            "required": ["keys"]
+          },
+          "request_object_signing_alg": { "type": "string" },
+          "userinfo_signed_response_alg": { "type": "string" },
+          "userinfo_encrypted_response_alg": { "type": "string" },
+          "userinfo_encrypted_response_enc": { "type": "string" },
+          "id_token_signed_response_alg": { "type": "string" },
+          "id_token_encrypted_response_alg": { "type": "string" },
+          "id_token_encrypted_response_enc": { "type": "string" },
+          "token_endpoint_auth_signing_alg": { "type": "string" },
+          "default_max_age": { "type": "number" },
+          "require_auth_time": { "type": "boolean" },
+          "default_acr_values": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": [
+          "client_id",
+          "client_id_issued_at",
+          "registration_access_token",
+          "registration_client_uri",
+          "redirect_uris",
+          "client_name",
+          "token_endpoint_auth_method",
+          "scope",
+          "grant_types",
+          "response_types",
+          "jwks",
+          "request_object_signing_alg",
+          "userinfo_signed_response_alg",
+          "userinfo_encrypted_response_alg",
+          "userinfo_encrypted_response_enc",
+          "id_token_signed_response_alg",
+          "id_token_encrypted_response_alg",
+          "id_token_encrypted_response_enc",
+          "token_endpoint_auth_signing_alg",
+          "default_max_age",
+          "require_auth_time",
+          "default_acr_values"
+        ],
+        "definitions": {}
+      }
+    },
+    "NonceResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useRegistrationApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": { "nonce": { "type": "string" } },
+        "required": ["nonce"],
+        "definitions": {}
+      }
+    },
+    "ServerClientRegistrationView": {
+      "source": "app/src/bcsc-theme/utils/key-recovery.ts",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "client_id": { "type": "string" },
+          "registration_access_token": { "type": "string" },
+          "jwks": {
+            "type": "object",
+            "properties": { "keys": { "type": "array", "items": { "$ref": "#/definitions/ServerJwk" } } }
+          }
+        },
+        "required": ["client_id"],
+        "definitions": {
+          "ServerJwk": {
+            "type": "object",
+            "properties": { "kid": { "type": "string" }, "kty": { "type": "string" }, "n": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "UserInfoResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useUserApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "identity_assurance_level": { "type": "string" },
+          "credential_reference": { "type": "string" },
+          "sub": { "type": "string" },
+          "transaction_identifier": { "type": "string" },
+          "given_name": { "type": "string" },
+          "given_names": { "type": "string" },
+          "family_name": { "type": "string" },
+          "display_name": { "type": "string" },
+          "birthdate": { "type": "string" },
+          "gender": { "type": "string" },
+          "address": {
+            "type": "object",
+            "properties": { "formatted": { "type": "string" } },
+            "required": ["formatted"]
+          },
+          "picture": { "type": "string" },
+          "card_type": {},
+          "email": { "type": "string" },
+          "card_expiry": { "type": "string" }
+        },
+        "required": [
+          "identity_assurance_level",
+          "credential_reference",
+          "sub",
+          "transaction_identifier",
+          "given_name",
+          "given_names",
+          "family_name",
+          "display_name",
+          "birthdate",
+          "gender",
+          "address",
+          "picture",
+          "card_type",
+          "email",
+          "card_expiry"
+        ],
+        "definitions": {}
+      }
+    },
+    "ServerStatusResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useConfigApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "minVersion": { "type": "string" },
+          "minVersionNumber": { "type": "string" },
+          "minVersionMessage": { "type": "string" },
+          "supportedVersions": { "type": "array", "items": { "type": "string" } },
+          "service": { "type": "string" },
+          "status": { "type": "string", "enum": ["ok", "unavailable"] },
+          "serverTimestamp": { "type": "string", "format": "date-time" },
+          "statusMessage": { "type": "string" },
+          "contactLink": { "type": "string" },
+          "controlNumber": { "type": "number" }
+        },
+        "required": [
+          "minVersion",
+          "minVersionNumber",
+          "minVersionMessage",
+          "supportedVersions",
+          "service",
+          "status",
+          "serverTimestamp",
+          "contactLink",
+          "controlNumber"
+        ],
+        "definitions": {}
+      }
+    },
+    "TermsOfUseResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useConfigApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": { "version": { "type": "string" }, "date": { "type": "string" }, "html": { "type": "string" } },
+        "required": ["version", "date", "html"],
+        "definitions": {}
+      }
+    },
+    "MetadataResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useMetadataApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": { "clients": { "$ref": "#/definitions/Clients" } },
+        "required": ["clients"],
+        "definitions": {
+          "Clients": { "type": "array", "items": { "$ref": "#/definitions/ClientMetadata" } },
+          "ClientMetadata": {
+            "type": "object",
+            "properties": {
+              "client_ref_id": { "type": "string" },
+              "client_name": { "type": "string" },
+              "client_uri": { "type": "string" },
+              "application_type": { "type": "string" },
+              "claims_description": { "type": "string" },
+              "suppress_confirmation_info": { "type": "boolean" },
+              "suppress_bookmark_prompt": { "type": "boolean" },
+              "allowed_identification_processes": { "type": "array", "items": { "type": "string" } },
+              "bc_address": { "type": "boolean" },
+              "initiate_login_uri": { "type": "string" },
+              "client_description": { "type": "string" },
+              "policy_uri": { "type": "string" },
+              "service_listing_sort_order": { "type": "number" }
+            },
+            "required": [
+              "client_ref_id",
+              "client_name",
+              "client_uri",
+              "application_type",
+              "claims_description",
+              "suppress_confirmation_info",
+              "suppress_bookmark_prompt",
+              "allowed_identification_processes",
+              "bc_address"
+            ]
+          }
+        }
+      }
+    },
+    "VideoSession": {
+      "source": "app/src/bcsc-theme/api/hooks/useVideoCallApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "client_id": { "type": "string" },
+          "device_code": { "type": "string" },
+          "session_id": { "type": "string" },
+          "destination_host": { "type": "string" },
+          "room_name": { "type": "string" },
+          "room_alias": { "type": "string" },
+          "guest_pin": { "type": "string" },
+          "queue_position": { "type": "number" },
+          "status": { "$ref": "#/definitions/SessionStatusType" },
+          "status_date": { "type": "number" },
+          "created_date": { "type": "number" }
+        },
+        "required": [
+          "client_id",
+          "device_code",
+          "session_id",
+          "destination_host",
+          "room_name",
+          "room_alias",
+          "guest_pin",
+          "queue_position",
+          "status",
+          "status_date",
+          "created_date"
+        ],
+        "definitions": {
+          "SessionStatusType": {
+            "type": "string",
+            "enum": ["session_granted", "session_not_granted", "session_failed", "session_ended"]
+          }
+        }
+      }
+    },
+    "VideoCall": {
+      "source": "app/src/bcsc-theme/api/hooks/useVideoCallApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "session_id": { "type": "string" },
+          "call_id": { "type": "string" },
+          "client_call_id": { "type": "string" },
+          "status": { "$ref": "#/definitions/CallStatusType" },
+          "status_date": { "type": "number" }
+        },
+        "required": ["session_id", "call_id", "client_call_id", "status", "status_date"],
+        "definitions": {
+          "CallStatusType": {
+            "type": "string",
+            "enum": [
+              "call_ringing",
+              "call_media_pending",
+              "call_in_call",
+              "call_ended",
+              "call_error",
+              "call_dropped",
+              "call_reconnected"
+            ]
+          }
+        }
+      }
+    },
+    "VideoDestinations": {
+      "source": "app/src/bcsc-theme/api/hooks/useVideoCallApi.tsx",
+      "schema": {
+        "type": "array",
+        "items": { "$ref": "#/definitions/VideoDestination" },
+        "definitions": {
+          "VideoDestination": {
+            "type": "object",
+            "properties": {
+              "max_active_sessions": { "type": "number" },
+              "max_inactive_seconds": { "type": "number" },
+              "number_of_agents": { "type": "number" },
+              "destination_name": { "type": "string" },
+              "destination_priority": { "type": "number" },
+              "destination_host": { "type": "string" }
+            },
+            "required": ["destination_name", "destination_priority"]
+          }
+        }
+      }
+    },
+    "ServiceHours": {
+      "source": "app/src/bcsc-theme/api/hooks/useVideoCallApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "time_zone": { "type": "string" },
+          "regular_service_periods": { "type": "array", "items": { "$ref": "#/definitions/ServicePeriod" } },
+          "service_unavailable_periods": {
+            "type": "array",
+            "items": { "$ref": "#/definitions/ServiceUnavailablePeriod" }
+          }
+        },
+        "required": ["time_zone", "regular_service_periods", "service_unavailable_periods"],
+        "definitions": {
+          "ServicePeriod": {
+            "type": "object",
+            "properties": {
+              "start_day": { "type": "string" },
+              "end_day": { "type": "string" },
+              "start_time": { "type": "string" },
+              "end_time": { "type": "string" }
+            },
+            "required": ["start_day", "end_day", "start_time", "end_time"]
+          },
+          "ServiceUnavailablePeriod": {
+            "type": "object",
+            "properties": {
+              "start_date": { "type": "number" },
+              "end_date": { "type": "number" },
+              "reason": { "type": "string" },
+              "reason_description": { "type": "string" }
+            },
+            "required": ["start_date", "end_date", "reason", "reason_description"]
+          }
+        }
+      }
+    },
+    "JWKResponseData": {
+      "source": "app/src/bcsc-theme/api/client.ts",
+      "schema": {
+        "type": "object",
+        "properties": { "keys": { "type": "array", "items": { "$ref": "#/definitions/JWK" } } },
+        "required": ["keys"],
+        "definitions": {
+          "JWK": {
+            "type": "object",
+            "properties": {
+              "kty": { "type": "string" },
+              "e": { "type": "string" },
+              "kid": { "type": "string" },
+              "alg": { "type": "string" },
+              "n": { "type": "string" }
+            },
+            "required": ["kty", "e", "kid", "alg", "n"]
+          }
+        }
+      }
+    },
+    "EvidenceMetadataResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useEvidenceApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "processes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "process": {
+                  "type": "string",
+                  "enum": [
+                    "IDIM L3 Remote Non-BCSC Identity Verification",
+                    "IDIM L3 Remote Non-photo BCSC Identity Verification"
+                  ]
+                },
+                "evidence_types": { "type": "array", "items": { "$ref": "#/definitions/EvidenceType" } }
+              },
+              "required": ["process", "evidence_types"]
+            }
+          }
+        },
+        "required": ["processes"],
+        "definitions": {
+          "EvidenceType": {
+            "type": "object",
+            "properties": {
+              "evidence_type": { "type": "string" },
+              "has_photo": { "type": "boolean" },
+              "group": {
+                "type": "string",
+                "enum": ["BRITISH COLUMBIA", "CANADA, OR OTHER LOCATION IN CANADA", "UNITED STATES", "OTHER COUNTRIES"]
+              },
+              "group_sort_order": { "type": "number" },
+              "sort_order": { "type": "number" },
+              "collection_order": { "type": "string", "enum": ["FIRST", "SECOND", "BOTH"] },
+              "document_reference_input_mask": { "type": "string" },
+              "document_reference_label": { "type": "string" },
+              "document_reference_sample": { "type": "string" },
+              "image_sides": { "type": "array", "items": { "$ref": "#/definitions/EvidenceImageSide" } },
+              "evidence_type_label": { "type": "string" }
+            },
+            "required": [
+              "evidence_type",
+              "has_photo",
+              "group",
+              "group_sort_order",
+              "sort_order",
+              "collection_order",
+              "document_reference_input_mask",
+              "document_reference_label",
+              "document_reference_sample",
+              "image_sides",
+              "evidence_type_label"
+            ]
+          },
+          "EvidenceImageSide": {
+            "type": "object",
+            "properties": {
+              "image_side_name": { "type": "string", "enum": ["FRONT_SIDE", "BACK_SIDE"] },
+              "image_side_label": { "type": "string" },
+              "image_side_tip": { "type": "string" }
+            },
+            "required": ["image_side_name", "image_side_label", "image_side_tip"]
+          }
+        }
+      }
+    },
+    "VerificationResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useEvidenceApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "sha256": { "type": "string" },
+          "prompts": { "type": "array", "items": { "$ref": "#/definitions/VerificationPrompt" } }
+        },
+        "required": ["id", "sha256", "prompts"],
+        "definitions": {
+          "VerificationPrompt": {
+            "type": "object",
+            "properties": { "id": { "type": "number" }, "prompt": { "type": "string" } },
+            "required": ["id", "prompt"]
+          }
+        }
+      }
+    },
+    "VerificationStatusResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useEvidenceApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "status": { "$ref": "#/definitions/VerificationRequestStatus" },
+          "status_message": { "type": "string" },
+          "avg_turnaround_time_message": { "type": "string" }
+        },
+        "required": ["id", "status"],
+        "definitions": {
+          "VerificationRequestStatus": { "type": "string", "enum": ["pending", "cancelled", "verified"] }
+        }
+      }
+    },
+    "VerificationSubmitResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useEvidenceApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "status": { "$ref": "#/definitions/VerificationRequestStatus" },
+          "status_message": { "type": "string" },
+          "avg_turnaround_time_message": { "type": "string" },
+          "expiry_extended_by": { "type": "number" }
+        },
+        "required": ["id", "status"],
+        "definitions": {
+          "VerificationRequestStatus": { "type": "string", "enum": ["pending", "cancelled", "verified"] }
+        }
+      }
+    },
+    "UploadEvidenceResponseData": {
+      "source": "app/src/bcsc-theme/api/hooks/useEvidenceApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": { "label": { "type": "string" }, "upload_uri": { "type": "string" } },
+        "required": ["label", "upload_uri"],
+        "definitions": {}
+      }
+    },
+    "PairingCodeLoginClientMetadata": {
+      "source": "app/src/bcsc-theme/api/hooks/usePairingApi.tsx",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "transaction_id": { "type": "string" },
+          "client_ref_id": { "type": "string" },
+          "client_name": { "type": "string" },
+          "client_uri": { "type": "string" },
+          "initiate_login_uri": { "type": "string" },
+          "policy_uri": { "type": "string" },
+          "application_type": { "type": "string" },
+          "usage_date": { "type": "string" }
+        },
+        "required": [
+          "transaction_id",
+          "client_ref_id",
+          "client_name",
+          "client_uri",
+          "initiate_login_uri",
+          "policy_uri",
+          "application_type",
+          "usage_date"
+        ],
+        "definitions": {}
+      }
+    }
+  }
+}
