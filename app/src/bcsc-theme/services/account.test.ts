@@ -1,3 +1,4 @@
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { AccountSecurityMethod, getAccount, NativeAccount, setAccount } from 'react-native-bcsc-core'
 import { createAccountIfMissing, readAccount, saveAccountNickname } from './account'
 
@@ -41,9 +42,9 @@ describe('createAccountIfMissing', () => {
     mockSetAccount.mockReset()
   })
 
-  it('saves the issuer and security method, with no client ID, and resolves true when there is no account', async () => {
+  it('saves the issuer and the method as the native enum, with no client ID, and resolves true when there is no account', async () => {
     mockGetAccount.mockResolvedValue(null)
-    const getSecurityMethod = jest.fn().mockResolvedValue(AccountSecurityMethod.PinWithDeviceAuth)
+    const getSecurityMethod = jest.fn().mockResolvedValue(SecurityMethod.PinWithDeviceAuth)
 
     await expect(createAccountIfMissing({ issuer: ISSUER, getSecurityMethod })).resolves.toBe(true)
 
@@ -56,7 +57,7 @@ describe('createAccountIfMissing', () => {
 
   it('reads first, works out the security method next, and saves last', async () => {
     mockGetAccount.mockResolvedValue(null)
-    const getSecurityMethod = jest.fn().mockReturnValue(AccountSecurityMethod.DeviceAuth)
+    const getSecurityMethod = jest.fn().mockReturnValue(SecurityMethod.DeviceAuth)
 
     await createAccountIfMissing({ issuer: ISSUER, getSecurityMethod })
 
@@ -104,7 +105,7 @@ describe('createAccountIfMissing', () => {
     mockSetAccount.mockRejectedValue(failure)
 
     await expect(
-      createAccountIfMissing({ issuer: ISSUER, getSecurityMethod: () => AccountSecurityMethod.DeviceAuth })
+      createAccountIfMissing({ issuer: ISSUER, getSecurityMethod: () => SecurityMethod.DeviceAuth })
     ).rejects.toBe(failure)
   })
 })

@@ -2,13 +2,15 @@ import { readAccount } from '@/bcsc-theme/services/account'
 import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { saveEvidence } from '@/bcsc-theme/services/evidence'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { toSecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
 import { CardProcess, toCardProcess, toNativeCardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction, BCSCSecureState, BCState, NonBCSCUserMetadata } from '@/store'
 import { throwNativeBcscError } from '@bcsc-theme/utils/native-error-map'
-import { BifoldLogger, DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
+import { BifoldLogger, TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback } from 'react'
 import { Platform } from 'react-native'
 import {
@@ -92,6 +94,7 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  */
 export const useSecureActions = () => {
   const [, dispatch] = useStore<BCState>()
+  const { updateDidAuthenticate } = useAppSecurity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
   const { verificationStarted } = useVerificationProgress()
@@ -748,7 +751,7 @@ export const useSecureActions = () => {
         userCode: authRequest?.userCode,
         deviceCodeExpiresAt: authRequest?.expiry ? new Date(authRequest.expiry * 1000) : undefined,
         cardProcess,
-        securityMethod: account?.securityMethod,
+        securityMethod: account ? toSecurityMethod(account.securityMethod) : undefined,
 
         ...effectiveTokens,
 
@@ -811,11 +814,8 @@ export const useSecureActions = () => {
     logger.info('Logging out user - clearing secure state and marking as not authenticated')
     clearSecureState()
     dispatch({ type: BCDispatchAction.SET_HAS_ACCOUNT, payload: [true] })
-    dispatch({
-      type: DispatchAction.DID_AUTHENTICATE,
-      payload: [false],
-    })
-  }, [logger, clearSecureState, dispatch])
+    updateDidAuthenticate(false)
+  }, [logger, clearSecureState, dispatch, updateDidAuthenticate])
 
   /**
    * Completely removes sensitive data from native storage.

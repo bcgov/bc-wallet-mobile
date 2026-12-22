@@ -15,6 +15,7 @@ import { useBCSCApiClientState } from '../hooks/useBCSCApiClient'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
 import { useSystemModalsOnPhaseStack } from '../hooks/useSystemModalsOnPhaseStack'
 import { useAccount } from '../state/account/useAccount'
+import { useAppSecurity } from '../state/app-security/useAppSecurity'
 import { RootPhase } from '../state/root/root-phase'
 import { useRootPhase } from '../state/root/useRootPhase'
 import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
@@ -39,6 +40,7 @@ import {
 const useVerificationRouting = (appReady: boolean) => {
   const [store, dispatch] = useStore<BCState>()
   const { hasAccount } = useAccount()
+  const { didAuthenticate } = useAppSecurity()
   const { needsVerification, isVerified, isVerificationInProgress, isCardInactive } = useVerificationState()
   const { verificationSkipped, verificationStarted } = useVerificationProgress()
   const { isAvailable: isServerAvailable, hasChecked: serverStatusChecked } = useServerStatus()
@@ -52,15 +54,14 @@ const useVerificationRouting = (appReady: boolean) => {
   // are reset by hand: onboarding again after a removal is due the prompt like a fresh install, and an
   // unlock resumes a started verification like a relaunch does (the lock cleared the in-progress status)
   useEffect(() => {
-    if (hasAccount === false || store.authentication.didAuthenticate === false) {
+    if (hasAccount === false || didAuthenticate === false) {
       setVerifyPromptAnswered(false)
       setResumeEvaluated(false)
     }
-  }, [hasAccount, store.authentication.didAuthenticate])
+  }, [hasAccount, didAuthenticate])
 
   // Has an account, is unlocked and needs no session recovery: Home or Verify is the next screen
-  const signedIn =
-    hasAccount && store.authentication.didAuthenticate !== false && store.bcscSecure.sessionRecoveryRequired !== true
+  const signedIn = hasAccount && didAuthenticate !== false && store.bcscSecure.sessionRecoveryRequired !== true
 
   // Started verification (prompt, Home card, renewal or v3 upgrade), whether or not they skipped the
   // prompt, and has neither finished nor re-entered the flow yet. A deactivated card is renewed from

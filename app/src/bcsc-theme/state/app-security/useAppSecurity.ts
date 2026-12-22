@@ -1,6 +1,7 @@
 import { BCDispatchAction, BCState } from '@/store'
 import { DispatchAction, useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
+// eslint-disable-next-line no-restricted-imports -- the one owner of the security method: reads and saves go through here
 import { getAccountSecurityMethod, setAccountSecurityMethod } from 'react-native-bcsc-core'
 import { SecurityMethod, toNativeSecurityMethod, toSecurityMethod } from './security-method'
 import { selectAppSecurity } from './selectors'
@@ -27,9 +28,8 @@ export const useAppSecurity = () => {
 
   const updateSecurityMethod = useCallback(
     async (method: SecurityMethod) => {
-      const stored = toNativeSecurityMethod(method)
-      await setAccountSecurityMethod(stored)
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_SECURITY_METHOD, payload: [stored] })
+      await setAccountSecurityMethod(toNativeSecurityMethod(method))
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_SECURITY_METHOD, payload: [method] })
     },
     [dispatch]
   )

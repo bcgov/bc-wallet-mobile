@@ -1,3 +1,4 @@
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
@@ -117,6 +118,7 @@ describe('useSecureActions', () => {
           isHydrated: true,
           additionalEvidenceData: [],
         },
+        authentication: { didAuthenticate: true },
       } as any,
       mockDispatch,
     ])
@@ -292,7 +294,7 @@ describe('useSecureActions', () => {
       expect(setAccount).not.toHaveBeenCalled()
     })
 
-    it('hydrates securityMethod from the account record', async () => {
+    it('hydrates securityMethod from the account record, as the app enum', async () => {
       jest.mocked(getAccount).mockResolvedValue({
         ...baseAccount,
         issuer: 'https://idsit.gov.bc.ca',
@@ -307,7 +309,20 @@ describe('useSecureActions', () => {
         await result.current.hydrateSecureState()
       })
 
-      expect(captureHydrateField('securityMethod')).toBe(AccountSecurityMethod.DeviceAuth)
+      expect(captureHydrateField('securityMethod')).toBe(SecurityMethod.DeviceAuth)
+    })
+
+    it('hydrates no securityMethod when there is no account record', async () => {
+      jest.mocked(getAccount).mockResolvedValue(null)
+      jest.mocked(getAuthorizationRequest).mockResolvedValue(null)
+
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.hydrateSecureState()
+      })
+
+      expect(captureHydrateField('securityMethod')).toBeUndefined()
     })
 
     it('fills nothing in when the account already has issuer and clientID', async () => {
@@ -1360,6 +1375,7 @@ describe('useSecureActions', () => {
         {
           bcsc: { credentialMetadata: { bcscReason: 'Expired by System' } },
           bcscSecure: { isHydrated: true, additionalEvidenceData: [] },
+          authentication: { didAuthenticate: true },
         } as any,
         mockDispatch,
       ])
@@ -1390,12 +1406,14 @@ describe('useSecureActions', () => {
     })
 
     it('leaves the device unverified while a started verification is being resumed, so the finish step completes setup', async () => {
-      jest
-        .mocked(Bifold.useStore)
-        .mockReturnValue([
-          { bcsc: { verificationStarted: true }, bcscSecure: { isHydrated: true, additionalEvidenceData: [] } } as any,
-          mockDispatch,
-        ])
+      jest.mocked(Bifold.useStore).mockReturnValue([
+        {
+          bcsc: { verificationStarted: true },
+          bcscSecure: { isHydrated: true, additionalEvidenceData: [] },
+          authentication: { didAuthenticate: true },
+        } as any,
+        mockDispatch,
+      ])
 
       const { result } = renderHook(() => useSecureActions())
       await act(async () => {
@@ -1589,6 +1607,23 @@ describe('useSecureActions', () => {
       expect(mockGetTokensForRefreshToken).toHaveBeenCalledWith('stored-refresh')
       expect(captureHydrateField('isHydrated')).toBe(true)
       expect(captureHydrateField('refreshToken')).toBe('fresh-refresh')
+    })
+  })
+
+  describe('logout', () => {
+    it('clears secure state, keeps the account known, then marks the user as not unlocked', () => {
+      const { result } = renderHook(() => useSecureActions())
+
+      act(() => {
+        result.current.logout()
+      })
+
+      // The root routes on these: the account stays known, so it shows the lock screen, not onboarding
+      expect(mockDispatch.mock.calls.map(([action]) => [action.type, action.payload])).toEqual([
+        [BCDispatchAction.CLEAR_SECURE_STATE, [undefined]],
+        [BCDispatchAction.SET_HAS_ACCOUNT, [true]],
+        [Bifold.DispatchAction.DID_AUTHENTICATE, [false]],
+      ])
     })
   })
 

@@ -1,5 +1,5 @@
 import { BCState } from '@/store'
-import { SecurityMethod, toSecurityMethod } from './security-method'
+import { SecurityMethod } from './security-method'
 
 /** How the user unlocks the app, the key that opens their wallet, and whether they have unlocked. */
 export interface AppSecurity {
@@ -19,9 +19,5 @@ export interface AppSecurity {
  */
 export const selectAppSecurity = (state: BCState): AppSecurity => {
   const { securityMethod, walletKey } = state.bcscSecure
-  return {
-    securityMethod: securityMethod && toSecurityMethod(securityMethod),
-    walletKey,
-    didAuthenticate: state.authentication.didAuthenticate,
-  }
+  return { securityMethod, walletKey, didAuthenticate: state.authentication.didAuthenticate }
 }
