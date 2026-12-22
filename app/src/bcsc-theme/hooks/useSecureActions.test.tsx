@@ -1537,8 +1537,7 @@ describe('useSecureActions', () => {
     })
   })
 
-  // A failed unlock must leave nothing behind, so tapping Unlock again behaves like a first attempt.
-  describe('handleSuccessfulAuth retry after a hydration failure', () => {
+  describe('handleSuccessfulAuth', () => {
     const readError = () => Object.assign(new Error('native E_GET_ACCOUNT_ERROR'), { code: 'E_GET_ACCOUNT_ERROR' })
     const mockGetTokensForRefreshToken = jest.fn()
 
@@ -1565,6 +1564,22 @@ describe('useSecureActions', () => {
       } as any)
     })
 
+    it('stores the wallet key it is given once secure state is loaded, then unlocks', async () => {
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.handleSuccessfulAuth('wallet-key')
+      })
+
+      const actions = mockDispatch.mock.calls.map(([action]) => action)
+      expect(actions.slice(-3)).toEqual([
+        expect.objectContaining({ type: BCDispatchAction.HYDRATE_SECURE_STATE }),
+        { type: BCDispatchAction.UPDATE_SECURE_WALLET_KEY, payload: ['wallet-key'] },
+        { type: BCDispatchAction.SUCCESSFUL_AUTH },
+      ])
+    })
+
+    // A failed unlock must leave nothing behind, so tapping Unlock again behaves like a first attempt
     it('leaves the store, keychain and server untouched when a native read fails', async () => {
       jest.mocked(getAccount).mockRejectedValueOnce(readError())
       const { result } = renderHook(() => useSecureActions())
