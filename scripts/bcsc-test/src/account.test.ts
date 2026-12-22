@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, it, mock } from 'node:test'
 import { run } from './cli.ts'
 import type { Io } from './spec.ts'
+import { bodyText } from './test-support.ts'
 
 const HOST = 'iddev.gov.bc.ca'
 const URL = `https://${HOST}/test/idv/v1/accounts`
@@ -52,7 +53,7 @@ describe('account create', () => {
     assert.equal(init.method, 'POST')
     assert.equal(init.redirect, 'manual')
     assert.equal((init.headers as Record<string, string>).Authorization, `Bearer ${TOKEN}`)
-    assert.equal(init.body, JSON.stringify({ cardType: 'COMBO' }))
+    assert.equal(await bodyText(init.body), JSON.stringify({ cardType: 'COMBO' }))
     assert.match(stdout, /Created a COMBO test account on iddev\.gov\.bc\.ca\./)
     assert.match(stdout, /^CSN: CSN-0042$/m)
     assert.match(stdout, /^Birth date: 1990-05-17$/m)
@@ -63,7 +64,7 @@ describe('account create', () => {
     const fetchMock = mockFetch(created)
     const { code } = await invoke(['--card-type', ' combo '])
     assert.equal(code, 0)
-    assert.equal(sentRequest(fetchMock, 0)[1].body, JSON.stringify({ cardType: 'COMBO' }))
+    assert.equal(await bodyText(sentRequest(fetchMock, 0)[1].body), JSON.stringify({ cardType: 'COMBO' }))
   })
 
   describe('card type', () => {
@@ -129,7 +130,7 @@ describe('account create', () => {
       assert.match(stdout, /COMBO\|STANDALONE\|NONPHOTO\}/)
       assert.doesNotMatch(stdout, /NONPHOTO\|NA/)
       assert.match(stdout, /^JSON FIELDS$/m)
-      assert.match(stdout, /^  csn, birthDate, transactionId$/m)
+      assert.match(stdout, /^ {2}csn, birthDate, transactionId$/m)
       assert.match(stdout, /--hostname\b/)
     })
   })

@@ -1,5 +1,5 @@
 import CameraInterruptedOverlay from '@/bcsc-theme/components/CameraInterruptedOverlay'
-import { CameraIssue } from '@/bcsc-theme/components/CameraIssue'
+import { CameraIssue, CameraIssueType } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { getCameraMetadata, isMicrophoneInUseError } from '@/bcsc-theme/components/utils/camera'
 import {
@@ -15,6 +15,7 @@ import {
   useCameraNotReadyTimeout,
   useRecoverableCameraError,
 } from '@/bcsc-theme/hooks/useCameraRecovery'
+import { useStepBackWithoutInput } from '@/bcsc-theme/hooks/useStepBackWithoutInput'
 import { useVisionCamera } from '@/bcsc-theme/hooks/useVisionCamera'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
@@ -63,7 +64,7 @@ type TakeVideoScreenProps = {
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.TakeVideo>
 }
 
-const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
+const TakeVideoContent = ({ navigation }: TakeVideoScreenProps) => {
   const photoOutput = useSelfiePhotoOutput()
   const videoOutput = useSelfieVideoOutput()
   const { cameraRef, device, takePhoto, cancelRecordingVideo, startRecordingVideo, stopRecordingVideo } =
@@ -124,13 +125,9 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
     const currentIndex = prompts.indexOf(prompt)
     return currentIndex >= prompts.length - 1
   }, [prompts, prompt])
-
-  if (!prompts.length) {
-    // Defensive backstop — upstream guards in useVerificationMethodModel should prevent reaching this
-    // screen without prompts. Throw a coded AppError so the ErrorBoundary reports 2412 instead of the
-    // catch-all 9999, giving this condition a specific signal in analytics/Loki.
-    throw toAppError(new Error('[TakeVideoScreen] No prompts found in store'), ErrorRegistry.VIDEO_PROMPTS_MISSING)
-  }
+  const nextPromptLabel = isLastPrompt
+    ? t('BCSC.SendVideo.TakeVideo.Done')
+    : t('BCSC.SendVideo.TakeVideo.ShowNextPrompt')
 
   const cameraMetadata = useMemo(() => getCameraMetadata(device), [device])
 
@@ -201,12 +198,6 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
       safeAreaInsets.bottom,
     ]
   )
-
-  useEffect(() => {
-    navigation.setOptions({
-      headerShown: !device,
-    })
-  }, [device, navigation])
 
   const getCameraError = useCallback(
     (error: unknown) => {
@@ -582,13 +573,24 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
     onTimeout: onError,
   })
 
-  const { isLoading: isCameraLoading } = useAutoRequestPermission(hasCameraPermission, requestCameraPermission)
+  const { isLoading: isCameraLoading, requestFailed: cameraRequestFailed } = useAutoRequestPermission(
+    hasCameraPermission,
+    requestCameraPermission
+  )
   // Only request microphone permission after camera permission is resolved (to avoid dialog conflicts)
+  // and never over a failed camera request
   const { isLoading: isMicrophoneLoading } = useAutoRequestPermission(
     hasMicrophonePermission,
     requestMicrophonePermission,
-    !isCameraLoading
+    !isCameraLoading && !cameraRequestFailed
   )
+
+  // The screen is headerless, so the camera issues turn the header on for a way back
+  useEffect(() => {
+    navigation.setOptions({
+      headerShown: !device || cameraRequestFailed,
+    })
+  }, [device, cameraRequestFailed, navigation])
 
   useFocusEffect(
     useCallback(() => {
@@ -607,6 +609,15 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
       }
     }
   }, [])
+
+  // Before the loading check: a failed camera request leaves the microphone hook disabled and loading
+  if (cameraRequestFailed) {
+    return (
+      <SafeAreaView style={styles.pageContainer}>
+        <CameraIssue type={CameraIssueType.PermissionFailed} />
+      </SafeAreaView>
+    )
+  }
 
   if (isCameraLoading || isMicrophoneLoading) {
     return <LoadingScreen />
@@ -627,10 +638,7 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
   if (!device) {
     return (
       <SafeAreaView style={styles.pageContainer}>
-        <CameraIssue
-          title={t('BCSC.CameraDisclosure.NoCameraAvailable', { device: 'front' })}
-          description={t('BCSC.CameraDisclosure.NoCameraAvailableDescription', { device: 'front' })}
-        />
+        <CameraIssue type={CameraIssueType.NoDevice} device="front" />
       </SafeAreaView>
     )
   }
@@ -732,12 +740,10 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
           <View style={styles.buttonContainer}>
             <Button
               buttonType={ButtonType.Primary}
-              title={isLastPrompt ? t('BCSC.SendVideo.TakeVideo.Done') : t('BCSC.SendVideo.TakeVideo.ShowNextPrompt')}
+              title={nextPromptLabel}
               onPress={onPressNextPrompt}
               testID={testIdWithKey(TestIds.verify.takeVideo.nextPrompt)}
-              accessibilityLabel={
-                isLastPrompt ? t('BCSC.SendVideo.TakeVideo.Done') : t('BCSC.SendVideo.TakeVideo.ShowNextPrompt')
-              }
+              accessibilityLabel={nextPromptLabel}
               disabled={
                 elapsedTime - promptTimestamp < MIN_PROMPT_DURATION_SECONDS ||
                 (isLastPrompt && elapsedTime < MIN_SELFIE_VIDEO_DURATION_SECONDS)
@@ -748,6 +754,33 @@ const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
       </View>
     </ScreenWrapper>
   )
+}
+
+/**
+ * Opens the camera once there are prompts to record against. The instructions screen issues a set
+ * before it lets the user in, so the other branch is a backstop. It lives out here because the
+ * camera's hooks cannot be skipped from one render to the next.
+ */
+const TakeVideoScreen = ({ navigation }: TakeVideoScreenProps) => {
+  const { prompts } = useVerificationMedia()
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
+  const hasPrompts = Boolean(prompts?.length)
+
+  useStepBackWithoutInput(!hasPrompts, {
+    // A coded error, so the problem keeps its own code in analytics and in the logs
+    report: () =>
+      logger.error(
+        '[TakeVideoScreen] No prompts to record against, stepping back to the instructions',
+        toAppError(new Error('[TakeVideoScreen] No prompts found in store'), ErrorRegistry.VIDEO_PROMPTS_MISSING)
+      ),
+    stepBack: () => navigation.goBack(),
+  })
+
+  if (!hasPrompts) {
+    return null
+  }
+
+  return <TakeVideoContent navigation={navigation} />
 }
 
 export default TakeVideoScreen

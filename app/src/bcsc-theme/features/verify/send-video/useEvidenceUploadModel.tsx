@@ -5,10 +5,10 @@ import {
 } from '@/bcsc-theme/api/hooks/useEvidenceApi'
 import useAlreadyVerifiedRecovery from '@/bcsc-theme/hooks/useAlreadyVerifiedRecovery'
 import useEvidenceUpload from '@/bcsc-theme/hooks/useEvidenceUpload'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useEvidenceService } from '@/bcsc-theme/services/hooks/useEvidenceService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { isTransientRequestError } from '@/bcsc-theme/utils/axios-error-utils'
 import { withPlausibleCaptureDate } from '@/bcsc-theme/utils/capture-date'
@@ -104,8 +104,8 @@ const useEvidenceUploadModel = (
   // Identity for the settler check
   const instanceRef = useRef<object>({})
   const evidence = useEvidenceService()
-  const { updateVerificationRequest } = useSecureActions()
   const { updateUserSubmittedVerificationVideo } = useAccountFlags()
+  const { verificationRequestId, verificationRequestSha, updateVerificationRequest } = useVerificationRequest()
   const { processAdditionalEvidence } = useEvidenceUpload()
   const { t } = useTranslation()
   const [isUploading, setIsUploading] = useState(false)
@@ -125,7 +125,6 @@ const useEvidenceUploadModel = (
     updateVerificationVideoSubmittedAt,
     clearPhotoAndVideo,
   } = useVerificationMedia()
-  const { verificationRequestId, verificationRequestSha } = store.bcscSecure
 
   // Derived from the stage alone so the text keeps matching the bar after an error or completion.
   const uploadMessage = useMemo(() => {

@@ -1,30 +1,33 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
-import { BCDispatchAction, BCState } from '@/store'
-import { useStore } from '@bifold/core'
 import { CommonActions, useNavigation } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback } from 'react'
 
 /** ViewModel for CancelledReview: clears verification artifacts and re-enters the verify flow. */
 const useCancelledReviewViewModel = () => {
-  const [, dispatch] = useStore<BCState>()
   const { resetVerificationMedia } = useVerificationMedia()
   const navigation = useNavigation<StackNavigationProp<BCSCVerifyStackParams>>()
   const { isVerificationInProgress } = useVerificationState()
-  const { updateVerificationRequest, continueVerificationProcess } = useSecureActions()
+  const { continueVerificationProcess } = useSecureActions()
   const { updateUserSubmittedVerificationVideo } = useAccountFlags()
+  const { updateVerificationRequest, clearVerificationRequestStatus } = useVerificationRequest()
   const cleanUpVerificationData = useCallback(async () => {
     await updateVerificationRequest(undefined, null)
     resetVerificationMedia()
-    dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: [undefined] })
-    dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
+    clearVerificationRequestStatus()
     // TODO (bm): should be awaited
     void updateUserSubmittedVerificationVideo(false)
-  }, [dispatch, resetVerificationMedia, updateUserSubmittedVerificationVideo, updateVerificationRequest])
+  }, [
+    resetVerificationMedia,
+    updateUserSubmittedVerificationVideo,
+    updateVerificationRequest,
+    clearVerificationRequestStatus,
+  ])
   // Not named for a screen: VerifyStack picks the landing step via getResumeStepRoute
   // (AccountSetup after a full reset, which clears the saved setup choice).
   const resumeVerification = () => continueVerificationProcess()

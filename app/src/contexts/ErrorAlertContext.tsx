@@ -1,3 +1,4 @@
+import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { AppError } from '@/errors'
 import {
   AlertModalPayload,
@@ -74,6 +75,7 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
   const [errorModalOptions, setErrorModalOptions] = useState<ErrorModalOptions | null>(null)
   const [alertPayload, setAlertPayload] = useState<AlertModalPayload | null>(null)
   const [store] = useStore<BCState>() // Ensure store is initialized for error handling
+  const { installId, buildHistory } = useAppInstall()
 
   const reportEnabled = errorModalOptions?.enableReport !== false && enableReport !== false
 
@@ -94,13 +96,13 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
         title,
         description,
         error,
-        installId: store.bcsc.installId,
-        buildHistory: formatBuildHistory(store.bcsc.appBuildHistory),
+        installId,
+        buildHistory: formatBuildHistory(buildHistory),
         sessionId: store.developer.remoteDebugging.sessionId,
       })
       setErrorKey((prev) => prev + 1)
     },
-    [store.bcsc.appBuildHistory, store.bcsc.installId, store.developer.remoteDebugging.sessionId]
+    [buildHistory, installId, store.developer.remoteDebugging.sessionId]
   )
 
   const emitAlert = useCallback((title: string, description: string, options?: AlertOptions): void => {

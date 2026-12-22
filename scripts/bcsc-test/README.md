@@ -70,6 +70,18 @@ bcsc-test account create --card-type COMBO --dry-run
 
 `--card-type` is `COMBO`, `STANDALONE` or `NONPHOTO`. IAS generates every other identity attribute at random, and the command prints the CSN, birth date and transaction ID. Running it again creates another account, and there is no way to delete one. `--jq` needs the `jq` binary; if it fails after the account was created, the command prints the selected `--json` fields without the filter, so pick `csn` there if you need it.
 
+## Suspend, unsuspend or cancel a card
+
+```sh
+bcsc-test card suspend NCNF-ZNTB
+bcsc-test card unsuspend NCNF-ZNTB
+bcsc-test card cancel NCNF-ZNTB          # asks first
+bcsc-test card cancel NCNF-ZNTB --yes    # skips the prompt
+bcsc-test card suspend NCNF-ZNTB --dry-run
+```
+
+Suspend and unsuspend reverse each other. Cancel deactivates the card and unsuspend cannot bring it back, so use a disposable usercode.
+
 ## Update a card address
 
 ```sh

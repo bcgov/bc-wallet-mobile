@@ -15,7 +15,7 @@ jest.mock('@/bcsc-theme/api/hooks/useApi')
 jest.mock('@/bcsc-theme/services/hooks/useEvidenceService')
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
-  default: () => ({ updateVerificationRequest: jest.fn() }),
+  default: () => ({}),
 }))
 
 // The shared mock hands out a new `t` on every render, which would re-fire the focus effect on any re-render
@@ -69,7 +69,6 @@ describe('PendingReviewScreen with the real status check', () => {
     }
     // Mirrors the real hook: the callback runs while focused, and again whenever its identity changes
     jest.mocked(useFocusEffect).mockImplementation((callback: () => void | (() => void)) => {
-      // eslint-disable-next-line react-hooks/rules-of-hooks
       useEffect(() => (focused ? callback() : undefined), [callback])
     })
     jest.mocked(useEvidenceService).mockReturnValue({ getVerificationRequestStatus } as any)

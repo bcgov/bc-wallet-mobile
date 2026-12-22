@@ -3,6 +3,7 @@ import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { PINInput } from '@/bcsc-theme/components/PINInput'
 import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { toAppError } from '@/bcsc-theme/utils/native-error-map'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { TestIds } from '@/test-ids/registry'
@@ -22,13 +23,7 @@ import { a11yLabel } from '@utils/accessibility'
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Keyboard, StyleSheet, TextInput, View } from 'react-native'
-import {
-  AccountSecurityMethod,
-  canPerformDeviceAuthentication,
-  getAccount,
-  setAccount,
-  setPIN as setNativePIN,
-} from 'react-native-bcsc-core'
+import { AccountSecurityMethod, canPerformDeviceAuthentication, setPIN as setNativePIN } from 'react-native-bcsc-core'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
 
 export interface PINEntryResult {
@@ -72,6 +67,7 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
   const [errorMessage2, setErrorMessage2] = useState<string | undefined>(undefined)
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const client = useBCSCApiClient()
+  const { createAccount } = useAccount()
   const pin2Ref = useRef<TextInput>(null)
 
   const { Spacing, TextTheme } = useTheme()
@@ -110,21 +106,14 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
           return
         }
 
-        const account = await getAccount()
-
-        if (!account) {
-          // Register with the appropriate security method
-          const isDeviceAuthAvailable = await canPerformDeviceAuthentication()
-          const deviceSecurityMethod = isDeviceAuthAvailable
-            ? AccountSecurityMethod.PinWithDeviceAuth
-            : AccountSecurityMethod.PinNoDeviceAuth
-
-          // Note: account must exist before setting the PIN. It has no client ID until the device registers.
-          await setAccount({
-            issuer: client.endpoints.issuer,
-            securityMethod: deviceSecurityMethod,
-          })
-        }
+        // The account must exist before setting the PIN.
+        await createAccount({
+          issuer: client.endpoints.issuer,
+          getSecurityMethod: async () =>
+            (await canPerformDeviceAuthentication())
+              ? AccountSecurityMethod.PinWithDeviceAuth
+              : AccountSecurityMethod.PinNoDeviceAuth,
+        })
 
         const { success, walletKey } = await setNativePIN(pin1)
 
@@ -148,7 +137,7 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
         }
       }
     },
-    [checked, keepLoadingOnSuccess, tWithPrefix, client.endpoints.issuer, onSuccess, logger]
+    [checked, keepLoadingOnSuccess, tWithPrefix, client.endpoints.issuer, createAccount, onSuccess, logger]
   )
 
   const onPressContinue = useCallback(async () => {

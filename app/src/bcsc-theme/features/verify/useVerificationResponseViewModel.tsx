@@ -1,21 +1,28 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useTokenService } from '@/bcsc-theme/services/hooks/useTokenService'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
+import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
+import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { getShortDisplayName } from '@/bcsc-theme/utils/account-utils'
-import { BCDispatchAction, BCState } from '@/store'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
+import { TOKENS, useServices } from '@bifold/core'
 import { useCallback, useState } from 'react'
 
 const useVerificationResponseViewModel = () => {
-  const [, dispatch] = useStore<BCState>()
+  const { updateNickname } = useAccount()
   const { updateVerificationVideoSubmittedAt } = useVerificationMedia()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const registration = useRegistrationService()
   const { getCachedIdTokenMetadata } = useTokenService()
-  const { completeVerification, clearAuthorizationRequest } = useSecureActions()
+  const { clearAuthorizationRequest } = useSecureActions()
+  const { saveCredentialRecord } = useBCSCCredential()
+  const { updateVerificationStarted, updateVerificationSkipped } = useVerificationProgress()
   const { clearUserMetadata } = useNonBCSCIdentity()
+  const { clearVerificationRequestStatus } = useVerificationRequest()
   const [isSettingUpAccount, setIsSettingUpAccount] = useState(false)
 
   const handleUpdateRegistration = useCallback(
@@ -30,13 +37,6 @@ const useVerificationResponseViewModel = () => {
     [registration, logger]
   )
 
-  const updateNicknameInLocalStorage = useCallback(
-    (nickname: string) => {
-      dispatch({ type: BCDispatchAction.UPDATE_NICKNAME, payload: [nickname] })
-    },
-    [dispatch]
-  )
-
   const handleAccountSetup = useCallback(async () => {
     setIsSettingUpAccount(true)
     try {
@@ -46,15 +46,19 @@ const useVerificationResponseViewModel = () => {
       const token = await getCachedIdTokenMetadata({ refreshCache: true })
       // fallback to family_name to support mononyms
       const nickname = getShortDisplayName(token ?? {})
-      updateNicknameInLocalStorage(nickname)
+      updateNickname(nickname)
       // this updates their registration status with their nickname and new access tokens
       await handleUpdateRegistration(nickname)
-      // this writes the credential record, so we know to navigate them to the correct stack
-      await completeVerification()
+      // Writes the credential record. This throws before anything below runs,
+      // so verification is never marked finished without a record the next unlock can read.
+      await saveCredentialRecord()
+      // Nothing is left to resume on launch, and the user is no longer a first-time verifier
+      updateVerificationStarted(false)
+      updateVerificationSkipped(true)
+      await cancelVerificationReminders(logger)
       await clearAuthorizationRequest()
 
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS, payload: [undefined] })
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_STATUS_MESSAGE, payload: [undefined] })
+      clearVerificationRequestStatus()
       updateVerificationVideoSubmittedAt(undefined)
       setIsSettingUpAccount(false)
       // No imperative navigate: saving the record swaps VerifyStack for MainStack (#4368), and MainStack
@@ -65,14 +69,16 @@ const useVerificationResponseViewModel = () => {
       setIsSettingUpAccount(false)
     }
   }, [
-    completeVerification,
+    saveCredentialRecord,
+    updateVerificationStarted,
+    updateVerificationSkipped,
     clearUserMetadata,
     clearAuthorizationRequest,
     handleUpdateRegistration,
     getCachedIdTokenMetadata,
     logger,
-    updateNicknameInLocalStorage,
-    dispatch,
+    updateNickname,
+    clearVerificationRequestStatus,
     updateVerificationVideoSubmittedAt,
   ])
   return {

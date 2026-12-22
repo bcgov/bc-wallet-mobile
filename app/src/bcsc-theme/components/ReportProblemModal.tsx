@@ -1,3 +1,4 @@
+import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { PressableOpacity } from '@/components/PressableOpacity'
@@ -38,6 +39,7 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
   const { t } = useTranslation()
   const [store] = useStore<BCState>()
   const { hasCredentialRecord, credentialDeactivated } = useBCSCCredential()
+  const { installId, buildHistory } = useAppInstall()
   const { isCardInactive } = selectVerificationState(store)
   const { Spacing, ColorPalette, TextTheme, maxFontSizeMultiplier } = useTheme()
   // Inset works inside this RN Modal because the app's root SafeAreaProvider context crosses the
@@ -106,8 +108,8 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
       description: description.trim(),
       code: appError.statusCode,
       error: appError,
-      installId: store.bcsc.installId, // App install ID
-      buildHistory: formatBuildHistory(store.bcsc.appBuildHistory),
+      installId, // App install ID
+      buildHistory: formatBuildHistory(buildHistory),
       sessionId: store.developer.remoteDebugging.sessionId, // Remote logging session ID
     })
 
@@ -116,8 +118,8 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
     description,
     store.developer.environment.name,
     store.developer.remoteDebugging.sessionId,
-    store.bcsc.appBuildHistory,
-    store.bcsc.installId,
+    buildHistory,
+    installId,
     hasCredentialRecord,
     credentialDeactivated,
     isCardInactive,

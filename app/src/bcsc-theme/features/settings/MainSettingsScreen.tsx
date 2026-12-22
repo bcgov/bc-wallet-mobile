@@ -1,4 +1,4 @@
-import { useAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
+import { useBCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { BCSCMainStackParams, BCSCModals, BCSCQRCoreScreens, BCSCScreens } from '@/bcsc-theme/types/navigators'
@@ -16,7 +16,7 @@ type MainSettingsScreenProps = {
 
 export const MainSettingsScreen: React.FC<MainSettingsScreenProps> = ({ navigation }) => {
   const { t } = useTranslation()
-  const { account } = useAccount()
+  const { account } = useBCSCAccount()
   const apiClient = useBCSCApiClient()
   const { isAvailable: isServerAvailable } = useServerStatus()
 
