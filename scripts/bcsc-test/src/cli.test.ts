@@ -23,6 +23,7 @@ const SHIPPED = new Set([
   'verification decline',
   'mobile-app set-expiry',
   'mobile-app set-status',
+  'account create',
   'card suspend',
   'card unsuspend',
   'card cancel',
