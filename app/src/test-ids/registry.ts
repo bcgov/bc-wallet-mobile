@@ -295,10 +295,9 @@ export const TestIds = {
       addAccount: 'AddAccount',
       transferAccount: 'TransferAccount',
     },
-    /** `TransferInstructions` — the transferee QR instructions reached from AccountSetup's transfer
-     *  option. `scanQrCode` (the primary button, hidden during a `shared.transferScanLockout` wait) is the stable
-     *  anchor; the visible "Transfer Instructions" is only the nav-bar title (a `Screens:` key, not
-     *  findByText-matchable). */
+    /** `TransferInstructions` — reached from AccountSetup's transfer option. Anchor on `scanQrCode`, hidden only
+     *  during a `shared.transferScanLockout` wait; the visible "Transfer Instructions" is only the nav-bar title
+     *  (a `Screens:` key, not findByText-matchable). */
     transferInstructions: {
       scanQrCode: 'ScanQRCode',
     },
