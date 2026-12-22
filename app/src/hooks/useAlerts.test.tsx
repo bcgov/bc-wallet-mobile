@@ -371,6 +371,34 @@ describe('useAlerts', () => {
     })
   })
 
+  describe('transferCodeRejectedAlert', () => {
+    it('should show an alert whose "Try again" only closes it, and "Verify instead" calls the handler', () => {
+      const mockEmitAlert = jest.fn()
+      const mockEmitErrorModal = jest.fn()
+      const onVerifyInstead = jest.fn()
+      jest
+        .spyOn(ErrorAlertContext, 'useErrorAlert')
+        .mockReturnValue({ emitAlert: mockEmitAlert, emitErrorModal: mockEmitErrorModal } as any)
+
+      const { result } = renderHook(() => useAlerts({ navigate: jest.fn() } as any))
+
+      result.current.transferCodeRejectedAlert(onVerifyInstead)
+
+      expect(mockEmitAlert).toHaveBeenCalledWith(
+        'Alerts.TransferCodeRejected.Title',
+        'Alerts.TransferCodeRejected.Description',
+        {
+          event: AppEventCode.TRANSFER_CODE_REJECTED,
+          actions: [
+            { text: 'Alerts.TransferCodeRejected.Action1', style: 'default' },
+            { text: 'Alerts.TransferCodeRejected.Action2', style: 'cancel', onPress: onVerifyInstead },
+          ],
+        }
+      )
+      expect(mockEmitErrorModal).not.toHaveBeenCalled()
+    })
+  })
+
   describe('loginRejected401Alert', () => {
     it('should show an alert with the correct title and message', () => {
       const mockNavigation = { navigate: jest.fn() }

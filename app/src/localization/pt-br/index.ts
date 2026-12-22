@@ -1600,6 +1600,12 @@ const translation = {
       "Action1": "Try again (PT-BR)",
       "Action2": "Verify instead (PT-BR)"
     },
+    "TransferCodeRejected": {
+      "Title": "Invalid QR code (PT-BR)",
+      "Description": "This QR code didn't work. It may have expired. On your other device, open and unlock the BC Services Card app and go to Menu > Add device > Get QR code, and scan that QR code. (PT-BR)",
+      "Action1": "Try again (PT-BR)",
+      "Action2": "Verify instead (PT-BR)"
+    },
     "LiveCallFileUploadError": {
       "Title": "Problem Calling Agent (PT-BR)",
       "Description": "Please try again later. (PT-BR)",
