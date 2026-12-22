@@ -6,7 +6,7 @@ import { useAlerts } from '@/hooks/useAlerts'
 import { AccountSetupType } from '@/store'
 import { CommonActions, useFocusEffect } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
-import { default as React, useCallback, useMemo } from 'react'
+import { default as React, useCallback, useMemo, useRef } from 'react'
 import { useAccountTransferQRCodeStrategy } from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import { usePairingCodeQRCodeStrategy } from '../../qr-core/qr-code-strategies/usePairingCodeQRCodeStrategy'
 import { useQRScanner } from '../../qr-core/useQRScanner'
@@ -24,12 +24,15 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   const { updateAccountSetupType } = useVerificationProgress()
   const { pairingCodeScannedDuringTransferAlert } = useAlerts()
   const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
+  // Held under the login code alert and its cleanup: a refocus would let the camera submit codes the user can't see
+  const holdsScanLockRef = useRef(false)
 
   const verificationSuccess = useCallback(() => {
     navigation.navigate(BCSCScreens.VerificationSuccess)
   }, [navigation])
 
   const onPairingCodeScanned = useCallback(() => {
+    holdsScanLockRef.current = true
     pairingCodeScannedDuringTransferAlert(
       () => {
         // action: "Try again" - back to the instructions to scan the right QR code (leaving unmounts the locked scanner)
@@ -38,6 +41,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
       async () => {
         // action: "Verify instead" - a failed transfer may have authorized this device; undo it, then verify here
         await cleanUpAbandonedTransfer()
+        holdsScanLockRef.current = false
         updateAccountSetupType(AccountSetupType.AddAccount)
         navigation.dispatch(
           CommonActions.reset({
@@ -70,7 +74,9 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   // A wait that arrived behind another screen navigated nowhere and left the lock held
   useFocusEffect(
     useCallback(() => {
-      resetLock()
+      if (!holdsScanLockRef.current) {
+        resetLock()
+      }
     }, [resetLock])
   )
 

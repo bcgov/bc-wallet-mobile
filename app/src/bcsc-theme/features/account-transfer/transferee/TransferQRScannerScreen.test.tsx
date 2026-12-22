@@ -2,11 +2,12 @@ import * as abandonedTransferCleanupModule from '@/bcsc-theme/hooks/useAbandoned
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import * as useAlertsModule from '@/hooks/useAlerts'
 import { AccountSetupType, BCState, initialState } from '@/store'
-import { ScanCamera, useStore } from '@bifold/core'
+import { ScanCamera, testIdWithKey, useStore } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { CommonActions, useFocusEffect } from '@react-navigation/native'
-import { act, render } from '@testing-library/react-native'
+import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
+import { createDeviceSignedJWT, getAccount } from 'react-native-bcsc-core'
 import * as accountTransferStrategyModule from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import * as pairingCodeStrategyModule from '../../qr-core/qr-code-strategies/usePairingCodeQRCodeStrategy'
 import TransferQRScannerScreen from './TransferQRScannerScreen'
@@ -19,12 +20,14 @@ const mockNavigation = {
   isFocused: jest.fn(() => true),
 } as any
 
+const mockVerifyAttestation = jest.fn()
+
 jest.mock('../../../api/hooks/useApi', () => ({
   __esModule: true,
   default: jest.fn(() => ({
     registration: { updateRegistration: jest.fn() },
     authorization: { authorizeDevice: jest.fn().mockResolvedValue(null) },
-    deviceAttestation: { verifyAttestation: jest.fn().mockResolvedValue({ success: true }) },
+    deviceAttestation: { verifyAttestation: mockVerifyAttestation },
     token: {
       deviceToken: jest.fn().mockResolvedValue({
         access_token: 'mock-access-token',
@@ -40,6 +43,7 @@ describe('TransferQRScanner', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     jest.useFakeTimers()
+    mockVerifyAttestation.mockResolvedValue({ success: true })
   })
 
   afterEach(() => {
@@ -192,5 +196,68 @@ describe('TransferQRScanner', () => {
       })
     )
     expect(mockNavigation.navigate).not.toHaveBeenCalled()
+  })
+
+  describe('a refocus under the login code alert', () => {
+    const cleanUpAbandonedTransfer = jest.fn()
+
+    beforeEach(() => {
+      // Earlier cases leave their hook spies in place
+      jest.restoreAllMocks()
+      mockVerifyAttestation.mockResolvedValue({ success: true })
+      jest.mocked(getAccount).mockResolvedValue({ issuer: 'https://issuer.example.com', clientID: 'id' } as any)
+      jest.mocked(createDeviceSignedJWT).mockResolvedValue('jwt')
+      jest
+        .spyOn(abandonedTransferCleanupModule, 'useAbandonedTransferCleanup')
+        .mockReturnValue(cleanUpAbandonedTransfer)
+    })
+
+    const scanLoginCode = async () => {
+      const view = render(
+        <BasicAppContext
+          initialStateOverride={{ bcscSecure: { ...initialState.bcscSecure, deviceCode: 'saved-device-code' } }}
+        >
+          <TransferQRScannerScreen navigation={mockNavigation} />
+        </BasicAppContext>
+      )
+      const scan = (url: string) =>
+        act(async () => {
+          await view.UNSAFE_getByType(ScanCamera).props.handleCodeScan(url)
+        })
+      await scan('https://example.com/pairingqrcode.html#SKGAZZ')
+
+      return {
+        refocusAndScanTransferCode: async () => {
+          act(() => jest.mocked(useFocusEffect).mock.calls.forEach(([onFocus]) => onFocus()))
+          await scan('https://example.com/selfsetup.html?token')
+        },
+        verifyInstead: () =>
+          act(async () => {
+            fireEvent.press(view.getByTestId(testIdWithKey('AlertAction1')))
+          }),
+      }
+    }
+
+    it('submits nothing while the alert is open', async () => {
+      const { refocusAndScanTransferCode } = await scanLoginCode()
+
+      await refocusAndScanTransferCode()
+
+      expect(mockVerifyAttestation).not.toHaveBeenCalled()
+    })
+
+    it('submits nothing during the "Verify instead" cleanup, and scans again on the next focus after it', async () => {
+      let finishCleanup!: () => void
+      cleanUpAbandonedTransfer.mockImplementation(() => new Promise<void>((resolve) => (finishCleanup = resolve)))
+      const { refocusAndScanTransferCode, verifyInstead } = await scanLoginCode()
+      await verifyInstead()
+
+      await refocusAndScanTransferCode()
+      expect(mockVerifyAttestation).not.toHaveBeenCalled()
+
+      await act(async () => finishCleanup())
+      await refocusAndScanTransferCode()
+      expect(mockVerifyAttestation).toHaveBeenCalledTimes(1)
+    })
   })
 })
