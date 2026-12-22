@@ -1,6 +1,7 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import ScannableQRCode from '@/bcsc-theme/components/ScannableQRCode'
+import { readAccount } from '@/bcsc-theme/services/account'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
 import { BCState } from '@/store'
@@ -22,7 +23,7 @@ import { jwtDecode } from 'jwt-decode'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, useWindowDimensions } from 'react-native'
-import { createDeviceSignedJWT, getAccount, isAccountRegistered } from 'react-native-bcsc-core'
+import { createDeviceSignedJWT, isAccountRegistered } from 'react-native-bcsc-core'
 import uuid from 'react-native-uuid'
 
 const qrCodeRefreshInterval = 50000 // 50 seconds
@@ -62,7 +63,7 @@ const TransferQRDisplayScreen: React.FC = () => {
       return false
     }
     const timeInSeconds = Math.floor(Date.now() / 1000)
-    const account = await getAccount()
+    const account = await readAccount()
     if (completedRef.current || !isMountedRef.current) {
       logger.info('[TransferQRDisplayScreen] Skipping QR token creation: transfer completed or screen unmounted')
       return false
