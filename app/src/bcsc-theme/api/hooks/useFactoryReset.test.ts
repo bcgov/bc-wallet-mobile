@@ -5,6 +5,7 @@ import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockou
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
 import { DispatchAction } from '@bifold/core'
@@ -20,6 +21,7 @@ jest.unmock('@/bcsc-theme/api/hooks/useFactoryReset')
 
 jest.mock('@bifold/core')
 jest.mock('@/bcsc-theme/hooks/useSecureActions')
+jest.mock('@/bcsc-theme/state/preferences/usePreferences')
 jest.mock('@/bcsc-theme/hooks/useVideoPrompts', () => ({
   discardInFlightVerificationRequests: jest.fn(),
 }))
@@ -73,6 +75,9 @@ const setupFactoryReset = (overrides: FactoryResetSetup = {}) => {
   jest.mocked(useBCSCApiClientState).mockReturnValue({ client, isClientReady: true } as any)
   jest.mocked(useRegistrationApi).mockReturnValue({ deleteRegistration, register: jest.fn() } as any)
   jest.mocked(useSecureActions).mockReturnValue({ clearSecureState, deleteSecureData } as any)
+  jest
+    .mocked(usePreferences)
+    .mockReturnValue({ selectedMediator: 'https://mediator.example', walletLabel: 'BC Wallet' } as any)
   bcscCore.getAccount.mockResolvedValue(account)
   bcscCore.getToken.mockResolvedValue(storedRegistrationToken ? ({ token: storedRegistrationToken } as any) : null)
   bcscCore.removeAccount.mockResolvedValue(undefined)
@@ -84,7 +89,6 @@ const setupFactoryReset = (overrides: FactoryResetSetup = {}) => {
 
 const walletPurgeStore = {
   bcscSecure: { registrationAccessToken: 'token', additionalEvidenceData: [], walletKey: 'stale-wallet-key' },
-  preferences: { selectedMediator: 'https://mediator.example', walletName: 'BC Wallet' },
   developer: { enableProxy: false },
 }
 

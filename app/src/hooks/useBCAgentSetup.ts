@@ -1,3 +1,4 @@
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { CACHED_LEDGER_READ_TIMEOUT_MS } from '@/constants'
 import { BCLocalStorageKeys, BCState } from '@/store'
@@ -56,6 +57,7 @@ const useBCAgentSetup = () => {
   const [agent, setAgent] = useState<Agent | null>(null)
   const agentInstanceRef = useRef<Agent | null>(null)
   const [store] = useStore<BCState>()
+  const { selectedMediator, walletLabel } = usePreferences()
   const [logger, attestationMonitor, credentialProvisioningMonitor, credDefs, schemas] = useServices([
     TOKENS.UTIL_LOGGER,
     TOKENS.UTIL_ATTESTATION_MONITOR,
@@ -93,7 +95,7 @@ const useBCAgentSetup = () => {
   const createNewAgent = useCallback(
     async (ledgers: IndyVdrPoolConfig[], walletSecret: WalletSecret, mediatorUrl: string): Promise<Agent> => {
       const options = {
-        label: store.preferences.walletName || 'BC Wallet',
+        label: walletLabel,
         config: {
           logger,
           autoUpdateStorageOnStartup: true,
@@ -121,7 +123,7 @@ const useBCAgentSetup = () => {
 
       return new Agent(options)
     },
-    [logger, store.developer.enableProxy, store.preferences.walletName]
+    [logger, store.developer.enableProxy, walletLabel]
   )
 
   const warmUpCache = useCallback(
@@ -340,7 +342,7 @@ const useBCAgentSetup = () => {
 
   const initializeAgent = useCallback(
     async (walletSecret: WalletSecret): Promise<void> => {
-      const mediatorUrl = store.preferences.selectedMediator
+      const mediatorUrl = selectedMediator
       logger.info('Checking for existing agent...')
       if (agentInstanceRef.current) {
         const restartedAgent = await restartExistingAgent(agentInstanceRef.current)
@@ -411,7 +413,7 @@ const useBCAgentSetup = () => {
       setAgent(newAgent)
     },
     [
-      store.preferences.selectedMediator,
+      selectedMediator,
       store.preferences.usePushNotifications,
       logger,
       createNewAgent,
