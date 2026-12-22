@@ -24,6 +24,7 @@ import { useBCSCAccount } from '../contexts/BCSCAccountContext'
 import { LoadingScreen, useLoadingScreen } from '../contexts/BCSCLoadingContext'
 import { useBCSCStack } from '../contexts/BCSCStackContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
+import TransferScanLockoutScreen from '../features/account-transfer/transferee/TransferScanLockoutScreen'
 import TransferQRDisplayScreen from '../features/account-transfer/transferer/TransferQRDisplayScreen'
 import TransferQRInformationScreen from '../features/account-transfer/transferer/TransferQRInformationScreen'
 import TransferSuccessScreen from '../features/account-transfer/transferer/TransferSuccessScreen'
@@ -504,6 +505,17 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
               headerRight: createFloatingHelpMenuButton({
                 webViewScreen: BCSCScreens.MainWebView,
                 learnMoreUrl: HelpCentreUrl.COMPUTER_LOGIN,
+              }),
+            })}
+          />
+          <Stack.Screen
+            name={BCSCScreens.TransferScanLockout}
+            component={TransferScanLockoutScreen}
+            options={() => ({
+              headerShown: true,
+              headerRight: createFloatingHelpMenuButton({
+                webViewScreen: BCSCScreens.MainWebView,
+                learnMoreUrl: HelpCentreUrl.QUICK_SETUP_OF_ADDITIONAL_DEVICES,
               }),
             })}
           />

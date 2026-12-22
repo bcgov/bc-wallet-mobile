@@ -16,6 +16,7 @@ jest.mock('@/bcsc-theme/hooks/useBCSCApiClient')
 const mockNavigation = {
   navigate: jest.fn(),
   dispatch: jest.fn(),
+  isFocused: jest.fn(() => true),
 } as any
 
 jest.mock('../../../api/hooks/useApi', () => ({
@@ -63,10 +64,25 @@ describe('TransferQRScanner', () => {
         <TransferQRScannerScreen navigation={mockNavigation} />
       </BasicAppContext>
     )
-    const onRateLimited = accountTransferStrategySpy.mock.calls.at(-1)![2]!
+    const onRateLimited = accountTransferStrategySpy.mock.calls.at(-1)![2]
     act(() => onRateLimited())
 
     expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.TransferAccountInstructions)
+  })
+
+  it('leaves navigation alone for a wait that arrives after the user left the scanner', () => {
+    mockNavigation.isFocused.mockReturnValueOnce(false)
+    const accountTransferStrategySpy = jest.spyOn(accountTransferStrategyModule, 'useAccountTransferQRCodeStrategy')
+
+    render(
+      <BasicAppContext>
+        <TransferQRScannerScreen navigation={mockNavigation} />
+      </BasicAppContext>
+    )
+    const onRateLimited = accountTransferStrategySpy.mock.calls.at(-1)![2]
+    act(() => onRateLimited())
+
+    expect(mockNavigation.navigate).not.toHaveBeenCalled()
   })
 
   it('shows the invalid QR code alert without navigating when a pairing code is scanned', () => {

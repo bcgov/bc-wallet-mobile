@@ -51,6 +51,9 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
 
   // The instructions screen shows the wait and keeps scanning off until it ends
   const onRateLimited = useCallback(() => {
+    if (!navigation.isFocused()) {
+      return
+    }
     navigation.navigate(BCSCScreens.TransferAccountInstructions)
   }, [navigation])
 
