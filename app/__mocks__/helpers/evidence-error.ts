@@ -10,13 +10,13 @@ const EVIDENCE_BASE_URL = 'https://example.com/evidence'
  *
  * @param status - The HTTP status of the response
  * @param request - The method, and the path under the evidence endpoint
- * @param handlers - The navigation dispatch and alerts available to whichever policy matches
+ * @param data - The response body, if any
  * @returns The resulting AppError and the policy that matched, if any
  */
 export const mockEvidenceError = (
   status: number,
   { method, path }: { method: string; path: string },
-  { dispatch = jest.fn(), alerts = {} }: { dispatch?: jest.Mock; alerts?: Record<string, jest.Mock> } = {}
+  data?: unknown
 ) => {
   const endpoint = `${EVIDENCE_BASE_URL}${path}`
   const appError = getAppErrorFromAxiosError(
@@ -26,7 +26,7 @@ export const mockEvidenceError = (
         status < 500 ? AxiosError.ERR_BAD_REQUEST : AxiosError.ERR_BAD_RESPONSE,
         { url: endpoint, method } as any,
         undefined,
-        { status } as any
+        { status, data } as any
       )
     )
   ) as AxiosAppError
@@ -38,7 +38,11 @@ export const mockEvidenceError = (
       apiEndpoints: { evidence: EVIDENCE_BASE_URL } as any,
     })
   )
-  policy?.handle(appError, { logger: { info: jest.fn(), warn: jest.fn() }, navigation: { dispatch }, alerts } as any)
+  policy?.handle(appError, {
+    logger: { info: jest.fn(), warn: jest.fn() },
+    navigation: { dispatch: jest.fn() },
+    alerts: {},
+  } as any)
   appError.handled = policy !== undefined
 
   return { appError, policy }

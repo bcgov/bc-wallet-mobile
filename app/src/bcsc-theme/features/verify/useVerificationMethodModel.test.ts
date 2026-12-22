@@ -381,11 +381,7 @@ describe('useVerificationMethodModel', () => {
 
   describe('handlePressSendVideo when the request is rejected', () => {
     const pressSendVideoAgainst = async (status: number) => {
-      const { appError } = mockEvidenceError(
-        status,
-        { method: 'post', path: '/v1/verifications' },
-        { alerts: { serverErrorAlert: jest.fn() } }
-      )
+      const { appError } = mockEvidenceError(status, { method: 'post', path: '/v1/verifications' })
       mockEvidenceApi.createVerificationRequest.mockRejectedValue(appError)
       const { result } = renderHook(() => useVerificationMethodModel({ navigation: mockNavigation }))
 
