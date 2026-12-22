@@ -8,10 +8,11 @@ import AddDeviceScanQr from '@assets/img/add-device-scan-qr.svg'
 import { Button, ButtonType, ScreenWrapper, testIdWithKey, ThemedText, useTheme } from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
-import React from 'react'
+import React, { useCallback } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { View } from 'react-native'
 import Animated, { FadeIn, LayoutAnimationConfig } from 'react-native-reanimated'
+import TransferScanLockoutContent from './TransferScanLockoutContent'
 
 const STEP_KEYS = [
   'BCSC.TransferInstructions.Step1',
@@ -31,6 +32,13 @@ const TransferInstructionsScreen: React.FC = () => {
   const isWaiting = wait.type === RateLimitWaitType.Waiting
   const fadeIn = FadeIn.duration(TRANSITION_IN_DURATION)
 
+  const handleOpenHelp = useCallback(
+    (url: HelpCentreUrl, title: string) => {
+      navigation.navigate(BCSCScreens.VerifyWebView, { url, title })
+    },
+    [navigation]
+  )
+
   const controls = (
     <ControlContainer>
       <Button
@@ -38,7 +46,6 @@ const TransferInstructionsScreen: React.FC = () => {
         title={t('BCSC.TransferInstructions.ScanQRCode')}
         accessibilityLabel={t('BCSC.TransferInstructions.ScanQRCode')}
         testID={testIdWithKey(TestIds.verify.transferInstructions.scanQrCode)}
-        disabled={isWaiting}
         onPress={() => {
           navigation.navigate(BCSCScreens.TransferAccountQRScan)
         }}
@@ -47,12 +54,16 @@ const TransferInstructionsScreen: React.FC = () => {
   )
 
   return (
-    <ScreenWrapper padded={false} controls={controls} scrollViewContainerStyle={{ padding: Spacing.lg }}>
+    <ScreenWrapper
+      padded={false}
+      controls={isWaiting ? undefined : controls}
+      scrollViewContainerStyle={{ padding: Spacing.lg }}
+    >
       {/* Fades only when the content swaps on screen, such as a wait ending; opening the screen shows it at once */}
       <LayoutAnimationConfig skipEntering>
         {isWaiting ? (
           <Animated.View key={'rateLimited'} entering={fadeIn} style={{ gap: Spacing.md }}>
-            <RateLimited minutes={wait.minutes} />
+            <TransferScanLockoutContent minutes={wait.minutes} onOpenHelp={handleOpenHelp} />
           </Animated.View>
         ) : (
           <Animated.View key={'instructions'} entering={fadeIn} style={{ gap: Spacing.sm }}>
@@ -82,53 +93,6 @@ const Steps = () => {
           </ThemedText>
         </View>
       ))}
-    </>
-  )
-}
-
-const RateLimited = ({ minutes }: { minutes: number }) => {
-  const { ColorPalette } = useTheme()
-  const { t } = useTranslation()
-  const navigation = useNavigation<StackNavigationProp<BCSCVerifyStackParams>>()
-
-  const helpLink = (url: HelpCentreUrl, title: string, testID: string) => (
-    <ThemedText
-      style={{ color: ColorPalette.brand.link }}
-      accessibilityRole={'link'}
-      testID={testIdWithKey(testID)}
-      onPress={() => navigation.navigate(BCSCScreens.VerifyWebView, { url, title })}
-    />
-  )
-
-  return (
-    <>
-      <ThemedText variant={'headingThree'}>{t('BCSC.TransferInstructions.RateLimitedTitle')}</ThemedText>
-      <ThemedText>{t('BCSC.TransferInstructions.RateLimited')}</ThemedText>
-      <View accessible accessibilityLiveRegion={'polite'}>
-        <ThemedText variant={'bold'}>{t('BCSC.TransferInstructions.RateLimitedTryAgainIn')}</ThemedText>
-        <ThemedText variant={'bold'} testID={testIdWithKey(TestIds.verify.transferInstructions.rateLimited)}>
-          {t('BCSC.TransferInstructions.RateLimitedMinutes', { count: minutes })}
-        </ThemedText>
-      </View>
-      <ThemedText>{t('BCSC.TransferInstructions.RateLimitedCheckQRCode')}</ThemedText>
-      <ThemedText>
-        <Trans
-          i18nKey={'BCSC.TransferInstructions.RateLimitedHelp'}
-          components={{
-            computerLogin: helpLink(
-              HelpCentreUrl.COMPUTER_LOGIN,
-              t('HelpCentre.Title'),
-              TestIds.verify.transferInstructions.computerLoginHelp
-            ),
-            contactUs: helpLink(
-              HelpCentreUrl.CONTACT_US,
-              t('BCSC.Screens.ContactUs'),
-              TestIds.verify.transferInstructions.contactUs
-            ),
-          }}
-          t={t}
-        />
-      </ThemedText>
     </>
   )
 }

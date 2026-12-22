@@ -172,6 +172,13 @@ export const TestIds = {
     scannableQRCode: {
       card: 'ScannableQRCode',
     },
+    /** `TransferScanLockoutContent` — the rate-limit wait, on `TransferInstructions` in place of the steps and
+     *  on `'QR Scan Lockout'` after a Home scan. */
+    transferScanLockout: {
+      message: 'TransferRateLimitedMessage',
+      quickSetupHelp: 'TransferRateLimitedQuickSetupHelp',
+      contactUs: 'TransferRateLimitedContactUs',
+    },
   },
 
   /**
@@ -289,14 +296,11 @@ export const TestIds = {
       transferAccount: 'TransferAccount',
     },
     /** `TransferInstructions` — the transferee QR instructions reached from AccountSetup's transfer
-     *  option. `scanQrCode` (the always-present primary button) is the stable anchor; the visible
-     *  "Transfer Instructions" is only the nav-bar title (a `Screens:` key, not findByText-matchable). */
+     *  option. `scanQrCode` (the primary button, hidden during a `shared.transferScanLockout` wait) is the stable
+     *  anchor; the visible "Transfer Instructions" is only the nav-bar title (a `Screens:` key, not
+     *  findByText-matchable). */
     transferInstructions: {
       scanQrCode: 'ScanQRCode',
-      /** Replaces the image and steps, and `scanQrCode` is disabled, while the server makes this device wait. */
-      rateLimited: 'TransferRateLimitedMessage',
-      computerLoginHelp: 'TransferRateLimitedComputerLoginHelp',
-      contactUs: 'TransferRateLimitedContactUs',
     },
     /** `IdentitySelection` — Scan (BCSC path) or use another ID (non-BCSC path). */
     identitySelection: {

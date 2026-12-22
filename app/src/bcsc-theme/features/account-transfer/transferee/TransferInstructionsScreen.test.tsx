@@ -98,23 +98,20 @@ describe('TransferInstructionsScreen', () => {
       jest.setSystemTime(NOW)
     })
 
-    it('replaces the steps with the wait and keeps scanning off', () => {
-      const { getByTestId, getByText, queryByText } = renderWaiting()
+    it('replaces the steps with the wait and hides the scan button', () => {
+      const { getByTestId, getByText, queryByText, queryByTestId } = renderWaiting()
 
       expect(getByText('BCSC.TransferInstructions.RateLimitedTitle')).toBeTruthy()
       expect(getByTestId(testIdWithKey('TransferRateLimitedMessage'))).toHaveTextContent(
         'BCSC.TransferInstructions.RateLimitedMinutes'
       )
       expect(queryByText('BCSC.TransferInstructions.Step1')).toBeNull()
-
-      fireEvent.press(getByTestId(testIdWithKey('ScanQRCode')))
-      expect(getByTestId(testIdWithKey('ScanQRCode'))).toBeDisabled()
-      expect(mockNavigation.navigate).not.toHaveBeenCalled()
+      expect(queryByTestId(testIdWithKey('ScanQRCode'))).toBeNull()
     })
 
     // The i18n mock renders Trans as its key, so press the link elements it was given
     it.each([
-      ['computer login guide', 'computerLogin', HelpCentreUrl.COMPUTER_LOGIN],
+      ['quick setup guide', 'quickSetup', HelpCentreUrl.QUICK_SETUP_OF_ADDITIONAL_DEVICES],
       ['contact us page', 'contactUs', HelpCentreUrl.CONTACT_US],
     ])('opens the %s in the app', (_label, component, url) => {
       const { UNSAFE_getAllByType } = renderWaiting()
@@ -133,8 +130,28 @@ describe('TransferInstructionsScreen', () => {
     it('links both help pages in the copy', () => {
       const { RateLimitedHelp } = en.BCSC.TransferInstructions
 
-      expect(RateLimitedHelp).toMatch(/<computerLogin>.+<\/computerLogin>/)
+      expect(RateLimitedHelp).toMatch(/<quickSetup>.+<\/quickSetup>/)
       expect(RateLimitedHelp).toMatch(/<contactUs>.+<\/contactUs>/)
+    })
+
+    it.each([
+      ['en', en],
+      ['fr', fr],
+      ['pt-br', ptBr],
+    ])('has copy for the whole wait in %s', (_locale, translation) => {
+      const copy: Record<string, string> = translation.BCSC.TransferInstructions
+
+      for (const key of [
+        'RateLimitedTitle',
+        'RateLimited',
+        'RateLimitedTryAgainIn',
+        'RateLimitedMinutes_one',
+        'RateLimitedMinutes_other',
+        'RateLimitedCheckQRCode',
+        'RateLimitedHelp',
+      ]) {
+        expect(copy[key]).toEqual(expect.any(String))
+      }
     })
 
     it('restores the steps and scanning when the wait ends', () => {

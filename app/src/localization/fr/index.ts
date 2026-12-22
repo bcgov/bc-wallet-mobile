@@ -1227,6 +1227,13 @@ const translation = {
       "Step3": "Choose <b>‘Add device’</b> to get your QR code. (FR)",
       "Step4": "<b>Scan the QR code</b> that appears on your other device. (FR)",
       "ScanQRCode": "Scan QR code (FR)",
+      "RateLimitedTitle": "Adding this device is temporarily blocked (FR)",
+      "RateLimited": "You've tried scanning too many times. For security reasons, you can't add this device right now. (FR)",
+      "RateLimitedTryAgainIn": "You can try again in: (FR)",
+      "RateLimitedMinutes_one": "{{count}} minute (FR)",
+      "RateLimitedMinutes_other": "{{count}} minutes (FR)",
+      "RateLimitedCheckQRCode": "Check that the QR code is intended for the BC Services Card app or hasn't expired. (FR)",
+      "RateLimitedHelp": "For help, please read our support guides on how to do a <quickSetup>quick setup of additional devices</quickSetup> or <contactUs>contact us</contactUs>. (FR)",
     },
     "QRDisplay": {
       "SharingDescription": "Sharing this QR code with someone will add them as a Contact. (FR)",
