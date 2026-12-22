@@ -73,10 +73,15 @@ an older build carries the version it was actually built with.
 
 ## Picking a build to publish
 
-Publish takes the newest run on the branch that both succeeded **and** still has
-its artifacts. A run can be green with nothing to publish: if a push's last
-commit touches no build-relevant files, the build jobs skip and the run still
-reports success.
+Publish asks for the version and the build number, and names the run for them
+(`Publish 4.2.1 build 10251 from release/4.2.1`). The build number is the
+`#number` of a Native Build & Test run on the branch. The version is the
+`APP_VERSION` that run's commit has in `variants/bcsc-prod/variant.env`.
+
+Before anything is uploaded, Publish checks that the version matches and that
+the run both succeeded **and** still has its artifacts. A run can be green with
+nothing to publish: if a push's last commit touches no build-relevant files, the
+build jobs skip and the run still reports success.
 
 iOS and Android build independently, so a run can hold artifacts for one
 platform and not the other. Each destination runs only for the variants whose
@@ -99,7 +104,7 @@ was expected fails that job rather than passing quietly.
 | `scanner.yml` | Scans for known malicious packages |
 | `update-ledgers.yml` | Keeps Indy ledger config current |
 | `maintenance.yml` | Nightly housekeeping |
-| `release-notes.yml` | Release notes Discussion from two tags, with a plain-language summary comment drafted by the Copilot CLI. Dispatched twice per release tag by Publish, and available on demand |
+| `release-notes.yml` | Release notes Discussion from two tags, with a plain-language summary comment drafted by the Copilot CLI. Dispatched twice per release tag by Publish, which names each run for its version and build, and available on demand |
 
 ## Dependency install scripts
 

@@ -85,10 +85,15 @@ notes separately.
 Go to **Actions → Publish → Run workflow**. Anyone with write access can start
 one; each ring past ring-0 waits for that ring's approvers.
 
-| Input | Leave it alone to | Use it to |
-|---|---|---|
-| `build_number` | Publish the newest usable build | Publish an older build |
-| `targets` | Publish to all three stores | Retry one store after a failure |
+| Input | What it takes |
+|---|---|
+| `version` | The BCSC version of the build, e.g. `4.2.1`: `APP_VERSION` in `variants/bcsc-prod/variant.env` at the build's commit |
+| `build_number` | The `#number` of the Native Build & Test run to publish, e.g. `10251` |
+| `targets` | `all` for every store, or one store to retry it after a failure |
+
+The run is named for them, e.g. `Publish 4.2.1 build 10251 from release/4.2.1`,
+so a publish is easy to find in the Actions list. Publish checks the version
+against the build before it uploads anything, and stops if they differ.
 
 Publish never builds. It uploads the artifacts an earlier CI run produced, so
 what a tester installs is exactly what CI made.

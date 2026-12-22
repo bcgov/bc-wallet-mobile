@@ -11,13 +11,21 @@
 # environment approval, in order; rejecting a gate stops it there. See
 # docs/releases.md.
 name: Publish
+# Named before any job runs, so it can only use the inputs: Resolve build checks
+# the version and build against the build itself before anything is uploaded.
+run-name: >-
+  Publish ${{ inputs.version }} build ${{ inputs.build_number }} from ${{ github.ref_name }}${{ inputs.targets != 'all' && format(' ({0} only)', inputs.targets) || '' }}
 
 on:
   workflow_dispatch:
     inputs:
+      version:
+        description: 'BCSC version of the build, e.g. 4.3.0. Must match variants/bcsc-prod/variant.env at the build''s commit.'
+        required: true
+        type: string
       build_number:
-        description: 'Build number to publish. Leave blank for the most recent publishable build on this branch.'
-        required: false
+        description: 'Build number to publish: the #number of its Native Build & Test run on this branch.'
+        required: true
         type: string
       targets:
         description: 'Which stores to publish to. Use one to retry a single store after a partial failure.'
@@ -43,11 +51,12 @@ concurrency:
 permissions: {}
 
 jobs:
-  # ─── Resolve which build to publish ─────────────────────────────────
-  # A run being green is not enough. When a push's final commit touches
-  # nothing relevant, early-exit-check skips the builds and the run still
-  # reports success — with no artifacts to publish. So candidate runs are
-  # filtered on actually having unexpired artifacts.
+  # ─── Check the build to publish ─────────────────────────────────────
+  # The build is the one named in the inputs, and its commit has to carry the
+  # version named with it. A run being green is not enough either. When a
+  # push's final commit touches nothing relevant, early-exit-check skips the
+  # builds and the run still reports success — with no artifacts to publish.
+  # So the run must actually have unexpired artifacts.
   #
   # iOS and Android build independently, so the resolver reports a separate
   # variant list per artifact kind and each job below runs only for the
@@ -97,6 +106,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
           TARGETS: ${{ inputs.targets }}
           REQUESTED_BUILD: ${{ inputs.build_number }}
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: python3 .github/scripts/resolve_publishable_build.py
 
   # ─── ring-0: the team ───────────────────────────────────────────────
@@ -460,6 +470,10 @@ jobs:
           TAG: ${{ needs.tag-ring-0.outputs.tag }}
           PREVIOUS_BUILD_TAG: ${{ steps.previous.outputs.previous_build_tag }}
           PREVIOUS_VERSION_TAG: ${{ steps.previous.outputs.previous_version_tag }}
+          # Only to name the report runs. Resolve build has checked the version
+          # against the build, so they match the tag.
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           set -euo pipefail
           dispatch() {
@@ -469,7 +483,8 @@ jobs:
               return 0
             fi
             gh workflow run release-notes.yml --ref "${REF}" \
-              -f tag_a="${older}" -f tag_b="${TAG}" -f summarize="${summarize}"
+              -f tag_a="${older}" -f tag_b="${TAG}" -f summarize="${summarize}" \
+              -f version="${VERSION}" -f build_number="${BUILD_NUMBER}"
             echo "Dispatched release notes for ${older}..${TAG} (summary: ${summarize})"
           }
           dispatch "${PREVIOUS_BUILD_TAG}" no "previous build of this version"
