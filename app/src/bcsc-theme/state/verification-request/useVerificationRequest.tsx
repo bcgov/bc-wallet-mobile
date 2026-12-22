@@ -1,8 +1,8 @@
 import { DeviceVerificationOption } from '@/bcsc-theme/api/hooks/useAuthorizationApi'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { VerificationRequestStatus } from '@/constants'
 import { BCDispatchAction, BCState } from '@/store'
-import { useStore } from '@bifold/core'
+import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
 import { selectVerificationRequest, VerificationRequest } from './selectors'
 
@@ -16,7 +16,7 @@ import { selectVerificationRequest, VerificationRequest } from './selectors'
  */
 export const useVerificationRequest = () => {
   const [store, dispatch] = useStore<BCState>()
-  const { updateVerificationRequest, updateVerificationOptions } = useSecureActions()
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
 
   const {
     verificationRequestId,
@@ -25,6 +25,29 @@ export const useVerificationRequest = () => {
     verificationRequestStatusMessage,
     verificationOptions,
   } = selectVerificationRequest(store)
+
+  const updateVerificationRequest = useCallback(
+    async (requestId: string | undefined, requestSha: string | null) => {
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_ID, payload: [requestId] })
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_SHA, payload: [requestSha] })
+
+      try {
+        await saveAuthorizationRequestFields({ backCheckVerificationId: requestId }, logger)
+      } catch {
+        // The save already logged the failure; swallowing it here keeps the caller's flow going
+      }
+    },
+    [dispatch, logger]
+  )
+
+  // Saved as one space-separated string, the format hydration reads back
+  const updateVerificationOptions = useCallback(
+    async (options: DeviceVerificationOption[]) => {
+      dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_OPTIONS, payload: [options] })
+      await saveAuthorizationRequestFields({ verificationOptions: options.join(' ') }, logger)
+    },
+    [dispatch, logger]
+  )
 
   const recordVerificationRequestStatus = useCallback(
     (status: VerificationRequestStatus, statusMessage?: string) => {
@@ -45,9 +68,9 @@ export const useVerificationRequest = () => {
     (): VerificationRequest & {
       /**
        * Saves the request ID and SHA. The store updates before the first await; the promise resolves once
-       * the ID is saved to native storage, and a failed save is logged without rejecting. The SHA is never
-       * saved. After a failed save the new values stay in memory until the next hydration restores the
-       * saved ones.
+       * the ID is saved to native storage, and a failed save is logged by the save itself, without rejecting.
+       * The SHA is never saved. After a failed save the new values stay in memory until the next hydration
+       * restores the saved ones.
        *
        * @param verificationRequestId - The new request ID, or `undefined` to clear it.
        * @param verificationRequestSha - The new request SHA, or `null` to clear it.

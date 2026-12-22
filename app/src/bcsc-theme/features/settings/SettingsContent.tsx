@@ -1,4 +1,5 @@
 import { ListButton, ListButtonGroup } from '@/bcsc-theme/components/ListButton'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { toAppError } from '@/bcsc-theme/utils/native-error-map'
 import { PressableOpacity } from '@/components/PressableOpacity'
@@ -274,6 +275,7 @@ const AuthenticatedSection: React.FC<AuthenticatedSectionProps> = ({
 }) => {
   const { t } = useTranslation()
   const [store] = useStore<BCState>()
+  const { nickname } = useAccount()
   // Device transfer marks the user verified via a refresh token without a credential record, and such
   // users still need the device-management options (e.g. "Add another device"), so gate on IAS, not setup.
   const { isDeviceVerifiedByIas: isVerified } = useVerificationState()
@@ -297,7 +299,7 @@ const AuthenticatedSection: React.FC<AuthenticatedSectionProps> = ({
     Object.entries(ProofRequestExpirationTime).find(([, value]) => value === proofRequestExpirationMs)?.[0] ??
     'FortyEightHours'
   const proofRequestExpirationText = t(`Developer.ProofRequestExpirationTimes.${proofRequestExpirationLabelKey}`)
-  const profileName = store.bcsc.selectedNickname?.trim() || t('BCSC.Title')
+  const profileName = nickname?.trim() || t('BCSC.Title')
 
   return (
     <>
