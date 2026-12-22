@@ -95,6 +95,23 @@ describe('Developer Screen', () => {
     expect(getByLabelText('Developer.Toggle').props.accessibilityState.checked).toBe(false)
   })
 
+  test('starts the developer mode switch off when the stored preference is off, and turns it on', () => {
+    const developerModeOff = { preferences: { ...initialState.preferences, developerModeEnabled: false } }
+    const { getByLabelText } = render(
+      <BasicAppContext initialStateOverride={developerModeOff}>
+        <AuthProvider>
+          <Developer />
+        </AuthProvider>
+      </BasicAppContext>
+    )
+    const toggle = getByLabelText('Developer.Toggle')
+    expect(toggle.props.accessibilityState.checked).toBe(false)
+
+    fireEvent.press(toggle)
+
+    expect(getByLabelText('Developer.Toggle').props.accessibilityState.checked).toBe(true)
+  })
+
   test('shows the IAS section with the environment switch in BCSC mode on a non-production bundle', () => {
     jest.spyOn(environment, 'isProductionBundle').mockReturnValue(false)
 
