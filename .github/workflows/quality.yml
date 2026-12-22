@@ -5,8 +5,15 @@ on:
     branches: [main] # needed so codecov gets BASE coverage for comparison
   pull_request:
     branches: [main, 'release/**']
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   merge_group:
+
+concurrency:
+  # Only PR runs share a group. Every other run, including the main builds that
+  # codecov compares against and Upload Remote Config waits on, gets a group of
+  # its own, so it's never cancelled.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   typecheck-test:

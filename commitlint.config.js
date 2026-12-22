@@ -12,6 +12,8 @@ module.exports = {
       'chore',
       'revert',
       'build',
+      'ci',
+      'cicd',
       'release',
     ]],
     'type-case': [2, 'always', 'lower-case'],
