@@ -590,7 +590,8 @@ export const ResidentialAddressScreen = defineScreen({
 /**
  * `TransferAccountInstructions` ('Transfer Instructions') — reached from AccountSetup `secondary`
  * (TransferAccount). Its visible title is only the nav-bar heading (a `Screens:` key, not
- * findByText-matchable), so anchor on the always-present `scanQrCode` primary button; return via `back`.
+ * findByText-matchable), so anchor on the `scanQrCode` primary button, hidden only during a
+ * `shared.transferScanLockout` wait; return via `back`.
  */
 export const TransferAccountInstructionsScreen = defineScreen({
   self: bcsc(v.transferInstructions.scanQrCode),
