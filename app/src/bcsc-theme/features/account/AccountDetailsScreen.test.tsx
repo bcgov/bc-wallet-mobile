@@ -1,4 +1,4 @@
-import { BCSCAccount, useAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
+import { BCSCAccount, useBCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { makeJwt, UNEXPIRED_JWT } from '@/bcsc-theme/utils/__fixtures__/jwt'
 import { BCSCEvent } from '@/bcsc-theme/utils/id-token'
 import { BCState, initialBCSCSecureState, initialBCSCState } from '@/store'
@@ -59,7 +59,7 @@ interface Scenario {
 }
 
 const renderScreen = async (account: BCSCAccount, { hasCredentialRecord, refreshToken, bcscEvent }: Scenario) => {
-  jest.mocked(useAccount).mockReturnValue({ account, isLoadingAccount: false, refreshAccount: jest.fn() })
+  jest.mocked(useBCSCAccount).mockReturnValue({ account, isLoadingAccount: false, refreshAccount: jest.fn() })
 
   const initialStateOverride: Partial<BCState> = {
     bcscSecure: { ...initialBCSCSecureState, hasCredentialRecord, refreshToken: refreshToken ?? UNEXPIRED_JWT },

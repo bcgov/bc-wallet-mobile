@@ -42,8 +42,8 @@ export const useAbandonedTransferCleanup = () => {
 
     try {
       await clearDeviceCodes()
-    } catch (error) {
-      logger.error('[useAbandonedTransferCleanup] Failed to clear transfer device authorization', error as Error)
+    } catch {
+      // The removal already logged the failure; swallowing it here keeps the cleanup from throwing
     }
   }, [clearDeviceCodes, logger])
 }

@@ -1,9 +1,10 @@
+import { readAccount } from '@/bcsc-theme/services/account'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { retryAsync } from '@/bcsc-theme/utils/retry'
 import { BCDispatchAction, BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useEffect, useState } from 'react'
-import { getAccount } from 'react-native-bcsc-core'
 
 const ACCOUNT_FETCH_MAX_RETRIES = 3
 const ACCOUNT_FETCH_RETRY_DELAY_MS = 500
@@ -16,13 +17,12 @@ const ACCOUNT_FETCH_RETRY_DELAY_MS = 500
 export const useInitializeAccountStatus = () => {
   const [store, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
+  const { hasAccount, nickname, updateNickname } = useAccount()
   const { verificationSkipped, updateVerificationSkipped, updateVerificationStarted } = useVerificationProgress()
   // "Checked" means fully initialized: an account is known AND its nickname is present.
   // Mirrors the useEffect's early-return condition below so a store that's already
   // hydrated (hasAccount true) but missing its nickname still runs the self-heal.
-  const [hasCheckedAccount, setHasCheckedAccount] = useState(
-    Boolean(store.bcsc.hasAccount) && Boolean(store.bcsc.selectedNickname?.trim())
-  )
+  const [hasCheckedAccount, setHasCheckedAccount] = useState(Boolean(hasAccount) && Boolean(nickname?.trim()))
 
   const initializingAccount = store.stateLoaded && !hasCheckedAccount
 
@@ -35,7 +35,7 @@ export const useInitializeAccountStatus = () => {
   const initializeAccountStatus = useCallback(async () => {
     try {
       // TEMP (MD): Patch until BcscCore package correctly bubbles errors https://github.com/bcgov/bc-wallet-mobile/issues/3372
-      const account = await retryAsync(getAccount, {
+      const account = await retryAsync(readAccount, {
         attempts: ACCOUNT_FETCH_MAX_RETRIES,
         retryDelayMs: ACCOUNT_FETCH_RETRY_DELAY_MS,
         retryIfNullish: true,
@@ -43,7 +43,7 @@ export const useInitializeAccountStatus = () => {
 
       // Preserve existing semantics: never downgrade a persisted hasAccount=true
       // on a transient native read failure (see #3405 verification-loop fix)
-      if (!store.bcsc.hasAccount) {
+      if (!hasAccount) {
         // A native account with no persisted flag predates v4.1 (e.g. v3 ias-ios/ias-android upgrade).
         // v3 had no way to skip setup, so carry the user over as a first-time verifier whose verification
         // has started: an unverified user resumes it instead of seeing the verify prompt (which would
@@ -59,9 +59,9 @@ export const useInitializeAccountStatus = () => {
       // killing the app after phone lock); the native account record is durable secure
       // storage. displayName fallback covers v3 ias-ios migrated users. See #4258.
       const nativeNickname = account?.nickname?.trim() || account?.displayName?.trim()
-      if (nativeNickname && !store.bcsc.selectedNickname?.trim()) {
+      if (nativeNickname && !nickname?.trim()) {
         logger.info('[useInitializeAccountStatus] Restoring nickname from native account record')
-        dispatch({ type: BCDispatchAction.UPDATE_NICKNAME, payload: [nativeNickname] })
+        updateNickname(nativeNickname)
       }
     } catch (error) {
       logger.error('[useInitializeAccountStatus] Error checking for existing account:', error as Error)
@@ -71,8 +71,9 @@ export const useInitializeAccountStatus = () => {
   }, [
     dispatch,
     logger,
-    store.bcsc.hasAccount,
-    store.bcsc.selectedNickname,
+    hasAccount,
+    nickname,
+    updateNickname,
     verificationSkipped,
     updateVerificationSkipped,
     updateVerificationStarted,
@@ -83,19 +84,13 @@ export const useInitializeAccountStatus = () => {
       return
     }
 
-    if (store.bcsc.hasAccount && store.bcsc.selectedNickname?.trim()) {
+    if (hasAccount && nickname?.trim()) {
       setHasCheckedAccount(true)
       return
     }
 
     void initializeAccountStatus()
-  }, [
-    hasCheckedAccount,
-    initializeAccountStatus,
-    store.bcsc.hasAccount,
-    store.bcsc.selectedNickname,
-    store.stateLoaded,
-  ])
+  }, [hasCheckedAccount, initializeAccountStatus, hasAccount, nickname, store.stateLoaded])
 
   return {
     initializingAccount,

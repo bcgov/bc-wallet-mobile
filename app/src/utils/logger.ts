@@ -37,12 +37,12 @@ export interface ReportProblem {
   error?: AppError
   /**
    * The install ID represents the unique identifier for the app installation on the user's device.
-   * @see `store.bcsc.installId` for the source of this value.
+   * @see `useAppInstall` for the source of this value.
    */
   installId?: string
   /**
    * The formatted build history of this app install, newest first.
-   * @see `formatBuildHistory` and `store.bcsc.appBuildHistory` for the source of this value.
+   * @see `formatBuildHistory` and `useAppInstall` for the source of this value.
    */
   buildHistory?: string
   /**

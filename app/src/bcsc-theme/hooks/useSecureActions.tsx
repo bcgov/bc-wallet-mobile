@@ -1,3 +1,4 @@
+import { readAccount } from '@/bcsc-theme/services/account'
 import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { saveEvidence } from '@/bcsc-theme/services/evidence'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
@@ -19,7 +20,6 @@ import {
   deleteSavedServices,
   deleteToken,
   EvidenceMetadata,
-  getAccount,
   getAccountFlags,
   getAuthorizationRequest,
   getCredential,
@@ -387,7 +387,7 @@ export const useSecureActions = () => {
       logger.info('Hydrating secure state from native storage...')
 
       // The registration (client ID, issuer and its token) is read through its owner, from this account
-      const account = await getAccount()
+      const account = await readAccount()
 
       // Load the rest from native storage in parallel
       const [

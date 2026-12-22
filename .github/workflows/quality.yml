@@ -160,6 +160,10 @@ jobs:
         working-directory: e2e
         run: yarn typecheck
 
+      - name: Lint
+        working-directory: e2e
+        run: yarn lint
+
       # E2E helper contracts (IDCheck circuit breaker, live-call exits, the test-API client), without devices or secrets.
       - name: Unit tests
         working-directory: e2e

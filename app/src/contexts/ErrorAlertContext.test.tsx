@@ -30,17 +30,21 @@ jest.mock('react-native', () => ({
   },
 }))
 
+// The real hook imports the store module, which needs the native config this test's react-native mock leaves out
+jest.mock('@/bcsc-theme/state/app-install/useAppInstall', () => ({
+  useAppInstall: () => ({
+    installId: 'test-install-id',
+    buildHistory: [
+      { version: '4.0.0', build: '100' },
+      { version: '3.9.0', build: '90' },
+    ],
+  }),
+}))
+
 jest.mock('@bifold/core', () => ({
   testIdWithKey: (key: string) => `com.aries.bifold:id/${key}`,
   useStore: jest.fn().mockReturnValue([
     {
-      bcsc: {
-        installId: 'test-install-id',
-        appBuildHistory: [
-          { version: '4.0.0', build: '100' },
-          { version: '3.9.0', build: '90' },
-        ],
-      },
       developer: {
         remoteDebugging: {
           sessionId: 123,
@@ -205,7 +209,7 @@ describe('ErrorAlertContext', () => {
             description: 'Check your connection',
             // The whole AppError rides along so the modal can derive message/code itself
             error: appError,
-            // Pins the store -> payload hop: emitErrorModal must read the install id off the store, not drop it.
+            // Pins the hook -> payload hop: emitErrorModal must read the install id from useAppInstall, not drop it.
             installId: 'test-install-id',
             // Same hop for the build history, so modal reports can tell an update from a fresh install
             buildHistory: '4.0.0+100 < 3.9.0+90',

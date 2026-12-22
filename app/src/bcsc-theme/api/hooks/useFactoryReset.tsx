@@ -4,13 +4,14 @@ import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockou
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
+import { readAccount } from '@/bcsc-theme/services/account'
 import { readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { WALLET_ID } from '@/constants'
 import { BCDispatchAction, BCSCState, BCState } from '@/store'
 import { DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback } from 'react'
-import { clearAllKeychainData, getAccount, NativeAccount, removeAccount } from 'react-native-bcsc-core'
+import { clearAllKeychainData, NativeAccount, removeAccount } from 'react-native-bcsc-core'
 import { Config } from 'react-native-config'
 import useRegistrationApi from './useRegistrationApi'
 
@@ -80,7 +81,7 @@ export const useFactoryReset = () => {
   )
 
   const removeAccountArtifacts = useCallback(async () => {
-    const account = await getAccount()
+    const account = await readAccount()
 
     if (account) {
       logger.info('FactoryReset: Deleting IAS account from server...')

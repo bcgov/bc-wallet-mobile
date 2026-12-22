@@ -112,7 +112,9 @@ export interface BCSCState {
   appBuildHistory: AppBuild[]
   // The build last registered with IAS, set after a successful registration PUT
   registeredBuild?: AppBuild
+  /** @deprecated Read through `useAccount` (`selectAccount` outside React) instead. */
   hasAccount: boolean
+  /** @deprecated Read through `useAccount` (`selectAccount` outside React) instead. */
   selectedNickname?: string
   prompts?: VerificationPrompt[]
   videoDuration?: number

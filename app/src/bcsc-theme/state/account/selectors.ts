@@ -4,6 +4,24 @@ import { selectVerificationState } from '../verification/selectors'
 import { AccountPhase, getAccountPhase } from './account-phase'
 import { isRefreshTokenExpired } from './refresh-token'
 
+export interface Account {
+  /**
+   * An account is known on this device; the root routes on it. Set when startup finds the stored
+   * record, on sign-in and on logout. Creating the account does not set it.
+   */
+  hasAccount: boolean
+  nickname?: string
+}
+
+/**
+ * Reads the account where no hook can run: a store snapshot. Components read it through `useAccount`.
+ * Values pass through as stored: callers apply their own trim and fallback.
+ */
+export const selectAccount = (state: BCState): Account => ({
+  hasAccount: state.bcsc.hasAccount,
+  nickname: state.bcsc.selectedNickname,
+})
+
 /**
  * Reads the expiry rule's inputs from the store and the in-memory account.
  * `isVerified` and `isCardInactive` come from `selectVerificationState`, the one definition of each.
