@@ -10,7 +10,7 @@ import { default as React, useCallback, useMemo } from 'react'
 import { useAccountTransferQRCodeStrategy } from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import { usePairingCodeQRCodeStrategy } from '../../qr-core/qr-code-strategies/usePairingCodeQRCodeStrategy'
 import { useQRScanner } from '../../qr-core/useQRScanner'
-import { useTransferCodeRejectedPopup } from '../../qr-core/useTransferCodeRejectedPopup'
+import { useTransferCodeRejectedPopup, useTransferCodeRetryProps } from '../../qr-core/useTransferCodeRejectedPopup'
 
 type TransferQRScannerScreenProps = {
   navigation: StackNavigationProp<BCSCVerifyStackParams>
@@ -39,7 +39,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
     )
   }, [navigation])
 
-  const { awaitingRetry, isCleaningUp, onRejected, endRetry } = useTransferCodeRejectedPopup({
+  const rejectedCodePopup = useTransferCodeRejectedPopup({
     navigation,
     onCleanedUp: chooseAddAccount,
     onVerify: resetToIdentitySelection,
@@ -83,7 +83,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
     verificationSuccess,
     undefined,
     onRateLimited,
-    onRejected
+    rejectedCodePopup.onRejected
   )
 
   const strategies = useMemo(
@@ -100,19 +100,9 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
     }, [resetLock])
   )
 
-  const onRestart = useCallback(() => {
-    endRetry()
-    resetLock()
-  }, [endRetry, resetLock])
+  const retryProps = useTransferCodeRetryProps(rejectedCodePopup, { isProcessing, resetLock })
 
-  return (
-    <QRScanner
-      isProcessing={isProcessing || isCleaningUp}
-      onScan={handleScan}
-      restartAfterAlert={awaitingRetry}
-      onRestart={onRestart}
-    />
-  )
+  return <QRScanner onScan={handleScan} {...retryProps} />
 }
 
 export default TransferQRScannerScreen

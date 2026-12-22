@@ -8,7 +8,7 @@ import { useAutoRequestPermission } from '@/hooks/useAutoRequestPermission'
 import { TestIds } from '@/test-ids/registry'
 import { ScanCamera, testIdWithKey, useTheme } from '@bifold/core'
 import { useFocusEffect } from '@react-navigation/native'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Dispatch, RefObject, SetStateAction, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -26,6 +26,30 @@ export interface QRScannerProps {
   onRestart?: () => void
 }
 
+const useRestartAfterAlert = (
+  enabled: boolean | undefined,
+  onRestart: (() => void) | undefined,
+  isProcessingRef: RefObject<boolean>,
+  setScannerKey: Dispatch<SetStateAction<number>>
+) => {
+  const { isAlertVisible } = useErrorAlert()
+
+  // Keyed on the alert being gone rather than on a button, since another alert can replace it
+  useEffect(() => {
+    if (!enabled || isAlertVisible) {
+      return
+    }
+
+    const timer = setTimeout(() => {
+      onRestart?.()
+      if (!isProcessingRef.current) {
+        setScannerKey((prevKey) => prevKey + 1)
+      }
+    }, RESCAN_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [enabled, isAlertVisible, onRestart, isProcessingRef, setScannerKey])
+}
+
 /**
  * Presentational QR scanner shared by every scan entry point. It owns the camera UI only; what a scanned
  * value means (strategies, API calls, navigation) belongs to the screen's ViewModel.
@@ -40,7 +64,7 @@ const QRScanner = ({ isProcessing, onScan, restartAfterAlert, onRestart }: QRSca
     requestPermission
   )
   const [scannerKey, setScannerKey] = useState(0)
-  const { isErrorModalVisible, isAlertVisible } = useErrorAlert()
+  const { isErrorModalVisible } = useErrorAlert()
   const modalWasVisibleRef = useRef(false)
   const hasFocused = useRef(false)
 
@@ -92,20 +116,7 @@ const QRScanner = ({ isProcessing, onScan, restartAfterAlert, onRestart }: QRSca
     return () => clearTimeout(timer)
   }, [isErrorModalVisible])
 
-  // Keyed on the alert being gone rather than on a button, since another alert can replace it
-  useEffect(() => {
-    if (!restartAfterAlert || isAlertVisible) {
-      return
-    }
-
-    const timer = setTimeout(() => {
-      onRestart?.()
-      if (!isProcessingRef.current) {
-        setScannerKey((prevKey) => prevKey + 1)
-      }
-    }, RESCAN_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [restartAfterAlert, isAlertVisible, onRestart])
+  useRestartAfterAlert(restartAfterAlert, onRestart, isProcessingRef, setScannerKey)
 
   if (isPermissionLoading) {
     return <LoadingScreen />

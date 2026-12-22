@@ -11,7 +11,7 @@ import { useDidCommOobQRCodeStrategy } from './qr-code-strategies/useDidCommOobQ
 import { usePairingCodeQRCodeStrategy } from './qr-code-strategies/usePairingCodeQRCodeStrategy'
 import QRScanner from './QRScanner'
 import { useQRScanner } from './useQRScanner'
-import { useTransferCodeRejectedPopup } from './useTransferCodeRejectedPopup'
+import { useTransferCodeRejectedPopup, useTransferCodeRetryProps } from './useTransferCodeRejectedPopup'
 
 const showScanLockout = (navigation: BottomTabNavigationProp<BCSCQRCoreTabParams>) => {
   // A late 429 must not navigate from a scanner the user already left; the wait is recorded either way
@@ -109,14 +109,14 @@ const QRScannerScreen: React.FC = () => {
     [navigation]
   )
 
-  const { awaitingRetry, isCleaningUp, onRejected, endRetry } = useHomeTransferCodeRejectedPopup(navigation)
+  const rejectedCodePopup = useHomeTransferCodeRejectedPopup(navigation)
 
   const pairingCodeQRCodeStrategy = usePairingCodeQRCodeStrategy(onPairingCodeFound)
   const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(
     onAccountTransferSuccess,
     onAlreadyVerified,
     onRateLimited,
-    onRejected
+    rejectedCodePopup.onRejected
   )
   const didCommOobQRCodeStrategy = useDidCommOobQRCodeStrategy(onConnectionFound, { onMediatorInvitation })
 
@@ -134,19 +134,9 @@ const QRScannerScreen: React.FC = () => {
     }, [resetLock])
   )
 
-  const onRestart = useCallback(() => {
-    endRetry()
-    resetLock()
-  }, [endRetry, resetLock])
+  const retryProps = useTransferCodeRetryProps(rejectedCodePopup, { isProcessing, resetLock })
 
-  return (
-    <QRScanner
-      isProcessing={isProcessing || isCleaningUp}
-      onScan={handleScan}
-      restartAfterAlert={awaitingRetry}
-      onRestart={onRestart}
-    />
-  )
+  return <QRScanner onScan={handleScan} {...retryProps} />
 }
 
 export default QRScannerScreen

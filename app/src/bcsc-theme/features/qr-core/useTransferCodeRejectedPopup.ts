@@ -46,3 +46,19 @@ export const useTransferCodeRejectedPopup = ({
 
   return { awaitingRetry, isCleaningUp, onRejected, endRetry }
 }
+
+/**
+ * The `QRScanner` props for a scanner that shows the popup. Separate from the popup itself, which the scan
+ * strategies need before the scanner state exists.
+ */
+export const useTransferCodeRetryProps = (
+  { awaitingRetry, isCleaningUp, endRetry }: ReturnType<typeof useTransferCodeRejectedPopup>,
+  { isProcessing, resetLock }: { isProcessing: boolean; resetLock: () => void }
+) => {
+  const onRestart = useCallback(() => {
+    endRetry()
+    resetLock()
+  }, [endRetry, resetLock])
+
+  return { isProcessing: isProcessing || isCleaningUp, restartAfterAlert: awaitingRetry, onRestart }
+}
