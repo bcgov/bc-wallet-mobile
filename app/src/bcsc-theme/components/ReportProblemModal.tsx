@@ -1,5 +1,6 @@
 import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { PressableOpacity } from '@/components/PressableOpacity'
@@ -39,6 +40,7 @@ export interface ReportProblemModalProps {
 export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps) => {
   const { t } = useTranslation()
   const [store] = useStore<BCState>()
+  const { cardProcess } = useCardInfo()
   const { hasCredentialRecord, credentialDeactivated } = useBCSCCredential()
   const { installId, buildHistory } = useAppInstall()
   const { environment, remoteLoggingSessionId } = useDeveloperSettings()
@@ -99,7 +101,7 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
       state_credential_deactivated: credentialDeactivated,
       state_card_inactive: isCardInactive,
       state_in_verify_flow: store.bcscSecure.inVerifyFlow,
-      state_card_process: store.bcscSecure.cardProcess,
+      state_card_process: cardProcess,
       // ...
     })
 
@@ -126,7 +128,7 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
     credentialDeactivated,
     isCardInactive,
     store.bcscSecure.inVerifyFlow,
-    store.bcscSecure.cardProcess,
+    cardProcess,
     t,
   ])
 

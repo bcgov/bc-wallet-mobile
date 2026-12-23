@@ -224,11 +224,20 @@ export interface BCSCSecureState {
    * @deprecated Read and write through `useDeviceCodes` (`selectDeviceCodes` outside React) instead.
    */
   deviceCodeExpiresAt?: Date
-  /** Identification process type (e.g., 'IDIM L3 Remote BCSC Photo Identity Verification') */
+  /**
+   * Identification process type (e.g., 'IDIM L3 Remote BCSC Photo Identity Verification')
+   * @deprecated Read and write through `useCardInfo` (`selectCardInfo` outside React) instead.
+   */
   cardProcess?: CardProcess
-  /** User's birthdate from BC Services Card - used during verification */
+  /**
+   * User's birthdate from BC Services Card - used during verification
+   * @deprecated Read and write through `useCardInfo` (`selectCardInfo` outside React) instead.
+   */
   birthdate?: Date
-  /** BC Services Card serial number */
+  /**
+   * BC Services Card serial number
+   * @deprecated Read and write through `useCardInfo` (`selectCardInfo` outside React) instead.
+   */
   serial?: string
   /**
    * Whether user's email has been verified
