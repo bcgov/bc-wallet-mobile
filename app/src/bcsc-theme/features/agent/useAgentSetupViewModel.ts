@@ -1,3 +1,4 @@
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
@@ -76,8 +77,7 @@ const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): Age
   const loggerRef = useRef(logger)
   loggerRef.current = logger
 
-  const didAuthenticate = store.authentication.didAuthenticate
-  const walletKey = store.bcscSecure.walletKey
+  const { didAuthenticate, walletKey } = useAppSecurity()
   const usePushNotifications = store.preferences.usePushNotifications
 
   // Cancel the background cache warm-up now and hand back the wait for its in-flight

@@ -31,6 +31,14 @@ const accountOwnerImports = {
   message: 'Read the account through readAccount in services/account, and write it through the useAccount hook.',
 }
 
+// App security: reading or saving the security method on its own goes through `useAppSecurity` only, so a storage
+// change touches that hook. Unlock loads it with the rest of the account record, which `services/account` owns.
+const appSecurityOwnerImports = {
+  group: ['react-native-bcsc-core'],
+  importNames: ['getAccountSecurityMethod', 'setAccountSecurityMethod'],
+  message: 'Read and save the security method through the useAppSecurity hook.',
+}
+
 const sonarPlugins = {
   sonarjs,
   unicorn,
@@ -238,7 +246,10 @@ export default [
           message: registrationOwnerMessage,
         },
       ],
-      'no-restricted-imports': ['error', { patterns: [registrationOwnerImports, accountOwnerImports] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [registrationOwnerImports, accountOwnerImports, appSecurityOwnerImports] },
+      ],
     },
   },
   {
@@ -254,6 +265,7 @@ export default [
           patterns: [
             registrationOwnerImports,
             accountOwnerImports,
+            appSecurityOwnerImports,
             // PIN lockout (#4423): wrong PINs are counted in TypeScript, so a PIN checked anywhere but
             // the lockout service is a guess that never counts towards a lock.
             {

@@ -1,3 +1,4 @@
+import { SecurityMethod, toNativeSecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import type { AccountSecurityMethod, NativeAccount } from 'react-native-bcsc-core'
 // eslint-disable-next-line no-restricted-imports -- the one owner of the stored account: reads and writes go through here
 import { getAccount, setAccount } from 'react-native-bcsc-core'
@@ -20,13 +21,13 @@ export const readAccount = (): Promise<NativeAccount | null> => getAccount()
  */
 export const createAccountIfMissing = async (account: {
   issuer: string
-  getSecurityMethod: () => AccountSecurityMethod | Promise<AccountSecurityMethod>
+  getSecurityMethod: () => SecurityMethod | Promise<SecurityMethod>
 }): Promise<boolean> => {
   if (await getAccount()) {
     return false
   }
 
-  const securityMethod = await account.getSecurityMethod()
+  const securityMethod = toNativeSecurityMethod(await account.getSecurityMethod())
   await setAccount({ issuer: account.issuer, securityMethod })
 
   return true
