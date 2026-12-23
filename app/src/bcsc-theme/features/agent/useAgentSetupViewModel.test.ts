@@ -82,6 +82,29 @@ describe('useAgentSetupViewModel', () => {
     expect(agentService.warmCache).toHaveBeenCalled()
   })
 
+  it('registers this device for push notifications when the user turned them on', async () => {
+    const { activate } = jest.requireMock('@/utils/PushNotificationsHelper')
+    jest.mocked(Bifold.useStore).mockReturnValue(
+      mockedStore({
+        preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: true },
+      }) as never
+    )
+
+    const { result } = renderHook(() => useAgentSetupViewModel())
+
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(activate).toHaveBeenCalledWith(result.current.agent, expect.any(AbortSignal))
+  })
+
+  it('leaves push notifications alone when the user turned them off', async () => {
+    const { activate } = jest.requireMock('@/utils/PushNotificationsHelper')
+
+    const { result } = renderHook(() => useAgentSetupViewModel())
+
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(activate).not.toHaveBeenCalled()
+  })
+
   it('missing walletKey yields 2902 WALLET_SECRET_NOT_FOUND error', async () => {
     jest.mocked(Bifold.useStore).mockReturnValue(mockedStore({ bcscSecure: { walletKey: undefined } }) as never)
 

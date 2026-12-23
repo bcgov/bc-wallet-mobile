@@ -1,8 +1,10 @@
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
+import { initialState } from '@/store'
 import { testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import React from 'react'
-import { Linking } from 'react-native'
+import { Linking, Text } from 'react-native'
 import { NotificationSettingsScreen } from './NotificationSettingsScreen'
 
 const NPStatus = { DENIED: 'denied', GRANTED: 'granted', UNKNOWN: 'unknown', BLOCKED: 'blocked' }
@@ -26,10 +28,22 @@ jest.mock('@/bcsc-theme/features/agent/BCSCAgentProvider', () => ({
 
 const tid = (key: string) => testIdWithKey(key)
 
-const renderScreen = (stateOverride: Record<string, unknown> = {}) =>
+const PreferenceProbe = () => {
+  const { pushNotificationsEnabled } = usePushNotifications()
+  return <Text testID="preference-probe">{String(pushNotificationsEnabled)}</Text>
+}
+
+const preference = () => screen.getByTestId('preference-probe').props.children
+
+const renderScreen = (pushNotificationsEnabled = false) =>
   render(
-    <BasicAppContext initialStateOverride={stateOverride as never}>
+    <BasicAppContext
+      initialStateOverride={{
+        preferences: { ...initialState.preferences, usePushNotifications: pushNotificationsEnabled },
+      }}
+    >
       <NotificationSettingsScreen />
+      <PreferenceProbe />
     </BasicAppContext>
   )
 
@@ -92,5 +106,46 @@ describe('NotificationSettingsScreen', () => {
     expect(screen.getByTestId(tid('EnableNotifications'))).toBeTruthy()
     expect(screen.queryByTestId(tid('OpenNotificationSettings'))).toBeNull()
     expect(mockActivate).not.toHaveBeenCalled()
+  })
+
+  describe('the push notification setting', () => {
+    it('turns on to match a permission granted in device settings', async () => {
+      mockStatus.mockResolvedValue(NPStatus.GRANTED)
+
+      renderScreen(false)
+
+      await waitFor(() => expect(preference()).toBe('true'))
+    })
+
+    it.each([NPStatus.DENIED, NPStatus.BLOCKED])(
+      'turns off to match a permission %s in device settings',
+      async (status) => {
+        mockStatus.mockResolvedValue(status)
+
+        renderScreen(true)
+
+        await waitFor(() => expect(preference()).toBe('false'))
+      }
+    )
+
+    it('turns on when the user allows notifications from the enable flow', async () => {
+      renderScreen(false)
+
+      fireEvent.press(await screen.findByTestId(tid('EnableNotifications')))
+
+      await waitFor(() => expect(mockActivate).toHaveBeenCalled())
+      expect(preference()).toBe('true')
+    })
+
+    it('turns off when the permission request fails', async () => {
+      mockSetup.mockRejectedValue(new Error('request failed'))
+
+      renderScreen(true)
+
+      fireEvent.press(await screen.findByTestId(tid('EnableNotifications')))
+
+      await waitFor(() => expect(mockStatus).toHaveBeenCalledTimes(2))
+      expect(preference()).toBe('false')
+    })
   })
 })
