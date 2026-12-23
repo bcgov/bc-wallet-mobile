@@ -3,7 +3,7 @@ import { Analytics } from '@/utils/analytics/analytics-singleton'
 import { testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { useFocusEffect } from '@react-navigation/native'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native'
 import React, { useEffect } from 'react'
 import { Linking } from 'react-native'
 import { AccountSecurityMethod, getAccountSecurityMethod } from 'react-native-bcsc-core'
@@ -183,6 +183,19 @@ describe('SettingsContent', () => {
     await waitFor(() => {
       expect(within(row).getByText('ON')).toBeTruthy()
     })
+  })
+
+  it('keeps the Analytics Opt-In row OFF when the tracker fails to start', async () => {
+    jest.mocked(Analytics.initializeTracker).mockRejectedValueOnce(new Error('no tracker'))
+    renderWithState({ authentication: { didAuthenticate: true } })
+    const row = await screen.findByTestId(tid('AnalyticsOptIn'))
+
+    await act(async () => {
+      fireEvent.press(row)
+    })
+
+    expect(Analytics.initializeTracker).toHaveBeenCalled()
+    expect(within(row).getByText('OFF')).toBeTruthy()
   })
 
   it('flips the Analytics Opt-In row from ON to OFF when pressed', async () => {
