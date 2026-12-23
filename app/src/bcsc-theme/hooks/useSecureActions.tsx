@@ -311,6 +311,8 @@ export const useSecureActions = () => {
   /**
    * Update wallet key in state
    * This is the PBKDF2 hash of the PIN used for Askar wallet encryption
+   *
+   * @deprecated Use `updateWalletKey` from `useAppSecurity` instead.
    */
   const updateWalletKey = useCallback(
     (walletKey?: string) => {
