@@ -562,7 +562,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
     Vibration.vibrate()
     onPressDeveloperMode()
   }
-  // Bifold's hook writes developer mode itself rather than through usePreferences; kept on purpose (#5197)
   const { incrementDeveloperMenuCounter } = useDeveloperModeUnlock(onDevModeTriggered)
 
   useFocusEffect(

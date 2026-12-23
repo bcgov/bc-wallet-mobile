@@ -25,7 +25,7 @@ const Preface: React.FC = () => {
     Vibration.vibrate()
     setDevModalVisible(true)
   }
-  // Bifold's hook writes developer mode itself rather than through usePreferences; kept on purpose (#5197)
+  // BC Wallet only: Bifold's hook writes developer mode itself; BCSC's Settings uses useDeveloperModeUnlock (#5197)
   const { incrementDeveloperMenuCounter } = useDeveloperMode(onDevModeTriggered)
   const { t } = useTranslation()
   const { Assets, TextTheme, Spacing } = useTheme()

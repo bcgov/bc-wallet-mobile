@@ -129,6 +129,8 @@ export interface BCSCState {
   photoPath?: string
   videoPath?: string
   videoThumbnailPath?: string
+  // TODO: users change this in Settings like any other preference, so it could move to usePreferences
+  // rather than useOnboarding (#5271)
   analyticsOptIn: boolean
   accountSetupType?: AccountSetupType
   hasDismissedThirdPartyKeyboardAlert?: boolean
@@ -846,7 +848,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_SERIAL: {
-      const serial = (action?.payload || []).pop() ?? ''
+      const serial = (action?.payload || []).pop() ?? undefined
       const bcscSecure = { ...state.bcscSecure, serial }
       return { ...state, bcscSecure }
     }
