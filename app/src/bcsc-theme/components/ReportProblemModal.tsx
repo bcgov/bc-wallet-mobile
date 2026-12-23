@@ -1,5 +1,6 @@
 import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { PressableOpacity } from '@/components/PressableOpacity'
 import { CONTACT_US_HELP_URL, hitSlop } from '@/constants'
@@ -40,6 +41,7 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
   const [store] = useStore<BCState>()
   const { hasCredentialRecord, credentialDeactivated } = useBCSCCredential()
   const { installId, buildHistory } = useAppInstall()
+  const { environment, remoteLoggingSessionId } = useDeveloperSettings()
   const { isCardInactive } = selectVerificationState(store)
   const { Spacing, ColorPalette, TextTheme, maxFontSizeMultiplier } = useTheme()
   // Inset works inside this RN Modal because the app's root SafeAreaProvider context crosses the
@@ -92,7 +94,7 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
     const appError = AppError.fromErrorDefinition(ErrorRegistry.REPORT_PROBLEM)
 
     appError.addContext({
-      state_ias_environment: store.developer.environment.name,
+      state_ias_environment: environment.name,
       state_verified: hasCredentialRecord,
       state_credential_deactivated: credentialDeactivated,
       state_card_inactive: isCardInactive,
@@ -110,14 +112,14 @@ export const ReportProblemModal = ({ visible, onClose }: ReportProblemModalProps
       error: appError,
       installId, // App install ID
       buildHistory: formatBuildHistory(buildHistory),
-      sessionId: store.developer.remoteDebugging.sessionId, // Remote logging session ID
+      sessionId: remoteLoggingSessionId, // Remote logging session ID
     })
 
     setReportId(reportId)
   }, [
     description,
-    store.developer.environment.name,
-    store.developer.remoteDebugging.sessionId,
+    environment.name,
+    remoteLoggingSessionId,
     buildHistory,
     installId,
     hasCredentialRecord,

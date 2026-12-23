@@ -1,13 +1,13 @@
 import { useFactoryReset } from '@/bcsc-theme/api/hooks/useFactoryReset'
-import { BCDispatchAction, BCState } from '@/store'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import { IASEnvironment } from '@/utils/environment'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
 import { setIssuer } from 'react-native-bcsc-core'
 
 export const useSwitchEnvironment = () => {
-  const [, dispatch] = useStore<BCState>()
+  const { updateEnvironment } = useDeveloperSettings()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const factoryReset = useFactoryReset()
 
@@ -37,10 +37,7 @@ export const useSwitchEnvironment = () => {
           success,
         })
 
-        dispatch({
-          type: BCDispatchAction.UPDATE_ENVIRONMENT,
-          payload: [environment],
-        })
+        updateEnvironment(environment)
 
         return true
       } catch (error) {
@@ -48,7 +45,7 @@ export const useSwitchEnvironment = () => {
         return false
       }
     },
-    [dispatch, factoryReset, logger]
+    [updateEnvironment, factoryReset, logger]
   )
 
   return useMemo(() => switchEnvironment, [switchEnvironment])

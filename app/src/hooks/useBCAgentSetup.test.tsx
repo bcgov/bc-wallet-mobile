@@ -210,6 +210,7 @@ const mockStore = {
   },
   developer: {
     enableProxy: false,
+    remoteDebugging: {},
   },
   migration: {
     didMigrateToAskar: true,

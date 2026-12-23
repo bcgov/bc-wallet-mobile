@@ -1,3 +1,4 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { CACHED_LEDGER_READ_TIMEOUT_MS } from '@/constants'
@@ -57,6 +58,7 @@ const useBCAgentSetup = () => {
   const [agent, setAgent] = useState<Agent | null>(null)
   const agentInstanceRef = useRef<Agent | null>(null)
   const [store] = useStore<BCState>()
+  const { proxyEnabled } = useDeveloperSettings()
   const { selectedMediator, walletLabel } = usePreferences()
   const [logger, attestationMonitor, credentialProvisioningMonitor, credDefs, schemas] = useServices([
     TOKENS.UTIL_LOGGER,
@@ -110,7 +112,7 @@ const useBCAgentSetup = () => {
             capacity: 1000,
             expiryOffsetMs: 1000 * 60 * 60 * 24 * 7,
           },
-          enableProxy: store.developer.enableProxy,
+          enableProxy: proxyEnabled,
           proxyBaseUrl: Config.INDY_VDR_PROXY_URL,
           proxyCacheSettings: {
             allowCaching: false,
@@ -119,11 +121,11 @@ const useBCAgentSetup = () => {
         }),
       }
 
-      logger.info(store.developer.enableProxy && Config.INDY_VDR_PROXY_URL ? 'VDR Proxy enabled' : 'VDR Proxy disabled')
+      logger.info(proxyEnabled && Config.INDY_VDR_PROXY_URL ? 'VDR Proxy enabled' : 'VDR Proxy disabled')
 
       return new Agent(options)
     },
-    [logger, store.developer.enableProxy, walletLabel]
+    [logger, proxyEnabled, walletLabel]
   )
 
   const warmUpCache = useCallback(

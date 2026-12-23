@@ -81,7 +81,7 @@ const setupFactoryReset = (overrides: FactoryResetSetup = {}) => {
   bcscCore.getAccount.mockResolvedValue(account)
   bcscCore.getToken.mockResolvedValue(storedRegistrationToken ? ({ token: storedRegistrationToken } as any) : null)
   bcscCore.removeAccount.mockResolvedValue(undefined)
-  bifold.useStore.mockReturnValue([store, dispatch])
+  bifold.useStore.mockReturnValue([{ developer: { enableProxy: false, remoteDebugging: {} }, ...store }, dispatch])
   bifold.useServices.mockReturnValue([logger] as any)
 
   return { bcscCore, logger, deleteRegistration, dispatch, clearSecureState, deleteSecureData }
@@ -89,7 +89,6 @@ const setupFactoryReset = (overrides: FactoryResetSetup = {}) => {
 
 const walletPurgeStore = {
   bcscSecure: { registrationAccessToken: 'token', additionalEvidenceData: [], walletKey: 'stale-wallet-key' },
-  developer: { enableProxy: false },
 }
 
 describe('useFactoryReset', () => {
