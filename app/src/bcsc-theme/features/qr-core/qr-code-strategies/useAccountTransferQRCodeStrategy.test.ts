@@ -426,6 +426,63 @@ describe('useAccountTransferQRCodeStrategy', () => {
       expect(mockVerifyAttestation).not.toHaveBeenCalled()
     })
 
+    const waitingStore = () => ({
+      bcsc: { rateLimitRetryAt: { qrTransfer: new Date(Date.now() + 10 * 60 * 1000).toISOString() } },
+      bcscSecure: {},
+    })
+
+    it('records no wait when the token request is limited after the code was accepted', async () => {
+      const dispatch = jest.fn()
+      jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: {} } as any, dispatch])
+      const error = rateLimitedError()
+      mockDeviceToken.mockRejectedValue(error)
+
+      await expect(setup().handle(validQrValue)).rejects.toBe(error)
+
+      expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: BCDispatchAction.RATE_LIMIT_RECEIVED }))
+      expect(onRateLimited).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing when a wait becomes active while the request is being signed', async () => {
+      const { result, rerender } = renderHook(() =>
+        useAccountTransferQRCodeStrategy(onSuccess, undefined, onRateLimited, onRejected)
+      )
+      jest.mocked(createDeviceSignedJWT).mockImplementationOnce(async () => {
+        jest.mocked(Bifold).useStore.mockReturnValue([waitingStore() as any, jest.fn()])
+        rerender({})
+        return 'mock-jwt'
+      })
+
+      await result.current.handle(validQrValue)
+
+      expect(mockVerifyAttestation).not.toHaveBeenCalled()
+      expect(onRateLimited).toHaveBeenCalledTimes(1)
+      expect(onSuccess).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing when another scanner is limited while this one, since left, is still signing', async () => {
+      const left = setup()
+      const reopened = setup()
+      let finishSigning!: (jwt: string) => void
+      const signingStarted = new Promise<void>((started) => {
+        jest.mocked(createDeviceSignedJWT).mockImplementationOnce(() => {
+          started()
+          return new Promise((resolve) => (finishSigning = resolve))
+        })
+      })
+      mockVerifyAttestation.mockRejectedValueOnce(rateLimitedError())
+
+      const pending = left.handle(validQrValue)
+      await signingStarted
+      await reopened.handle(validQrValue)
+      finishSigning('mock-jwt')
+      await pending
+
+      expect(mockVerifyAttestation).toHaveBeenCalledTimes(1)
+      expect(onRateLimited).toHaveBeenCalledTimes(2)
+      expect(onSuccess).not.toHaveBeenCalled()
+    })
+
     it.each([
       ['no Retry-After', {}],
       ['an unusable Retry-After', { 'retry-after': 'soon' }],

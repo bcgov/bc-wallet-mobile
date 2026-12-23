@@ -28,9 +28,13 @@ const rejectedTransferCodes = new Set<string>()
 
 export const clearRejectedTransferCodes = () => rejectedTransferCodes.clear()
 
+// A scan on a scanner the user has left never sees later store updates, so waits recorded meanwhile are counted here
+let rateLimitsRecorded = 0
+
 enum TransferOutcome {
   Transferred = 'transferred',
   CodeRejected = 'code_rejected',
+  RateLimited = 'rate_limited',
 }
 
 export const useAccountTransferQRCodeStrategy = (
@@ -121,7 +125,7 @@ export const useAccountTransferQRCodeStrategy = (
   )
 
   const transferAccount = useCallback(
-    async (transferToken: string): Promise<TransferOutcome> => {
+    async (transferToken: string, rateLimitsAtStart: number): Promise<TransferOutcome> => {
       updateStep('getAccount')
       const account = await readAccount()
 
@@ -153,6 +157,15 @@ export const useAccountTransferQRCodeStrategy = (
         throw new QRError('Device code not found')
       }
 
+      // Checked again: a wait can start while this scan was preparing its request
+      if (
+        rateLimitsRecorded !== rateLimitsAtStart ||
+        getWait(RateLimitedAction.QRTransfer).type === RateLimitWaitType.Waiting
+      ) {
+        updateStep('rateLimited')
+        return TransferOutcome.RateLimited
+      }
+
       updateStep('verifyAttestation')
       let response
       try {
@@ -163,7 +176,11 @@ export const useAccountTransferQRCodeStrategy = (
           client_assertion: newDeviceJWT,
         })
       } catch (error) {
-        // Caught around this request only: the token request can also answer 400, which says nothing about the code
+        // Caught around this request only: a 400 or 429 from the token request says nothing about the code
+        if (recordRateLimit(RateLimitedAction.QRTransfer, error)) {
+          rateLimitsRecorded += 1
+          return TransferOutcome.RateLimited
+        }
         if (!isAxiosAppError(error, 400)) {
           throw error
         }
@@ -188,7 +205,7 @@ export const useAccountTransferQRCodeStrategy = (
       await updateTokens({ refreshToken: deviceToken.refresh_token, accessToken: deviceToken.access_token })
       return TransferOutcome.Transferred
     },
-    [deviceAttestation, token, apiClient, updateTokens, rememberRejectedCode]
+    [deviceAttestation, token, apiClient, updateTokens, rememberRejectedCode, getWait, recordRateLimit]
   )
 
   const matches = useCallback((uri: string): boolean => {
@@ -198,6 +215,7 @@ export const useAccountTransferQRCodeStrategy = (
   const handle = useCallback(
     async (uri: string): Promise<void> => {
       registeredDuringScan.current = false
+      const rateLimitsAtStart = rateLimitsRecorded
       updateStep('startAccountTransfer')
 
       const transferToken = extractTransferToken(uri)
@@ -231,15 +249,11 @@ export const useAccountTransferQRCodeStrategy = (
       await registerDevice()
 
       updateStep('transferAccount')
-      let outcome: TransferOutcome
-      try {
-        outcome = await transferAccount(transferToken)
-      } catch (error) {
-        if (recordRateLimit(RateLimitedAction.QRTransfer, error)) {
-          onRateLimited()
-          return
-        }
-        throw error
+      const outcome = await transferAccount(transferToken, rateLimitsAtStart)
+
+      if (outcome === TransferOutcome.RateLimited) {
+        onRateLimited()
+        return
       }
 
       if (outcome === TransferOutcome.CodeRejected) {
@@ -261,7 +275,6 @@ export const useAccountTransferQRCodeStrategy = (
       isVerified,
       transferAccount,
       getWait,
-      recordRateLimit,
     ]
   )
 
