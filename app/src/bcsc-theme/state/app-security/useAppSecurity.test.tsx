@@ -38,14 +38,14 @@ const renderWithAppSecurity = ({ bcscSecure = {}, didAuthenticate = false }: See
   )
 
 const UNLOCKED: Seed = {
-  bcscSecure: { securityMethod: AccountSecurityMethod.PinNoDeviceAuth, walletKey: 'wallet-key' },
+  bcscSecure: { securityMethod: SecurityMethod.PinNoDeviceAuth, walletKey: 'wallet-key' },
   didAuthenticate: true,
 }
 
 describe('useAppSecurity', () => {
-  it('returns the security method as the app enum, the wallet key and whether the user has unlocked', () => {
+  it('returns the security method, the wallet key and whether the user has unlocked', () => {
     const { result } = renderWithAppSecurity({
-      bcscSecure: { securityMethod: AccountSecurityMethod.PinWithDeviceAuth, walletKey: 'wallet-key' },
+      bcscSecure: { securityMethod: SecurityMethod.PinWithDeviceAuth, walletKey: 'wallet-key' },
       didAuthenticate: true,
     })
 

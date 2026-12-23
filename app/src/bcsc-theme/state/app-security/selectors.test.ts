@@ -1,5 +1,4 @@
 import { BCSCSecureState, BCState, initialState } from '@/store'
-import { AccountSecurityMethod } from 'react-native-bcsc-core'
 import { SecurityMethod } from './security-method'
 import { selectAppSecurity } from './selectors'
 
@@ -10,9 +9,9 @@ const stateWith = (bcscSecure: Partial<BCSCSecureState>, didAuthenticate: boolea
 })
 
 describe('selectAppSecurity', () => {
-  it('reads the security method as the app enum, the wallet key and whether the user has unlocked', () => {
+  it('reads the security method, the wallet key and whether the user has unlocked', () => {
     const appSecurity = selectAppSecurity(
-      stateWith({ securityMethod: AccountSecurityMethod.PinWithDeviceAuth, walletKey: 'wallet-key' }, true)
+      stateWith({ securityMethod: SecurityMethod.PinWithDeviceAuth, walletKey: 'wallet-key' }, true)
     )
 
     expect(appSecurity).toEqual({

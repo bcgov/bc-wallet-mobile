@@ -308,8 +308,9 @@ connection behind that would have stalled the next attempt.
 
 Facts that decide whether a settings row exists, such as the account security method behind
 "Change PIN", live in secure state (`store.bcscSecure`): hydrated from the native account record at
-launch and updated wherever the user changes them. A screen reads them synchronously; it never reads
-them natively on focus and re-renders, and a row whose gate is still unknown stays hidden.
+unlock and updated wherever the user changes them. A screen reads them synchronously through their
+store hook (`useAppSecurity` for the security method); it never reads them natively on focus and
+re-renders, and a row whose gate is still unknown stays hidden.
 
 **Why:** the settings sections animate layout changes (`LinearTransition`), so a row that appears or
 disappears after mount slides every row below it. "Change PIN" rendered on a default and was dropped

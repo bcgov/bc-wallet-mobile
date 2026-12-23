@@ -1,5 +1,7 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import * as walletServiceHooks from '@/bcsc-theme/services/hooks/useWalletService'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
 import { BCDispatchAction, BCState } from '@/store'
 import { testIdWithKey, useStore } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
@@ -52,8 +54,8 @@ const mockSetAccountSecurityMethod = jest.mocked(setAccountSecurityMethod)
 
 /** Shows the method held in secure state, so a test can watch the store follow the switch. */
 const SecureStateProbe = () => {
-  const [store] = useStore<BCState>()
-  return <Text>{store.bcscSecure.securityMethod ?? 'unknown'}</Text>
+  const { securityMethod } = useAppSecurity()
+  return <Text>{securityMethod ?? 'unknown'}</Text>
 }
 
 /** Records a switch to PIN in secure state, as the PIN screen does when it finishes. */
@@ -62,10 +64,25 @@ const RecordPINSwitch = () => {
   const recordSwitch = () =>
     dispatch({
       type: BCDispatchAction.UPDATE_SECURE_SECURITY_METHOD,
-      payload: [AccountSecurityMethod.PinWithDeviceAuth],
+      payload: [SecurityMethod.PinWithDeviceAuth],
     })
   return <Text onPress={recordSwitch}>record PIN switch</Text>
 }
+
+/** Renders the screen as it opens once unlocked: secure state holds the method the user unlocks with. */
+const renderContent = (
+  securityMethod: SecurityMethod,
+  props: { onDeviceAuthSuccess: () => void; onPINPress: () => void },
+  extra?: React.ReactNode
+) =>
+  render(
+    <BasicAppContext initialStateOverride={{ bcscSecure: { securityMethod } } as never}>
+      <BCSCLoadingProvider>
+        <ChangeSecurityContent {...props} />
+        {extra}
+      </BCSCLoadingProvider>
+    </BasicAppContext>
+  )
 
 describe('ChangeSecurityContent', () => {
   let mockNavigation = useNavigation()
@@ -89,17 +106,10 @@ describe('ChangeSecurityContent', () => {
     beforeEach(() => {
       mockCanPerformDeviceAuthentication.mockResolvedValue(true)
       mockGetAvailableBiometricType.mockResolvedValue(BiometricType.FaceID)
-      mockGetAccountSecurityMethod.mockResolvedValue(AccountSecurityMethod.PinWithDeviceAuth)
     })
 
     it('renders security options with current method indicator', async () => {
-      const tree = render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.PinWithDeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppOnboardingHeader')).toBeTruthy()
@@ -111,13 +121,7 @@ describe('ChangeSecurityContent', () => {
     })
 
     it('shows both Device Auth and PIN options', async () => {
-      const tree = render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.PinWithDeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppOnboardingHeader')).toBeTruthy()
@@ -129,13 +133,7 @@ describe('ChangeSecurityContent', () => {
     })
 
     it('marks PIN as the current method when current method is PIN', async () => {
-      const tree = render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.PinWithDeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppOnboardingHeader')).toBeTruthy()
@@ -151,17 +149,10 @@ describe('ChangeSecurityContent', () => {
     beforeEach(() => {
       mockCanPerformDeviceAuthentication.mockResolvedValue(true)
       mockGetAvailableBiometricType.mockResolvedValue(BiometricType.FaceID)
-      mockGetAccountSecurityMethod.mockResolvedValue(AccountSecurityMethod.DeviceAuth)
     })
 
     it('shows Device Auth as current method', async () => {
-      const tree = render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.DeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppOnboardingHeader')).toBeTruthy()
@@ -171,40 +162,20 @@ describe('ChangeSecurityContent', () => {
       expect(tree).toMatchSnapshot()
     })
 
-    it('marks the current method from secure state before the native read resolves', async () => {
-      mockGetAccountSecurityMethod.mockReturnValue(new Promise<AccountSecurityMethod>(() => {}))
-
-      const tree = render(
-        <BasicAppContext
-          initialStateOverride={{ bcscSecure: { securityMethod: AccountSecurityMethod.DeviceAuth } } as never}
-        >
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+    it('marks the current method from secure state, without a native read', async () => {
+      const tree = renderContent(SecurityMethod.DeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppOnboardingHeader')).toBeTruthy()
       })
 
       expect(tree.getByText('BCSC.Settings.AppSecurity.CurrentMethod')).toBeTruthy()
+      expect(mockGetAccountSecurityMethod).not.toHaveBeenCalled()
     })
 
     it('moves the marker to PIN when the switch is recorded with the screen already open', async () => {
       // Backing out of the PIN screen mid-switch returns here before the switch is recorded
-      mockGetAccountSecurityMethod.mockReturnValue(new Promise<AccountSecurityMethod>(() => {}))
-
-      const tree = render(
-        <BasicAppContext
-          initialStateOverride={{ bcscSecure: { securityMethod: AccountSecurityMethod.DeviceAuth } } as never}
-        >
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-            <RecordPINSwitch />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.DeviceAuth, { onDeviceAuthSuccess, onPINPress }, <RecordPINSwitch />)
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Settings.AppSecurity.DeviceAuth')).toBeTruthy()
@@ -219,13 +190,7 @@ describe('ChangeSecurityContent', () => {
     })
 
     it('navigates to ChangePIN screen when PIN option is pressed', async () => {
-      const tree = render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.DeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppPINTitle')).toBeTruthy()
@@ -242,17 +207,10 @@ describe('ChangeSecurityContent', () => {
     beforeEach(() => {
       mockCanPerformDeviceAuthentication.mockResolvedValue(false)
       mockGetAvailableBiometricType.mockResolvedValue(BiometricType.None)
-      mockGetAccountSecurityMethod.mockResolvedValue(AccountSecurityMethod.PinNoDeviceAuth)
     })
 
     it('shows message that device auth is not available', async () => {
-      const tree = render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.PinNoDeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppOnboardingHeader')).toBeTruthy()
@@ -263,34 +221,10 @@ describe('ChangeSecurityContent', () => {
     })
   })
 
-  describe('error handling', () => {
-    it('shows error when loading security method fails', async () => {
-      mockGetAccountSecurityMethod.mockRejectedValue(new Error('Failed to load'))
-      mockCanPerformDeviceAuthentication.mockResolvedValue(true)
-      mockGetAvailableBiometricType.mockResolvedValue(BiometricType.FaceID)
-
-      render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
-
-      await waitFor(() => {
-        expect(mockAlert).toHaveBeenCalledWith(
-          'BCSC.Settings.AppSecurity.ErrorTitle',
-          'BCSC.Settings.AppSecurity.SetupFailedMessage'
-        )
-      })
-    })
-  })
-
   describe('switching to Device Auth', () => {
     beforeEach(() => {
       mockCanPerformDeviceAuthentication.mockResolvedValue(true)
       mockGetAvailableBiometricType.mockResolvedValue(BiometricType.FaceID)
-      mockGetAccountSecurityMethod.mockResolvedValue(AccountSecurityMethod.PinWithDeviceAuth)
       mockPerformDeviceAuthentication.mockResolvedValue(true)
     })
 
@@ -300,13 +234,7 @@ describe('ChangeSecurityContent', () => {
       const mockRotateWalletKey = jest.fn().mockResolvedValue(true)
       jest.spyOn(walletServiceHooks, 'useWalletService').mockReturnValue({ rotateWalletKey: mockRotateWalletKey })
 
-      const tree = render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.PinWithDeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppDeviceAuthTitle')).toBeTruthy()
@@ -339,39 +267,28 @@ describe('ChangeSecurityContent', () => {
         .spyOn(walletServiceHooks, 'useWalletService')
         .mockReturnValue({ rotateWalletKey: jest.fn().mockResolvedValue(true) })
 
-      const tree = render(
-        <BasicAppContext
-          initialStateOverride={{ bcscSecure: { securityMethod: AccountSecurityMethod.PinWithDeviceAuth } } as never}
-        >
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-            <SecureStateProbe />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
+      const tree = renderContent(
+        SecurityMethod.PinWithDeviceAuth,
+        { onDeviceAuthSuccess, onPINPress },
+        <SecureStateProbe />
       )
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppDeviceAuthTitle')).toBeTruthy()
       })
-      expect(tree.getByText(AccountSecurityMethod.PinWithDeviceAuth)).toBeTruthy()
+      expect(tree.getByText(SecurityMethod.PinWithDeviceAuth)).toBeTruthy()
 
       fireEvent.press(tree.getByTestId(testIdWithKey('ChooseDeviceAuthButton')))
 
       await waitFor(() => {
-        expect(tree.getByText(AccountSecurityMethod.DeviceAuth)).toBeTruthy()
+        expect(tree.getByText(SecurityMethod.DeviceAuth)).toBeTruthy()
       })
     })
 
     it('shows error when device security setup fails', async () => {
       mockSetupDeviceSecurity.mockResolvedValue({ success: false, walletKey: '' } as any)
 
-      const tree = render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.PinWithDeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppDeviceAuthTitle')).toBeTruthy()
@@ -395,13 +312,7 @@ describe('ChangeSecurityContent', () => {
       mockSetupDeviceSecurity.mockResolvedValue({ success: true, walletKey: 'key' } as any)
       mockSetAccountSecurityMethod.mockRejectedValue(new Error('Failed to set method'))
 
-      const tree = render(
-        <BasicAppContext>
-          <BCSCLoadingProvider>
-            <ChangeSecurityContent onDeviceAuthSuccess={onDeviceAuthSuccess} onPINPress={onPINPress} />
-          </BCSCLoadingProvider>
-        </BasicAppContext>
-      )
+      const tree = renderContent(SecurityMethod.PinWithDeviceAuth, { onDeviceAuthSuccess, onPINPress })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Onboarding.SecureAppDeviceAuthTitle')).toBeTruthy()

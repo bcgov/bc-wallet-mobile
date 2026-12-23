@@ -1,3 +1,4 @@
+import type { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { Mode, VerificationRequestStatus } from '@/constants'
 import {
   reducer as bifoldReducer,
@@ -9,7 +10,7 @@ import {
   ReducerAction,
 } from '@bifold/core'
 import { getInitialEnvironment, IASEnvironment, isProductionBundle } from '@utils/environment'
-import { AccountSecurityMethod, EvidenceMetadata, PhotoMetadata } from 'react-native-bcsc-core'
+import { EvidenceMetadata, PhotoMetadata } from 'react-native-bcsc-core'
 import Config from 'react-native-config'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import { DeviceVerificationOption } from './bcsc-theme/api/hooks/useAuthorizationApi'
@@ -181,7 +182,7 @@ export interface BCSCState {
  *
  * To support rollback and migration from v3, this state mirrors v3 native storage
  * - This state is persisted to native secure storage (not AsyncStorage)
- * - Hydrated on app launch after successful authentication
+ * - Hydrated at unlock
  * - Cleared on account removal / logout
  */
 export interface BCSCSecureState {
@@ -301,13 +302,17 @@ export interface BCSCSecureState {
    */
   savedServices: string[]
 
-  /** PBKDF2 hash of PIN used for Askar wallet encryption */
+  /**
+   * PBKDF2 hash of PIN used for Askar wallet encryption
+   * @deprecated Read and write through `useAppSecurity` (`selectAppSecurity` outside React) instead.
+   */
   walletKey?: string
   /**
    * How the app unlocks (PIN or device auth), mirrored from the native account record so screens
-   * can read it on their first render. Hydrated at launch; updated when the user switches method.
+   * can read it on their first render. Hydrated at unlock; updated when the user switches method.
+   * @deprecated Read and write through `useAppSecurity` (`selectAppSecurity` outside React) instead.
    */
-  securityMethod?: AccountSecurityMethod
+  securityMethod?: SecurityMethod
 
   /**
    * Set during hydration when a native account record exists but its tokens file is
@@ -983,7 +988,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_SECURITY_METHOD: {
-      const securityMethod = (action?.payload || []).pop() ?? undefined
+      const securityMethod = readPayloadEntry<SecurityMethod>(action)
+      if (!securityMethod) {
+        return state
+      }
       const bcscSecure = { ...state.bcscSecure, securityMethod }
       return { ...state, bcscSecure }
     }

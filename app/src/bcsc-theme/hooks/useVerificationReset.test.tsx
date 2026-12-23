@@ -69,6 +69,7 @@ describe('useVerificationReset', () => {
     jest.mocked(Bifold.useStore).mockReturnValue([
       {
         bcsc: {},
+        authentication: { didAuthenticate: true },
         bcscSecure: {
           walletKey: 'wallet-key',
           securityMethod: 'device_authentication',

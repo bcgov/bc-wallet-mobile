@@ -81,7 +81,11 @@ const setupFactoryReset = (overrides: FactoryResetSetup = {}) => {
   bcscCore.getAccount.mockResolvedValue(account)
   bcscCore.getToken.mockResolvedValue(storedRegistrationToken ? ({ token: storedRegistrationToken } as any) : null)
   bcscCore.removeAccount.mockResolvedValue(undefined)
-  bifold.useStore.mockReturnValue([{ developer: { enableProxy: false, remoteDebugging: {} }, ...store }, dispatch])
+  // Reset runs while unlocked; a fixture that brings its own authentication keeps it
+  bifold.useStore.mockReturnValue([
+    { authentication: { didAuthenticate: true }, developer: { enableProxy: false, remoteDebugging: {} }, ...store },
+    dispatch,
+  ])
   bifold.useServices.mockReturnValue([logger] as any)
 
   return { bcscCore, logger, deleteRegistration, dispatch, clearSecureState, deleteSecureData }

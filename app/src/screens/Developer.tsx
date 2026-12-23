@@ -2,6 +2,7 @@ import DevConfirmationGate from '@/bcsc-theme/components/DevConfirmationGate'
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
 import { mediatorLabel } from '@/bcsc-theme/features/agent/services/mediator-service'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
@@ -173,6 +174,7 @@ const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ s
 const Developer: React.FC = () => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const { didAuthenticate } = useAppSecurity()
   const {
     environment,
     proxyEnabled,
@@ -338,7 +340,7 @@ const Developer: React.FC = () => {
 
     setRemoteLoggingWarningModalVisible(false)
 
-    if (store.authentication.didAuthenticate) {
+    if (didAuthenticate) {
       navigation.navigate(Screens.Home as never)
     }
   }
@@ -505,7 +507,7 @@ const Developer: React.FC = () => {
                       title={t('PasteUrl.UseShareableLink')}
                       value={enableShareableLink}
                       onToggle={toggleShareableLinkSwitch}
-                      disabled={!store.authentication.didAuthenticate}
+                      disabled={!didAuthenticate}
                       accessibilityLabel={t('PasteUrl.UseShareableLink')}
                       testID={testIdWithKey(TestIds.developer.toggleUseShareableLink)}
                     />

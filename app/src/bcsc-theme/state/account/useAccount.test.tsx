@@ -4,6 +4,7 @@ import { BasicAppContext } from '@mocks/helpers/app'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'
 import { AccountSecurityMethod, getAccount, NativeAccount, setAccount } from 'react-native-bcsc-core'
+import { SecurityMethod } from '../app-security/security-method'
 import { useAccount } from './useAccount'
 
 jest.mock('react-native-bcsc-core')
@@ -33,7 +34,7 @@ const renderWithAccount = (bcsc: Partial<BCState['bcsc']> = {}) => {
 }
 
 const createAccountWith = (account: ReturnType<typeof useAccount>) =>
-  account.createAccount({ issuer: ISSUER, getSecurityMethod: () => AccountSecurityMethod.PinWithDeviceAuth })
+  account.createAccount({ issuer: ISSUER, getSecurityMethod: () => SecurityMethod.PinWithDeviceAuth })
 
 describe('useAccount', () => {
   afterEach(() => {
