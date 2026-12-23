@@ -50,7 +50,7 @@ const VideoInstructionsScreen = ({ navigation }: VideoInstructionsScreenProps) =
 
     const prompts = await refreshPrompts()
 
-    // No alert over the new setup; Retry covers a reset that failed and left this screen mounted
+    // No alert over the new setup or the session expired screen; Retry covers this screen staying mounted
     if (prompts.discarded) {
       setPromptsStatus(PromptsStatus.Failed)
       return
