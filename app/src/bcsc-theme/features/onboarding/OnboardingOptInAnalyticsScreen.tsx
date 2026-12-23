@@ -1,5 +1,6 @@
 import { Callout } from '@/bcsc-theme/components/Callout'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { BCSCOnboardingStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
@@ -31,7 +32,8 @@ export const OnboardingOptInAnalyticsScreen: React.FC<OnboardingOptInAnalyticsSc
 }: OnboardingOptInAnalyticsScreenProps): React.ReactElement => {
   const { t } = useTranslation()
   const { Spacing } = useTheme()
-  const [store, dispatch] = useStore<BCState>()
+  const [, dispatch] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
 
   const styles = StyleSheet.create({
@@ -54,7 +56,7 @@ export const OnboardingOptInAnalyticsScreen: React.FC<OnboardingOptInAnalyticsSc
     logger.info('User accepted analytics opt-in')
     void nextScreen()
     try {
-      await Analytics.initializeTracker(store.developer.environment.analyticsAppId)
+      await Analytics.initializeTracker(environment.analyticsAppId)
       dispatch({ type: BCDispatchAction.UPDATE_ANALYTICS_OPT_IN, payload: [true] })
     } catch (error) {
       logger.error(

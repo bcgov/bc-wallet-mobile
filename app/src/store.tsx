@@ -32,9 +32,13 @@ export type RemoteDebuggingState = {
 }
 
 export interface Developer {
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectEnvironment` outside React). */
   environment: IASEnvironment
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectRemoteLoggingSessionId` outside React). */
   remoteDebugging: RemoteDebuggingState
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectProxyEnabled` outside React). */
   enableProxy: boolean
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectAppToAppPersonFlowEnabled` outside React). */
   enableAppToAppPersonFlow: boolean
 }
 
@@ -125,6 +129,8 @@ export interface BCSCState {
   photoPath?: string
   videoPath?: string
   videoThumbnailPath?: string
+  // TODO: users change this in Settings like any other preference, so it could move to usePreferences
+  // rather than useOnboarding (#5271)
   analyticsOptIn: boolean
   accountSetupType?: AccountSetupType
   hasDismissedThirdPartyKeyboardAlert?: boolean

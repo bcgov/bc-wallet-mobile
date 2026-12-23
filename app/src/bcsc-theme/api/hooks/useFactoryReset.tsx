@@ -6,6 +6,8 @@ import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
 import { readAccount } from '@/bcsc-theme/services/account'
 import { readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { WALLET_ID } from '@/constants'
 import { BCDispatchAction, BCSCState, BCState } from '@/store'
@@ -43,6 +45,8 @@ export const useFactoryReset = () => {
   const { client, isClientReady } = useBCSCApiClientState()
   const registration = useRegistrationApi(client, Boolean(isClientReady))
   const [store, dispatch] = useStore<BCState>()
+  const { proxyEnabled } = useDeveloperSettings()
+  const { selectedMediator, walletLabel } = usePreferences()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { clearSecureState, deleteSecureData } = useSecureActions()
   const agentCtx = useBCSCAgentSafe()
@@ -147,9 +151,9 @@ export const useFactoryReset = () => {
             await purgeWalletStore({
               ledgers: ledgerResolver.ledgers,
               walletSecret: { id: WALLET_ID, key: store.bcscSecure.walletKey },
-              mediatorUrl: store.preferences?.selectedMediator ?? '',
-              walletLabel: store.preferences?.walletName || 'BC Wallet',
-              enableProxy: store.developer?.enableProxy ?? false,
+              mediatorUrl: selectedMediator,
+              walletLabel,
+              enableProxy: proxyEnabled,
               proxyBaseUrl: Config.INDY_VDR_PROXY_URL,
               logger,
             })
@@ -199,9 +203,9 @@ export const useFactoryReset = () => {
       client,
       agentCtx,
       store.bcscSecure.walletKey,
-      store.preferences?.selectedMediator,
-      store.preferences?.walletName,
-      store.developer?.enableProxy,
+      selectedMediator,
+      walletLabel,
+      proxyEnabled,
     ]
   )
 

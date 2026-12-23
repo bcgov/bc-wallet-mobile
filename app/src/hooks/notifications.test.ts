@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { autoDecliningProofIds, useNotifications } from './notifications'
 
 const mockUseStore = jest.fn()
+const mockUsePreferences = jest.fn()
 const mockUseBasicMessages = jest.fn()
 const mockUseCredentialByState = jest.fn()
 const mockUseOptionalAgent = jest.fn()
@@ -21,6 +22,10 @@ const PROOF_EXPIRATION_TIMES = {
 jest.mock('@/constants', () => ({
   AttestationRestrictions: {},
   NOTIFICATION_REFRESH_INTERVAL_MS: 60_000,
+}))
+
+jest.mock('@/bcsc-theme/state/preferences/usePreferences', () => ({
+  usePreferences: () => mockUsePreferences(),
 }))
 
 jest.mock('@/hooks/useDeclineProofRequest', () => ({
@@ -98,14 +103,9 @@ const fakeAgent = { config: { logger: { error: jest.fn() } } }
 let proofsRequested: FakeProof[] = []
 let proofsDone: FakeProof[] = []
 
-const setStore = (proofRequestExpirationMs: number | undefined, developerModeEnabled = true) => {
-  mockUseStore.mockReturnValue([
-    {
-      preferences: { proofRequestExpirationMs, developerModeEnabled },
-      dismissPersonCredentialOffer: { personCredentialOfferDismissed: false },
-    },
-    jest.fn(),
-  ])
+const setStore = (proofRequestExpirationMs: number, developerModeEnabled = true) => {
+  mockUsePreferences.mockReturnValue({ proofRequestExpirationMs, developerModeEnabled })
+  mockUseStore.mockReturnValue([{ dismissPersonCredentialOffer: { personCredentialOfferDismissed: false } }, jest.fn()])
 }
 
 // Wait for the async isProofRequestingAttestation pipeline to settle so that the
@@ -174,16 +174,16 @@ describe('useNotifications - proof request expiry', () => {
       expect(mockDeclineProofRequest).not.toHaveBeenCalled()
     })
 
-    it('falls back to the 48 hour default when no preference is set', async () => {
-      setStore(undefined)
-      // 47h old -> still within the 48h default, must not be declined
+    it('declines a proof only once it is older than a 48 hour expiry', async () => {
+      setStore(PROOF_EXPIRATION_TIMES.FortyEightHours)
+      // 47h old -> still within 48h, must not be declined
       proofsRequested = [makeProof({ id: 'within-default', createdAt: new Date(Date.now() - 47 * HOUR_MS) })]
 
       const { rerender } = renderHook(() => useNotifications())
       await flushNonAttestationProofs()
       expect(mockDeclineProofRequest).not.toHaveBeenCalled()
 
-      // 49h old -> past the 48h default, must be declined
+      // 49h old -> past 48h, must be declined
       proofsRequested = [makeProof({ id: 'past-default', createdAt: new Date(Date.now() - 49 * HOUR_MS) })]
       rerender({})
 

@@ -60,6 +60,16 @@ bcsc-test mobile-app set-status NCNF-ZNTB --reason E2E1 --dry-run
 
 IAS decides the new status: an Activated mobile app becomes Suspended and a Suspended one becomes Activated, so running the command again reverses it. IAS reports nothing on success, so check the device to see which way it went. The reason is a ticket reference of 1 to 25 letters or digits, with no spaces or punctuation.
 
+## Create a test account
+
+```sh
+bcsc-test account create --card-type COMBO
+bcsc-test account create --card-type COMBO --json csn --jq .csn
+bcsc-test account create --card-type COMBO --dry-run
+```
+
+`--card-type` is `COMBO`, `STANDALONE` or `NONPHOTO`. IAS generates every other identity attribute at random, and the command prints the CSN, birth date and transaction ID. Running it again creates another account, and there is no way to delete one. `--jq` needs the `jq` binary; if it fails after the account was created, the command prints the selected `--json` fields without the filter, so pick `csn` there if you need it.
+
 ## Suspend, unsuspend or cancel a card
 
 ```sh
@@ -70,7 +80,21 @@ bcsc-test card cancel NCNF-ZNTB --yes    # skips the prompt
 bcsc-test card suspend NCNF-ZNTB --dry-run
 ```
 
-Suspend and unsuspend reverse each other. Cancel deactivates the card and unsuspend cannot bring it back, so use a disposable usercode.
+Suspend and unsuspend reverse each other. Cancel deactivates the card and unsuspend cannot bring it back, so use a disposable usercode. `card renew` can issue a new card for a cancelled one that has not reached its expiry date.
+
+## Renew or replace a card
+
+```sh
+bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01           # a date later than the current expiry renews; asks first
+bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01           # the same date again is expected to replace
+bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01 --yes     # skips the prompt
+bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01 --yes --json csn
+bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01 --dry-run
+```
+
+For an Activated card, the current expiry date replaces it and a date later than both today and the current expiry renews it. For a Deactivated card, either of those dates is accepted only while the card has not reached its expiry date, and IAS reports it as a renew. IAS rejects any other date and a Suspended card. The test API never reports a card's expiry: a card made by `account create` expires five years after the server's date on the day it was created, and after a renew it is the date you passed.
+
+Every run retires the current card and issues a new one with a new CSN, so the command asks first, and `--yes` is required without a terminal. The response is the only copy of the new CSN, so use `--json csn` in scripts. IAS may also retire other cards and update mobile app registrations for the same person; what the device shows has not been verified.
 
 ## Update a card address
 

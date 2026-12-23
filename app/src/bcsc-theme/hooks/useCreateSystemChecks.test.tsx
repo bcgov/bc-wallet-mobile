@@ -52,6 +52,10 @@ jest.mock('@/bcsc-theme/state/bcsc-credential/useBCSCCredential', () => {
   return { useBCSCCredential: () => credential }
 })
 
+jest.mock('@/bcsc-theme/state/developer-settings/useDeveloperSettings', () => ({
+  useDeveloperSettings: () => ({ environment: mockUseStore()[0].developer.environment }),
+}))
+
 jest.mock('@/bcsc-theme/utils/key-rotation', () => ({
   rotateSigningKey: (...args: unknown[]) => mockRotateSigningKey(...args),
 }))

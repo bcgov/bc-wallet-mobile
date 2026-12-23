@@ -6,6 +6,9 @@ jest.mock('@/configs/ledgers/indy/ledgerResolver', () => ({
     set logger(_: unknown) {},
   },
 }))
+jest.mock('@/bcsc-theme/state/preferences/usePreferences', () => ({
+  usePreferences: () => ({ walletLabel: 'Test Wallet', selectedMediator: 'http://mediator' }),
+}))
 jest.mock('@/store', () => ({
   BCLocalStorageKeys: {
     GenesisTransactions: 'GenesisTransactions',
@@ -203,12 +206,11 @@ const mockLogger = {
 
 const mockStore = {
   preferences: {
-    walletName: 'Test Wallet',
-    selectedMediator: 'http://mediator',
     usePushNotifications: false,
   },
   developer: {
     enableProxy: false,
+    remoteDebugging: {},
   },
   migration: {
     didMigrateToAskar: true,

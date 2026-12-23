@@ -1,4 +1,5 @@
 import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { AppError } from '@/errors'
 import {
   AlertModalPayload,
@@ -9,12 +10,10 @@ import {
   ModalPayload,
 } from '@/errors/components/AlertModal'
 import { AppEventCode } from '@/events/appEventCode'
-import { BCState } from '@/store'
 import { AlertAction, getDefaultOkAction } from '@/utils/alert'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import { formatBuildHistory } from '@/utils/app-build'
 import { appLogger } from '@/utils/logger'
-import { useStore } from '@bifold/core'
 
 import { createContext, PropsWithChildren, useCallback, useContext, useMemo, useState } from 'react'
 
@@ -74,8 +73,8 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
   const [errorKey, setErrorKey] = useState(0)
   const [errorModalOptions, setErrorModalOptions] = useState<ErrorModalOptions | null>(null)
   const [alertPayload, setAlertPayload] = useState<AlertModalPayload | null>(null)
-  const [store] = useStore<BCState>() // Ensure store is initialized for error handling
   const { installId, buildHistory } = useAppInstall()
+  const { remoteLoggingSessionId } = useDeveloperSettings()
 
   const reportEnabled = errorModalOptions?.enableReport !== false && enableReport !== false
 
@@ -98,11 +97,11 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
         error,
         installId,
         buildHistory: formatBuildHistory(buildHistory),
-        sessionId: store.developer.remoteDebugging.sessionId,
+        sessionId: remoteLoggingSessionId,
       })
       setErrorKey((prev) => prev + 1)
     },
-    [buildHistory, installId, store.developer.remoteDebugging.sessionId]
+    [buildHistory, installId, remoteLoggingSessionId]
   )
 
   const emitAlert = useCallback((title: string, description: string, options?: AlertOptions): void => {

@@ -1,5 +1,6 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { TestIds } from '@/test-ids/registry'
-import { Button, ButtonType, testIdWithKey, usePreventDoublePress, useStore, useTheme } from '@bifold/core'
+import { Button, ButtonType, testIdWithKey, usePreventDoublePress, useTheme } from '@bifold/core'
 import { IASEnvironment } from '@utils/environment'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,7 +8,6 @@ import { FlatList, StyleSheet, Text, View } from 'react-native'
 import BouncyCheckbox from 'react-native-bouncy-checkbox'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Icon from 'react-native-vector-icons/MaterialIcons'
-import { BCState } from '../store'
 
 interface EnvironmentSelectorProps {
   onEnvironmentChange: (environment: IASEnvironment) => Promise<void>
@@ -21,7 +21,7 @@ interface EnvironmentSelectorProps {
 const EnvironmentSelector: React.FC<EnvironmentSelectorProps> = ({ onEnvironmentChange, onCancel }) => {
   const { t } = useTranslation()
   const { ColorPalette, TextTheme, SettingsTheme } = useTheme()
-  const [store] = useStore<BCState>()
+  const { environment: currentEnvironment } = useDeveloperSettings()
   const { preventDoublePress } = usePreventDoublePress()
 
   const styles = StyleSheet.create({
@@ -69,7 +69,7 @@ const EnvironmentSelector: React.FC<EnvironmentSelectorProps> = ({ onEnvironment
                 innerIconStyle={{ borderColor: ColorPalette.brand.primary, borderWidth: 2 }}
                 ImageComponent={() => <Icon name="circle" size={18} color={ColorPalette.brand.primary}></Icon>}
                 onPress={preventDoublePress(() => handleEnvironmentPress(environment))}
-                isChecked={name === store.developer.environment.name}
+                isChecked={name === currentEnvironment.name}
                 disableBuiltInState
                 testID={testIdWithKey(name.toLocaleLowerCase())}
               />

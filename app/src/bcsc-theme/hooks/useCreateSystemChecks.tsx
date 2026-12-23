@@ -7,6 +7,7 @@ import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { selectVerificationRequestCheck, selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
@@ -171,6 +172,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
   const { nickname } = useAccount()
+  const { environment } = useDeveloperSettings()
   const deviceCodes = useDeviceCodes()
   const { installId, registeredBuild, updateInstallId, registerCurrentBuild } = useAppInstall()
   const { credentialMetadata, replaceCredentialMetadataIfUnchanged } = useBCSCCredential()
@@ -215,12 +217,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
 
     const systemChecks: SystemCheckStrategy[] = [
       new InstallIdSystemCheck(installId, updateInstallId),
-      new AnalyticsSystemCheck(
-        store.bcsc.analyticsOptIn,
-        store.developer.environment.analyticsAppId,
-        Analytics,
-        logger
-      ),
+      new AnalyticsSystemCheck(store.bcsc.analyticsOptIn, environment.analyticsAppId, Analytics, logger),
     ]
 
     // Clock-skew and update checks both need the status fetch (it records the server's time on the
@@ -247,7 +244,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     store.bcsc.analyticsOptIn,
     installId,
     updateInstallId,
-    store.developer.environment.analyticsAppId,
+    environment.analyticsAppId,
     utils,
   ])
 

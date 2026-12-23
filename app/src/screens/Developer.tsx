@@ -2,6 +2,8 @@ import DevConfirmationGate from '@/bcsc-theme/components/DevConfirmationGate'
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
 import { mediatorLabel } from '@/bcsc-theme/features/agent/services/mediator-service'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { Switch } from '@/components/Switch'
 import { BCThemeNames, Mode } from '@/constants'
@@ -138,7 +140,7 @@ const RowDetail: React.FC<{ label: string; value: string }> = ({ label, value })
 const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ style }) => {
   const { t } = useTranslation()
   const { ColorPalette } = useTheme()
-  const [store] = useStore<BCState>()
+  const { selectedMediator } = usePreferences()
   const navigation = useNavigation()
   const route = useRoute()
 
@@ -159,12 +161,7 @@ const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ s
             <Row
               title={t('BCSC.ConfigureMediator.ScreenTitle')}
               endAdornment={<Icon name="chevron-right" size={24} color={ColorPalette.brand.primary} />}
-              subContent={
-                <RowDetail
-                  label={t('Developer.SelectedMediator')}
-                  value={mediatorLabel(store.preferences.selectedMediator)}
-                />
-              }
+              subContent={<RowDetail label={t('Developer.SelectedMediator')} value={mediatorLabel(selectedMediator)} />}
             />
           </ListButton>
         </ListButtonGroup>
@@ -176,13 +173,25 @@ const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ s
 const Developer: React.FC = () => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const {
+    environment,
+    proxyEnabled,
+    updateProxy,
+    appToAppPersonFlowEnabled,
+    updateAppToAppPersonFlow,
+    recordRemoteLoggingSession,
+    clearRemoteLoggingSession,
+  } = useDeveloperSettings()
+  const { developerModeEnabled, updateDeveloperMode } = usePreferences()
   const { client: apiClient } = useBCSCApiClientState()
   const { ColorPalette, Spacing, setTheme, themeName } = useTheme()
   const [logger] = useServices([TOKENS.UTIL_LOGGER]) as [RemoteLogger]
   const [credentialProvisioningMonitor] = useServices([TOKENS.UTIL_CREDENTIAL_PROVISIONING_MONITOR])
   const [environmentModalVisible, setEnvironmentModalVisible] = useState<boolean>(false)
   const [errorAlertTestModalVisible, setErrorAlertTestModalVisible] = useState<boolean>(false)
-  const [devMode, setDevMode] = useState<boolean>(true)
+  // The preference toggles below (verifier, dev credentials, connection inviter, dev verifier templates, wallet
+  // naming, prevent auto-lock, shareable link) are BC Wallet only and hidden in BCSC mode. They read and write the
+  // store directly on purpose, left for the BC Wallet rework rather than moved to usePreferences (#5197)
   const [useVerifierCapability, setUseVerifierCapability] = useState<boolean>(!!store.preferences.useVerifierCapability)
   const [acceptDevCredentials, setAcceptDevCredentials] = useState<boolean>(!!store.preferences.acceptDevCredentials)
   const [useConnectionInviterCapability, setConnectionInviterCapability] = useState(
@@ -194,8 +203,6 @@ const Developer: React.FC = () => {
   const [preventAutoLock, setPreventAutoLock] = useState(!!store.preferences.preventAutoLock)
   const [remoteLoggingEnabled, setRemoteLoggingEnabled] = useState(logger?.remoteLoggingEnabled)
   const [enableShareableLink, setEnableShareableLink] = useState(!!store.preferences.enableShareableLink)
-  const [enableProxy, setEnableProxy] = useState(!!store.developer.enableProxy)
-  const [enableAppToAppPersonFlow, setEnableAppToAppPersonFlow] = useState(!!store.developer.enableAppToAppPersonFlow)
   const [tokensDeleted, setTokensDeleted] = useState<boolean>(false)
   const [personCredentialFetchStatus, setPersonCredentialFetchStatus] = useState<string>('idle')
   const remoteConfig = useRemoteConfig()
@@ -247,11 +254,7 @@ const Developer: React.FC = () => {
   }
 
   const toggleSwitch = () => {
-    dispatch({
-      type: DispatchAction.ENABLE_DEVELOPER_MODE,
-      payload: [!devMode],
-    })
-    setDevMode(!devMode)
+    updateDeveloperMode(!developerModeEnabled)
   }
 
   const toggleVerifierCapabilitySwitch = () => {
@@ -319,10 +322,7 @@ const Developer: React.FC = () => {
       DeviceEventEmitter.emit(RemoteLoggerEventTypes.ENABLE_REMOTE_LOGGING, remoteLoggingEnabled)
       setRemoteLoggingEnabled(remoteLoggingEnabled)
 
-      dispatch({
-        type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE,
-        payload: [{ enabledAt: undefined, sessionId: undefined }],
-      })
+      clearRemoteLoggingSession()
 
       return
     }
@@ -333,10 +333,7 @@ const Developer: React.FC = () => {
   const onEnableRemoteLoggingPressed = () => {
     const remoteLoggingEnabled = true
     DeviceEventEmitter.emit(RemoteLoggerEventTypes.ENABLE_REMOTE_LOGGING, remoteLoggingEnabled)
-    dispatch({
-      type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE,
-      payload: [{ enabledAt: new Date(), sessionId: logger.sessionId }],
-    })
+    recordRemoteLoggingSession(logger.sessionId)
     setRemoteLoggingEnabled(remoteLoggingEnabled)
 
     setRemoteLoggingWarningModalVisible(false)
@@ -365,22 +362,6 @@ const Developer: React.FC = () => {
       payload: [!enableShareableLink],
     })
     setEnableShareableLink((previousState) => !previousState)
-  }
-
-  const toggleEnableProxySwitch = () => {
-    dispatch({
-      type: BCDispatchAction.TOGGLE_PROXY,
-      payload: [!enableProxy],
-    })
-    setEnableProxy((previousState) => !previousState)
-  }
-
-  const toggleEnableAppToAppPersonFlowSwitch = () => {
-    dispatch({
-      type: BCDispatchAction.TOGGLE_APP_TO_APP_PERSON_FLOW,
-      payload: [!enableAppToAppPersonFlow],
-    })
-    setEnableAppToAppPersonFlow((previousState) => !previousState)
   }
 
   const toggleTheme = () => {
@@ -486,7 +467,7 @@ const Developer: React.FC = () => {
             <ToggleRow
               title={t('Developer.DeveloperMode')}
               bold
-              value={devMode}
+              value={developerModeEnabled}
               onToggle={toggleSwitch}
               accessibilityLabel={t('Developer.Toggle')}
               testID={testIdWithKey(TestIds.developer.toggleDeveloper)}
@@ -512,7 +493,7 @@ const Developer: React.FC = () => {
                         title={t('Developer.Environment')}
                         endAdornment={
                           <ThemedText variant="bold" style={{ color: ColorPalette.brand.primary }}>
-                            {store.developer.environment.name.toUpperCase()}
+                            {environment.name.toUpperCase()}
                           </ThemedText>
                         }
                       />
@@ -593,8 +574,8 @@ const Developer: React.FC = () => {
                     <ToggleRow
                       key="appToAppPersonFlow"
                       title={t('Developer.EnableAppToAppPersonFlow')}
-                      value={enableAppToAppPersonFlow}
-                      onToggle={toggleEnableAppToAppPersonFlowSwitch}
+                      value={appToAppPersonFlowEnabled}
+                      onToggle={() => updateAppToAppPersonFlow(!appToAppPersonFlowEnabled)}
                       accessibilityLabel={t('Developer.EnableAppToAppPersonFlow')}
                       testID={testIdWithKey(TestIds.developer.toggleEnableAppToAppPersonFlow)}
                     />
@@ -622,8 +603,8 @@ const Developer: React.FC = () => {
             />
             <ToggleRow
               title={t('Developer.EnableProxy')}
-              value={enableProxy}
-              onToggle={toggleEnableProxySwitch}
+              value={proxyEnabled}
+              onToggle={() => updateProxy(!proxyEnabled)}
               accessibilityLabel={t('Developer.EnableProxy')}
               testID={testIdWithKey(TestIds.developer.toggleEnableProxy)}
             />

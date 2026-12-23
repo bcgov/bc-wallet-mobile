@@ -1,9 +1,12 @@
 import { ListButton, ListButtonGroup } from '@/bcsc-theme/components/ListButton'
+import { useDeveloperModeUnlock } from '@/bcsc-theme/hooks/useDeveloperModeUnlock'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { toAppError } from '@/bcsc-theme/utils/native-error-map'
 import { PressableOpacity } from '@/components/PressableOpacity'
-import { ACCESSIBILITY_URL, DEFAULT_AUTO_LOCK_TIME_MIN, FEEDBACK_URL, hitSlop, TERMS_OF_USE_URL } from '@/constants'
+import { ACCESSIBILITY_URL, FEEDBACK_URL, hitSlop, TERMS_OF_USE_URL } from '@/constants'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
@@ -11,12 +14,12 @@ import { a11yLabel } from '@/utils/accessibility'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import * as PushNotifications from '@/utils/PushNotificationsHelper'
 import {
+  AutoLockTime,
   ProofRequestExpirationTime,
   ScreenWrapper,
   testIdWithKey,
   ThemedText,
   TOKENS,
-  useDeveloperMode,
   useServices,
   useStore,
   useTheme,
@@ -287,14 +290,17 @@ const AuthenticatedSection: React.FC<AuthenticatedSectionProps> = ({
     accountSecurityMethod === AccountSecurityMethod.PinNoDeviceAuth ||
     accountSecurityMethod === AccountSecurityMethod.PinWithDeviceAuth
   const showChangePIN = isPinUser && Boolean(onChangePIN)
-  const { developerModeEnabled } = store.preferences
+  const { developerModeEnabled, autoLockTime, proofRequestExpirationMs } = usePreferences()
   const showFeaturesSection = Boolean(onContacts) || developerModeEnabled
   const analyticsOptInText = store.bcsc.analyticsOptIn ? 'ON' : 'OFF'
   const notificationsOnText =
     notificationStatus === PushNotifications.NotificationPermissionStatus.GRANTED ? 'ON' : 'OFF'
-  const autoLockTimeText = `${store.preferences.autoLockTime ?? DEFAULT_AUTO_LOCK_TIME_MIN} min`
-  const proofRequestExpirationMs =
-    store.preferences.proofRequestExpirationMs ?? ProofRequestExpirationTime.FortyEightHours
+  const isAutoLockNever = autoLockTime === AutoLockTime.Never
+  const autoLockTimeText = isAutoLockNever ? t('AutoLockTimes.Never') : t('AutoLockTimes.Preview', { autoLockTime })
+  // "min" can be read aloud as "minimum", so spell the unit out for screen readers
+  const autoLockAccessibilityLabel = isAutoLockNever
+    ? undefined
+    : a11yLabel(t('Settings.AutoLockTimeAccessibilityLabel', { autoLockTime }))
   const proofRequestExpirationLabelKey =
     Object.entries(ProofRequestExpirationTime).find(([, value]) => value === proofRequestExpirationMs)?.[0] ??
     'FortyEightHours'
@@ -368,7 +374,12 @@ const AuthenticatedSection: React.FC<AuthenticatedSectionProps> = ({
                 </ListButton>
               ) : null,
               onAutoLock ? (
-                <ListButton key="lock" onPress={onAutoLock} testID={testIdWithKey(TestIds.main.settings.autoLock)}>
+                <ListButton
+                  key="lock"
+                  onPress={onAutoLock}
+                  accessibilityLabel={autoLockAccessibilityLabel}
+                  testID={testIdWithKey(TestIds.main.settings.autoLock)}
+                >
                   <Row title={t('BCSC.Settings.AutoLockTime')} endAdornment={autoLockTimeText} />
                 </ListButton>
               ) : null,
@@ -539,6 +550,8 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
   const [store, dispatch] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
+  const { developerModeEnabled } = usePreferences()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const accountSecurityMethod = store.bcscSecure.securityMethod
   const isAuthenticated = store.authentication.didAuthenticate
@@ -549,7 +562,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
     Vibration.vibrate()
     onPressDeveloperMode()
   }
-  const { incrementDeveloperMenuCounter } = useDeveloperMode(onDevModeTriggered)
+  const { incrementDeveloperMenuCounter } = useDeveloperModeUnlock(onDevModeTriggered)
 
   useFocusEffect(
     useCallback(() => {
@@ -603,7 +616,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
     }
 
     try {
-      await Analytics.initializeTracker(store.developer.environment.analyticsAppId)
+      await Analytics.initializeTracker(environment.analyticsAppId)
       dispatch({ type: BCDispatchAction.UPDATE_ANALYTICS_OPT_IN, payload: [true] })
     } catch (error) {
       logger.error(
@@ -693,7 +706,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
             <ListButton onPress={onPrivacy} testID={testIdWithKey(TestIds.main.settings.privacy)}>
               {t('BCSC.Settings.Privacy')}
             </ListButton>
-            {store.preferences.developerModeEnabled ? (
+            {developerModeEnabled ? (
               <ListButton
                 key="dev"
                 onPress={onPressDeveloperMode}
@@ -710,7 +723,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
         {/* Hidden developer trigger, not a control: keep TalkBack off it (the text stays readable). */}
         <TouchableWithoutFeedback
           onPress={incrementDeveloperMenuCounter}
-          disabled={store.preferences.developerModeEnabled}
+          disabled={developerModeEnabled}
           accessible={false}
           importantForAccessibility="no"
         >

@@ -1,3 +1,5 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { WALLET_ID } from '@/constants'
 import { AppError, ErrorRegistry } from '@/errors'
@@ -44,6 +46,8 @@ export interface AgentSetupOptions {
 
 const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): AgentSetupResult => {
   const [store] = useStore<BCState>()
+  const { proxyEnabled: enableProxy } = useDeveloperSettings()
+  const { selectedMediator: mediatorUrl, walletLabel } = usePreferences()
   const [logger, attestationMonitor, credentialProvisioningMonitor, credDefs, schemas, ocaBundleResolver] = useServices(
     [
       TOKENS.UTIL_LOGGER,
@@ -74,9 +78,6 @@ const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): Age
 
   const didAuthenticate = store.authentication.didAuthenticate
   const walletKey = store.bcscSecure.walletKey
-  const mediatorUrl = store.preferences.selectedMediator
-  const walletLabel = store.preferences.walletName || 'BC Wallet'
-  const enableProxy = store.developer.enableProxy
   const usePushNotifications = store.preferences.usePushNotifications
 
   // Cancel the background cache warm-up now and hand back the wait for its in-flight
