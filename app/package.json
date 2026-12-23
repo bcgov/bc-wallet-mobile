@@ -128,7 +128,7 @@
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screenguard": "~1.1.0",
     "react-native-screens": "~4.26.0",
-    "react-native-splash-screen": "~3.3.0",
+    "react-native-splash-screen": "~3.3.4",
     "react-native-sse": "~1.2.1",
     "react-native-svg": "15.15.5",
     "react-native-tcp-socket": "~6.0.6",
