@@ -94,7 +94,7 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  */
 export const useSecureActions = () => {
   const [, dispatch] = useStore<BCState>()
-  const { updateDidAuthenticate } = useAppSecurity()
+  const { updateDidAuthenticate, updateWalletKey } = useAppSecurity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
   const { verificationStarted } = useVerificationProgress()
@@ -310,22 +310,6 @@ export const useSecureActions = () => {
       payload: [true],
     })
   }, [dispatch])
-
-  /**
-   * Update wallet key in state
-   * This is the PBKDF2 hash of the PIN used for Askar wallet encryption
-   *
-   * @deprecated Use `updateWalletKey` from `useAppSecurity` instead.
-   */
-  const updateWalletKey = useCallback(
-    (walletKey?: string) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_WALLET_KEY,
-        payload: [walletKey],
-      })
-    },
-    [dispatch]
-  )
 
   /**
    * Update a saved service bookmark status and persist to native storage.
@@ -923,7 +907,6 @@ export const useSecureActions = () => {
     updateUserInfo,
     clearAuthorizationRequest,
     updateCardProcess,
-    updateWalletKey,
     continueVerificationProcess,
     updateSavedService,
     handleSuccessfulAuth,

@@ -34,8 +34,6 @@ export const useAppSecurity = () => {
     [dispatch]
   )
 
-  // Dispatches itself rather than through useSecureActions: its flows (logout, sign-in) move onto this hook,
-  // and two hooks can't each call the other
   const updateWalletKey = useCallback(
     (newWalletKey?: string) => {
       dispatch({ type: BCDispatchAction.UPDATE_SECURE_WALLET_KEY, payload: [newWalletKey] })
