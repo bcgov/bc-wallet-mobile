@@ -27,7 +27,11 @@ RUN_PAGE_SIZE = 100
 # requested version is checked against it. BC Wallet has its own version, which
 # the run name does not show.
 VERSION_FILE = "variants/bcsc-prod/variant.env"
-APP_VERSION = re.compile(r"""^APP_VERSION=['"]?([^'"\s]+)['"]?\s*$""", re.MULTILINE)
+# Read the way the tagging step's `source` reads it: the last assignment wins,
+# and a trailing comment is ignored.
+APP_VERSION_PATTERN = re.compile(
+    r"""^APP_VERSION=['"]?([^'"\s]+)['"]?(?:\s+#.*)?\s*$""", re.MULTILINE
+)
 # ring-0 publishes without approval; every later ring waits on its own gate.
 RINGS = ["ring-0", "ring-1", "ring-2", "ring-3", "ring-4"]
 # BC Wallet is being retired after v4.1, so its ring groups and tracks were
@@ -83,7 +87,11 @@ def fail(message):
 
 
 def build_version(sha):
-    """The version the build at this commit was made with."""
+    """The version the build at this commit was made with.
+
+    Not through gh_api: the file comes back raw rather than as JSON, and a
+    failure should say which file and commit it was.
+    """
     result = subprocess.run(
         [
             "gh", "api",
@@ -94,10 +102,10 @@ def build_version(sha):
     )
     if result.returncode != 0:
         fail(f"Could not read {VERSION_FILE} at {sha}: {result.stderr.strip()}")
-    match = APP_VERSION.search(result.stdout)
-    if not match:
+    versions = APP_VERSION_PATTERN.findall(result.stdout)
+    if not versions:
         fail(f"{VERSION_FILE} at {sha} sets no APP_VERSION.")
-    return match.group(1)
+    return versions[-1]
 
 
 REPO = os.environ["REPO"]
@@ -112,6 +120,11 @@ if not requested_build or not requested_version:
     fail(
         "Publish needs both a version and a build number, "
         f"and was given version '{requested_version}' and build '{requested_build}'."
+    )
+if not requested_build.isdigit():
+    fail(
+        "The build number is the Native Build & Test run's number alone, e.g. 10251, "
+        f"and was given '{requested_build}'."
     )
 
 runs = gh_api(
@@ -134,8 +147,10 @@ if run["conclusion"] != "success":
 version = build_version(run["head_sha"])
 if version != requested_version:
     fail(
-        f"Build {requested_build} is version {version}, not {requested_version}. "
-        "Re-run Publish with the version that build was made with."
+        f"Build {requested_build} on {BRANCH} is version {version}, not {requested_version}. "
+        f"If you meant a {requested_version} build, check the build number and the branch "
+        f"Publish ran from. If build {requested_build} is right, start a new Publish run "
+        f"with version {version}: re-running this one reuses {requested_version}."
     )
 
 by_kind = publishable_variants(run["id"])

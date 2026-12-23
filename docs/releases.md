@@ -87,13 +87,17 @@ one; each ring past ring-0 waits for that ring's approvers.
 
 | Input | What it takes |
 |---|---|
-| `version` | The BCSC version of the build, e.g. `4.2.1`: `APP_VERSION` in `variants/bcsc-prod/variant.env` at the build's commit |
-| `build_number` | The `#number` of the Native Build & Test run to publish, e.g. `10251` |
+| `version` | The BCSC version of the build, e.g. `4.3.0`: `APP_VERSION` in `variants/bcsc-prod/variant.env` at the build's commit |
+| `build_number` | The run number of the Native Build & Test run to publish, without the `#`, e.g. `10605` |
 | `targets` | `all` for every store, or one store to retry it after a failure |
 
-The run is named for them, e.g. `Publish 4.2.1 build 10251 from release/4.2.1`,
-so a publish is easy to find in the Actions list. Publish checks the version
-against the build before it uploads anything, and stops if they differ.
+The run is named for them, e.g. `Publish 4.3.0 build 10605 from main`, so a
+publish is easy to find in the Actions list. Publish checks the version against
+the build before it uploads anything, and stops if they differ.
+
+The build is usually the newest green Native Build & Test run on the branch
+picked under **Use workflow from**. BC Wallet uploads under its own version,
+which the run name doesn't show.
 
 Publish never builds. It uploads the artifacts an earlier CI run produced, so
 what a tester installs is exactly what CI made.
@@ -137,11 +141,14 @@ version comes from the variant files, not the branch name.
 Publishes queue in the order they started rather than running together, so more
 than one can be waiting. A run waiting at any of its gates holds the queue, and
 every publish has four, so approve or reject promptly. A run that is meant to
-stop at UAT still waits at the ring-3 gate until someone rejects it.
+stop at UAT still waits at the ring-3 gate until someone rejects it. A run with
+the wrong version or build only fails once it reaches the front, so check a
+queued run's name, and cancel it and start again if it's wrong.
 
 ## Version numbers
 
-Neither number is set by hand.
+Neither number is chosen at publish time. Publish asks for both to name the
+run, and checks them against the build rather than applying them.
 
 **The version** (e.g. `4.1.0`) lives in `variants/<name>/variant.env`. Publish
 reads it from the commit that produced the build, so an older build keeps the
@@ -272,7 +279,8 @@ away, or it publishes with nobody signing off.
 ## When something goes wrong
 
 Each store publishes separately, so one failing does not stop the others.
-Re-run with `targets` set to the store that failed. A re-run walks back
+Start Publish again with the failed run's version and build, which its name
+shows, and `targets` set to the store that failed. A re-run walks back
 through every gate on the way, since a publish always starts from ring-0.
 
 A destination that is skipped rather than failed had no artifact to publish.

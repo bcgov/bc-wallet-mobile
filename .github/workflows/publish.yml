@@ -24,7 +24,7 @@ on:
         required: true
         type: string
       build_number:
-        description: 'Build number to publish: the #number of its Native Build & Test run on this branch.'
+        description: 'Build number to publish, e.g. 10251: the run number of its Native Build & Test run on this branch, without the #.'
         required: true
         type: string
       targets:
@@ -51,7 +51,7 @@ concurrency:
 permissions: {}
 
 jobs:
-  # ─── Check the build to publish ─────────────────────────────────────
+  # ─── Resolve the build to publish ───────────────────────────────────
   # The build is the one named in the inputs, and its commit has to carry the
   # version named with it. A run being green is not enough either. When a
   # push's final commit touches nothing relevant, early-exit-check skips the
