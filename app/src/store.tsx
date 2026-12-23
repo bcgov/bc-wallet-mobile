@@ -129,12 +129,15 @@ export interface BCSCState {
   photoPath?: string
   videoPath?: string
   videoThumbnailPath?: string
+  /** @deprecated Read and write through `useOnboarding` (`selectOnboarding` outside React). */
   analyticsOptIn: boolean
   accountSetupType?: AccountSetupType
   hasDismissedThirdPartyKeyboardAlert?: boolean
   hasDismissedDeviceAuthInfo?: boolean
   credentialMetadata?: CredentialMetadata
+  /** @deprecated Read and write through `useOnboarding` (`selectOnboarding` outside React). */
   hasSeenOnboardingIntro?: boolean
+  /** @deprecated Read and write through `useOnboarding` (`selectOnboarding` outside React). */
   acceptedTermsOfUseVersion?: string
   installId?: string // Unique identifier for this app install (not a per-report id); preserved across CLEAR_BCSC
   /** ISO timestamp of the last automatic key-rotation attempt (success or failure), used to

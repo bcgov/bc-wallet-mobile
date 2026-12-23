@@ -2,6 +2,7 @@ import { ListButton, ListButtonGroup } from '@/bcsc-theme/components/ListButton'
 import { useDeveloperModeUnlock } from '@/bcsc-theme/hooks/useDeveloperModeUnlock'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { toAppError } from '@/bcsc-theme/utils/native-error-map'
@@ -277,8 +278,8 @@ const AuthenticatedSection: React.FC<AuthenticatedSectionProps> = ({
   onPressRemoveAccount,
 }) => {
   const { t } = useTranslation()
-  const [store] = useStore<BCState>()
   const { nickname } = useAccount()
+  const { analyticsOptIn } = useOnboarding()
   // Device transfer marks the user verified via a refresh token without a credential record, and such
   // users still need the device-management options (e.g. "Add another device"), so gate on IAS, not setup.
   const { isDeviceVerifiedByIas: isVerified } = useVerificationState()
@@ -292,7 +293,7 @@ const AuthenticatedSection: React.FC<AuthenticatedSectionProps> = ({
   const showChangePIN = isPinUser && Boolean(onChangePIN)
   const { developerModeEnabled, autoLockTime, proofRequestExpirationMs } = usePreferences()
   const showFeaturesSection = Boolean(onContacts) || developerModeEnabled
-  const analyticsOptInText = store.bcsc.analyticsOptIn ? 'ON' : 'OFF'
+  const analyticsOptInText = analyticsOptIn ? 'ON' : 'OFF'
   const notificationsOnText =
     notificationStatus === PushNotifications.NotificationPermissionStatus.GRANTED ? 'ON' : 'OFF'
   const isAutoLockNever = autoLockTime === AutoLockTime.Never
@@ -551,6 +552,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   const { Spacing, ColorPalette } = useTheme()
   const [store, dispatch] = useStore<BCState>()
   const { environment } = useDeveloperSettings()
+  const { analyticsOptIn, updateAnalyticsOptIn } = useOnboarding()
   const { developerModeEnabled } = usePreferences()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const accountSecurityMethod = store.bcscSecure.securityMethod
@@ -609,15 +611,15 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   }
 
   const onPressOptInAnalytics = async () => {
-    if (store.bcsc.analyticsOptIn) {
+    if (analyticsOptIn) {
       Analytics.stopTracking()
-      dispatch({ type: BCDispatchAction.UPDATE_ANALYTICS_OPT_IN, payload: [false] })
+      updateAnalyticsOptIn(false)
       return
     }
 
     try {
       await Analytics.initializeTracker(environment.analyticsAppId)
-      dispatch({ type: BCDispatchAction.UPDATE_ANALYTICS_OPT_IN, payload: [true] })
+      updateAnalyticsOptIn(true)
     } catch (error) {
       logger.error(
         'Failed to initialize analytics tracker on opt-in',

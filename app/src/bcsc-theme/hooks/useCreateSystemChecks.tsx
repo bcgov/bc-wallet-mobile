@@ -9,6 +9,7 @@ import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { selectVerificationRequestCheck, selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import {
@@ -173,6 +174,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const [store, dispatch] = useStore<BCState>()
   const { nickname } = useAccount()
   const { environment } = useDeveloperSettings()
+  const { analyticsOptIn, acceptedTermsOfUseVersion, updateAcceptedTermsOfUseVersion } = useOnboarding()
   const deviceCodes = useDeviceCodes()
   const { installId, registeredBuild, updateInstallId, registerCurrentBuild } = useAppInstall()
   const { credentialMetadata, replaceCredentialMetadataIfUnchanged } = useBCSCCredential()
@@ -217,7 +219,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
 
     const systemChecks: SystemCheckStrategy[] = [
       new InstallIdSystemCheck(installId, updateInstallId),
-      new AnalyticsSystemCheck(store.bcsc.analyticsOptIn, environment.analyticsAppId, Analytics, logger),
+      new AnalyticsSystemCheck(analyticsOptIn, environment.analyticsAppId, Analytics, logger),
     ]
 
     // Clock-skew and update checks both need the status fetch (it records the server's time on the
@@ -241,7 +243,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     isBCServicesCardBundle,
     logger,
     navigation,
-    store.bcsc.analyticsOptIn,
+    analyticsOptIn,
     installId,
     updateInstallId,
     environment.analyticsAppId,
@@ -339,7 +341,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     systemChecks.push(
       new TermsOfUseSystemCheck(
         () => configApi.getTermsOfUse(),
-        store.bcsc.acceptedTermsOfUseVersion,
+        acceptedTermsOfUseVersion,
+        updateAcceptedTermsOfUseVersion,
         navigation,
         utils
       )
@@ -389,7 +392,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     requestCheck,
     deviceCodes,
     store.bcscSecure,
-    store.bcsc.acceptedTermsOfUseVersion,
+    acceptedTermsOfUseVersion,
+    updateAcceptedTermsOfUseVersion,
     nickname,
     registeredBuild,
     registerCurrentBuild,

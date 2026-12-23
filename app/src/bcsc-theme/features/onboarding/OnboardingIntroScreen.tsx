@@ -1,9 +1,9 @@
 import { Callout } from '@/bcsc-theme/components/Callout'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
-import { BCDispatchAction, BCState } from '@/store'
+import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { TestIds } from '@/test-ids/registry'
 import WelcomeIllustration from '@assets/img/welcome_phone.svg'
-import { Button, ButtonType, ScreenWrapper, testIdWithKey, ThemedText, useStore, useTheme } from '@bifold/core'
+import { Button, ButtonType, ScreenWrapper, testIdWithKey, ThemedText, useTheme } from '@bifold/core'
 import React, { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet, View } from 'react-native'
@@ -22,19 +22,19 @@ interface OnboardingIntroScreenProps {
  *
  * It appears in two navigators: as the first screen of OnboardingStack for new users, and once to
  * every already-onboarded user on launch via AuthStack's AuthIntro route (announcing the app
- * refresh). Continue records `SEEN_ONBOARDING_INTRO` so it is not shown again on later launches.
+ * refresh). Continue records the intro as seen so it is not shown again on later launches.
  *
  * @returns The OnboardingIntroScreen component.
  */
 export const OnboardingIntroScreen = ({ onContinue }: OnboardingIntroScreenProps) => {
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
-  const [, dispatch] = useStore<BCState>()
+  const { updateHasSeenOnboardingIntro } = useOnboarding()
 
   const handleContinue = useCallback(() => {
-    dispatch({ type: BCDispatchAction.SEEN_ONBOARDING_INTRO, payload: [true] })
+    updateHasSeenOnboardingIntro(true)
     onContinue?.()
-  }, [dispatch, onContinue])
+  }, [updateHasSeenOnboardingIntro, onContinue])
 
   const styles = StyleSheet.create({
     image: {

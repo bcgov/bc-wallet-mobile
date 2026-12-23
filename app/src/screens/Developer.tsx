@@ -3,6 +3,7 @@ import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/compo
 import { mediatorLabel } from '@/bcsc-theme/features/agent/services/mediator-service'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { Switch } from '@/components/Switch'
@@ -10,7 +11,7 @@ import { BCThemeNames, Mode } from '@/constants'
 import { useFeatureFlags } from '@/remote-config/FeatureFlags'
 import { useRemoteConfig } from '@/remote-config/RemoteConfig'
 import { AutoCredentialMonitor } from '@/services/auto-credential'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { isProductionBundle } from '@/utils/environment'
 import {
@@ -182,6 +183,12 @@ const Developer: React.FC = () => {
     recordRemoteLoggingSession,
     clearRemoteLoggingSession,
   } = useDeveloperSettings()
+  const {
+    hasSeenOnboardingIntro,
+    acceptedTermsOfUseVersion,
+    updateHasSeenOnboardingIntro,
+    updateAcceptedTermsOfUseVersion,
+  } = useOnboarding()
   const { developerModeEnabled, updateDeveloperMode } = usePreferences()
   const { client: apiClient } = useBCSCApiClientState()
   const { ColorPalette, Spacing, setTheme, themeName } = useTheme()
@@ -375,19 +382,13 @@ const Developer: React.FC = () => {
   const staleTermsOfUseAcceptance = () => {
     // Set a version that will never match the server's, so the Terms of Use
     // re-acceptance modal is presented on the next unlock (MainStack mount)
-    dispatch({
-      type: BCDispatchAction.UPDATE_ACCEPTED_TERMS_OF_USE_VERSION,
-      payload: ['-1'],
-    })
+    updateAcceptedTermsOfUseVersion('-1')
   }
 
   const resetOnboardingIntro = () => {
     // Clear the "seen" flag so the welcome/intro is shown again the next time AuthStack mounts
     // (i.e. the next app launch or unlock) — mirrors how the intro is gated for returning users.
-    dispatch({
-      type: BCDispatchAction.SEEN_ONBOARDING_INTRO,
-      payload: [false],
-    })
+    updateHasSeenOnboardingIntro(false)
   }
 
   const deleteTokens = async () => {
@@ -641,10 +642,7 @@ const Developer: React.FC = () => {
                     title={t('Developer.StaleTermsOfUse')}
                     endAdornment={<Icon name="restore" size={24} color={ColorPalette.brand.primary} />}
                     subContent={
-                      <RowDetail
-                        label={t('Developer.AcceptedTermsVersion')}
-                        value={store.bcsc.acceptedTermsOfUseVersion ?? '—'}
-                      />
+                      <RowDetail label={t('Developer.AcceptedTermsVersion')} value={acceptedTermsOfUseVersion ?? '—'} />
                     }
                   />
                 </ListButton>
@@ -657,10 +655,7 @@ const Developer: React.FC = () => {
                     title={t('Developer.ResetOnboardingIntro')}
                     endAdornment={<Icon name="restore" size={24} color={ColorPalette.brand.primary} />}
                     subContent={
-                      <RowDetail
-                        label={t('Developer.OnboardingIntroSeen')}
-                        value={String(store.bcsc.hasSeenOnboardingIntro ?? false)}
-                      />
+                      <RowDetail label={t('Developer.OnboardingIntroSeen')} value={String(hasSeenOnboardingIntro)} />
                     }
                   />
                 </ListButton>
