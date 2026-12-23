@@ -1,4 +1,5 @@
 // Not imported via AppBanner: that would load the theme, which this suite's @bifold/core mock cannot support
+import { SecurityMethod } from './bcsc-theme/state/app-security/security-method'
 import { RateLimitedAction } from './bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCBanner } from './bcsc-theme/types/banners'
 import { InstallIdSystemCheck } from './services/system-checks/InstallIdSystemCheck'
@@ -691,6 +692,7 @@ describe('reducer', () => {
       bcscSecure: {
         ...initialState.bcscSecure,
         walletKey: 'wallet-key',
+        securityMethod: SecurityMethod.PinWithDeviceAuth,
         savedServices: ['service-a'],
         additionalEvidenceData: [{ metadata: [], documentNumber: 'A1' }],
       },
@@ -747,6 +749,12 @@ describe('reducer', () => {
         entry: 'new-wallet-key',
         read: (state: typeof initialState) => state.bcscSecure.walletKey,
         expected: 'new-wallet-key',
+      },
+      {
+        name: 'UPDATE_SECURE_SECURITY_METHOD',
+        entry: SecurityMethod.DeviceAuth,
+        read: (state: typeof initialState) => state.bcscSecure.securityMethod,
+        expected: SecurityMethod.DeviceAuth,
       },
       {
         name: 'UPDATE_SECURE_EVIDENCE_METADATA',

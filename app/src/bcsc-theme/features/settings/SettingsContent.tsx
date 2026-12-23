@@ -1,14 +1,14 @@
 import { ListButton, ListButtonGroup } from '@/bcsc-theme/components/ListButton'
 import { useDeveloperModeUnlock } from '@/bcsc-theme/hooks/useDeveloperModeUnlock'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
-import { toAppError } from '@/bcsc-theme/utils/native-error-map'
 import { PressableOpacity } from '@/components/PressableOpacity'
 import { ACCESSIBILITY_URL, FEEDBACK_URL, hitSlop, TERMS_OF_USE_URL } from '@/constants'
-import { ErrorRegistry } from '@/errors/errorRegistry'
 import { BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { a11yLabel } from '@/utils/accessibility'
@@ -25,11 +25,9 @@ import {
   useStore,
   useTheme,
 } from '@bifold/core'
-import { useFocusEffect } from '@react-navigation/native'
-import React, { PropsWithChildren, ReactNode, useCallback, useRef, useState } from 'react'
+import React, { PropsWithChildren, ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Linking, StyleSheet, TouchableWithoutFeedback, Vibration, View } from 'react-native'
-import { AccountSecurityMethod, getAccountSecurityMethod } from 'react-native-bcsc-core'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import Animated, {
   FadeIn,
@@ -238,7 +236,7 @@ const ProfileCard: React.FC<ProfileCardProps> = ({
 
 interface AuthenticatedSectionProps {
   styles: SectionStyles
-  accountSecurityMethod: AccountSecurityMethod | undefined
+  accountSecurityMethod: SecurityMethod | undefined
   onAppSecurity?: () => void
   onChangePIN?: () => void
   onEditNickname?: () => void
@@ -288,8 +286,8 @@ const AuthenticatedSection: React.FC<AuthenticatedSectionProps> = ({
 
   // Hidden until the method is known: a row that appears or vanishes after mount slides every row below it.
   const isPinUser =
-    accountSecurityMethod === AccountSecurityMethod.PinNoDeviceAuth ||
-    accountSecurityMethod === AccountSecurityMethod.PinWithDeviceAuth
+    accountSecurityMethod === SecurityMethod.PinNoDeviceAuth ||
+    accountSecurityMethod === SecurityMethod.PinWithDeviceAuth
   const showChangePIN = isPinUser && Boolean(onChangePIN)
   const { developerModeEnabled, autoLockTime, proofRequestExpirationMs } = usePreferences()
   const showFeaturesSection = Boolean(onContacts) || developerModeEnabled
@@ -555,8 +553,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   const { analyticsOptIn, updateAnalyticsOptIn } = useOnboarding()
   const { developerModeEnabled } = usePreferences()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const accountSecurityMethod = store.bcscSecure.securityMethod
-  const isAuthenticated = store.authentication.didAuthenticate
+  const { securityMethod: accountSecurityMethod, didAuthenticate: isAuthenticated } = useAppSecurity()
 
   const styles = makeStyles(Spacing, ColorPalette)
 
@@ -565,26 +562,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
     onPressDeveloperMode()
   }
   const { incrementDeveloperMenuCounter } = useDeveloperModeUnlock(onDevModeTriggered)
-
-  useFocusEffect(
-    useCallback(() => {
-      // Hydration puts the method in secure state, so the rows are right on the first frame. Read the
-      // native account record only when it is missing, and never before authentication (no record yet).
-      if (!isAuthenticated || accountSecurityMethod) {
-        return
-      }
-      const fetchAccountSecurityMethod = async () => {
-        try {
-          const method = await getAccountSecurityMethod()
-          dispatch({ type: BCDispatchAction.UPDATE_SECURE_SECURITY_METHOD, payload: [method] })
-        } catch (error) {
-          const appError = toAppError(error, ErrorRegistry.DEVICE_AUTHORIZATION_ERROR)
-          logger.error(`Error fetching app security method [${appError.appEvent}]`, appError)
-        }
-      }
-      void fetchAccountSecurityMethod()
-    }, [logger, isAuthenticated, accountSecurityMethod, dispatch])
-  )
 
   const onPressTermsOfUse = async () => {
     try {

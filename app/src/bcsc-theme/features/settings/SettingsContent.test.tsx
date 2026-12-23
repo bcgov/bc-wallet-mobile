@@ -1,4 +1,5 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import { testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
@@ -6,7 +7,7 @@ import { useFocusEffect } from '@react-navigation/native'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native'
 import React, { useEffect } from 'react'
 import { Linking } from 'react-native'
-import { AccountSecurityMethod, getAccountSecurityMethod } from 'react-native-bcsc-core'
+import { getAccountSecurityMethod } from 'react-native-bcsc-core'
 import { SettingsContent } from './SettingsContent'
 
 const tid = (key: string) => testIdWithKey(key)
@@ -118,9 +119,16 @@ describe('SettingsContent', () => {
     it('shows ChangePIN on the first render for a PIN account, without a native read', async () => {
       renderWithState({
         authentication: { didAuthenticate: true },
-        bcscSecure: { securityMethod: AccountSecurityMethod.PinWithDeviceAuth },
+        bcscSecure: { securityMethod: SecurityMethod.PinWithDeviceAuth },
       })
       expect(screen.getByTestId(tid('ChangePIN'))).toBeTruthy()
+      expect(getAccountSecurityMethod).not.toHaveBeenCalled()
+      await waitForNotificationStatus()
+    })
+
+    it('hides ChangePIN while the method is unknown, without reading it natively', async () => {
+      renderWithState({ authentication: { didAuthenticate: true } })
+      expect(screen.queryByTestId(tid('ChangePIN'))).toBeNull()
       expect(getAccountSecurityMethod).not.toHaveBeenCalled()
       await waitForNotificationStatus()
     })
@@ -128,25 +136,11 @@ describe('SettingsContent', () => {
     it('never shows ChangePIN for a device-auth account', async () => {
       renderWithState({
         authentication: { didAuthenticate: true },
-        bcscSecure: { securityMethod: AccountSecurityMethod.DeviceAuth },
+        bcscSecure: { securityMethod: SecurityMethod.DeviceAuth },
       })
       expect(screen.queryByTestId(tid('ChangePIN'))).toBeNull()
       expect(getAccountSecurityMethod).not.toHaveBeenCalled()
       await waitForNotificationStatus()
-    })
-
-    it('hides ChangePIN until the method is read from the account record when secure state has none', async () => {
-      jest.mocked(getAccountSecurityMethod).mockResolvedValue(AccountSecurityMethod.PinNoDeviceAuth)
-      renderWithState({ authentication: { didAuthenticate: true } })
-      expect(screen.queryByTestId(tid('ChangePIN'))).toBeNull()
-
-      expect(await screen.findByTestId(tid('ChangePIN'))).toBeTruthy()
-      expect(getAccountSecurityMethod).toHaveBeenCalledTimes(1)
-    })
-
-    it('does not read the account record before authentication', () => {
-      renderWithState()
-      expect(getAccountSecurityMethod).not.toHaveBeenCalled()
     })
   })
 

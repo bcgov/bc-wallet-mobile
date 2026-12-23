@@ -6,6 +6,7 @@ import { useEvidencePhotoOutput } from '@/bcsc-theme/components/utils/camera-out
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardScanner } from '@/bcsc-theme/hooks/useCardScanner'
 import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { buildBarcodePayload } from '@/bcsc-theme/utils/barcode'
@@ -16,10 +17,9 @@ import { isAxiosAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import { useAlerts } from '@/hooks/useAlerts'
 import { useAutoRequestPermission } from '@/hooks/useAutoRequestPermission'
-import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { withAlert } from '@/utils/alert'
-import { ScreenWrapper, testIdWithKey, TOKENS, useServices, useStore, useTheme } from '@bifold/core'
+import { ScreenWrapper, testIdWithKey, TOKENS, useServices, useTheme } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { ComponentProps, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
@@ -68,9 +68,9 @@ enum CaptureState {
 
 const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps) => {
   const { cardType } = route.params
-  const [store] = useStore<BCState>()
-  const isNonBCSCFlow = store.bcscSecure.cardProcess === CardProcess.NonBCSC
-  const isNonPhotoBcscFlow = store.bcscSecure.cardProcess === CardProcess.BCSCNonPhoto
+  const { serial, cardProcess } = useCardInfo()
+  const isNonBCSCFlow = cardProcess === CardProcess.NonBCSC
+  const isNonPhotoBcscFlow = cardProcess === CardProcess.BCSCNonPhoto
   const { updateEvidenceMetadata, removeEvidenceByType } = useEvidence()
   const [currentIndex, setCurrentIndex] = useState(0)
   const [captureState, setCaptureState] = useState<CaptureState>(CaptureState.CAPTURING)
@@ -230,7 +230,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
      * PDF-417's DCN — gives it away, so the entry is dropped before anything is stored and the
      * user is sent back to the list to choose another ID.
      */
-    if (isNonPhotoBcscFlow && isSameCardSerial(bcscSerialRef.current, store.bcscSecure.serial)) {
+    if (isNonPhotoBcscFlow && isSameCardSerial(bcscSerialRef.current, serial)) {
       try {
         // By type rather than by position: the store is updated before it is persisted, so a retry
         // after a failed persist must not drop an earlier, valid ID.

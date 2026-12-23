@@ -1,9 +1,10 @@
 import { useEnterBirthdateViewModel } from '@/bcsc-theme/features/verify/EnterBirthdate/useEnterBirthdateViewModel'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
-import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { selectCardInfo } from '@/bcsc-theme/state/card-info/selectors'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
@@ -23,15 +24,15 @@ const mockAttemptWithRecovery = jest.fn((thunk: () => Promise<unknown>) => thunk
 jest.mock('@/bcsc-theme/hooks/useDeviceAuthorizationRecovery')
 jest.mocked(useDeviceAuthorizationRecovery).mockReturnValue(mockAttemptWithRecovery as any)
 
-// Mock secure actions
-const mockUpdateUserInfo = jest.fn()
+// Mock card info
+const mockUpdateSerialAndBirthdate = jest.fn()
 const mockUpdateEmail = jest.fn()
 const mockUpdateDeviceCodes = jest.fn()
 const mockUpdateCardProcess = jest.fn()
 const mockUpdateVerificationOptions = jest.fn()
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions')
-const mockUseSecureActions = jest.mocked(useSecureActions)
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo')
+const mockUseCardInfo = jest.mocked(useCardInfo)
 
 jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes')
 const mockUseDeviceCodes = jest.mocked(useDeviceCodes)
@@ -84,8 +85,9 @@ describe('EnterBirthdateViewModel', () => {
       authorizeDevice: mockAuthorizeDevice,
     } as any)
 
-    mockUseSecureActions.mockReturnValue({
-      updateUserInfo: mockUpdateUserInfo,
+    mockUseCardInfo.mockReturnValue({
+      ...selectCardInfo(mockStore),
+      updateSerialAndBirthdate: mockUpdateSerialAndBirthdate,
       updateCardProcess: mockUpdateCardProcess,
     } as any)
 
@@ -103,6 +105,13 @@ describe('EnterBirthdateViewModel', () => {
 
   afterEach(() => {
     jest.clearAllMocks()
+  })
+
+  it('returns the saved serial and birthdate for the screen to show', () => {
+    const { result } = renderHook(() => useEnterBirthdateViewModel(mockNavigation))
+
+    expect(result.current.serial).toBe(mockSerial)
+    expect(result.current.initialDate).toEqual(mockBirthdate)
   })
 
   describe('authorizeDevice', () => {
@@ -125,8 +134,8 @@ describe('EnterBirthdateViewModel', () => {
       const expectedExpiresAt = new Date(Date.now() + mockDeviceAuth.expires_in * 1000)
 
       await waitFor(() => {
-        // Verify updateUserInfo was called for birthdate
-        expect(mockUpdateUserInfo).toHaveBeenCalledWith({ birthdate: mockBirthdate })
+        // Verify updateSerialAndBirthdate was called for birthdate
+        expect(mockUpdateSerialAndBirthdate).toHaveBeenCalledWith({ birthdate: mockBirthdate })
 
         expect(mockUpdateEmail).toHaveBeenCalledWith({
           emailAddress: mockDeviceAuth.verified_email,
@@ -283,7 +292,7 @@ describe('EnterBirthdateViewModel', () => {
   })
 
   describe('authorizeDevice - call order', () => {
-    it('should call updateUserInfo with birthdate before calling authorizeDevice API', async () => {
+    it('should call updateSerialAndBirthdate with birthdate before calling authorizeDevice API', async () => {
       const mockDeviceAuth = {
         device_code: 'test-device-code',
         user_code: 'ABCD1234',
@@ -300,8 +309,8 @@ describe('EnterBirthdateViewModel', () => {
       await result.current.authorizeDevice(mockSerial, mockBirthdate)
 
       await waitFor(() => {
-        // updateUserInfo should be called first with birthdate
-        expect(mockUpdateUserInfo.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
+        // updateSerialAndBirthdate should be called first with birthdate
+        expect(mockUpdateSerialAndBirthdate.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
         expect(mockAuthorizeDevice).toHaveBeenCalledWith(mockSerial, mockBirthdate, expect.anything())
       })
     })
@@ -324,8 +333,8 @@ describe('EnterBirthdateViewModel', () => {
 
       await waitFor(() => {
         // Verify call order
-        expect(mockUpdateUserInfo).toHaveBeenCalledTimes(1)
-        expect(mockUpdateUserInfo.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
+        expect(mockUpdateSerialAndBirthdate).toHaveBeenCalledTimes(1)
+        expect(mockUpdateSerialAndBirthdate.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
         expect(mockUpdateEmail).toHaveBeenCalledTimes(1)
         expect(mockUpdateEmail).toHaveBeenCalledWith({
           emailAddress: mockDeviceAuth.verified_email,
@@ -347,8 +356,8 @@ describe('EnterBirthdateViewModel', () => {
 
       await expect(result.current.authorizeDevice(mockSerial, mockBirthdate)).rejects.toThrow('Authorization failed')
 
-      // Verify updateUserInfo was still called before error
-      expect(mockUpdateUserInfo).toHaveBeenCalledWith({ birthdate: mockBirthdate })
+      // Verify updateSerialAndBirthdate was still called before error
+      expect(mockUpdateSerialAndBirthdate).toHaveBeenCalledWith({ birthdate: mockBirthdate })
     })
   })
 })

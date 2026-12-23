@@ -1,6 +1,7 @@
 import { CardButton } from '@/bcsc-theme/components/CardButton'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { TestIds } from '@/test-ids/registry'
 import {
   Button,
@@ -16,11 +17,7 @@ import { TFunction } from 'i18next'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, Platform, StyleSheet } from 'react-native'
-import {
-  AccountSecurityMethod,
-  canPerformDeviceAuthentication,
-  performDeviceAuthentication,
-} from 'react-native-bcsc-core'
+import { canPerformDeviceAuthentication, performDeviceAuthentication } from 'react-native-bcsc-core'
 
 interface SecurityMethodSelectorProps {
   /**
@@ -35,7 +32,7 @@ interface SecurityMethodSelectorProps {
    * If provided, the matching option's card is shown as selected (the current method).
    * If undefined, assumes onboarding context (no current method).
    */
-  currentMethod?: AccountSecurityMethod | null
+  currentMethod?: SecurityMethod | null
   deviceAuthPrompt?: string
 }
 
@@ -110,9 +107,9 @@ export const SecurityMethodSelector: React.FC<SecurityMethodSelectorProps> = ({
   const [isDeviceAuthAvailable, setIsDeviceAuthAvailable] = useState(false)
 
   const isSettingsContext = currentMethod !== undefined
-  const isCurrentMethodDeviceAuth = currentMethod === AccountSecurityMethod.DeviceAuth
+  const isCurrentMethodDeviceAuth = currentMethod === SecurityMethod.DeviceAuth
   const isCurrentMethodPin =
-    currentMethod === AccountSecurityMethod.PinNoDeviceAuth || currentMethod === AccountSecurityMethod.PinWithDeviceAuth
+    currentMethod === SecurityMethod.PinNoDeviceAuth || currentMethod === SecurityMethod.PinWithDeviceAuth
 
   const styles = StyleSheet.create({
     scrollContainer: {
