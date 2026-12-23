@@ -9,7 +9,6 @@ import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { PressableOpacity } from '@/components/PressableOpacity'
 import { ACCESSIBILITY_URL, FEEDBACK_URL, hitSlop, TERMS_OF_USE_URL } from '@/constants'
-import { BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { a11yLabel } from '@/utils/accessibility'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
@@ -22,7 +21,6 @@ import {
   ThemedText,
   TOKENS,
   useServices,
-  useStore,
   useTheme,
 } from '@bifold/core'
 import React, { PropsWithChildren, ReactNode, useRef, useState } from 'react'
@@ -548,7 +546,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
 }) => {
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
-  const [store, dispatch] = useStore<BCState>()
   const { environment } = useDeveloperSettings()
   const { analyticsOptIn, updateAnalyticsOptIn } = useOnboarding()
   const { developerModeEnabled } = usePreferences()
