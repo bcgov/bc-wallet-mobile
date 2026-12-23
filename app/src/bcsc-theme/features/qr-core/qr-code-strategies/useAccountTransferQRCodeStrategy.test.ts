@@ -460,29 +460,6 @@ describe('useAccountTransferQRCodeStrategy', () => {
       expect(onSuccess).not.toHaveBeenCalled()
     })
 
-    it('sends nothing when another scanner is limited while this one, since left, is still signing', async () => {
-      const left = setup()
-      const reopened = setup()
-      let finishSigning!: (jwt: string) => void
-      const signingStarted = new Promise<void>((started) => {
-        jest.mocked(createDeviceSignedJWT).mockImplementationOnce(() => {
-          started()
-          return new Promise((resolve) => (finishSigning = resolve))
-        })
-      })
-      mockVerifyAttestation.mockRejectedValueOnce(rateLimitedError())
-
-      const pending = left.handle(validQrValue)
-      await signingStarted
-      await reopened.handle(validQrValue)
-      finishSigning('mock-jwt')
-      await pending
-
-      expect(mockVerifyAttestation).toHaveBeenCalledTimes(1)
-      expect(onRateLimited).toHaveBeenCalledTimes(2)
-      expect(onSuccess).not.toHaveBeenCalled()
-    })
-
     it.each([
       ['no Retry-After', {}],
       ['an unusable Retry-After', { 'retry-after': 'soon' }],
