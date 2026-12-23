@@ -1696,6 +1696,12 @@ const translation = {
       "Action1": "Try again",
       "Action2": "Verify instead"
     },
+    "TransferCodeRejected": {
+      "Title": "Invalid QR code",
+      "Description": "This QR code didn't work. It may have expired. On your other device, open and unlock the BC Services Card app and go to Menu > Add device > Get QR code, and scan that QR code.",
+      "Action1": "Try again",
+      "Action2": "Verify instead"
+    },
     "LoginRequestExpired": {
       "Title": "Login Request Expired",
       "Description": "This login request has expired or is no longer valid. Please start again from the service."

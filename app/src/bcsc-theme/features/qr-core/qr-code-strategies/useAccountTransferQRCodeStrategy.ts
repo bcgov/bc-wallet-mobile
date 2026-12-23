@@ -9,7 +9,7 @@ import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
-import { isHandledAppError } from '@/errors/appError'
+import { AppError, isAxiosAppError, isHandledAppError } from '@/errors/appError'
 import { ensureAppError } from '@/errors/errorHandler'
 import { AppEventCode } from '@/events/appEventCode'
 import { BCState } from '@/store'
@@ -22,6 +22,17 @@ import uuid from 'react-native-uuid'
 import { QRCodeStrategy, QRError } from '../useQRScanner'
 
 const TRANSFER_QR_PATH = /selfsetup\.html$/i
+
+// A transfer code is a credential, so this stays in memory and is never logged
+const rejectedTransferCodes = new Set<string>()
+
+export const clearRejectedTransferCodes = () => rejectedTransferCodes.clear()
+
+enum TransferOutcome {
+  Transferred = 'transferred',
+  CodeRejected = 'code_rejected',
+  RateLimited = 'rate_limited',
+}
 
 export const useAccountTransferQRCodeStrategy = (
   /**
@@ -37,14 +48,18 @@ export const useAccountTransferQRCodeStrategy = (
   /**
    * Called instead of failing when the server is making this device wait before another transfer attempt.
    */
-  onRateLimited: () => void
+  onRateLimited: () => void,
+  /**
+   * Called instead of failing when the server rejects the transfer code, or has rejected it before.
+   */
+  onRejected: () => void
 ): QRCodeStrategy => {
   const { t } = useTranslation()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { deviceAttestation, authorization, token } = useApi()
   const apiClient = useBCSCApiClient()
   const { updateTokens } = useSecureActions()
-  const { deviceCode: savedDeviceCode, updateDeviceCodes } = useDeviceCodes()
+  const { deviceCode: savedDeviceCode, deviceCodeExpiresAt: savedExpiresAt, updateDeviceCodes } = useDeviceCodes()
   const { updateEmail } = useAccountFlags()
   const [store] = useStore<BCState>()
   const { isVerified } = selectVerificationState(store)
@@ -53,6 +68,7 @@ export const useAccountTransferQRCodeStrategy = (
   const route = useRoute()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
   const deviceCodeRef = useRef<string | undefined>(savedDeviceCode)
+  const deviceCodeExpiresAtRef = useRef<Date | undefined>(savedExpiresAt)
   const registeredDuringScan = useRef(false)
   const step = useRef('initAccountTransfer') // Tracks the current step of the account transfer process for error reporting
   const updateStep = (newStep: string) => (step.current = newStep)
@@ -60,6 +76,7 @@ export const useAccountTransferQRCodeStrategy = (
   const registerDevice = useCallback(async () => {
     if (savedDeviceCode) {
       deviceCodeRef.current = savedDeviceCode
+      deviceCodeExpiresAtRef.current = savedExpiresAt
       return
     }
 
@@ -83,10 +100,29 @@ export const useAccountTransferQRCodeStrategy = (
     })
 
     deviceCodeRef.current = deviceAuth.device_code
-  }, [savedDeviceCode, attemptWithRecovery, authorization, route.name, updateDeviceCodes, updateEmail])
+    deviceCodeExpiresAtRef.current = expiresAt
+  }, [savedDeviceCode, savedExpiresAt, attemptWithRecovery, authorization, route.name, updateDeviceCodes, updateEmail])
+
+  // Fields are picked one by one: a whole error can carry a server response
+  const rememberRejectedCode = useCallback(
+    (transferToken: string, error: AppError) => {
+      rejectedTransferCodes.add(transferToken)
+
+      const expiresAt = deviceCodeExpiresAtRef.current
+      logger.warn('[useAccountTransferQRCodeStrategy] Transfer code rejected by the server', {
+        code: error.code,
+        status: 400,
+        accountTransferFailedDuring: step.current,
+        accountTransferRegisteredAccountDuringScan: registeredDuringScan.current,
+        accountTransferScanner: route.name,
+        accountTransferDeviceCodeExpired: expiresAt && expiresAt.getTime() <= Date.now(),
+      })
+    },
+    [logger, route.name]
+  )
 
   const transferAccount = useCallback(
-    async (transferToken: string) => {
+    async (transferToken: string): Promise<TransferOutcome> => {
       updateStep('getAccount')
       const account = await readAccount()
 
@@ -118,13 +154,32 @@ export const useAccountTransferQRCodeStrategy = (
         throw new QRError('Device code not found')
       }
 
+      // Checked again for a wait that reached this scanner while it prepared the request
+      if (getWait(RateLimitedAction.QRTransfer).type === RateLimitWaitType.Waiting) {
+        updateStep('rateLimited')
+        return TransferOutcome.RateLimited
+      }
+
       updateStep('verifyAttestation')
-      const response = await deviceAttestation.verifyAttestation({
-        client_id: account.clientID,
-        device_code: deviceCode,
-        attestation: transferToken,
-        client_assertion: newDeviceJWT,
-      })
+      let response
+      try {
+        response = await deviceAttestation.verifyAttestation({
+          client_id: account.clientID,
+          device_code: deviceCode,
+          attestation: transferToken,
+          client_assertion: newDeviceJWT,
+        })
+      } catch (error) {
+        // Caught around this request only: a 400 or 429 from the token request says nothing about the code
+        if (recordRateLimit(RateLimitedAction.QRTransfer, error)) {
+          return TransferOutcome.RateLimited
+        }
+        if (!isAxiosAppError(error, 400)) {
+          throw error
+        }
+        rememberRejectedCode(transferToken, error)
+        return TransferOutcome.CodeRejected
+      }
 
       if (!response) {
         throw new QRError('Attestation was not accepted')
@@ -141,8 +196,9 @@ export const useAccountTransferQRCodeStrategy = (
 
       updateStep('updateTokens')
       await updateTokens({ refreshToken: deviceToken.refresh_token, accessToken: deviceToken.access_token })
+      return TransferOutcome.Transferred
     },
-    [deviceAttestation, token, apiClient, updateTokens]
+    [deviceAttestation, token, apiClient, updateTokens, rememberRejectedCode, getWait, recordRateLimit]
   )
 
   const matches = useCallback((uri: string): boolean => {
@@ -151,6 +207,7 @@ export const useAccountTransferQRCodeStrategy = (
 
   const handle = useCallback(
     async (uri: string): Promise<void> => {
+      registeredDuringScan.current = false
       updateStep('startAccountTransfer')
 
       const transferToken = extractTransferToken(uri)
@@ -172,18 +229,28 @@ export const useAccountTransferQRCodeStrategy = (
         return
       }
 
+      if (rejectedTransferCodes.has(transferToken)) {
+        logger.info('[useAccountTransferQRCodeStrategy] Transfer code already rejected, not sent', {
+          scanner: route.name,
+        })
+        onRejected()
+        return
+      }
+
       updateStep('registerDevice')
       await registerDevice()
 
       updateStep('transferAccount')
-      try {
-        await transferAccount(transferToken)
-      } catch (error) {
-        if (recordRateLimit(RateLimitedAction.QRTransfer, error)) {
-          onRateLimited()
-          return
-        }
-        throw error
+      const outcome = await transferAccount(transferToken)
+
+      if (outcome === TransferOutcome.RateLimited) {
+        onRateLimited()
+        return
+      }
+
+      if (outcome === TransferOutcome.CodeRejected) {
+        onRejected()
+        return
       }
 
       updateStep('accountTransferSuccess')
@@ -193,12 +260,13 @@ export const useAccountTransferQRCodeStrategy = (
       logger,
       onAlreadyVerified,
       onRateLimited,
+      onRejected,
       onSuccess,
+      route.name,
       registerDevice,
       isVerified,
       transferAccount,
       getWait,
-      recordRateLimit,
     ]
   )
 

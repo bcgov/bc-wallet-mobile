@@ -48,6 +48,9 @@ export interface ErrorAlertContextType {
   emitAlert: (title: string, description: string, options?: AlertOptions) => void
 
   isErrorModalVisible: boolean
+
+  /** True from `emitAlert` until a button closes it, including while an error modal covers it. */
+  isAlertVisible: boolean
 }
 
 export const ErrorAlertContext = createContext<ErrorAlertContextType | null>(null)
@@ -131,8 +134,9 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
       emitErrorModal,
       emitAlert,
       isErrorModalVisible: Boolean(errorPayload),
+      isAlertVisible: Boolean(alertPayload),
     }),
-    [emitErrorModal, emitAlert, errorPayload]
+    [emitErrorModal, emitAlert, errorPayload, alertPayload]
   )
 
   // One popup at a time: an alert waits until the error modal is dismissed
@@ -165,7 +169,7 @@ export const ErrorAlertProvider = ({ children, enableReport = true }: ErrorAlert
 /**
  * Hook to access error and alert functionality
  *
- * @returns Error alert context with members: emitErrorModal, emitAlert, isErrorModalVisible
+ * @returns Error alert context with members: emitErrorModal, emitAlert, isErrorModalVisible, isAlertVisible
  * @throws Error if used outside of ErrorAlertProvider
  */
 export const useErrorAlert = (): ErrorAlertContextType => {

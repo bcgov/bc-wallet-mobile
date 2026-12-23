@@ -1,5 +1,7 @@
 import { useCardStatus } from '@/bcsc-theme/hooks/useCardStatus'
+import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { BCSCMainStackParams, BCSCQRCoreScreens, BCSCQRCoreTabParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
+import { AccountSetupType } from '@/store'
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -9,6 +11,7 @@ import { useDidCommOobQRCodeStrategy } from './qr-code-strategies/useDidCommOobQ
 import { usePairingCodeQRCodeStrategy } from './qr-code-strategies/usePairingCodeQRCodeStrategy'
 import QRScanner from './QRScanner'
 import { useQRScanner } from './useQRScanner'
+import { useTransferCodeRejectedPopup, useTransferCodeRetryProps } from './useTransferCodeRejectedPopup'
 
 const showScanLockout = (navigation: BottomTabNavigationProp<BCSCQRCoreTabParams>) => {
   // A late 429 must not navigate from a scanner the user already left; the wait is recorded either way
@@ -17,6 +20,23 @@ const showScanLockout = (navigation: BottomTabNavigationProp<BCSCQRCoreTabParams
   }
   // Replacing drops the camera from the stack, so back leaves the scanner altogether
   navigation.getParent<StackNavigationProp<BCSCMainStackParams>>()?.replace(BCSCScreens.TransferScanLockout)
+}
+
+const useHomeTransferCodeRejectedPopup = (navigation: BottomTabNavigationProp<BCSCQRCoreTabParams>) => {
+  const { accountSetupType, updateAccountSetupType } = useVerificationProgress()
+
+  // A saved transfer choice would send the user from the verify prompt back to the transfer instructions
+  const forgetTransferChoice = useCallback(() => {
+    if (accountSetupType === AccountSetupType.TransferAccount) {
+      updateAccountSetupType(AccountSetupType.AddAccount)
+    }
+  }, [accountSetupType, updateAccountSetupType])
+
+  const openVerifyPrompt = useCallback(() => {
+    navigation.getParent<StackNavigationProp<BCSCMainStackParams>>()?.navigate(BCSCScreens.MainVerifyPrompt)
+  }, [navigation])
+
+  return useTransferCodeRejectedPopup({ navigation, onCleanedUp: forgetTransferChoice, onVerify: openVerifyPrompt })
 }
 
 /**
@@ -89,11 +109,14 @@ const QRScannerScreen: React.FC = () => {
     [navigation]
   )
 
+  const rejectedCodePopup = useHomeTransferCodeRejectedPopup(navigation)
+
   const pairingCodeQRCodeStrategy = usePairingCodeQRCodeStrategy(onPairingCodeFound)
   const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(
     onAccountTransferSuccess,
     onAlreadyVerified,
-    onRateLimited
+    onRateLimited,
+    rejectedCodePopup.onRejected
   )
   const didCommOobQRCodeStrategy = useDidCommOobQRCodeStrategy(onConnectionFound, { onMediatorInvitation })
 
@@ -105,13 +128,16 @@ const QRScannerScreen: React.FC = () => {
 
   const { isProcessing, handleScan, resetLock } = useQRScanner(strategies)
 
+  const { unlessHoldingScanLock } = rejectedCodePopup
   useFocusEffect(
     useCallback(() => {
-      resetLock()
-    }, [resetLock])
+      unlessHoldingScanLock(resetLock)
+    }, [resetLock, unlessHoldingScanLock])
   )
 
-  return <QRScanner isProcessing={isProcessing} onScan={handleScan} />
+  const retryProps = useTransferCodeRetryProps(rejectedCodePopup, { isProcessing, resetLock })
+
+  return <QRScanner onScan={handleScan} {...retryProps} />
 }
 
 export default QRScannerScreen
