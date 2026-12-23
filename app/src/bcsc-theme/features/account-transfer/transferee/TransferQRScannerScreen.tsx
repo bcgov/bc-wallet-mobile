@@ -6,7 +6,7 @@ import { useAlerts } from '@/hooks/useAlerts'
 import { AccountSetupType } from '@/store'
 import { CommonActions, useFocusEffect } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
-import { default as React, useCallback, useMemo } from 'react'
+import { default as React, useCallback, useMemo, useRef } from 'react'
 import { useAccountTransferQRCodeStrategy } from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import { usePairingCodeQRCodeStrategy } from '../../qr-core/qr-code-strategies/usePairingCodeQRCodeStrategy'
 import { useQRScanner } from '../../qr-core/useQRScanner'
@@ -25,6 +25,8 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   const { updateAccountSetupType } = useVerificationProgress()
   const { pairingCodeScannedDuringTransferAlert } = useAlerts()
   const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
+  // Held under the login code alert and its cleanup: a refocus would let the camera submit codes the user can't see
+  const holdsScanLockRef = useRef(false)
 
   // Save the choice only with the reset: a user who left is still in the transfer, and the setup question undoes
   // a failed transfer only while that is the saved choice
@@ -45,6 +47,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   }, [navigation])
 
   const onPairingCodeScanned = useCallback(() => {
+    holdsScanLockRef.current = true
     pairingCodeScannedDuringTransferAlert(
       () => {
         // action: "Try again" - back to the instructions to scan the right QR code (leaving unmounts the locked scanner)
@@ -53,6 +56,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
       async () => {
         // action: "Verify instead" - a failed transfer may have authorized this device; undo it, then verify here
         await cleanUpAbandonedTransfer()
+        holdsScanLockRef.current = false
         if (navigation.isFocused()) {
           verifyOnThisDevice()
         }
@@ -87,7 +91,9 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   // A wait, rejection or "Verify instead" that arrived behind another screen navigated nowhere and left the lock held
   useFocusEffect(
     useCallback(() => {
-      unlessHoldingScanLock(resetLock)
+      if (!holdsScanLockRef.current) {
+        unlessHoldingScanLock(resetLock)
+      }
     }, [resetLock, unlessHoldingScanLock])
   )
 
