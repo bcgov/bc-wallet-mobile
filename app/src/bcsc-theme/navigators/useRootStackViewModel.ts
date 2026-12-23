@@ -1,3 +1,4 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { ErrorRegistry } from '@/errors'
 import { BCDispatchAction, BCState } from '@/store'
@@ -192,6 +193,7 @@ export interface RootStackViewModel {
 export const useRootStackViewModel = (): RootStackViewModel => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
   const [loadState] = useServices([TOKENS.LOAD_STATE])
   const { isClientReady } = useBCSCApiClientState()
   const { emitErrorModal } = useErrorAlert()
@@ -225,8 +227,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
 
   // Recovery gate: blocks every stack, independent of account state, until the environment is valid again
   // TODO (MD): Remove this gate after all users are on v4.2.0+
-  const showInvalidEnvironment =
-    store.stateLoaded && isProductionBundle() && !isProductionEnvironment(store.developer.environment)
+  const showInvalidEnvironment = store.stateLoaded && isProductionBundle() && !isProductionEnvironment(environment)
 
   const phase = useRootPhase({ appReady, awaitingStatusForResume, showVerifyStack })
   const transition = useRootTransition(

@@ -4,11 +4,13 @@ import {
   BCSCApiClientContext,
   BCSCApiClientProvider,
 } from '@/bcsc-theme/contexts/BCSCApiClientContext'
+import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { ErrorAlertProvider } from '@/contexts/ErrorAlertContext'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import * as Bifold from '@bifold/core'
 import { MockLogger } from '@bifold/core'
+import { CommonActions, useNavigation } from '@react-navigation/native'
 import { renderHook, waitFor } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
 import { useContext } from 'react'
@@ -473,5 +475,52 @@ describe('BCSCApiClientProvider', () => {
       expect(result.current?.client?.baseURL).toBe('https://new.com')
       expect(fetchMock).toHaveBeenCalledTimes(2)
     })
+  })
+
+  it('marks an evidence 401 as handled after routing to the session expired screen', async () => {
+    const bifoldMock = jest.mocked(Bifold)
+    const bcscApiClientMock = jest.mocked(BCSCApiClient)
+    const factoryResetMock = jest.mocked(FactoryReset)
+
+    const mockStore: any = {
+      stateLoaded: true,
+      developer: { environment: { iasApiBaseUrl: 'https://example.com' }, remoteDebugging: { sessionId: undefined } },
+      bcscSecure: {
+        refreshToken: 'mockRefreshToken',
+        additionalEvidenceData: [],
+      },
+      bcsc: {},
+    }
+    const setErrorHandler = jest.fn()
+    const navigateAction = { type: 'NAVIGATE' }
+    factoryResetMock.useFactoryReset.mockReturnValue(jest.fn())
+    bifoldMock.useServices.mockReturnValue([new MockLogger()])
+    bifoldMock.useStore.mockReturnValue([mockStore, jest.fn()])
+    jest.mocked(CommonActions.navigate).mockReturnValue(navigateAction as any)
+
+    bcscApiClientMock.prototype.fetchEndpointsAndConfig = jest.fn().mockResolvedValue(true)
+    bcscApiClientMock.prototype.setErrorHandler = setErrorHandler
+
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <ErrorAlertProvider>
+        <BCSCStackProvider>
+          <BCSCApiClientProvider>{children}</BCSCApiClientProvider>
+        </BCSCStackProvider>
+      </ErrorAlertProvider>
+    )
+
+    renderHook(() => useContext(BCSCApiClientContext), { wrapper })
+    await waitFor(() => expect(setErrorHandler).toHaveBeenCalled())
+
+    const error = AppError.fromErrorDefinition(ErrorRegistry.UNAUTHORIZED, { cause: new AxiosError() })
+    setErrorHandler.mock.lastCall?.[0](error, {
+      endpoint: 'https://example.com/evidence/v1/verifications',
+      statusCode: 401,
+      apiEndpoints: { evidence: 'https://example.com/evidence' },
+    })
+
+    expect(error.handled).toBe(true)
+    expect(CommonActions.navigate).toHaveBeenCalledWith({ name: BCSCModals.VerificationSessionExpired })
+    expect(useNavigation().dispatch).toHaveBeenCalledWith(navigateAction)
   })
 })

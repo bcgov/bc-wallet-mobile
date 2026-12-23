@@ -6,6 +6,7 @@ import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
 import { readAccount } from '@/bcsc-theme/services/account'
 import { readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { WALLET_ID } from '@/constants'
@@ -44,6 +45,7 @@ export const useFactoryReset = () => {
   const { client, isClientReady } = useBCSCApiClientState()
   const registration = useRegistrationApi(client, Boolean(isClientReady))
   const [store, dispatch] = useStore<BCState>()
+  const { proxyEnabled } = useDeveloperSettings()
   const { selectedMediator, walletLabel } = usePreferences()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { clearSecureState, deleteSecureData } = useSecureActions()
@@ -151,7 +153,7 @@ export const useFactoryReset = () => {
               walletSecret: { id: WALLET_ID, key: store.bcscSecure.walletKey },
               mediatorUrl: selectedMediator,
               walletLabel,
-              enableProxy: store.developer?.enableProxy ?? false,
+              enableProxy: proxyEnabled,
               proxyBaseUrl: Config.INDY_VDR_PROXY_URL,
               logger,
             })
@@ -203,7 +205,7 @@ export const useFactoryReset = () => {
       store.bcscSecure.walletKey,
       selectedMediator,
       walletLabel,
-      store.developer?.enableProxy,
+      proxyEnabled,
     ]
   )
 

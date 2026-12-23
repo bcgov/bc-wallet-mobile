@@ -28,7 +28,7 @@ const mockedStore = (overrides: Record<string, unknown> = {}) => {
     authentication: { didAuthenticate: true },
     bcscSecure: { walletKey: 'wallet-key-hash' },
     preferences: { selectedMediator: 'https://mediator.example', walletName: 'BC Wallet', usePushNotifications: false },
-    developer: { enableProxy: false },
+    developer: { enableProxy: false, remoteDebugging: {} },
     migration: { didMigrateToAskar: true },
     ...overrides,
   }
@@ -150,7 +150,7 @@ describe('useAgentSetupViewModel', () => {
       authentication: { didAuthenticate: true },
       bcscSecure: { walletKey: 'wallet-key-hash' },
       preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: false },
-      developer: { enableProxy: false },
+      developer: { enableProxy: false, remoteDebugging: {} },
       migration: { didMigrateToAskar: true },
     }
     jest.mocked(Bifold.useStore).mockImplementation(() => [store as never, jest.fn()])
@@ -258,7 +258,7 @@ describe('useAgentSetupViewModel', () => {
       authentication: { didAuthenticate: true },
       bcscSecure: { walletKey: 'wallet-key-hash' },
       preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: false },
-      developer: { enableProxy: false },
+      developer: { enableProxy: false, remoteDebugging: {} },
       migration: { didMigrateToAskar: true },
     }
     jest.mocked(Bifold.useStore).mockImplementation(() => [store as never, jest.fn()])
@@ -826,7 +826,7 @@ describe('useAgentSetupViewModel', () => {
       authentication: { didAuthenticate: true },
       bcscSecure: { walletKey: 'wallet-key-hash' },
       preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: false },
-      developer: { enableProxy: false },
+      developer: { enableProxy: false, remoteDebugging: {} },
       migration: { didMigrateToAskar: true },
     }
     jest.mocked(Bifold.useStore).mockImplementation(() => [store as never, jest.fn()])
@@ -898,7 +898,7 @@ describe('useAgentSetupViewModel', () => {
         authentication: { didAuthenticate: true },
         bcscSecure: { walletKey: 'wallet-key-hash' },
         preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: false },
-        developer: { enableProxy: false },
+        developer: { enableProxy: false, remoteDebugging: {} },
         migration: { didMigrateToAskar: true },
       }
       jest.mocked(Bifold.useStore).mockImplementation(() => [store as never, jest.fn()])

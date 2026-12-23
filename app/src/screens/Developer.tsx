@@ -2,6 +2,7 @@ import DevConfirmationGate from '@/bcsc-theme/components/DevConfirmationGate'
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
 import { mediatorLabel } from '@/bcsc-theme/features/agent/services/mediator-service'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { Switch } from '@/components/Switch'
@@ -172,6 +173,15 @@ const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ s
 const Developer: React.FC = () => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const {
+    environment,
+    proxyEnabled,
+    updateProxy,
+    appToAppPersonFlowEnabled,
+    updateAppToAppPersonFlow,
+    recordRemoteLoggingSession,
+    clearRemoteLoggingSession,
+  } = useDeveloperSettings()
   const { developerModeEnabled, updateDeveloperMode } = usePreferences()
   const { client: apiClient } = useBCSCApiClientState()
   const { ColorPalette, Spacing, setTheme, themeName } = useTheme()
@@ -193,8 +203,6 @@ const Developer: React.FC = () => {
   const [preventAutoLock, setPreventAutoLock] = useState(!!store.preferences.preventAutoLock)
   const [remoteLoggingEnabled, setRemoteLoggingEnabled] = useState(logger?.remoteLoggingEnabled)
   const [enableShareableLink, setEnableShareableLink] = useState(!!store.preferences.enableShareableLink)
-  const [enableProxy, setEnableProxy] = useState(!!store.developer.enableProxy)
-  const [enableAppToAppPersonFlow, setEnableAppToAppPersonFlow] = useState(!!store.developer.enableAppToAppPersonFlow)
   const [tokensDeleted, setTokensDeleted] = useState<boolean>(false)
   const [personCredentialFetchStatus, setPersonCredentialFetchStatus] = useState<string>('idle')
   const remoteConfig = useRemoteConfig()
@@ -314,10 +322,7 @@ const Developer: React.FC = () => {
       DeviceEventEmitter.emit(RemoteLoggerEventTypes.ENABLE_REMOTE_LOGGING, remoteLoggingEnabled)
       setRemoteLoggingEnabled(remoteLoggingEnabled)
 
-      dispatch({
-        type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE,
-        payload: [{ enabledAt: undefined, sessionId: undefined }],
-      })
+      clearRemoteLoggingSession()
 
       return
     }
@@ -328,10 +333,7 @@ const Developer: React.FC = () => {
   const onEnableRemoteLoggingPressed = () => {
     const remoteLoggingEnabled = true
     DeviceEventEmitter.emit(RemoteLoggerEventTypes.ENABLE_REMOTE_LOGGING, remoteLoggingEnabled)
-    dispatch({
-      type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE,
-      payload: [{ enabledAt: new Date(), sessionId: logger.sessionId }],
-    })
+    recordRemoteLoggingSession(logger.sessionId)
     setRemoteLoggingEnabled(remoteLoggingEnabled)
 
     setRemoteLoggingWarningModalVisible(false)
@@ -360,22 +362,6 @@ const Developer: React.FC = () => {
       payload: [!enableShareableLink],
     })
     setEnableShareableLink((previousState) => !previousState)
-  }
-
-  const toggleEnableProxySwitch = () => {
-    dispatch({
-      type: BCDispatchAction.TOGGLE_PROXY,
-      payload: [!enableProxy],
-    })
-    setEnableProxy((previousState) => !previousState)
-  }
-
-  const toggleEnableAppToAppPersonFlowSwitch = () => {
-    dispatch({
-      type: BCDispatchAction.TOGGLE_APP_TO_APP_PERSON_FLOW,
-      payload: [!enableAppToAppPersonFlow],
-    })
-    setEnableAppToAppPersonFlow((previousState) => !previousState)
   }
 
   const toggleTheme = () => {
@@ -507,7 +493,7 @@ const Developer: React.FC = () => {
                         title={t('Developer.Environment')}
                         endAdornment={
                           <ThemedText variant="bold" style={{ color: ColorPalette.brand.primary }}>
-                            {store.developer.environment.name.toUpperCase()}
+                            {environment.name.toUpperCase()}
                           </ThemedText>
                         }
                       />
@@ -588,8 +574,8 @@ const Developer: React.FC = () => {
                     <ToggleRow
                       key="appToAppPersonFlow"
                       title={t('Developer.EnableAppToAppPersonFlow')}
-                      value={enableAppToAppPersonFlow}
-                      onToggle={toggleEnableAppToAppPersonFlowSwitch}
+                      value={appToAppPersonFlowEnabled}
+                      onToggle={() => updateAppToAppPersonFlow(!appToAppPersonFlowEnabled)}
                       accessibilityLabel={t('Developer.EnableAppToAppPersonFlow')}
                       testID={testIdWithKey(TestIds.developer.toggleEnableAppToAppPersonFlow)}
                     />
@@ -617,8 +603,8 @@ const Developer: React.FC = () => {
             />
             <ToggleRow
               title={t('Developer.EnableProxy')}
-              value={enableProxy}
-              onToggle={toggleEnableProxySwitch}
+              value={proxyEnabled}
+              onToggle={() => updateProxy(!proxyEnabled)}
               accessibilityLabel={t('Developer.EnableProxy')}
               testID={testIdWithKey(TestIds.developer.toggleEnableProxy)}
             />

@@ -5,10 +5,12 @@ import { BCDispatchAction, BCState, initialState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import * as environment from '@/utils/environment'
 import { AuthProvider, ReducerAction, StoreContext, testIdWithKey, TOKENS, useServices, useStore } from '@bifold/core'
+import { RemoteLoggerEventTypes } from '@bifold/remote-logs'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React, { PropsWithChildren, useMemo } from 'react'
+import { DeviceEventEmitter } from 'react-native'
 import { deleteToken, TokenType } from 'react-native-bcsc-core'
 import Developer from './Developer'
 
@@ -236,7 +238,68 @@ describe('Developer Screen', () => {
     })
   })
 
+  test.each([
+    ['ledger proxy', TestIds.developer.toggleEnableProxy, 'enableProxy'],
+    ['app-to-app person flow', TestIds.developer.toggleEnableAppToAppPersonFlow, 'enableAppToAppPersonFlow'],
+  ] as const)('the %s switch shows and saves each change', async (_name, testID, field) => {
+    let latest: BCState | undefined
+    const ReadStore = () => {
+      const [state] = useStore<BCState>()
+      latest = state
+      return null
+    }
+    const { getByTestId } = render(
+      <BasicAppContext initialStateOverride={{ mode: Mode.BCWallet }}>
+        <AuthProvider>
+          <Developer />
+        </AuthProvider>
+        <ReadStore />
+      </BasicAppContext>
+    )
+    const toggle = () => getByTestId(testIdWithKey(testID))
+    // The row ignores a second press until the first one settles
+    const press = () => act(async () => void fireEvent.press(toggle()))
+
+    await press()
+    expect(toggle().props.accessibilityState.checked).toBe(true)
+    expect(latest?.developer[field]).toBe(true)
+
+    await press()
+    expect(toggle().props.accessibilityState.checked).toBe(false)
+    expect(latest?.developer[field]).toBe(false)
+  })
+
   describe('remote logging', () => {
+    test('turning it on saves the session the logger starts, with its start time', () => {
+      const logger = { ...mockLogger, remoteLoggingEnabled: false, sessionId: 0 }
+      mockUseServices.mockReturnValue([logger])
+      // The real logger creates its session when it hears this event, so the screen must send it before saving
+      const loggerListener = DeviceEventEmitter.addListener(RemoteLoggerEventTypes.ENABLE_REMOTE_LOGGING, () => {
+        logger.sessionId = 654321
+      })
+      let latest: BCState | undefined
+      const ReadStore = () => {
+        const [state] = useStore<BCState>()
+        latest = state
+        return null
+      }
+
+      const { getByTestId } = render(
+        <BasicAppContext>
+          <AuthProvider>
+            <Developer />
+          </AuthProvider>
+          <ReadStore />
+        </BasicAppContext>
+      )
+      fireEvent.press(getByTestId(testIdWithKey(TestIds.developer.toggleRemoteLogging)))
+      fireEvent.press(getByTestId(testIdWithKey(TestIds.developer.remoteLogWarning.agree)))
+      fireEvent.press(getByTestId(testIdWithKey(TestIds.developer.remoteLogWarning.turnOn)))
+      loggerListener.remove()
+
+      expect(latest?.developer.remoteDebugging).toEqual({ enabledAt: expect.any(Date), sessionId: 654321 })
+    })
+
     test('turning it off dispatches a cleared record with the fields the reducer reads', () => {
       mockUseServices.mockReturnValue([{ ...mockLogger, remoteLoggingEnabled: true, sessionId: 123456 }])
       const dispatched: ReducerAction<unknown>[] = []

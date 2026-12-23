@@ -36,6 +36,7 @@ jest.mock('@bifold/core', () => ({
 jest.mock('@/bcsc-theme/state/app-install/useAppInstall', () => ({
   useAppInstall: () => ({ buildHistory: [] }),
 }))
+jest.mock('@/bcsc-theme/state/developer-settings/useDeveloperSettings', () => ({ useDeveloperSettings: () => ({}) }))
 
 jest.mock('@/bcsc-theme/contexts/BCSCStackContext', () => ({
   useBCSCStack: () => ({ stack: 'BCSCMainStack' }),

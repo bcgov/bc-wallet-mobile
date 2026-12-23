@@ -32,9 +32,13 @@ export type RemoteDebuggingState = {
 }
 
 export interface Developer {
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectEnvironment` outside React). */
   environment: IASEnvironment
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectRemoteLoggingSessionId` outside React). */
   remoteDebugging: RemoteDebuggingState
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectProxyEnabled` outside React). */
   enableProxy: boolean
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectAppToAppPersonFlowEnabled` outside React). */
   enableAppToAppPersonFlow: boolean
 }
 
