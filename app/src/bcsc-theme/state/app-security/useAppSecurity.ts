@@ -17,7 +17,8 @@ const readSecurityMethod = async (): Promise<SecurityMethod> => toSecurityMethod
  * @returns The app security state; `updateSecurityMethod` to save a new method; `readSecurityMethod` to read
  *   the method saved on the native account rather than the loaded one, which is none before unlock (both
  *   reject with the native rejection); `updateWalletKey` to set the wallet key (undefined clears it); and
- *   `updateDidAuthenticate` to set whether the user has unlocked. Pass false to lock: unlocking goes through
+ *   `updateDidAuthenticate` to set whether the user has unlocked. It only sets the flag: the wallet key and the
+ *   rest of secure state stay in memory, so lock with `logout` in `useSecureActions`. Unlocking goes through
  *   `handleSuccessfulAuth`, which also loads secure state and sets `hasAccount`.
  */
 export const useAppSecurity = () => {
