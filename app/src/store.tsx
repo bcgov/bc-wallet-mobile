@@ -182,7 +182,7 @@ export interface BCSCState {
  *
  * To support rollback and migration from v3, this state mirrors v3 native storage
  * - This state is persisted to native secure storage (not AsyncStorage)
- * - Hydrated on app launch after successful authentication
+ * - Hydrated at unlock
  * - Cleared on account removal / logout
  */
 export interface BCSCSecureState {
@@ -988,7 +988,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_SECURITY_METHOD: {
-      const securityMethod = (action?.payload || []).pop() ?? undefined
+      const securityMethod = readPayloadEntry<SecurityMethod>(action)
+      if (!securityMethod) {
+        return state
+      }
       const bcscSecure = { ...state.bcscSecure, securityMethod }
       return { ...state, bcscSecure }
     }
