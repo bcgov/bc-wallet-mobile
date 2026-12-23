@@ -125,8 +125,6 @@ export interface BCSCState {
   photoPath?: string
   videoPath?: string
   videoThumbnailPath?: string
-  // TODO: users change this in Settings like any other preference, so it could move to usePreferences
-  // rather than useOnboarding (#5271)
   analyticsOptIn: boolean
   accountSetupType?: AccountSetupType
   hasDismissedThirdPartyKeyboardAlert?: boolean
@@ -1027,7 +1025,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
 
     case BCSCDispatchAction.UPDATE_ANALYTICS_OPT_IN: {
-      const analyticsOptIn = (action?.payload || []).pop() ?? false
+      const analyticsOptIn = readPayloadEntry<boolean>(action) ?? false
       const bcsc = { ...state.bcsc, analyticsOptIn }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
@@ -1051,7 +1049,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case BCSCDispatchAction.SEEN_ONBOARDING_INTRO: {
-      const hasSeen = (action?.payload || []).pop() ?? true
+      const hasSeen = readPayloadEntry<boolean>(action) ?? true
       const bcsc = { ...state.bcsc, hasSeenOnboardingIntro: hasSeen }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
@@ -1071,7 +1069,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
 
     case BCSCDispatchAction.UPDATE_ACCEPTED_TERMS_OF_USE_VERSION: {
-      const acceptedTermsOfUseVersion = (action?.payload || []).pop() ?? undefined
+      const acceptedTermsOfUseVersion = readPayloadEntry<string>(action)
       const bcsc = { ...state.bcsc, acceptedTermsOfUseVersion }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)

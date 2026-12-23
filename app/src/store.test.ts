@@ -886,6 +886,34 @@ describe('reducer', () => {
       expect(mockedRemoveValueForKey).not.toHaveBeenCalled()
     })
   })
+
+  describe('an onboarding answer', () => {
+    // Every answer differs from the entry its action carries, so a lost entry would show
+    const answered: typeof initialState = {
+      ...initialState,
+      bcsc: {
+        ...initialState.bcsc,
+        analyticsOptIn: false,
+        hasSeenOnboardingIntro: true,
+        acceptedTermsOfUseVersion: '8',
+      },
+    }
+
+    // React reduces an action again when it retries a render after an error
+    it.each([
+      { name: 'UPDATE_ANALYTICS_OPT_IN', field: 'analyticsOptIn', entry: true },
+      { name: 'SEEN_ONBOARDING_INTRO', field: 'hasSeenOnboardingIntro', entry: false },
+      { name: 'UPDATE_ACCEPTED_TERMS_OF_USE_VERSION', field: 'acceptedTermsOfUseVersion', entry: '9' },
+    ] as const)('$name keeps and saves its entry when the same action is reduced twice', ({ name, field, entry }) => {
+      const action = { type: BCDispatchAction[name], payload: [entry] }
+
+      reducer(answered, action)
+      const result = reducer(answered, action)
+
+      expect(result.bcsc[field]).toBe(entry)
+      expect(mockedStoreValueForKey).toHaveBeenLastCalledWith(BCLocalStorageKeys.BCSC, result.bcsc)
+    })
+  })
 })
 
 describe('REMOVE_AVAILABLE_MEDIATOR', () => {
