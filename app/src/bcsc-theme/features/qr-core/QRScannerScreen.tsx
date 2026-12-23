@@ -10,6 +10,15 @@ import { usePairingCodeQRCodeStrategy } from './qr-code-strategies/usePairingCod
 import QRScanner from './QRScanner'
 import { useQRScanner } from './useQRScanner'
 
+const showScanLockout = (navigation: BottomTabNavigationProp<BCSCQRCoreTabParams>) => {
+  // A late 429 must not navigate from a scanner the user already left; the wait is recorded either way
+  if (!navigation.isFocused()) {
+    return
+  }
+  // Replacing drops the camera from the stack, so back leaves the scanner altogether
+  navigation.getParent<StackNavigationProp<BCSCMainStackParams>>()?.replace(BCSCScreens.TransferScanLockout)
+}
+
 /**
  * Compatible QR codes:
  *  - Pairing code QR codes (e.g., for logging into a service)
@@ -60,6 +69,8 @@ const QRScannerScreen: React.FC = () => {
     navigation.getParent<StackNavigationProp<BCSCMainStackParams>>()?.navigate(BCSCScreens.AlreadyVerifiedSuccess)
   }, [navigation])
 
+  const onRateLimited = useCallback(() => showScanLockout(navigation), [navigation])
+
   const onConnectionFound = useCallback(
     (oobRecordId: string) => {
       navigation.getParent<StackNavigationProp<BCSCMainStackParams>>()?.navigate(BCSCScreens.ConnectionLoading, {
@@ -79,7 +90,11 @@ const QRScannerScreen: React.FC = () => {
   )
 
   const pairingCodeQRCodeStrategy = usePairingCodeQRCodeStrategy(onPairingCodeFound)
-  const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(onAccountTransferSuccess, onAlreadyVerified)
+  const accountTransferQRCodeStrategy = useAccountTransferQRCodeStrategy(
+    onAccountTransferSuccess,
+    onAlreadyVerified,
+    onRateLimited
+  )
   const didCommOobQRCodeStrategy = useDidCommOobQRCodeStrategy(onConnectionFound, { onMediatorInvitation })
 
   // THOUGHT (MD): If this list grows too large, we may want to consider moving these strategies into a separate hook

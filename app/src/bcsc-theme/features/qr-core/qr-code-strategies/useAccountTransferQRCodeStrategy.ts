@@ -33,12 +33,11 @@ export const useAccountTransferQRCodeStrategy = (
    * Callback function to be called when the account is already verified.
    * ie: Navigate to the "Already Verified" screen
    */
-  onAlreadyVerified?: () => void,
+  onAlreadyVerified: (() => void) | undefined,
   /**
    * Called instead of failing when the server is making this device wait before another transfer attempt.
-   * Without it, a rate-limited transfer fails like any other error.
    */
-  onRateLimited?: () => void
+  onRateLimited: () => void
 ): QRCodeStrategy => {
   const { t } = useTranslation()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -167,7 +166,7 @@ export const useAccountTransferQRCodeStrategy = (
       }
 
       // Every attempt during the wait counts against the server's limit and pushes the wait out
-      if (onRateLimited && getWait(RateLimitedAction.QRTransfer).type === RateLimitWaitType.Waiting) {
+      if (getWait(RateLimitedAction.QRTransfer).type === RateLimitWaitType.Waiting) {
         updateStep('rateLimited')
         onRateLimited()
         return
@@ -180,7 +179,7 @@ export const useAccountTransferQRCodeStrategy = (
       try {
         await transferAccount(transferToken)
       } catch (error) {
-        if (onRateLimited && recordRateLimit(RateLimitedAction.QRTransfer, error)) {
+        if (recordRateLimit(RateLimitedAction.QRTransfer, error)) {
           onRateLimited()
           return
         }

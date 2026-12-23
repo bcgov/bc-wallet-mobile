@@ -117,6 +117,7 @@ export enum BCSCScreens {
   TransferAccountQRScan = 'Scan QR Code',
   TransferAccountQRInformation = 'QR Get Overview',
   TransferAccountSuccess = 'QR Code Scan Complete',
+  TransferScanLockout = 'QR Scan Lockout',
   ServiceLogin = 'Login Request',
   ServiceNotice = 'Service Notice',
   EditNickname = 'Change Account Nickname',
@@ -314,6 +315,7 @@ export type BCSCMainStackParams = {
   [BCSCScreens.TransferAccountQRDisplay]: undefined
   [BCSCScreens.TransferAccountSuccess]: undefined
   [BCSCScreens.TransferAccountQRInformation]: undefined
+  [BCSCScreens.TransferScanLockout]: undefined
   [BCSCScreens.ServiceLogin]: {
     serviceClientId?: string
     serviceTitle?: string
