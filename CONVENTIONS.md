@@ -422,8 +422,9 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 State that follows from other state is derived on read, never saved as a flag that something has to remember
 to set and clear. For store-backed state that means a rule, a selector and a hook, which live together in
-`bcsc-theme/state/<domain>/`; `state/` is UI-free and makes no API calls. A store-backed domain's hook also
-owns that domain's writes: see "Writes" in
+`bcsc-theme/state/<domain>/`; `state/` is UI-free and makes no API calls. A domain may also keep its own
+storage module there (`state/contacts/pinned-contacts-store.ts`), used only by that domain's hook, so the hook
+alone knows where the data lives. A store-backed domain's hook also owns that domain's writes: see "Writes" in
 [`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md). Facts that live in device
 storage owned by one service follow "Facts outside the store" in the same guide. The card expiry phase
 (`bcsc-theme/state/account/`) is the example:
