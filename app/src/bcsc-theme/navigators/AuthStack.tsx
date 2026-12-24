@@ -18,7 +18,6 @@ import { EnterPINScreen } from '../features/auth/EnterPINScreen'
 import { LockoutScreen } from '../features/auth/LockoutScreen'
 import { ClockSkew } from '../features/modal/ClockSkew'
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
-import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { ServiceOutage } from '../features/modal/ServiceOutage'
 import { OnboardingIntroScreen } from '../features/onboarding/OnboardingIntroScreen'
 import { ServiceNoticeScreen } from '../features/service-notice/ServiceNoticeScreen'
@@ -179,14 +178,6 @@ const AuthStack = (): React.ReactElement => {
       <Stack.Screen
         name={BCSCModals.InternetDisconnected}
         component={InternetDisconnected}
-        options={{
-          ...getDefaultModalOptions(t('BCSC.Title')),
-          gestureEnabled: false,
-        }}
-      />
-      <Stack.Screen
-        name={BCSCModals.MandatoryUpdate}
-        component={MandatoryUpdate}
         options={{
           ...getDefaultModalOptions(t('BCSC.Title')),
           gestureEnabled: false,

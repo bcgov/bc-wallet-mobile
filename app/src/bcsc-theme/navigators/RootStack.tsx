@@ -1,7 +1,8 @@
-import { TOKENS, useServices } from '@bifold/core'
+import { TOKENS, useDefaultStackOptions, useServices, useTheme } from '@bifold/core'
 import { createStackNavigator } from '@react-navigation/stack'
 import React, { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { createStackHeader } from '../components/NavigationHeaders'
 import { BCSCAccountProvider } from '../contexts/BCSCAccountContext'
 import { BCSCActivityProvider } from '../contexts/BCSCActivityContext'
 import { BCSCIdTokenProvider } from '../contexts/BCSCIdTokenContext'
@@ -10,10 +11,11 @@ import { SystemCheckSessionProvider } from '../contexts/SystemCheckSessionContex
 import BCSCAgentProvider from '../features/agent/BCSCAgentProvider'
 import { useFcmService } from '../features/fcm'
 import { InvalidEnvironment } from '../features/modal/InvalidEnvironment'
+import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { useCardStatus } from '../hooks/useCardStatus'
 import { useAccountPhase } from '../state/account/useAccountPhase'
 import { RootPhase } from '../state/root/root-phase'
-import { BCSCRootStackParams, BCSCScreens, BCSCStacks } from '../types/navigators'
+import { BCSCModals, BCSCRootStackParams, BCSCScreens, BCSCStacks } from '../types/navigators'
 import AuthStack from './AuthStack'
 import BCSCMainStack from './MainStack'
 import OnboardingStack from './OnboardingStack'
@@ -61,11 +63,14 @@ const BCSCRootStack: React.FC = () => {
     phase,
     transition,
     inSession,
+    isUnlocked,
     isVerified,
     verifyStackKey,
     showVerifyPrompt,
     onVerifyPromptAnswered,
   } = useRootStackViewModel()
+  const { t } = useTranslation()
+  const defaultStackOptions = useDefaultStackOptions(useTheme())
   // The main stack reads this at mount: a stack the root cuts in shows its wait at once
   const enteredByCut = transition.animationEnabled === false
 
@@ -79,6 +84,32 @@ const BCSCRootStack: React.FC = () => {
     switch (phase) {
       case RootPhase.Loading:
         return <Root.Screen name={BCSCScreens.RootLoading} component={AppStartupLoadingScreen} />
+      case RootPhase.Update:
+        return (
+          <Root.Screen
+            name={BCSCModals.MandatoryUpdate}
+            // The only phase route that is a screen rather than a stack, so the root draws its header
+            options={{
+              ...defaultStackOptions,
+              headerShown: true,
+              header: createStackHeader,
+              headerShadowVisible: false,
+              title: t('BCSC.Title'),
+            }}
+          >
+            {() =>
+              // Auto-lock runs in the session's routes only. Without it here, a block lifted long after the
+              // user walked away would open Home unlocked
+              isUnlocked ? (
+                <BCSCActivityProvider>
+                  <MandatoryUpdate />
+                </BCSCActivityProvider>
+              ) : (
+                <MandatoryUpdate />
+              )
+            }
+          </Root.Screen>
+        )
       case RootPhase.Onboarding:
         return <Root.Screen name={BCSCStacks.Onboarding} component={OnboardingStack} />
       case RootPhase.Auth:

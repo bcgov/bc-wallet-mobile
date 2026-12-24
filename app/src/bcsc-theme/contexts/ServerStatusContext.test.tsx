@@ -158,6 +158,43 @@ describe('ServerStatusProvider', () => {
     expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('failed to fetch'), error)
   })
 
+  describe('a failed refresh', () => {
+    // The device-info mock reports build 142
+    const refreshAfter = async (first: object, ...next: (object | Error)[]) => {
+      mockGetServerStatus.mockResolvedValueOnce(first)
+      const { result } = renderProvider()
+      await waitFor(() => expect(result.current.hasChecked).toBe(true))
+
+      for (const status of next) {
+        if (status instanceof Error) {
+          mockGetServerStatus.mockRejectedValueOnce(status)
+        } else {
+          mockGetServerStatus.mockResolvedValueOnce(status)
+        }
+        await act(async () => {
+          await result.current.refresh({ force: true })
+        })
+      }
+
+      return result.current.serverStatus
+    }
+    const unsupported = { status: 'ok', minVersion: '143' }
+    const supported = { status: 'ok', minVersion: '142' }
+    const offline = new Error('network')
+
+    it('keeps a required update, so going offline does not lift the block', async () => {
+      expect(await refreshAfter(unsupported, offline, offline)).toEqual(unsupported)
+    })
+
+    it('lets the next answer from the server lift it', async () => {
+      expect(await refreshAfter(unsupported, offline, supported)).toEqual(supported)
+    })
+
+    it('clears a status that held nothing back', async () => {
+      expect(await refreshAfter(supported, offline)).toBeNull()
+    })
+  })
+
   it('refresh() returns the cached value without hitting the network', async () => {
     const { result } = renderProvider()
     await waitFor(() => expect(result.current.hasChecked).toBe(true))

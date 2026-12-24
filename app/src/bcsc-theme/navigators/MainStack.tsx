@@ -50,7 +50,6 @@ import CredentialJSONDetailsScreen from '../features/credentials/CredentialJSOND
 import { ClockSkew } from '../features/modal/ClockSkew'
 import { DeviceInvalidated } from '../features/modal/DeviceInvalidated'
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
-import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { ServiceOutage } from '../features/modal/ServiceOutage'
 import { TermsOfUseUpdated } from '../features/modal/TermsOfUseUpdated'
 import { VerifyPromptScreen } from '../features/onboarding/VerifyPromptScreen'
@@ -670,15 +669,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
           <Stack.Screen
             name={BCSCModals.InternetDisconnected}
             component={InternetDisconnected}
-            options={{
-              ...getDefaultModalOptions(t('BCSC.Title')),
-              gestureEnabled: false,
-            }}
-          />
-
-          <Stack.Screen
-            name={BCSCModals.MandatoryUpdate}
-            component={MandatoryUpdate}
             options={{
               ...getDefaultModalOptions(t('BCSC.Title')),
               gestureEnabled: false,

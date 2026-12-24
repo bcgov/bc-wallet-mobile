@@ -592,6 +592,7 @@ export const initialState: BCState = {
   dismissPersonCredentialOffer: dismissPersonCredentialOfferState,
   bcsc: initialBCSCState,
   bcscSecure: initialBCSCSecureState,
+  // TODO (al): Remove this check once BC Wallet is decommissioned
   mode: Config.BUILD_TARGET === Mode.BCSC ? Mode.BCSC : Mode.BCWallet,
 }
 

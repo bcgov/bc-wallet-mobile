@@ -202,6 +202,93 @@ describe('useRootStackViewModel', () => {
     })
   })
 
+  describe('a required update', () => {
+    // The device-info mock reports build 142
+    const UNSUPPORTED = { isAvailable: true, hasChecked: true, serverStatus: { minVersion: '143' } }
+    const SUPPORTED = {
+      isAvailable: true,
+      hasChecked: true,
+      serverStatus: { minVersion: '142', supportedVersions: ['4.0.0'] },
+    }
+    const HOME = {
+      bcsc: { hasAccount: true },
+      authentication: { didAuthenticate: true },
+      bcscSecure: { hasCredentialRecord: true },
+    }
+    const info = jest.fn()
+
+    beforeEach(() => {
+      jest.spyOn(environment, 'isBCServicesCardBundle').mockReturnValue(true)
+      jest.mocked(Bifold.useServices).mockReturnValue([jest.fn(), { info }] as any)
+    })
+
+    afterEach(() => {
+      jest.mocked(environment.isBCServicesCardBundle).mockRestore()
+    })
+
+    it.each<[string, Record<string, any>]>([
+      ['on a fresh install', { bcsc: { hasAccount: false } }],
+      ['on the lock screen', { bcsc: { hasAccount: true }, authentication: { didAuthenticate: false } }],
+      ['in a signed-in session', HOME],
+      ['in the verify flow, an ongoing call included', { ...HOME, bcscSecure: { inVerifyFlow: true } }],
+    ])('blocks %s', (_name, overrides) => {
+      useStoreWith(mockStore(overrides))
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Update)
+      expect(result.current.inSession).toBe(false)
+    })
+
+    it('cuts in when the minimum is raised mid-session, once however often the status refreshes', () => {
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue(SUPPORTED)
+      const { result, rerender } = renderViewModel()
+      expect(result.current.phase).toBe(RootPhase.Main)
+
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+      rerender({})
+      // The next return to the app brings a new status object that says the same
+      mockUseServerStatus.mockReturnValue({ ...UNSUPPORTED, serverStatus: { ...UNSUPPORTED.serverStatus } })
+      rerender({})
+
+      expect(registeredRoutes()).toEqual(['main', 'update'])
+      expect(swapTransitions()).toEqual([NO_ANIMATION])
+      expect(info).toHaveBeenCalledTimes(1)
+    })
+
+    it('gives way to the phase underneath once the build is supported again', () => {
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+      const { result, rerender } = renderViewModel()
+
+      mockUseServerStatus.mockReturnValue(SUPPORTED)
+      rerender({})
+
+      expect(result.current.phase).toBe(RootPhase.Main)
+    })
+
+    it('does not hold startup for the status', () => {
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Main)
+    })
+
+    it('never blocks another bundle, whose build numbers IAS does not know', () => {
+      jest.mocked(environment.isBCServicesCardBundle).mockReturnValue(false)
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Main)
+    })
+  })
+
   describe('the invalid environment recovery gate', () => {
     let isProductionBundleSpy: jest.SpyInstance
 
