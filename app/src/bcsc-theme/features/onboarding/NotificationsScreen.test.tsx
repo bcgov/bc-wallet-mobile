@@ -1,7 +1,8 @@
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BCState, initialState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
-import { testIdWithKey, useStore } from '@bifold/core'
+import { testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { useFocusEffect } from '@react-navigation/native'
@@ -27,8 +28,8 @@ const ids = TestIds.onboarding.notifications
 const tid = (key: string) => testIdWithKey(key)
 
 const PreferenceProbe = () => {
-  const [store] = useStore<BCState>()
-  return <Text testID="preference-probe">{String(store.preferences.usePushNotifications)}</Text>
+  const { pushNotificationsEnabled } = usePushNotifications()
+  return <Text testID="preference-probe">{String(pushNotificationsEnabled)}</Text>
 }
 
 const preference = () => screen.getByTestId('preference-probe').props.children

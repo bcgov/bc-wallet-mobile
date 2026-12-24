@@ -1,11 +1,11 @@
 import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { mediatorHost, mediatorLabel, switchMediator } from '@/bcsc-theme/features/agent/services/mediator-service'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
 import { BCSCMainStackParams, BCSCQRCoreScreens, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCState } from '@/store'
 import { activate, deactivate } from '@/utils/PushNotificationsHelper'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import { Agent } from '@credo-ts/core'
 import { useNavigation } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -31,14 +31,13 @@ export interface MediatorOption {
  */
 export const useConfigureMediatorViewModel = (scannedMediatorUri?: string) => {
   const { t } = useTranslation()
-  const [store] = useStore<BCState>()
   const { waitForAgent } = useBCSCAgent()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const navigation = useNavigation<StackNavigationProp<BCSCMainStackParams, BCSCScreens.ConfigureMediator>>()
   const { failedToSwitchMediatorAlert } = useAlerts(navigation)
   const [switchingTo, setSwitchingTo] = useState<string | null>(null)
 
-  const { usePushNotifications } = store.preferences
+  const { pushNotificationsEnabled } = usePushNotifications()
   // The mediator sees this wallet under the label the agent is built with (see useAgentSetupViewModel)
   const {
     availableMediators,
@@ -78,7 +77,7 @@ export const useConfigureMediatorViewModel = (scannedMediatorUri?: string) => {
     async (agent: Agent, url: string) => {
       // The device token follows the mediator: taken off the current one first, then registered with
       // whichever mediator the switch leaves in place
-      if (usePushNotifications) {
+      if (pushNotificationsEnabled) {
         await deactivate(agent).catch((error) =>
           logger.warn(`Clearing the device token before the mediator switch failed: ${error}`)
         )
@@ -87,14 +86,14 @@ export const useConfigureMediatorViewModel = (scannedMediatorUri?: string) => {
         await switchMediator(agent, { mediatorUrl: url, label: walletLabel }, logger)
         setSelectedMediator(url)
       } finally {
-        if (usePushNotifications) {
+        if (pushNotificationsEnabled) {
           await activate(agent).catch((error) =>
             logger.warn(`Push notification registration after the mediator switch failed: ${error}`)
           )
         }
       }
     },
-    [usePushNotifications, walletLabel, logger, setSelectedMediator]
+    [pushNotificationsEnabled, walletLabel, logger, setSelectedMediator]
   )
 
   const selectMediator = useCallback(
