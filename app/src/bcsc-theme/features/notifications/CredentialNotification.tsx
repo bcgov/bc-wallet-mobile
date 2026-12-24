@@ -1,4 +1,5 @@
 import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
+import { useContacts } from '@/bcsc-theme/state/contacts/useContacts'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { formatExpiryBadge, formatTimestamp, getProofRequestExpiry } from '@/bcsc-theme/utils/datetime-utils'
@@ -12,10 +13,8 @@ import {
   BasicMessageMetadata,
   credentialCustomMetadata,
   CredentialMetadata,
-  getConnectionName,
   parsedSchema,
   Screens,
-  useStore,
 } from '@bifold/core'
 import { useBasicMessages, useConnectionById } from '@bifold/react-hooks'
 import { markProofAsViewed, ProofCustomMetadata, ProofMetadata } from '@bifold/verifier'
@@ -87,11 +86,11 @@ function getTimeSensitiveStatus(read: boolean, expiresTime?: Date): Notification
 const BasicMessageNotification = ({ notification }: CredentialNotificationProps) => {
   const { t } = useTranslation()
   const { agent } = useBCSCAgent()
-  const [store] = useStore()
+  const { getContactName } = useContacts()
   const navigation = useNavigation<StackNavigationProp<BCSCMainStackParams>>()
   const basicMessage = notification as DidCommBasicMessageRecord
   const connection = useConnectionById(basicMessage.connectionId)
-  const label = getConnectionName(connection, store.preferences.alternateContactNames)
+  const label = getContactName(connection)
   const { records: basicMessages } = useBasicMessages()
 
   // Messages for this contact the user hasn't dismissed — the list shows one
@@ -169,12 +168,12 @@ const BasicMessageNotification = ({ notification }: CredentialNotificationProps)
 const CredentialOfferNotification = ({ notification }: CredentialNotificationProps) => {
   const { t } = useTranslation()
   const { agent } = useBCSCAgent()
-  const [store] = useStore()
+  const { getContactName } = useContacts()
   const navigation = useNavigation<StackNavigationProp<BCSCMainStackParams>>()
   const credential = notification as DidCommCredentialExchangeRecord
   const connection = useConnectionById(credential.connectionId ?? '')
   const { name, version } = parsedSchema(credential)
-  const label = getConnectionName(connection, store.preferences.alternateContactNames)
+  const label = getContactName(connection)
   const [expiresTime, setExpiresTime] = useState<Date>()
 
   const offerMeta = credential.metadata.get(CredentialMetadata.customMetadata) as NotificationCredentialMetadata | null
@@ -233,11 +232,11 @@ const CredentialOfferNotification = ({ notification }: CredentialNotificationPro
 const ProofRequestNotification = ({ notification }: CredentialNotificationProps) => {
   const { t } = useTranslation()
   const { agent } = useBCSCAgent()
-  const [store] = useStore()
+  const { getContactName } = useContacts()
   const navigation = useNavigation<StackNavigationProp<BCSCMainStackParams>>()
   const proof = notification as DidCommProofExchangeRecord
   const connection = useConnectionById(proof.connectionId ?? '')
-  const label = getConnectionName(connection, store.preferences.alternateContactNames)
+  const label = getContactName(connection)
   const [expiresTime, setExpiresTime] = useState<Date>()
 
   useEffect(() => {

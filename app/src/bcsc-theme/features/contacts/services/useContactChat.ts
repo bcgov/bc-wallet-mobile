@@ -1,5 +1,5 @@
 import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
-import { getConnectionName, useStore } from '@bifold/core'
+import { useContacts } from '@/bcsc-theme/state/contacts/useContacts'
 import {
   useBasicMessagesByConnectionId,
   useConnectionById,
@@ -23,16 +23,13 @@ import {
 export const useContactChat = (connectionId: string, navigation: ChatNavigation) => {
   const { t } = useTranslation()
   const { agent } = useBCSCAgent()
-  const [store] = useStore()
+  const { getContactName } = useContacts()
   const connection = useConnectionById(connectionId)
   const basicMessages: DidCommBasicMessageRecord[] = useBasicMessagesByConnectionId(connectionId)
   const credentials = useCredentialsByConnectionId(connectionId)
   const proofs = useProofsByConnectionId(connectionId)
 
-  const theirLabel = useMemo(
-    () => getConnectionName(connection, store.preferences.alternateContactNames),
-    [connection, store.preferences.alternateContactNames]
-  )
+  const theirLabel = useMemo(() => getContactName(connection), [connection, getContactName])
 
   const items: ChatItem[] = useMemo(() => {
     const out: ChatItem[] = []
