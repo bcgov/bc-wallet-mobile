@@ -1,6 +1,8 @@
 import BCSCApiClient from '@/bcsc-theme/api/client'
 import useConfigApi, { ServerStatusResponseData } from '@/bcsc-theme/api/hooks/useConfigApi'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
+import { AppUpdate } from '@/bcsc-theme/state/update/app-update'
+import { selectAppUpdate } from '@/bcsc-theme/state/update/selectors'
 import { TOKENS, useServices } from '@bifold/core'
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState } from 'react-native'
@@ -43,6 +45,10 @@ const defaultValue: ServerStatusContextType = {
 }
 
 const ServerStatusContext = createContext<ServerStatusContextType>(defaultValue)
+
+// Whether the status holds the user back: the server is down, or it no longer supports this build
+const isBlockingStatus = (status: ServerStatusResponseData): boolean =>
+  status.status !== 'ok' || selectAppUpdate(status) === AppUpdate.Mandatory
 
 const toResult = (serverStatus: ServerStatusState): ServerStatusRefreshResult => {
   if (serverStatus.kind === 'error') {
@@ -111,9 +117,9 @@ export const ServerStatusProvider = ({ children }: PropsWithChildren) => {
       setHasChecked(true)
       inFlightRef.current = null
 
-      // A failed check during an outage keeps the last known outage
+      // A failed check keeps the last known outage or required update: going offline must not lift the block
       const previous = serverStatusStateRef.current
-      if (newState.kind === 'error' && previous.kind === 'loaded' && previous.data.status !== 'ok') {
+      if (newState.kind === 'error' && previous.kind === 'loaded' && isBlockingStatus(previous.data)) {
         newState = previous
       }
 

@@ -137,7 +137,6 @@ jest.mock('../features/auth/MainChangeSecurityScreen', () => ({
 }))
 jest.mock('../features/modal/DeviceInvalidated', () => ({ DeviceInvalidated: 'DeviceInvalidated' }))
 jest.mock('../features/modal/InternetDisconnected', () => ({ InternetDisconnected: 'InternetDisconnected' }))
-jest.mock('../features/modal/MandatoryUpdate', () => ({ MandatoryUpdate: 'MandatoryUpdate' }))
 jest.mock('../features/modal/ServiceOutage', () => ({ ServiceOutage: 'ServiceOutage' }))
 jest.mock('../features/pairing/ManualPairing', () => 'ManualPairingCode')
 jest.mock('../features/pairing/PairingConfirmation', () => 'PairingConfirmation')

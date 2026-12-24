@@ -54,9 +54,6 @@ jest.mock('../features/auth/LockoutScreen', () => ({
 jest.mock('../features/modal/InternetDisconnected', () => ({
   InternetDisconnected: 'InternetDisconnected',
 }))
-jest.mock('../features/modal/MandatoryUpdate', () => ({
-  MandatoryUpdate: 'MandatoryUpdate',
-}))
 jest.mock('../features/modal/ServiceOutage', () => ({
   ServiceOutage: 'ServiceOutage',
 }))
@@ -111,7 +108,6 @@ describe('AuthStack', () => {
       BCSCScreens.PairingConfirmation,
       BCSCScreens.EditNickname,
       BCSCModals.InternetDisconnected,
-      BCSCModals.MandatoryUpdate,
       BCSCModals.ClockSkew,
       BCSCModals.ServiceOutage,
     ])
@@ -158,7 +154,7 @@ describe('AuthStack', () => {
     })
   })
 
-  it.each([BCSCModals.InternetDisconnected, BCSCModals.MandatoryUpdate, BCSCModals.ServiceOutage])(
+  it.each([BCSCModals.InternetDisconnected, BCSCModals.ServiceOutage])(
     'presents %s as a non-dismissable modal',
     (modal) => {
       renderStack()

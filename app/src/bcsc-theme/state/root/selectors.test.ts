@@ -5,6 +5,7 @@ import { RootPhaseRoutingFacts, selectRootPhase } from './selectors'
 const routing = (overrides: Partial<RootPhaseRoutingFacts> = {}): RootPhaseRoutingFacts => ({
   appReady: true,
   awaitingStatusForResume: false,
+  updateRequired: false,
   showVerifyStack: false,
   ...overrides,
 })
@@ -43,6 +44,7 @@ describe('selectRootPhase', () => {
   it.each<[string, Partial<RootPhaseRoutingFacts>, RootPhase]>([
     ['the app not being ready', { appReady: false }, RootPhase.Loading],
     ['a wait on the IAS status', { awaitingStatusForResume: true }, RootPhase.Loading],
+    ['a required update', { updateRequired: true }, RootPhase.Update],
     ['the verify journey being due', { showVerifyStack: true }, RootPhase.Verify],
   ])('passes on %s from the routing facts', (_name, overrides, expectedPhase) => {
     expect(selectRootPhase(buildState(), routing(overrides))).toBe(expectedPhase)

@@ -1,12 +1,12 @@
 import { ServerStatusResponseData } from '@/bcsc-theme/api/hooks/useConfigApi'
 import { AppUpdate } from '@/bcsc-theme/state/update/app-update'
 import { selectAppUpdate } from '@/bcsc-theme/state/update/selectors'
-import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
-import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './system-checks'
+import { SystemCheckStrategy, SystemCheckUtils } from './system-checks'
 
 /**
- * Checks if the application needs to be updated.
+ * Records at startup whether the application needs to be updated. It blocks nothing itself: a mandatory
+ * update is a phase of the root (`getRootPhase`), so the update screen shows whenever the status asks for it.
  *
  * `serverStatus.minVersion` is a build number. `serverStatus.supportedVersions` lists only the versions marked GA
  * in the support tools for the current platform.
@@ -27,20 +27,18 @@ import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './
  *
  * To force an upgrade, raise the min build.
  *
- * @see `MandatoryUpdate.tsx` for the modal displayed during a mandatory update.
+ * @see `MandatoryUpdate.tsx` for the screen displayed during a mandatory update.
  */
 export class UpdateAppSystemCheck implements SystemCheckStrategy {
   private readonly serverStatus: ServerStatusResponseData
   private readonly appVersion: string
   private readonly appBuild: number
-  private readonly navigation: SystemCheckNavigation
   private readonly utils: SystemCheckUtils
 
-  constructor(serverStatus: ServerStatusResponseData, navigation: SystemCheckNavigation, utils: SystemCheckUtils) {
+  constructor(serverStatus: ServerStatusResponseData, utils: SystemCheckUtils) {
     this.serverStatus = serverStatus
     this.appVersion = getVersion()
     this.appBuild = Number(getBuildNumber())
-    this.navigation = navigation
     this.utils = utils
   }
 
@@ -63,13 +61,12 @@ export class UpdateAppSystemCheck implements SystemCheckStrategy {
   }
 
   /**
-   * Handles a build below the minimum build by navigating to the blocking update modal.
+   * Logs a build below the minimum build.
    */
   onFail() {
     this.utils.logger.info('[UpdateAppSystemCheck] result: mandatory update', {
       appBuild: this.appBuild,
       minVersion: this.serverStatus.minVersion,
     })
-    this.navigation.navigate(BCSCModals.MandatoryUpdate)
   }
 }

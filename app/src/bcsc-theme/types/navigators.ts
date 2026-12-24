@@ -221,7 +221,6 @@ export type BCSCOnboardingStackParams = {
   [BCSCScreens.OnboardingRemoveAccountConfirmation]: undefined
 
   [BCSCModals.InternetDisconnected]: undefined
-  [BCSCModals.MandatoryUpdate]: undefined
   [BCSCModals.ClockSkew]: undefined
   // VerificationSessionExpired is intentionally NOT registered in the Onboarding stack — it is the
   // post-reset destination, and an overlapping route name would let React Navigation preserve the
@@ -287,7 +286,6 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.VerifyAppSecurity]: undefined
   [BCSCScreens.VerifyChangePIN]: { isChangingExistingPIN?: boolean } | undefined
   [BCSCModals.InternetDisconnected]: undefined
-  [BCSCModals.MandatoryUpdate]: undefined
   [BCSCModals.ClockSkew]: undefined
   [BCSCModals.VerificationSessionExpired]: undefined
   [BCSCModals.TermsOfUseUpdated]: undefined
@@ -362,7 +360,6 @@ export type BCSCMainStackParams = {
   [BCSCScreens.MainVerifyPrompt]: undefined
 
   [BCSCModals.InternetDisconnected]: undefined
-  [BCSCModals.MandatoryUpdate]: undefined
   [BCSCModals.ClockSkew]: undefined
   [BCSCModals.ServiceOutage]: ServiceOutageParams
   [BCSCModals.DeviceInvalidated]: { invalidationReason: BCSCReason }
@@ -386,17 +383,18 @@ export type BCSCAuthStackParams = {
   [BCSCScreens.AuthDeveloper]: undefined
 
   [BCSCModals.InternetDisconnected]: undefined
-  [BCSCModals.MandatoryUpdate]: undefined
   [BCSCModals.ClockSkew]: undefined
   [BCSCModals.ServiceOutage]: ServiceOutageParams
 }
 
 /**
- * Routes of the root navigator: the startup loading screen and one nested stack per phase of the app.
+ * Routes of the root navigator: the startup loading screen, the mandatory update screen and one nested stack
+ * per other phase of the app.
  * RootStack registers exactly one of them at a time, chosen by the store.
  */
 export type BCSCRootStackParams = {
   [BCSCScreens.RootLoading]: undefined
+  [BCSCModals.MandatoryUpdate]: undefined
   [BCSCStacks.Onboarding]: NavigatorScreenParams<BCSCOnboardingStackParams>
   [BCSCStacks.Auth]: NavigatorScreenParams<BCSCAuthStackParams>
   [BCSCStacks.Verify]: NavigatorScreenParams<BCSCVerifyStackParams>

@@ -644,8 +644,8 @@ although the same account would have been usable again as soon as the lock ended
 
 ## Root phase transitions: a declarative switch that slides
 
-`BCSCRootStack` registers exactly one route, the current phase's (`loading | onboarding | auth | recovery |
-verify | main`), decided by `getRootPhase` (`state/root/root-phase.ts`) from the store and the routing
+`BCSCRootStack` registers exactly one route, the current phase's (`loading | update | onboarding | auth |
+recovery | verify | main`), decided by `getRootPhase` (`state/root/root-phase.ts`) from the store and the routing
 facts the root's ViewModel holds. `useRootStackViewModel` (`navigators/useRootStackViewModel.ts`) reads it
 through `useRootPhase` and owns the startup effects, the once-per-session verification routing and the
 transition decided for each change; the navigator holds the route table and the session
@@ -657,6 +657,11 @@ from the route being left and the one being entered:
 - Into `loading`, `auth` or `onboarding` (a lock, a removed account, a factory reset): no animation. The agent
   provider is disabled in the same commit and the store is cleared under the outgoing stack, so it must
   unmount at once rather than linger for a slide.
+- Into `update` (the server's minimum build is above this one): no animation, for the same reason. It is read from
+  the server status, which refreshes each time the app becomes active, so it can cut off anything, an ongoing
+  verification call included (the call screen ends the call as it unmounts). A failed refresh keeps the block; only
+  an answer from the server lifts it. Startup does not wait for the status, and the minimum is not persisted, so a
+  relaunch offline is not blocked. Auto-lock keeps running behind the screen while the app is unlocked.
 - A change hidden by the global loading overlay: no animation. The device-auth callers of
   `handleSuccessfulAuth` release their overlay in the same continuation as the dispatch, and the overlay
   provider applies that release one commit late (see "Waiting screens"), so the change is decided beneath

@@ -2,6 +2,8 @@ import { ANALYTICS_APP_ID_PREFIX, BCSC_PROD_BUNDLE_ID, Mode } from '@/constants'
 import Config from 'react-native-config'
 import { getBundleId } from 'react-native-device-info'
 
+const BCSC_BUNDLE_SUFFIX = '.servicescard'
+
 export interface IASEnvironment {
   name: string
   iasAgentInviteUrl: string
@@ -96,6 +98,15 @@ export const getInitialEnvironment = (): IASEnvironment => {
  */
 export const isProductionBundle = (): boolean => {
   return getBundleId() === BCSC_PROD_BUNDLE_ID
+}
+
+/**
+ * Determines if the app was built as BC Services Card, in any variant (prod, test, qa, dev). The BC Wallet
+ * bundle can also run in BCSC mode, but its build numbers are not the ones IAS knows.
+ * @returns True if the current bundle ID is a BC Services Card one, false otherwise.
+ */
+export const isBCServicesCardBundle = (): boolean => {
+  return getBundleId().includes(BCSC_BUNDLE_SUFFIX)
 }
 
 /**

@@ -4,7 +4,7 @@ import { render } from '@testing-library/react-native'
 import React from 'react'
 import { useFcmService } from '../features/fcm'
 import { RootPhase } from '../state/root/root-phase'
-import { BCSCScreens, BCSCStacks } from '../types/navigators'
+import { BCSCModals, BCSCScreens, BCSCStacks } from '../types/navigators'
 import { IDLE_ROOT_TRANSITION } from './root-transition'
 import BCSCRootStack from './RootStack'
 import { RootStackViewModel } from './useRootStackViewModel'
@@ -30,6 +30,7 @@ jest.mock('@react-navigation/stack', () => {
     const [screen] = React.Children.toArray(children)
     mockNavigatorRender({
       screen: { name: screen?.props.name, navigationKey: screen?.props.navigationKey },
+      routeOptions: screen?.props.options,
       options: screenOptions,
     })
     return children
@@ -44,6 +45,9 @@ jest.mock('../contexts/BCSCLoadingContext', () => ({
 }))
 jest.mock('../features/modal/InvalidEnvironment', () => ({
   InvalidEnvironment: () => 'InvalidEnvironment',
+}))
+jest.mock('../features/modal/MandatoryUpdate', () => ({
+  MandatoryUpdate: () => 'MandatoryUpdate',
 }))
 jest.mock('./AuthStack', () => ({
   __esModule: true,
@@ -75,8 +79,12 @@ jest.mock('./VerifyStack', () => {
   }
   return { __esModule: true, default: VerifyStackMock }
 })
+const mockActivityProviderRender = jest.fn()
 jest.mock('../contexts/BCSCActivityContext', () => ({
-  BCSCActivityProvider: ({ children }: any) => children,
+  BCSCActivityProvider: ({ children }: any) => {
+    mockActivityProviderRender()
+    return children
+  },
 }))
 // The session providers above the route: each render's `enabled`, and their mounts (a remount would restart them)
 const mockAgentProviderRender = jest.fn()
@@ -131,6 +139,7 @@ const viewModel = (overrides: Partial<RootStackViewModel> = {}): RootStackViewMo
   phase: RootPhase.Main,
   transition: IDLE_ROOT_TRANSITION,
   inSession: true,
+  isUnlocked: true,
   isVerified: true,
   verifyStackKey: 'verify',
   showVerifyPrompt: false,
@@ -149,7 +158,11 @@ const mockStore = (secure: Record<string, any> = {}) => ({
 const mockLogger = { info: jest.fn() }
 const mockSetCardExpired = jest.fn()
 
-type NavigatorRender = { screen: { name: string; navigationKey?: string }; options: Record<string, unknown> }
+type NavigatorRender = {
+  screen: { name: string; navigationKey?: string }
+  routeOptions?: Record<string, unknown>
+  options: Record<string, unknown>
+}
 const lastNavigatorRender = (): NavigatorRender => mockNavigatorRender.mock.lastCall?.[0]
 
 describe('BCSCRootStack', () => {
@@ -194,6 +207,27 @@ describe('BCSCRootStack', () => {
 
       expect(toJSON()).toBe(rendered)
       expect(lastNavigatorRender().screen.name).toBe(name)
+    })
+
+    it('is the update screen under a header in the update phase, leaving the animation to the ViewModel', () => {
+      const { toJSON } = renderWith({ phase: RootPhase.Update, inSession: false })
+
+      expect(toJSON()).toBe('MandatoryUpdate')
+      const { screen, routeOptions } = lastNavigatorRender()
+      expect(screen.name).toBe(BCSCModals.MandatoryUpdate)
+      expect(routeOptions).toMatchObject({ headerShown: true, title: 'BCSC.Title' })
+      expect(routeOptions).not.toHaveProperty('animationEnabled')
+      expect(routeOptions).not.toHaveProperty('animationTypeForReplace')
+    })
+
+    it('keeps auto-lock running behind the update screen until the app is locked', () => {
+      const { rerender } = renderWith({ phase: RootPhase.Update, inSession: false, isUnlocked: true })
+      expect(mockActivityProviderRender).toHaveBeenCalled()
+
+      mockActivityProviderRender.mockClear()
+      rerenderWith(rerender, { phase: RootPhase.Update, inSession: false, isUnlocked: false })
+
+      expect(mockActivityProviderRender).not.toHaveBeenCalled()
     })
 
     it('opens the verify stack on the prompt when the ViewModel says so, with the answer handed down', () => {

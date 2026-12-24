@@ -2,7 +2,7 @@ import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useD
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { ErrorRegistry } from '@/errors'
 import { BCDispatchAction, BCState } from '@/store'
-import { isProductionBundle, isProductionEnvironment } from '@/utils/environment'
+import { isBCServicesCardBundle, isProductionBundle, isProductionEnvironment } from '@/utils/environment'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +18,8 @@ import { useAccount } from '../state/account/useAccount'
 import { useAppSecurity } from '../state/app-security/useAppSecurity'
 import { RootPhase } from '../state/root/root-phase'
 import { useRootPhase } from '../state/root/useRootPhase'
+import { AppUpdate } from '../state/update/app-update'
+import { useAppUpdate } from '../state/update/useAppUpdate'
 import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
 import { useVerificationState } from '../state/verification/useVerificationState'
 import { toAppError } from '../utils/native-error-map'
@@ -173,6 +175,8 @@ export interface RootStackViewModel {
    * phases are entered without an animation, so no stack lingers without them.
    */
   inSession: boolean
+  /** Whether the app is unlocked. The update route keeps auto-lock running while it is. */
+  isUnlocked: boolean
   /** Whether the main stack mounts under the id-token provider. */
   isVerified: boolean
   /** The verify route's navigation key. A change drops the route and registers it afresh. */
@@ -195,13 +199,15 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
   const { environment } = useDeveloperSettings()
-  const [loadState] = useServices([TOKENS.LOAD_STATE])
+  const [loadState, logger] = useServices([TOKENS.LOAD_STATE, TOKENS.UTIL_LOGGER])
   const { isClientReady } = useBCSCApiClientState()
   const { emitErrorModal } = useErrorAlert()
   const { initializingAccount } = useInitializeAccountStatus()
   const { isVerified, isDeviceVerifiedByIas } = useVerificationState()
   const { verificationStarted } = useVerificationProgress()
   const { isLoading: globalLoading } = useLoadingScreen()
+  const { didAuthenticate } = useAppSecurity()
+  const appUpdate = useAppUpdate()
   useSystemChecks(SystemCheckScope.STARTUP)
   useSystemModalsOnPhaseStack()
   useThirdPartyKeyboardWarning()
@@ -230,7 +236,10 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   // TODO (MD): Remove this gate after all users are on v4.2.0+
   const showInvalidEnvironment = store.stateLoaded && isProductionBundle() && !isProductionEnvironment(environment)
 
-  const phase = useRootPhase({ appReady, awaitingStatusForResume, showVerifyStack })
+  // Startup does not wait for the status: until it is known the app runs as if supported
+  const updateRequired = isBCServicesCardBundle() && appUpdate === AppUpdate.Mandatory
+
+  const phase = useRootPhase({ appReady, awaitingStatusForResume, updateRequired, showVerifyStack })
   const transition = useRootTransition(
     { phase, verifyStackKey: phase === RootPhase.Verify ? verifyStackKey : undefined },
     {
@@ -244,11 +253,19 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   )
   const inSession = isSessionPhase(phase)
 
+  // The startup check logs the status it saw; this also covers a minimum raised later
+  useEffect(() => {
+    if (phase === RootPhase.Update) {
+      logger.info('[RootStack] Mandatory update required, showing the update screen')
+    }
+  }, [phase, logger])
+
   return {
     showInvalidEnvironment,
     phase,
     transition,
     inSession,
+    isUnlocked: didAuthenticate,
     isVerified,
     verifyStackKey,
     showVerifyPrompt,
