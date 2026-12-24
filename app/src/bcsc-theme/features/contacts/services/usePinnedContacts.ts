@@ -49,6 +49,9 @@ const togglePinId = (contactId: string) => {
 /**
  * Custom hook to manage pinned contacts, allowing components to subscribe to changes
  * in the set of pinned contact IDs and toggle the pinned state of individual contacts.
+ *
+ * @deprecated Use `isPinned` and `togglePin` from `useContacts` instead.
+ * Removed once every caller has moved to the hook.
  */
 export const usePinnedContacts = () => {
   const ids = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
