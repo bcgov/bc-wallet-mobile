@@ -1,6 +1,5 @@
 import { TermsOfUseResponseData } from '@/bcsc-theme/api/hooks/useConfigApi'
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
-import { BCDispatchAction } from '@/store'
 import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './system-checks'
 
 /**
@@ -22,6 +21,7 @@ import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './
 export class TermsOfUseSystemCheck implements SystemCheckStrategy {
   private readonly getTermsOfUse: () => Promise<TermsOfUseResponseData>
   private readonly acceptedVersion: string | undefined
+  private readonly updateAcceptedVersion: (version: string) => void
   private readonly navigation: SystemCheckNavigation
   private readonly utils: SystemCheckUtils
   private fetchedVersion: string | undefined
@@ -29,11 +29,13 @@ export class TermsOfUseSystemCheck implements SystemCheckStrategy {
   constructor(
     getTermsOfUse: () => Promise<TermsOfUseResponseData>,
     acceptedVersion: string | undefined,
+    updateAcceptedVersion: (version: string) => void,
     navigation: SystemCheckNavigation,
     utils: SystemCheckUtils
   ) {
     this.getTermsOfUse = getTermsOfUse
     this.acceptedVersion = acceptedVersion
+    this.updateAcceptedVersion = updateAcceptedVersion
     this.navigation = navigation
     this.utils = utils
   }
@@ -85,10 +87,7 @@ export class TermsOfUseSystemCheck implements SystemCheckStrategy {
     // Only seed when nothing was recorded and the fetch succeeded, to avoid
     // a redundant storage write on every check
     if (this.acceptedVersion === undefined && this.fetchedVersion !== undefined) {
-      this.utils.dispatch({
-        type: BCDispatchAction.UPDATE_ACCEPTED_TERMS_OF_USE_VERSION,
-        payload: [this.fetchedVersion],
-      })
+      this.updateAcceptedVersion(this.fetchedVersion)
     }
   }
 }

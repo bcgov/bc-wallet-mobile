@@ -20,6 +20,7 @@ export interface OnboardingAnswers {
  * @returns The saved answers; an intro never recorded as seen reads as `false`.
  */
 export const selectOnboarding = (state: BCState): OnboardingAnswers => {
+  // eslint-disable-next-line sonarjs/deprecation -- the one place meant to read these fields
   const { hasSeenOnboardingIntro, acceptedTermsOfUseVersion, analyticsOptIn } = state.bcsc
   return { hasSeenOnboardingIntro: Boolean(hasSeenOnboardingIntro), acceptedTermsOfUseVersion, analyticsOptIn }
 }
