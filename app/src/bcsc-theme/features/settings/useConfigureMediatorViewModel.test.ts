@@ -1,10 +1,10 @@
 import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { switchMediator } from '@/bcsc-theme/features/agent/services/mediator-service'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
 import { BCSCQRCoreScreens, BCSCScreens } from '@/bcsc-theme/types/navigators'
-import { BCDispatchAction } from '@/store'
 import { activate, deactivate } from '@/utils/PushNotificationsHelper'
 import * as Bifold from '@bifold/core'
-import { DispatchAction } from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { useConfigureMediatorViewModel } from './useConfigureMediatorViewModel'
@@ -14,6 +14,8 @@ jest.mock('@/bcsc-theme/features/agent/services/mediator-service', () => ({
   ...jest.requireActual('@/bcsc-theme/features/agent/services/mediator-service'),
   switchMediator: jest.fn(),
 }))
+jest.mock('@/bcsc-theme/state/preferences/usePreferences')
+jest.mock('@/bcsc-theme/state/push-notifications/usePushNotifications')
 jest.mock('@/utils/PushNotificationsHelper', () => ({ activate: jest.fn(), deactivate: jest.fn() }))
 const mockFailedToSwitchMediatorAlert = jest.fn()
 jest.mock('@/hooks/useAlerts', () => ({
@@ -21,7 +23,6 @@ jest.mock('@/hooks/useAlerts', () => ({
 }))
 jest.mock('@bifold/core', () => ({
   ...jest.requireActual('@bifold/core'),
-  useStore: jest.fn(),
   useServices: jest.fn(),
 }))
 // The build's mediator is the one the picker lists first; served as both the default and the named export
@@ -34,23 +35,32 @@ const current = 'https://mediator.example/invite?oob=current'
 const other = 'https://mediator-dev.example/invite?oob=other'
 const scanned = 'https://mediator-new.example/invite?oob=scanned'
 
-const mockDispatch = jest.fn()
+const mockSetSelectedMediator = jest.fn()
+const mockAddAvailableMediator = jest.fn()
+const mockRemoveAvailableMediator = jest.fn()
 const mockWaitForAgent = jest.fn()
 const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }
 const agent = { id: 'agent' }
 
-const setStore = (overrides: Record<string, unknown> = {}) =>
-  jest.mocked(Bifold.useStore).mockReturnValue([
-    {
-      preferences: {
-        availableMediators: [current, other],
-        selectedMediator: current,
-        usePushNotifications: true,
-        ...overrides,
-      },
-    } as never,
-    mockDispatch,
-  ])
+interface Preferences {
+  availableMediators?: string[]
+  selectedMediator?: string
+  walletLabel?: string
+  pushNotificationsEnabled?: boolean
+}
+
+const setPreferences = ({ pushNotificationsEnabled = true, ...preferences }: Preferences = {}) => {
+  jest.mocked(usePushNotifications).mockReturnValue({ pushNotificationsEnabled, updatePushNotifications: jest.fn() })
+  jest.mocked(usePreferences).mockReturnValue({
+    availableMediators: [current, other],
+    selectedMediator: current,
+    walletLabel: 'BC Wallet',
+    setSelectedMediator: mockSetSelectedMediator,
+    addAvailableMediator: mockAddAvailableMediator,
+    removeAvailableMediator: mockRemoveAvailableMediator,
+    ...preferences,
+  } as never)
+}
 
 const callOrder = (fn: unknown) => jest.mocked(fn as jest.Mock).mock.invocationCallOrder[0]
 
@@ -63,7 +73,7 @@ describe('useConfigureMediatorViewModel', () => {
     jest.mocked(activate).mockResolvedValue(undefined)
     jest.mocked(deactivate).mockResolvedValue(undefined)
     mockWaitForAgent.mockResolvedValue(agent)
-    setStore()
+    setPreferences()
   })
 
   it('lists the known mediators with the selected one marked and the rest removable', () => {
@@ -91,7 +101,7 @@ describe('useConfigureMediatorViewModel', () => {
   })
 
   it("keeps the build's mediator and the selected one off the removable rows", () => {
-    setStore({ availableMediators: [current, other, scanned], selectedMediator: other })
+    setPreferences({ availableMediators: [current, other, scanned], selectedMediator: other })
     const { result } = renderHook(() => useConfigureMediatorViewModel())
 
     expect(result.current.mediators.map(({ url, removable }) => [url, removable])).toEqual([
@@ -104,15 +114,8 @@ describe('useConfigureMediatorViewModel', () => {
   it('adds a scanned mediator invitation to the list once and consumes the scan', () => {
     renderHook(() => useConfigureMediatorViewModel(scanned))
 
-    expect(mockDispatch).toHaveBeenCalledTimes(1)
-    expect(mockDispatch).toHaveBeenCalledWith({ type: DispatchAction.ADD_AVAILABLE_MEDIATOR, payload: [scanned] })
-    expect(useNavigation().setParams).toHaveBeenCalledWith({ scannedMediatorUri: undefined })
-  })
-
-  it('does not re-add a scanned mediator already on the list', () => {
-    renderHook(() => useConfigureMediatorViewModel(other))
-
-    expect(mockDispatch).not.toHaveBeenCalled()
+    expect(mockAddAvailableMediator).toHaveBeenCalledTimes(1)
+    expect(mockAddAvailableMediator).toHaveBeenCalledWith(scanned)
     expect(useNavigation().setParams).toHaveBeenCalledWith({ scannedMediatorUri: undefined })
   })
 
@@ -120,15 +123,15 @@ describe('useConfigureMediatorViewModel', () => {
     const { rerender } = renderHook(({ uri }: { uri?: string }) => useConfigureMediatorViewModel(uri), {
       initialProps: { uri: scanned },
     })
-    expect(mockDispatch).toHaveBeenCalledWith({ type: DispatchAction.ADD_AVAILABLE_MEDIATOR, payload: [scanned] })
+    expect(mockAddAvailableMediator).toHaveBeenCalledWith(scanned)
 
     // The scan lands in the list with its params consumed, then the mediator is removed
-    setStore({ availableMediators: [current, other, scanned] })
+    setPreferences({ availableMediators: [current, other, scanned] })
     rerender({ uri: undefined })
-    setStore({ availableMediators: [current, other] })
+    setPreferences({ availableMediators: [current, other] })
     rerender({ uri: undefined })
 
-    expect(mockDispatch).toHaveBeenCalledTimes(1)
+    expect(mockAddAvailableMediator).toHaveBeenCalledTimes(1)
   })
 
   it('ignores a tap on the selected mediator', async () => {
@@ -137,7 +140,7 @@ describe('useConfigureMediatorViewModel', () => {
     await act(() => result.current.selectMediator(current))
 
     expect(switchMediator).not.toHaveBeenCalled()
-    expect(mockDispatch).not.toHaveBeenCalled()
+    expect(mockSetSelectedMediator).not.toHaveBeenCalled()
   })
 
   it('switches the wallet under its label, persists the choice and moves the device token with it', async () => {
@@ -146,7 +149,7 @@ describe('useConfigureMediatorViewModel', () => {
     await act(() => result.current.selectMediator(other))
 
     expect(switchMediator).toHaveBeenCalledWith(agent, { mediatorUrl: other, label: 'BC Wallet' }, mockLogger)
-    expect(mockDispatch).toHaveBeenCalledWith({ type: DispatchAction.SET_SELECTED_MEDIATOR, payload: [other] })
+    expect(mockSetSelectedMediator).toHaveBeenCalledWith(other)
     expect(deactivate).toHaveBeenCalledWith(agent)
     expect(activate).toHaveBeenCalledWith(agent)
     expect(callOrder(deactivate)).toBeLessThan(callOrder(switchMediator))
@@ -156,7 +159,7 @@ describe('useConfigureMediatorViewModel', () => {
   })
 
   it('sends the wallet name as the label when one is set', async () => {
-    setStore({ walletName: 'Work phone' })
+    setPreferences({ walletLabel: 'Work phone' })
     const { result } = renderHook(() => useConfigureMediatorViewModel())
 
     await act(() => result.current.selectMediator(other))
@@ -165,12 +168,12 @@ describe('useConfigureMediatorViewModel', () => {
   })
 
   it('leaves push notifications alone when they are off', async () => {
-    setStore({ usePushNotifications: false })
+    setPreferences({ pushNotificationsEnabled: false })
     const { result } = renderHook(() => useConfigureMediatorViewModel())
 
     await act(() => result.current.selectMediator(other))
 
-    expect(mockDispatch).toHaveBeenCalledWith({ type: DispatchAction.SET_SELECTED_MEDIATOR, payload: [other] })
+    expect(mockSetSelectedMediator).toHaveBeenCalledWith(other)
     expect(deactivate).not.toHaveBeenCalled()
     expect(activate).not.toHaveBeenCalled()
   })
@@ -182,7 +185,7 @@ describe('useConfigureMediatorViewModel', () => {
     await act(() => result.current.selectMediator(other))
 
     expect(switchMediator).toHaveBeenCalledWith(agent, { mediatorUrl: other, label: 'BC Wallet' }, mockLogger)
-    expect(mockDispatch).toHaveBeenCalledWith({ type: DispatchAction.SET_SELECTED_MEDIATOR, payload: [other] })
+    expect(mockSetSelectedMediator).toHaveBeenCalledWith(other)
     expect(mockLogger.warn).toHaveBeenCalled()
   })
 
@@ -194,7 +197,7 @@ describe('useConfigureMediatorViewModel', () => {
     await act(() => result.current.selectMediator(other))
 
     expect(mockFailedToSwitchMediatorAlert).toHaveBeenCalledWith(failure)
-    expect(mockDispatch).not.toHaveBeenCalled()
+    expect(mockSetSelectedMediator).not.toHaveBeenCalled()
     expect(activate).toHaveBeenCalledWith(agent)
     expect(result.current.switchingTo).toBeNull()
   })
@@ -221,7 +224,7 @@ describe('useConfigureMediatorViewModel', () => {
 
     await act(() => result.current.selectMediator(other))
 
-    expect(mockDispatch).toHaveBeenCalledWith({ type: DispatchAction.SET_SELECTED_MEDIATOR, payload: [other] })
+    expect(mockSetSelectedMediator).toHaveBeenCalledWith(other)
     expect(mockLogger.warn).toHaveBeenCalled()
     expect(mockFailedToSwitchMediatorAlert).not.toHaveBeenCalled()
     expect(result.current.switchingTo).toBeNull()
@@ -244,22 +247,22 @@ describe('useConfigureMediatorViewModel', () => {
 
     act(() => result.current.removeMediator(other))
 
-    expect(mockDispatch).toHaveBeenCalledTimes(1)
-    expect(mockDispatch).toHaveBeenCalledWith({ type: BCDispatchAction.REMOVE_AVAILABLE_MEDIATOR, payload: [other] })
+    expect(mockRemoveAvailableMediator).toHaveBeenCalledTimes(1)
+    expect(mockRemoveAvailableMediator).toHaveBeenCalledWith(other)
   })
 
   it("keeps the selected mediator and the build's mediator", () => {
-    setStore({ availableMediators: [current, other], selectedMediator: other })
+    setPreferences({ availableMediators: [current, other], selectedMediator: other })
     const { result } = renderHook(() => useConfigureMediatorViewModel())
 
     act(() => result.current.removeMediator(other))
     act(() => result.current.removeMediator(current))
 
-    expect(mockDispatch).not.toHaveBeenCalled()
+    expect(mockRemoveAvailableMediator).not.toHaveBeenCalled()
   })
 
   it('does not remove a mediator while a switch is in progress', async () => {
-    setStore({ availableMediators: [current, other, scanned] })
+    setPreferences({ availableMediators: [current, other, scanned] })
     let registered!: () => void
     jest.mocked(activate).mockImplementation(() => new Promise<void>((resolve) => (registered = resolve)))
     const { result } = renderHook(() => useConfigureMediatorViewModel())
@@ -270,9 +273,7 @@ describe('useConfigureMediatorViewModel', () => {
     await waitFor(() => expect(result.current.switchingTo).toBe(other))
     act(() => result.current.removeMediator(scanned))
 
-    expect(mockDispatch).not.toHaveBeenCalledWith(
-      expect.objectContaining({ type: BCDispatchAction.REMOVE_AVAILABLE_MEDIATOR })
-    )
+    expect(mockRemoveAvailableMediator).not.toHaveBeenCalled()
 
     await act(async () => registered())
   })

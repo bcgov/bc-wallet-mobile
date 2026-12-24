@@ -1,4 +1,4 @@
-import { BCSCAccount, useAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
+import { BCSCAccount, useBCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { BCSCReason } from '@/bcsc-theme/utils/id-token'
 import { BCState } from '@/store'
 import { renderHook } from '@testing-library/react-native'
@@ -10,7 +10,7 @@ const mockUseStore = jest.fn()
 jest.mock('@bifold/core', () => ({
   useStore: () => mockUseStore(),
 }))
-jest.mock('@/bcsc-theme/contexts/BCSCAccountContext', () => ({ useAccount: jest.fn() }))
+jest.mock('@/bcsc-theme/contexts/BCSCAccountContext', () => ({ useBCSCAccount: jest.fn() }))
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -29,7 +29,7 @@ const buildStore = (bcscReason = BCSCReason.ApprovedByAgent) =>
 const buildAccount = (date: Date) => ({ account_expiration_date: date }) as unknown as BCSCAccount
 
 const setAccount = (account: BCSCAccount | null) => {
-  jest.mocked(useAccount).mockReturnValue({ account, isLoadingAccount: false, refreshAccount: jest.fn() })
+  jest.mocked(useBCSCAccount).mockReturnValue({ account, isLoadingAccount: false, refreshAccount: jest.fn() })
 }
 
 describe('useAccountPhase', () => {

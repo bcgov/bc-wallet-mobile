@@ -1,17 +1,17 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
-import { AccountSecurityMethod } from 'react-native-bcsc-core'
 import { VerifySettingsScreen } from './VerifySettingsScreen'
 
 // A PIN account, so the authenticated snapshot keeps the Change PIN row.
 const authenticatedState = {
   authentication: { didAuthenticate: true },
-  bcscSecure: { securityMethod: AccountSecurityMethod.PinWithDeviceAuth },
+  bcscSecure: { securityMethod: SecurityMethod.PinWithDeviceAuth },
 } as never
 
 // The authenticated section reads the OS notification permission after mount; flush it so the update lands inside act.

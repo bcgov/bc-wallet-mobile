@@ -35,7 +35,7 @@ jest.mock('react-i18next', () => ({
 }))
 
 jest.mock('./NotificationCard', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
   const ReactInFactory = require('react')
   return {
     __esModule: true,

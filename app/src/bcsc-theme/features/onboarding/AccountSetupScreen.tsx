@@ -2,6 +2,7 @@ import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
+import { selectCardInfo } from '@/bcsc-theme/state/card-info/selectors'
 import { selectDeviceCodes } from '@/bcsc-theme/state/device-codes/selectors'
 import { selectAdditionalEvidence } from '@/bcsc-theme/state/evidence/selectors'
 import { selectVerificationProgress } from '@/bcsc-theme/state/verification-progress/selectors'
@@ -54,7 +55,6 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
   // authorization it left (see useAbandonedTransferCleanup)
   useFocusEffect(
     useCallback(() => {
-      const { bcscSecure } = storeRef.current
       if (selectVerificationProgress(storeRef.current).accountSetupType !== AccountSetupType.TransferAccount) {
         return
       }
@@ -62,7 +62,11 @@ const AccountSetupScreen = ({ navigation }: AccountSetupScreenProps) => {
       updateAccountSetupType(undefined)
 
       const { deviceCode } = selectDeviceCodes(storeRef.current)
-      if (deviceCode && !bcscSecure.serial && !selectAdditionalEvidence(storeRef.current).length) {
+      if (
+        deviceCode &&
+        !selectCardInfo(storeRef.current).serial &&
+        !selectAdditionalEvidence(storeRef.current).length
+      ) {
         const stopLoading = loadingScreenRef.current.startLoading()
         void cleanUpAbandonedTransfer().finally(stopLoading)
       }

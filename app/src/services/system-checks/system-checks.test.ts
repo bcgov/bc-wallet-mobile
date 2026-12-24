@@ -1,10 +1,7 @@
-/* eslint-disable no-extra-semi */
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { InternetStatusSystemCheck } from '@/services/system-checks/InternetStatusSystemCheck'
 import { runSystemChecks, SystemCheckStrategy } from '@/services/system-checks/system-checks'
 import { MockLogger } from '@bifold/core'
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 describe('System Checks', () => {
   beforeEach(() => {

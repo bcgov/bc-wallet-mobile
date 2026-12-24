@@ -2,7 +2,8 @@ import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import DateInput from '@/bcsc-theme/components/DateInput'
 import { InputWithValidation } from '@/bcsc-theme/components/InputWithValidation'
 import useFocusFirstInvalidField from '@/bcsc-theme/hooks/useFocusFirstInvalidField'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
@@ -30,7 +31,6 @@ import { a11yLabel } from '@utils/accessibility'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import useEvidenceIDCollectionModel, {
   EvidenceCollectionFormErrors,
   EvidenceCollectionFormState,
@@ -57,7 +57,7 @@ type EvidenceIDCollectionScreenProps = {
  */
 const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionScreenProps) => {
   const [store] = useStore<BCState>()
-  const { updateUserInfo } = useSecureActions()
+  const { cardProcess, birthdate, updateSerialAndBirthdate } = useCardInfo()
   const { additionalEvidence, updateEvidenceDocumentNumber } = useEvidence()
   const { userMetadata, updateUserMetadata } = useNonBCSCIdentity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -80,19 +80,19 @@ const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionS
   // Personal info (name, DOB) is only collected on the first of two IDs in the NonBCSC flow.
   // The second ID only needs a document number since personal info was already captured.
   const isFirstAdditionalID = additionalEvidence.length === 1
-  const personalInfoRequired = store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC && isFirstAdditionalID
+  const personalInfoRequired = cardProcess === CardProcess.NonBCSC && isFirstAdditionalID
   // The Non-BCSC flow collects two IDs. While completing the first, the next step is capturing the
   // second ID, so the primary action says so; the second ID (and every other flow) uses a plain
   // Continue. Kept separate from personalInfoRequired so the button copy doesn't silently change if
   // the personal-info rule ever does, even though they coincide today on the first Non-BCSC ID.
-  const isCollectingFirstOfTwoIds = store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC && isFirstAdditionalID
+  const isCollectingFirstOfTwoIds = cardProcess === CardProcess.NonBCSC && isFirstAdditionalID
 
   const [formState, setFormState] = useState<EvidenceCollectionFormState>({
     documentNumber: initialDocumentNumber,
     firstName: userMetadata?.name?.first ?? '',
     middleNames: userMetadata?.name?.middle ?? '',
     lastName: userMetadata?.name?.last ?? '',
-    birthDate: store.bcscSecure.birthdate ? formatBirthdateForApi(store.bcscSecure.birthdate) : '',
+    birthDate: birthdate ? formatBirthdateForApi(birthdate) : '',
   })
   const [formErrors, setFormErrors] = useState<EvidenceCollectionFormErrors>({})
 
@@ -129,7 +129,7 @@ const EvidenceIDCollectionScreen = ({ navigation, route }: EvidenceIDCollectionS
         // Convert birth date to canonical format (YYYY-MM-DD) for storage and comparison
         const canonicalBirthDate = toCanonicalBirthDate(formState.birthDate)
 
-        await updateUserInfo({
+        await updateSerialAndBirthdate({
           birthdate: parseBirthdateToLocalDate(canonicalBirthDate),
         })
 

@@ -51,6 +51,7 @@ const mockStore = (overrides: Record<string, any> = {}) => ({
   bcscSecure: { hasCredentialRecord: false },
   authentication: { didAuthenticate: false },
   ...overrides,
+  developer: { environment: IASEnvironment.PROD, remoteDebugging: {}, ...overrides.developer },
 })
 
 type RecordedRender = Pick<RootStackViewModel, 'phase' | 'inSession' | 'transition'> & { routeKey: string }

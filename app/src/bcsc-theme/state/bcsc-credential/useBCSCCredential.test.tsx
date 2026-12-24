@@ -1,8 +1,9 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCDispatchAction, BCSCSecureState, BCState, CredentialMetadata, initialState } from '@/store'
 import { useStore } from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'
-import { BCSCCardProcess, BCSCCardType, getAccount, setCredential } from 'react-native-bcsc-core'
+import { BCSCCardType, getAccount, setCredential } from 'react-native-bcsc-core'
 import { BasicAppContext } from '../../../../__mocks__/helpers/app'
 import { useBCSCCredential } from './useBCSCCredential'
 
@@ -101,7 +102,7 @@ describe('useBCSCCredential', () => {
 
     // Pins the native record the next unlock reads; goes when the record moves out of native storage (#5309)
     it('writes an active record for the registered account, typed from the card process the user went through', async () => {
-      const { result } = renderWithCredential({ secure: { cardProcess: BCSCCardProcess.BCSCNonPhoto } })
+      const { result } = renderWithCredential({ secure: { cardProcess: CardProcess.BCSCNonPhoto } })
 
       await act(async () => result.current.credential.saveCredentialRecord())
 

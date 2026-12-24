@@ -4,7 +4,7 @@ import * as Bifold from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { act, render } from '@testing-library/react-native'
 import React from 'react'
-import { useAccount } from '../contexts/BCSCAccountContext'
+import { useBCSCAccount } from '../contexts/BCSCAccountContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
 import * as PairingModule from '../features/pairing'
 import { PairingNavigationListener, PairingPayload } from '../features/pairing/types'
@@ -220,7 +220,7 @@ describe('MainStack', () => {
 
   describe('pairing requests while the account loads', () => {
     it('does not listen for pairing requests while the account loads, so they are buffered', () => {
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: true } as any)
 
       render(<MainStack />)
 
@@ -229,10 +229,10 @@ describe('MainStack', () => {
     })
 
     it('listens, then processes the buffered request, once the account has loaded', () => {
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: true } as any)
       const view = render(<MainStack />)
 
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: false } as any)
       view.rerender(<MainStack />)
 
       expect(mockOnNavigationRequest).toHaveBeenCalledTimes(1)
@@ -244,17 +244,17 @@ describe('MainStack', () => {
     })
 
     it('unsubscribes when the account starts loading again', () => {
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: false } as any)
       const view = render(<MainStack />)
 
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: true } as any)
       view.rerender(<MainStack />)
 
       expect(mockUnsubscribe).toHaveBeenCalled()
     })
 
     afterEach(() => {
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: false } as any)
     })
   })
 
@@ -324,7 +324,7 @@ describe('MainStack', () => {
   // The root slides this stack in with the global overlay down, so its loading states stay inside its card
   describe('loading inside the card', () => {
     it('replaces the stack with its own loading view while the account is still loading', () => {
-      jest.mocked(useAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
 
       const view = render(<MainStack />)
 
@@ -462,7 +462,7 @@ describe('MainStack', () => {
     })
 
     it('extends the overlay instead of showing its own view while the account loads', () => {
-      jest.mocked(useAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
 
       const view = render(<MainStack />)
 
@@ -519,7 +519,7 @@ describe('MainStack', () => {
   // A verified session's first Home: the root cuts to the stack with the overlay down, and nothing slides
   describe('when the root cut to it', () => {
     it('raises the overlay instead of showing its own view while the account loads', () => {
-      jest.mocked(useAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
 
       const view = render(<MainStack enteredByCut />)
 
@@ -530,7 +530,7 @@ describe('MainStack', () => {
 
     it('keeps the overlay once the route has entered, rather than switching views mid-wait', () => {
       jest
-        .mocked(useAccount)
+        .mocked(useBCSCAccount)
         .mockReturnValueOnce({ isLoadingAccount: true } as any)
         .mockReturnValueOnce({ isLoadingAccount: true } as any)
       const view = render(<MainStack enteredByCut />)
