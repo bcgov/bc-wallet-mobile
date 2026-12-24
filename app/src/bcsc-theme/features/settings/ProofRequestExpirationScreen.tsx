@@ -1,20 +1,12 @@
 import { RadioListScreen } from '@/bcsc-theme/components/RadioListScreen'
-import { BCState } from '@/store'
-import { DispatchAction, ProofRequestExpirationTime, useStore } from '@bifold/core'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { ProofRequestExpirationTime } from '@bifold/core'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
 export const ProofRequestExpirationScreen: React.FC = () => {
   const { t } = useTranslation()
-  const [store, dispatch] = useStore<BCState>()
-  const currentExpirationMs = store.preferences.proofRequestExpirationMs ?? ProofRequestExpirationTime.FortyEightHours
-
-  const handleExpirationChange = (valueMs: number) => {
-    dispatch({
-      type: DispatchAction.PROOF_REQUEST_EXPIRATION_TIME,
-      payload: [valueMs],
-    })
-  }
+  const { proofRequestExpirationMs, updateProofRequestExpiration } = usePreferences()
 
   return (
     <RadioListScreen
@@ -45,8 +37,8 @@ export const ProofRequestExpirationScreen: React.FC = () => {
           testID: `proof-request-expiration-${ProofRequestExpirationTime.Never}`,
         },
       ]}
-      currentValue={currentExpirationMs}
-      onSelect={handleExpirationChange}
+      currentValue={proofRequestExpirationMs}
+      onSelect={updateProofRequestExpiration}
     />
   )
 }

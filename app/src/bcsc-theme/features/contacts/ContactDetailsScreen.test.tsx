@@ -15,8 +15,12 @@ const mockTogglePin = jest.fn()
 const mockFormatTime = jest.fn()
 const mockNavigate = jest.fn()
 
-// Mutable store so individual tests can flip developer mode.
-const mockStore = { preferences: { developerModeEnabled: false } }
+// Mutable preferences so individual tests can flip developer mode.
+const mockPreferences = { developerModeEnabled: false }
+
+jest.mock('@/bcsc-theme/state/preferences/usePreferences', () => ({
+  usePreferences: () => mockPreferences,
+}))
 
 jest.mock('@bifold/react-hooks', () => ({
   useConnectionById: (id: string) => mockUseConnectionById(id),
@@ -31,14 +35,13 @@ jest.mock('@/bcsc-theme/state/contacts/useContacts', () => ({
 }))
 
 jest.mock('@bifold/core', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
   const ReactInFactory = require('react')
   return {
     ScreenWrapper: ({ children }: PropsWithChildren) => ReactInFactory.createElement('View', null, children),
     ThemedText: ({ children }: PropsWithChildren) => ReactInFactory.createElement('Text', null, children),
     testIdWithKey: (k: string) => `id/${k}`,
     formatTime: (...args: unknown[]) => mockFormatTime(...args),
-    useStore: () => [mockStore],
     useTheme: () => ({
       ColorPalette: {
         brand: { primary: '#000' },
@@ -52,7 +55,7 @@ jest.mock('@bifold/core', () => {
 
 // Lightweight ListButton stand-ins: expose testID/onPress so presses can be asserted.
 jest.mock('@/bcsc-theme/components/ListButton', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
   const ReactInFactory = require('react')
   return {
     ListButtonGroup: ({ children }: PropsWithChildren) => ReactInFactory.createElement('View', null, children),
@@ -76,7 +79,7 @@ describe('ContactDetailsScreen', () => {
     mockTogglePin.mockReset()
     mockSavedNames = {}
     mockFormatTime.mockReset().mockReturnValue('date-stub')
-    mockStore.preferences.developerModeEnabled = false
+    mockPreferences.developerModeEnabled = false
     mockUseConnectionById.mockReset().mockReturnValue({
       id: 'conn-1',
       theirLabel: 'Acme Corp',
@@ -145,13 +148,13 @@ describe('ContactDetailsScreen', () => {
   })
 
   it('hides the View JSON action when developer mode is disabled', () => {
-    mockStore.preferences.developerModeEnabled = false
+    mockPreferences.developerModeEnabled = false
     renderScreen()
     expect(screen.queryByTestId('id/ViewJSON')).toBeNull()
   })
 
   it('shows View JSON in developer mode and navigates with the serialized connection', () => {
-    mockStore.preferences.developerModeEnabled = true
+    mockPreferences.developerModeEnabled = true
     renderScreen()
     fireEvent.press(screen.getByTestId('id/ViewJSON'))
     expect(mockNavigate).toHaveBeenCalledWith(
@@ -161,7 +164,7 @@ describe('ContactDetailsScreen', () => {
   })
 
   it('falls back to the raw connection object when toJSON is unavailable', () => {
-    mockStore.preferences.developerModeEnabled = true
+    mockPreferences.developerModeEnabled = true
     mockUseConnectionById.mockReturnValue({ id: 'conn-2', theirLabel: 'Beta Inc' })
     renderScreen()
     fireEvent.press(screen.getByTestId('id/ViewJSON'))
@@ -172,7 +175,7 @@ describe('ContactDetailsScreen', () => {
   })
 
   it('renders without crashing when the connection is missing', () => {
-    mockStore.preferences.developerModeEnabled = true
+    mockPreferences.developerModeEnabled = true
     mockUseConnectionById.mockReturnValue(undefined)
     renderScreen()
     // Empty-object fallback for the JSON blob.

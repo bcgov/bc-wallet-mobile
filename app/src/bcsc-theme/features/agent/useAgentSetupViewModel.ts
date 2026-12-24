@@ -1,9 +1,12 @@
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { WALLET_ID } from '@/constants'
 import { AppError, ErrorRegistry } from '@/errors'
-import { BCState } from '@/store'
 import { activate, deactivate } from '@/utils/PushNotificationsHelper'
-import { createLinkSecretIfRequired, TOKENS, useServices, useStore } from '@bifold/core'
+import { createLinkSecretIfRequired, TOKENS, useServices } from '@bifold/core'
 import { RemoteOCABundleResolver } from '@bifold/oca/build/legacy'
 import { Agent } from '@credo-ts/core'
 import { DidCommMediatorPickupStrategy } from '@credo-ts/didcomm'
@@ -43,7 +46,8 @@ export interface AgentSetupOptions {
 }
 
 const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): AgentSetupResult => {
-  const [store] = useStore<BCState>()
+  const { proxyEnabled: enableProxy } = useDeveloperSettings()
+  const { selectedMediator: mediatorUrl, walletLabel } = usePreferences()
   const [logger, attestationMonitor, credentialProvisioningMonitor, credDefs, schemas, ocaBundleResolver] = useServices(
     [
       TOKENS.UTIL_LOGGER,
@@ -72,12 +76,8 @@ const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): Age
   const loggerRef = useRef(logger)
   loggerRef.current = logger
 
-  const didAuthenticate = store.authentication.didAuthenticate
-  const walletKey = store.bcscSecure.walletKey
-  const mediatorUrl = store.preferences.selectedMediator
-  const walletLabel = store.preferences.walletName || 'BC Wallet'
-  const enableProxy = store.developer.enableProxy
-  const usePushNotifications = store.preferences.usePushNotifications
+  const { didAuthenticate, walletKey } = useAppSecurity()
+  const { pushNotificationsEnabled } = usePushNotifications()
 
   // Cancel the background cache warm-up now and hand back the wait for its in-flight
   // promise to drain. The wait runs inside the queued wallet close (see stopAgent), not
@@ -282,7 +282,7 @@ const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): Age
         return
       }
 
-      if (usePushNotifications) {
+      if (pushNotificationsEnabled) {
         // Never rejects: teardown waits on it, because the token callback queries the wallet
         const pushController = new AbortController()
         pushActivationRef.current = {
@@ -417,7 +417,7 @@ const useAgentSetupViewModel = ({ enabled = true }: AgentSetupOptions = {}): Age
     mediatorUrl,
     walletLabel,
     enableProxy,
-    usePushNotifications,
+    pushNotificationsEnabled,
     retryCount,
     logger,
     credDefs,

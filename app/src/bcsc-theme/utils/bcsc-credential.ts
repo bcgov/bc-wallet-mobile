@@ -1,4 +1,5 @@
-import { BCSCAccountType, BCSCCardProcess, BCSCCardType, CredentialInfo } from 'react-native-bcsc-core'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { BCSCAccountType, BCSCCardType, CredentialInfo } from 'react-native-bcsc-core'
 import { BCSCEvent, BCSCReason } from './id-token'
 
 /**
@@ -41,15 +42,11 @@ export function createMinimalCredential(
  * @param cardProcess - The identification process from the authorization request, if known
  * @returns CredentialInfo object ready for storage
  */
-export function createVerifiedCredential(
-  issuer: string,
-  subject: string,
-  cardProcess?: BCSCCardProcess
-): CredentialInfo {
+export function createVerifiedCredential(issuer: string, subject: string, cardProcess?: CardProcess): CredentialInfo {
   switch (cardProcess) {
-    case BCSCCardProcess.BCSCPhoto:
+    case CardProcess.BCSCPhoto:
       return createMinimalCredential(issuer, subject, BCSCCardType.PhotoCard, BCSCAccountType.PhotoCard)
-    case BCSCCardProcess.BCSCNonPhoto:
+    case CardProcess.BCSCNonPhoto:
       return createMinimalCredential(issuer, subject, BCSCCardType.NonPhotoCard, BCSCAccountType.NonPhotoCard)
     default:
       return createMinimalCredential(issuer, subject, BCSCCardType.NonBcsc, BCSCAccountType.NoBcscCard)

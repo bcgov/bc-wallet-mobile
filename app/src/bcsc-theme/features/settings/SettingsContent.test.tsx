@@ -1,12 +1,13 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import { testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { useFocusEffect } from '@react-navigation/native'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native'
 import React, { useEffect } from 'react'
 import { Linking } from 'react-native'
-import { AccountSecurityMethod, getAccountSecurityMethod } from 'react-native-bcsc-core'
+import { getAccountSecurityMethod } from 'react-native-bcsc-core'
 import { SettingsContent } from './SettingsContent'
 
 const tid = (key: string) => testIdWithKey(key)
@@ -76,6 +77,26 @@ describe('SettingsContent', () => {
     expect(screen.getByTestId(tid('RemoveAccount'))).toBeTruthy()
   })
 
+  // The test i18n returns keys, so these check which string the row picks rather than its wording
+  describe('auto lock row', () => {
+    const authenticated = { authentication: { didAuthenticate: true }, bcscSecure: { hasCredentialRecord: true } }
+
+    it('shows the chosen minutes and spells the unit out for screen readers', async () => {
+      renderWithState({ ...authenticated, preferences: { autoLockTime: 3 } })
+      const row = await screen.findByTestId(tid('AutoLock'))
+      expect(within(row).getByText('AutoLockTimes.Preview')).toBeTruthy()
+      expect(row.props.accessibilityLabel).toBe('Settings.AutoLockTimeAccessibilityLabel')
+    })
+
+    it('shows Never rather than 0 min when auto lock is off', async () => {
+      renderWithState({ ...authenticated, preferences: { autoLockTime: 0 } })
+      const row = await screen.findByTestId(tid('AutoLock'))
+      expect(within(row).getByText('AutoLockTimes.Never')).toBeTruthy()
+      expect(within(row).queryByText('AutoLockTimes.Preview')).toBeNull()
+      expect(row.props.accessibilityLabel).toBeUndefined()
+    })
+  })
+
   it('shows the device-management rows for a device that IAS verified by transfer, before setup is finished', async () => {
     renderWithState({ authentication: { didAuthenticate: true }, bcscSecure: { refreshToken: 'token' } })
     expect(await screen.findByTestId(tid('ForgetPairings'))).toBeTruthy()
@@ -87,7 +108,6 @@ describe('SettingsContent', () => {
     beforeEach(() => {
       // Run the focus callback as an effect, emulating the screen gaining focus after render
       focusEffectMock.mockImplementation((callback: () => void) => {
-        // eslint-disable-next-line react-hooks/rules-of-hooks
         useEffect(callback, [callback])
       })
     })
@@ -99,9 +119,16 @@ describe('SettingsContent', () => {
     it('shows ChangePIN on the first render for a PIN account, without a native read', async () => {
       renderWithState({
         authentication: { didAuthenticate: true },
-        bcscSecure: { securityMethod: AccountSecurityMethod.PinWithDeviceAuth },
+        bcscSecure: { securityMethod: SecurityMethod.PinWithDeviceAuth },
       })
       expect(screen.getByTestId(tid('ChangePIN'))).toBeTruthy()
+      expect(getAccountSecurityMethod).not.toHaveBeenCalled()
+      await waitForNotificationStatus()
+    })
+
+    it('hides ChangePIN while the method is unknown, without reading it natively', async () => {
+      renderWithState({ authentication: { didAuthenticate: true } })
+      expect(screen.queryByTestId(tid('ChangePIN'))).toBeNull()
       expect(getAccountSecurityMethod).not.toHaveBeenCalled()
       await waitForNotificationStatus()
     })
@@ -109,25 +136,11 @@ describe('SettingsContent', () => {
     it('never shows ChangePIN for a device-auth account', async () => {
       renderWithState({
         authentication: { didAuthenticate: true },
-        bcscSecure: { securityMethod: AccountSecurityMethod.DeviceAuth },
+        bcscSecure: { securityMethod: SecurityMethod.DeviceAuth },
       })
       expect(screen.queryByTestId(tid('ChangePIN'))).toBeNull()
       expect(getAccountSecurityMethod).not.toHaveBeenCalled()
       await waitForNotificationStatus()
-    })
-
-    it('hides ChangePIN until the method is read from the account record when secure state has none', async () => {
-      jest.mocked(getAccountSecurityMethod).mockResolvedValue(AccountSecurityMethod.PinNoDeviceAuth)
-      renderWithState({ authentication: { didAuthenticate: true } })
-      expect(screen.queryByTestId(tid('ChangePIN'))).toBeNull()
-
-      expect(await screen.findByTestId(tid('ChangePIN'))).toBeTruthy()
-      expect(getAccountSecurityMethod).toHaveBeenCalledTimes(1)
-    })
-
-    it('does not read the account record before authentication', () => {
-      renderWithState()
-      expect(getAccountSecurityMethod).not.toHaveBeenCalled()
     })
   })
 
@@ -164,6 +177,19 @@ describe('SettingsContent', () => {
     await waitFor(() => {
       expect(within(row).getByText('ON')).toBeTruthy()
     })
+  })
+
+  it('keeps the Analytics Opt-In row OFF when the tracker fails to start', async () => {
+    jest.mocked(Analytics.initializeTracker).mockRejectedValueOnce(new Error('no tracker'))
+    renderWithState({ authentication: { didAuthenticate: true } })
+    const row = await screen.findByTestId(tid('AnalyticsOptIn'))
+
+    await act(async () => {
+      fireEvent.press(row)
+    })
+
+    expect(Analytics.initializeTracker).toHaveBeenCalled()
+    expect(within(row).getByText('OFF')).toBeTruthy()
   })
 
   it('flips the Analytics Opt-In row from ON to OFF when pressed', async () => {
@@ -212,6 +238,22 @@ describe('SettingsContent', () => {
     renderWithState()
     fireEvent.press(screen.getByTestId(tid('ContactUs')))
     expect(baseProps.onContactUs).toHaveBeenCalled()
+  })
+
+  it('turns developer mode on and opens it after eleven taps on the version', async () => {
+    renderWithState({ authentication: { didAuthenticate: true } })
+    const version = screen.getByText(/^Version /)
+
+    for (let i = 0; i < 10; i++) {
+      fireEvent.press(version)
+    }
+    expect(baseProps.onPressDeveloperMode).not.toHaveBeenCalled()
+    expect(screen.queryByTestId(tid('DeveloperMode'))).toBeNull()
+
+    fireEvent.press(version)
+
+    expect(baseProps.onPressDeveloperMode).toHaveBeenCalledTimes(1)
+    expect(await screen.findByTestId(tid('DeveloperMode'))).toBeTruthy()
   })
 
   it('invokes onPressDeveloperMode when DeveloperMode row is pressed', async () => {

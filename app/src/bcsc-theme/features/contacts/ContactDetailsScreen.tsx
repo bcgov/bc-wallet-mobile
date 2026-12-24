@@ -1,9 +1,10 @@
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
 import { useContacts } from '@/bcsc-theme/state/contacts/useContacts'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { TestIds } from '@/test-ids/registry'
 import { a11yLabel } from '@/utils/accessibility'
-import { ScreenWrapper, ThemedText, formatTime, testIdWithKey, useStore, useTheme } from '@bifold/core'
+import { ScreenWrapper, ThemedText, formatTime, testIdWithKey, useTheme } from '@bifold/core'
 import { useConnectionById } from '@bifold/react-hooks'
 import { RouteProp } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -46,7 +47,7 @@ const ContactDetailsScreen = ({ navigation, route }: ContactDetailsScreenProps) 
   const { connectionId } = route.params
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
-  const [store] = useStore()
+  const { developerModeEnabled } = usePreferences()
   const connection = useConnectionById(connectionId)
   const { isPinned, togglePin, getContactName } = useContacts()
   const pinned = isPinned(connectionId)
@@ -151,7 +152,7 @@ const ContactDetailsScreen = ({ navigation, route }: ContactDetailsScreenProps) 
               onPress={onEditName}
               testID={testIdWithKey(TestIds.main.contactDetails.editName)}
             />,
-            store.preferences.developerModeEnabled ? (
+            developerModeEnabled ? (
               <ActionButton
                 key="viewJson"
                 icon="code-braces"

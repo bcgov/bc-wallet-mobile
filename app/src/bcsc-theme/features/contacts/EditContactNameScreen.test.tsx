@@ -36,7 +36,7 @@ jest.mock('@/bcsc-theme/state/contacts/useContacts', () => ({
 }))
 
 jest.mock('@bifold/core', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
   const ReactInFactory = require('react')
   return {
     ThemedText: ({ children }: PropsWithChildren) => ReactInFactory.createElement('Text', null, children),
@@ -49,7 +49,7 @@ jest.mock('@bifold/core', () => {
 })
 
 jest.mock('@/bcsc-theme/components/ActionScreenLayout', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
   const ReactInFactory = require('react')
   return {
     ActionScreenLayout: ({ children, onPressPrimaryAction, onPressSecondaryAction }: LayoutProps) =>

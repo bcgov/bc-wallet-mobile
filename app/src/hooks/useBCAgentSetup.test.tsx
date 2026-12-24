@@ -6,6 +6,9 @@ jest.mock('@/configs/ledgers/indy/ledgerResolver', () => ({
     set logger(_: unknown) {},
   },
 }))
+jest.mock('@/bcsc-theme/state/preferences/usePreferences', () => ({
+  usePreferences: () => ({ walletLabel: 'Test Wallet', selectedMediator: 'http://mediator' }),
+}))
 jest.mock('@/store', () => ({
   BCLocalStorageKeys: {
     GenesisTransactions: 'GenesisTransactions',
@@ -30,6 +33,7 @@ import { act, renderHook } from '@testing-library/react-native'
 import useBCAgentSetup from './useBCAgentSetup'
 
 import { CACHED_LEDGER_READ_TIMEOUT_MS } from '@/constants'
+import { activate } from '@/utils/PushNotificationsHelper'
 import { PersistentStorage, useServices, useStore as useStoreBifold } from '@bifold/core'
 import moment from 'moment'
 
@@ -203,12 +207,11 @@ const mockLogger = {
 
 const mockStore = {
   preferences: {
-    walletName: 'Test Wallet',
-    selectedMediator: 'http://mediator',
     usePushNotifications: false,
   },
   developer: {
     enableProxy: false,
+    remoteDebugging: {},
   },
   migration: {
     didMigrateToAskar: true,
@@ -249,6 +252,29 @@ describe('useBCAgentSetup', () => {
     expect(Agent).toHaveBeenCalled()
     expect(result.current.agent?.initialize).toHaveBeenCalled()
     expect(result.current.agent?.didcomm.mediationRecipient.initiateMessagePickup).toHaveBeenCalled()
+  })
+
+  it('should activate push notifications when enabled', async () => {
+    jest
+      .mocked(useStoreBifold)
+      .mockReturnValue([{ ...mockStore, preferences: { usePushNotifications: true } } as any, jest.fn()])
+    const { result } = renderHook(() => useBCAgentSetup())
+
+    await act(async () => {
+      await result.current.initializeAgent({ id: 'wallet-id', key: 'wallet-key', salt: 'wallet-salt' })
+    })
+
+    expect(activate).toHaveBeenCalledWith(result.current.agent)
+  })
+
+  it('should not activate push notifications when disabled', async () => {
+    const { result } = renderHook(() => useBCAgentSetup())
+
+    await act(async () => {
+      await result.current.initializeAgent({ id: 'wallet-id', key: 'wallet-key', salt: 'wallet-salt' })
+    })
+
+    expect(activate).not.toHaveBeenCalled()
   })
 
   it('should still create an agent when the cached ledger read never settles', async () => {

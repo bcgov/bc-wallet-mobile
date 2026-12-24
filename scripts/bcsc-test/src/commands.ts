@@ -1,5 +1,7 @@
+import { ACCOUNT_JSON_FIELDS, create } from './account.ts'
 import { updateAddress } from './address.ts'
 import { logout, switchClient, token } from './auth.ts'
+import { cancel, renew, RENEW_JSON_FIELDS, suspend, unsuspend } from './card.ts'
 import { login } from './login.ts'
 import { setExpiry, setStatus } from './mobile-app.ts'
 import type { ArgSpec, FlagSpec, GroupSpec } from './spec.ts'
@@ -332,41 +334,121 @@ punctuation. IAS stores it in the status comment; it does not choose the status.
     summary: 'Suspend, unsuspend, cancel or renew a card',
     description: `Suspend, unsuspend, cancel or renew the card behind a device.
 
+The usercode is the one the app showed at registration. A change applies to the
+card currently in effect for that registration. Suspend, unsuspend and cancel
+do not change the mobile app registration; use mobile-app set-status for that.
+
 Needs the test-idv-accounts scope.`,
     commands: [
       {
         name: 'suspend',
         summary: 'Suspend a card',
-        description: 'Suspend the card behind a device.',
+        description: `Suspend the card behind a device.
+
+An Activated card becomes Suspended. IAS rejects the change for a card in any
+other state. Use card unsuspend to reverse it.`,
         args: [usercode],
-        flags: [dryRun],
-        examples: [{ comment: 'Suspend a card', command: 'bcsc-test card suspend NCNF-ZNTB' }],
+        flags: [hostname, dryRun],
+        handler: suspend,
+        examples: [
+          { comment: 'Suspend a card', command: 'bcsc-test card suspend NCNF-ZNTB' },
+          { comment: 'Print the request without sending it', command: 'bcsc-test card suspend NCNF-ZNTB --dry-run' },
+        ],
       },
       {
         name: 'unsuspend',
         summary: 'Lift a card suspension',
-        description: 'Lift the suspension on the card behind a device.',
+        description: `Lift the suspension on the card behind a device.
+
+A Suspended card becomes Activated. IAS rejects the change for a card in any
+other state, including a card that was cancelled.`,
         args: [usercode],
-        flags: [dryRun],
-        examples: [{ comment: 'Unsuspend a card', command: 'bcsc-test card unsuspend NCNF-ZNTB' }],
+        flags: [hostname, dryRun],
+        handler: unsuspend,
+        examples: [
+          { comment: 'Unsuspend a card', command: 'bcsc-test card unsuspend NCNF-ZNTB' },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test card unsuspend NCNF-ZNTB --dry-run',
+          },
+        ],
       },
       {
         name: 'cancel',
         summary: 'Cancel a card',
-        description: 'Cancel the card behind a device.',
+        description: `Cancel the card behind a device.
+
+An Activated or Suspended card becomes Deactivated. Card unsuspend cannot reverse
+a cancel: IAS rejects every status change on a Deactivated card, so use a
+disposable usercode. Card renew can issue a new card for the registration, with a
+new CSN, as long as the cancelled card has not reached its expiry date.
+
+Asks for confirmation before sending. --yes skips the prompt, and is required
+when there is no terminal to answer it.`,
         args: [usercode],
-        flags: [yes, dryRun],
-        examples: [{ comment: 'Cancel a card', command: 'bcsc-test card cancel NCNF-ZNTB' }],
+        flags: [hostname, yes, dryRun],
+        handler: cancel,
+        examples: [
+          { comment: 'Cancel a card, after a confirmation prompt', command: 'bcsc-test card cancel NCNF-ZNTB' },
+          { comment: 'Cancel without the prompt, for scripts', command: 'bcsc-test card cancel NCNF-ZNTB --yes' },
+          { comment: 'Print the request without sending it', command: 'bcsc-test card cancel NCNF-ZNTB --dry-run' },
+        ],
       },
       {
         name: 'renew',
         summary: 'Renew or replace a card',
         description: `Renew or replace the card behind a device.
 
-Passing the card's current expiry replaces the card; a later date renews it.`,
+IAS retires the card currently in effect and issues a new one with a new CSN. The
+expiry date decides which. For an Activated card, its current expiry date replaces
+it and a date later than both today and the current expiry renews it. For a
+Deactivated (cancelled) card, either of those dates is accepted only while the
+card has not reached its expiry date, and IAS reports it as a renew. IAS rejects
+any other date, including an earlier one, and rejects a Suspended card.
+
+The test API never reports a card's expiry. A card made by account create expires
+five years after the server's date on the day it was created, and after a renew it
+is the date you passed. Passing that date again is expected to replace the card;
+only a run against a live IAS confirms it.
+
+IAS may also retire other cards and update mobile app registrations for the same
+person; what the device shows has not been verified.
+
+Each run issues another card, so it asks for confirmation. --yes skips the prompt,
+and is required when there is no terminal to answer it.`,
         args: [usercode],
-        flags: [{ name: 'expiry', value: 'date', description: 'The card expiry date (required)' }, dryRun],
-        examples: [{ comment: 'Renew a card', command: 'bcsc-test card renew NCNF-ZNTB --expiry 2031-12-01' }],
+        flags: [
+          {
+            name: 'expiry',
+            value: 'date',
+            description:
+              "The new card's expiry as YYYY-MM-DD. Activated card: the current expiry replaces, a later date renews. Deactivated card: either, while it has not reached its expiry (required)",
+          },
+          hostname,
+          yes,
+          dryRun,
+          json,
+        ],
+        jsonFields: RENEW_JSON_FIELDS,
+        handler: renew,
+        examples: [
+          {
+            comment: 'Renew: a date later than the current expiry',
+            command: 'bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01',
+          },
+          {
+            comment: "Replace: the card's current expiry, here the date the renew above set",
+            command: 'bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01',
+          },
+          {
+            comment: 'Renew without the prompt and print the new CSN as JSON',
+            command: 'bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01 --yes --json csn',
+          },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01 --dry-run',
+          },
+        ],
       },
     ],
   },
@@ -382,22 +464,32 @@ Needs the test-idv-accounts scope.`,
         summary: 'Create a test account',
         description: `Create a test account and print its CSN, birth date and transaction ID.
 
-Identity attributes such as name and address are generated at random.`,
+Only the card type is sent. Every other identity attribute (name, gender,
+address, and a birth date aged 16 to 80) is generated at random by IAS when
+omitted. The CSN and birth date it prints are what you enter in the app.
+
+IAS creates BC Services Card types only, so NA is not accepted.`,
         args: [],
         flags: [
           {
             name: 'card-type',
             value: 'string',
-            description: 'The card type: {COMBO|STANDALONE|NONPHOTO|NA} (required)',
+            description: 'The card type: {COMBO|STANDALONE|NONPHOTO} (required)',
           },
+          hostname,
           dryRun,
           json,
           jq,
         ],
-        jsonFields: ['csn', 'birthDate', 'transactionId'],
+        handler: create,
+        jsonFields: ACCOUNT_JSON_FIELDS,
         examples: [
           { comment: 'Create a combo card account', command: 'bcsc-test account create --card-type COMBO' },
           { comment: 'Print only the CSN', command: 'bcsc-test account create --card-type COMBO --json csn --jq .csn' },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test account create --card-type COMBO --dry-run',
+          },
         ],
       },
     ],

@@ -1,3 +1,4 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import {
   clampEvidenceImagesToSides,
   getCardProcessForCardType,
@@ -6,24 +7,24 @@ import {
   isEvidenceCaptureIncomplete,
   normalizeEvidenceImageLabel,
 } from '@/bcsc-theme/utils/card-utils'
-import { BCSCCardProcess, BCSCCardType, EvidenceImageSide, PhotoMetadata } from 'react-native-bcsc-core'
+import { BCSCCardType, EvidenceImageSide, PhotoMetadata } from 'react-native-bcsc-core'
 
 describe('Card Utils', () => {
   describe('getCardProcessForCardType', () => {
     it('should return BCSC for Combined card type', () => {
-      expect(getCardProcessForCardType(BCSCCardType.ComboCard)).toBe(BCSCCardProcess.BCSCPhoto)
+      expect(getCardProcessForCardType(BCSCCardType.ComboCard)).toBe(CardProcess.BCSCPhoto)
     })
 
     it('should return BCSC for Photo card type', () => {
-      expect(getCardProcessForCardType(BCSCCardType.PhotoCard)).toBe(BCSCCardProcess.BCSCPhoto)
+      expect(getCardProcessForCardType(BCSCCardType.PhotoCard)).toBe(CardProcess.BCSCPhoto)
     })
 
     it('should return BCSCNonPhoto for NonPhoto card type', () => {
-      expect(getCardProcessForCardType(BCSCCardType.NonPhotoCard)).toBe(BCSCCardProcess.BCSCNonPhoto)
+      expect(getCardProcessForCardType(BCSCCardType.NonPhotoCard)).toBe(CardProcess.BCSCNonPhoto)
     })
 
     it('should return NonBCSC for Other card type', () => {
-      expect(getCardProcessForCardType(BCSCCardType.NonBcsc)).toBe(BCSCCardProcess.NonBCSC)
+      expect(getCardProcessForCardType(BCSCCardType.NonBcsc)).toBe(CardProcess.NonBCSC)
     })
 
     it('should return null for null card type', () => {
@@ -41,7 +42,7 @@ describe('Card Utils', () => {
           expect(getCardProcessForCardType(cardType)).toBeNull()
         } else {
           const process = getCardProcessForCardType(cardType)
-          expect(Object.values(BCSCCardProcess)).toContain(process)
+          expect(Object.values(CardProcess)).toContain(process)
         }
       })
     })

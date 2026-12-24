@@ -1,5 +1,6 @@
 import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { useContacts } from '@/bcsc-theme/state/contacts/useContacts'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { formatExpiryBadge, formatTimestamp, getProofRequestExpiry } from '@/bcsc-theme/utils/datetime-utils'
 import { NOTIFICATION_EXPIRY_WARNING_WINDOW_MS } from '@/constants'
@@ -13,9 +14,7 @@ import {
   credentialCustomMetadata,
   CredentialMetadata,
   parsedSchema,
-  ProofRequestExpirationTime,
   Screens,
-  useStore,
 } from '@bifold/core'
 import { useBasicMessages, useConnectionById } from '@bifold/react-hooks'
 import { markProofAsViewed, ProofCustomMetadata, ProofMetadata } from '@bifold/verifier'
@@ -233,7 +232,6 @@ const CredentialOfferNotification = ({ notification }: CredentialNotificationPro
 const ProofRequestNotification = ({ notification }: CredentialNotificationProps) => {
   const { t } = useTranslation()
   const { agent } = useBCSCAgent()
-  const [store] = useStore()
   const { getContactName } = useContacts()
   const navigation = useNavigation<StackNavigationProp<BCSCMainStackParams>>()
   const proof = notification as DidCommProofExchangeRecord
@@ -268,8 +266,7 @@ const ProofRequestNotification = ({ notification }: CredentialNotificationProps)
   // Done proofs only stay in the list until their outcome has been viewed, so treat them as unread
   const isRead = !isDone && Boolean(proofMeta?.request_seen)
 
-  const proofRequestExpirationMs =
-    store.preferences.proofRequestExpirationMs ?? ProofRequestExpirationTime.FortyEightHours
+  const { proofRequestExpirationMs } = usePreferences()
   const effectiveExpiry = isDone
     ? undefined
     : getProofRequestExpiry(proof.createdAt, proofRequestExpirationMs, expiresTime)

@@ -24,9 +24,11 @@ jest.mock('../services/hooks/useRegistrationService', () => ({
 jest.mock('../services/device-registration', () => ({
   readDeviceRegistration: jest.fn(),
 }))
-jest.mock('./useSecureActions', () => ({
-  useSecureActions: jest.fn(),
-}))
+// The default export is what useCardInfo (reached through useBCSCCredential) takes
+jest.mock('./useSecureActions', () => {
+  const useSecureActions = jest.fn()
+  return { __esModule: true, useSecureActions, default: useSecureActions }
+})
 jest.mock('./useVideoPrompts', () => ({
   discardInFlightVerificationRequests: jest.fn(),
 }))
@@ -69,6 +71,7 @@ describe('useVerificationReset', () => {
     jest.mocked(Bifold.useStore).mockReturnValue([
       {
         bcsc: {},
+        authentication: { didAuthenticate: true },
         bcscSecure: {
           walletKey: 'wallet-key',
           securityMethod: 'device_authentication',

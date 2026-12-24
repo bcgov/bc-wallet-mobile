@@ -9,8 +9,8 @@ jest.mock('@/remote-config/RemoteConfig', () => ({
   useRemoteConfig: () => ({ getValue: () => mockFeatureFlags }),
 }))
 
-jest.mock('@bifold/core', () => ({
-  useStore: () => [{ developer: { environment: mockEnvironment } }],
+jest.mock('@/bcsc-theme/state/developer-settings/useDeveloperSettings', () => ({
+  useDeveloperSettings: () => ({ environment: mockEnvironment }),
 }))
 
 jest.mock('@/utils/environment', () => ({

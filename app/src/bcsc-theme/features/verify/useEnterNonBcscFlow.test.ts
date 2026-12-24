@@ -1,16 +1,18 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { popToThenPush } from '@/bcsc-theme/utils/pop-to-then-navigate'
 import * as Bifold from '@bifold/core'
 import { useFocusEffect } from '@react-navigation/native'
 import { act, renderHook } from '@testing-library/react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { useEnterNonBcscFlow } from './useEnterNonBcscFlow'
 
 const mockUpdateCardProcess = jest.fn()
-const mockDeleteScannedCardData = jest.fn()
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: () => ({ updateCardProcess: mockUpdateCardProcess, deleteScannedCardData: mockDeleteScannedCardData }),
+const mockClearSerialAndBirthdate = jest.fn()
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo', () => ({
+  useCardInfo: () => ({
+    updateCardProcess: mockUpdateCardProcess,
+    clearSerialAndBirthdate: mockClearSerialAndBirthdate,
+  }),
 }))
 const mockFailedToWriteToLocalStorageAlert = jest.fn()
 jest.mock('@/hooks/useAlerts', () => ({
@@ -19,14 +21,10 @@ jest.mock('@/hooks/useAlerts', () => ({
 jest.mock('@/bcsc-theme/utils/pop-to-then-navigate', () => ({ popToThenPush: jest.fn() }))
 jest.mock('@bifold/core', () => ({
   ...jest.requireActual('@bifold/core'),
-  useStore: jest.fn(),
   useServices: jest.fn(),
 }))
 
 const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }
-
-const setStore = (bcscSecure: { birthdate?: Date; serial?: string } = {}) =>
-  jest.mocked(Bifold.useStore).mockReturnValue([{ bcscSecure } as never, jest.fn()])
 
 const ROUTES = [{ name: BCSCScreens.DualIdentificationRequired }] as const
 
@@ -42,8 +40,7 @@ describe('useEnterNonBcscFlow', () => {
     navigation = { dispatch: jest.fn(), isFocused: jest.fn().mockReturnValue(true) }
     jest.mocked(Bifold.useServices).mockReturnValue([mockLogger] as never)
     mockUpdateCardProcess.mockResolvedValue(undefined)
-    mockDeleteScannedCardData.mockResolvedValue(undefined)
-    setStore()
+    mockClearSerialAndBirthdate.mockResolvedValue(undefined)
   })
 
   it('saves the non-BCSC card process, then opens the routes above IdentitySelection', async () => {
@@ -51,7 +48,7 @@ describe('useEnterNonBcscFlow', () => {
 
     await enter(result)
 
-    expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+    expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
     expect(popToThenPush).toHaveBeenCalledWith(navigation, BCSCScreens.IdentitySelection, ROUTES)
     expect(mockUpdateCardProcess.mock.invocationCallOrder[0]).toBeLessThan(
       jest.mocked(popToThenPush).mock.invocationCallOrder[0]
@@ -66,24 +63,37 @@ describe('useEnterNonBcscFlow', () => {
     expect(mockLogger.info).toHaveBeenCalledWith('[Test] User chose something, entering the non-BCSC flow')
   })
 
-  it('leaves scanned card data alone when there is none', async () => {
+  it('asks for the scanned card data to be cleared, then sets the card process', async () => {
     const result = renderEnter()
 
     await enter(result)
 
-    expect(mockDeleteScannedCardData).not.toHaveBeenCalled()
+    expect(mockClearSerialAndBirthdate).toHaveBeenCalledTimes(1)
+    expect(mockClearSerialAndBirthdate.mock.invocationCallOrder[0]).toBeLessThan(
+      mockUpdateCardProcess.mock.invocationCallOrder[0]
+    )
   })
 
-  it.each([
-    ['a serial', { serial: 'S00023254' }],
-    ['a birthdate', { birthdate: new Date(1982, 0, 4) }],
-  ])('clears scanned card data when the store holds %s', async (_, bcscSecure) => {
-    setStore(bcscSecure)
+  it('waits for the scanned card data to be cleared before setting the card process', async () => {
+    let finishClear: () => void = () => undefined
+    mockClearSerialAndBirthdate.mockReturnValue(new Promise<void>((resolve) => (finishClear = resolve)))
     const result = renderEnter()
 
-    await enter(result)
+    let pending: Promise<void> = Promise.resolve()
+    act(() => {
+      pending = result.current.enterNonBcscFlow(ROUTES, 'User chose something')
+    })
 
-    expect(mockDeleteScannedCardData).toHaveBeenCalledTimes(1)
+    expect(mockClearSerialAndBirthdate).toHaveBeenCalledTimes(1)
+    expect(mockUpdateCardProcess).not.toHaveBeenCalled()
+
+    await act(async () => {
+      finishClear()
+      await pending
+    })
+
+    expect(mockUpdateCardProcess).toHaveBeenCalledTimes(1)
+    expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
   })
 
   it('navigates once, however often it is called while in flight', async () => {
@@ -118,9 +128,8 @@ describe('useEnterNonBcscFlow', () => {
 
   it.each([
     ['saving the card process', () => mockUpdateCardProcess],
-    ['clearing scanned card data', () => mockDeleteScannedCardData],
+    ['clearing scanned card data', () => mockClearSerialAndBirthdate],
   ])('alerts and stays put when %s fails, then allows a retry', async (_, failing) => {
-    setStore({ serial: 'S00023254' })
     const error = new Error('write failed')
     failing().mockRejectedValueOnce(error)
     const result = renderEnter()
@@ -174,7 +183,7 @@ describe('useEnterNonBcscFlow', () => {
 
     await enter(result)
 
-    expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+    expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
     expect(popToThenPush).not.toHaveBeenCalled()
   })
 })

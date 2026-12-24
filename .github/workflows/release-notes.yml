@@ -18,8 +18,10 @@
 #
 # publish.yml dispatches this twice for every build it tags: once against the
 # previous build of the same version, and once against the last build of the
-# previous version — that second one carrying the summary. It stays available
-# on demand for any other two tags.
+# previous version — that second one carrying the summary. It passes the
+# version and build number too, so the two runs are named for the build and
+# for what each compares against. It stays available on demand for any other
+# two tags.
 #
 # The step scripts live in scripts/release-notes/ — see that directory for
 # the actual logic.
@@ -32,6 +34,8 @@
 # `discussions: write` is a permission it can hold, so the PAT's job stops
 # at reading.
 name: Release Notes
+run-name: >-
+  ${{ inputs.version && format('Release notes {0} build {1} vs {2}', inputs.version, inputs.build_number, inputs.tag_a) || format('Release notes {0} vs {1}', inputs.tag_a, inputs.tag_b) }}
 
 on:
   workflow_dispatch:
@@ -52,6 +56,16 @@ on:
         options:
           - 'yes'
           - 'no'
+      version:
+        description: 'Set by Publish to name the run. Leave blank when running by hand.'
+        required: false
+        default: ''
+        type: string
+      build_number:
+        description: 'Set by Publish to name the run. Leave blank when running by hand.'
+        required: false
+        default: ''
+        type: string
 
 permissions: {}
 

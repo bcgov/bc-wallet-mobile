@@ -1,3 +1,4 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { ErrorRegistry } from '@/errors'
 import { BCDispatchAction, BCState } from '@/store'
@@ -13,6 +14,8 @@ import { useProcessPendingChallenges } from '../features/fcm'
 import { useBCSCApiClientState } from '../hooks/useBCSCApiClient'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
 import { useSystemModalsOnPhaseStack } from '../hooks/useSystemModalsOnPhaseStack'
+import { useAccount } from '../state/account/useAccount'
+import { useAppSecurity } from '../state/app-security/useAppSecurity'
 import { RootPhase } from '../state/root/root-phase'
 import { useRootPhase } from '../state/root/useRootPhase'
 import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
@@ -36,6 +39,8 @@ import {
  */
 const useVerificationRouting = (appReady: boolean) => {
   const [store, dispatch] = useStore<BCState>()
+  const { hasAccount } = useAccount()
+  const { didAuthenticate } = useAppSecurity()
   const { needsVerification, isVerified, isVerificationInProgress, isCardInactive } = useVerificationState()
   const { verificationSkipped, verificationStarted } = useVerificationProgress()
   const { isAvailable: isServerAvailable, hasChecked: serverStatusChecked } = useServerStatus()
@@ -49,17 +54,14 @@ const useVerificationRouting = (appReady: boolean) => {
   // are reset by hand: onboarding again after a removal is due the prompt like a fresh install, and an
   // unlock resumes a started verification like a relaunch does (the lock cleared the in-progress status)
   useEffect(() => {
-    if (store.bcsc.hasAccount === false || store.authentication.didAuthenticate === false) {
+    if (hasAccount === false || didAuthenticate === false) {
       setVerifyPromptAnswered(false)
       setResumeEvaluated(false)
     }
-  }, [store.bcsc.hasAccount, store.authentication.didAuthenticate])
+  }, [hasAccount, didAuthenticate])
 
   // Has an account, is unlocked and needs no session recovery: Home or Verify is the next screen
-  const signedIn =
-    store.bcsc.hasAccount &&
-    store.authentication.didAuthenticate !== false &&
-    store.bcscSecure.sessionRecoveryRequired !== true
+  const signedIn = hasAccount && didAuthenticate !== false && store.bcscSecure.sessionRecoveryRequired !== true
 
   // Started verification (prompt, Home card, renewal or v3 upgrade), whether or not they skipped the
   // prompt, and has neither finished nor re-entered the flow yet. A deactivated card is renewed from
@@ -192,6 +194,7 @@ export interface RootStackViewModel {
 export const useRootStackViewModel = (): RootStackViewModel => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
   const [loadState] = useServices([TOKENS.LOAD_STATE])
   const { isClientReady } = useBCSCApiClientState()
   const { emitErrorModal } = useErrorAlert()
@@ -225,8 +228,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
 
   // Recovery gate: blocks every stack, independent of account state, until the environment is valid again
   // TODO (MD): Remove this gate after all users are on v4.2.0+
-  const showInvalidEnvironment =
-    store.stateLoaded && isProductionBundle() && !isProductionEnvironment(store.developer.environment)
+  const showInvalidEnvironment = store.stateLoaded && isProductionBundle() && !isProductionEnvironment(environment)
 
   const phase = useRootPhase({ appReady, awaitingStatusForResume, showVerifyStack })
   const transition = useRootTransition(
