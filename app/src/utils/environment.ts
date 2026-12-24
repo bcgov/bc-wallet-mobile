@@ -85,6 +85,7 @@ export const getInitialEnvironment = (): IASEnvironment => {
   }
 
   // Fallback: local dev builds for BCSC use SIT
+  // TODO (al): Remove the build target check once BC Wallet is decommissioned
   if (__DEV__ && Config.BUILD_TARGET === Mode.BCSC) {
     return IASEnvironment.SIT
   }
@@ -103,6 +104,9 @@ export const isProductionBundle = (): boolean => {
 /**
  * Determines if the app was built as BC Services Card, in any variant (prod, test, qa, dev). The BC Wallet
  * bundle can also run in BCSC mode, but its build numbers are not the ones IAS knows.
+ *
+ * TODO (al): Remove this check once BC Wallet is decommissioned
+ *
  * @returns True if the current bundle ID is a BC Services Card one, false otherwise.
  */
 export const isBCServicesCardBundle = (): boolean => {

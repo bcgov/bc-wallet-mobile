@@ -56,6 +56,7 @@ import { container } from 'tsyringe'
 import { AppContainer } from './container-imp'
 
 // Only english in BCSC, all three languages in BC Wallet
+// TODO (al): Remove this check once BC Wallet is decommissioned
 initLanguages(Config.BUILD_TARGET === Mode.BCSC ? { en: localization.en } : localization)
 void initIssuer(appLogger)
 
@@ -71,6 +72,7 @@ const deepLinkViewModel = new DeepLinkViewModel(
   pairingService,
   connectionInvitationService
 )
+// TODO (al): Remove this check once BC Wallet is decommissioned
 const appMode = Config.BUILD_TARGET === Mode.BCSC ? Mode.BCSC : Mode.BCWallet
 const { service: fcmService, viewModel: fcmViewModel } = createFcm(
   appLogger,
@@ -145,6 +147,7 @@ const App = () => {
           <StoreProvider initialState={initialState} reducer={reducer}>
             <ThemeProvider
               themes={themes}
+              // TODO (al): Remove this check once BC Wallet is decommissioned
               defaultThemeName={Config.BUILD_TARGET === Mode.BCSC ? BCThemeNames.Light : BCThemeNames.BCWallet}
             >
               <NavigationContainerProvider>
