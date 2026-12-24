@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import React from 'react'
@@ -12,7 +11,12 @@ const mockFormatTime = jest.fn()
 const mockNavigate = jest.fn()
 
 // Mutable store so individual tests can flip developer mode.
-const mockStore = { preferences: { alternateContactNames: {} as Record<string, string>, developerModeEnabled: false } }
+const mockStore = { preferences: { alternateContactNames: {} as Record<string, string> } }
+const mockPreferences = { developerModeEnabled: false }
+
+jest.mock('@/bcsc-theme/state/preferences/usePreferences', () => ({
+  usePreferences: () => mockPreferences,
+}))
 
 jest.mock('@bifold/react-hooks', () => ({
   useConnectionById: (id: string) => mockUseConnectionById(id),
@@ -23,7 +27,7 @@ jest.mock('./services/usePinnedContacts', () => ({
 }))
 
 jest.mock('@bifold/core', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     ScreenWrapper: ({ children }: any) => ReactInFactory.createElement('View', null, children),
@@ -45,7 +49,7 @@ jest.mock('@bifold/core', () => {
 
 // Lightweight ListButton stand-ins: expose testID/onPress so presses can be asserted.
 jest.mock('@/bcsc-theme/components/ListButton', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     ListButtonGroup: ({ children }: any) => ReactInFactory.createElement('View', null, children),
@@ -68,7 +72,7 @@ describe('ContactDetailsScreen', () => {
     mockIsPinned.mockReset().mockReturnValue(false)
     mockTogglePin.mockReset()
     mockFormatTime.mockReset().mockReturnValue('date-stub')
-    mockStore.preferences.developerModeEnabled = false
+    mockPreferences.developerModeEnabled = false
     mockUseConnectionById.mockReset().mockReturnValue({
       id: 'conn-1',
       theirLabel: 'Acme Corp',
@@ -130,13 +134,13 @@ describe('ContactDetailsScreen', () => {
   })
 
   it('hides the View JSON action when developer mode is disabled', () => {
-    mockStore.preferences.developerModeEnabled = false
+    mockPreferences.developerModeEnabled = false
     renderScreen()
     expect(screen.queryByTestId('id/ViewJSON')).toBeNull()
   })
 
   it('shows View JSON in developer mode and navigates with the serialized connection', () => {
-    mockStore.preferences.developerModeEnabled = true
+    mockPreferences.developerModeEnabled = true
     renderScreen()
     fireEvent.press(screen.getByTestId('id/ViewJSON'))
     expect(mockNavigate).toHaveBeenCalledWith(
@@ -146,7 +150,7 @@ describe('ContactDetailsScreen', () => {
   })
 
   it('falls back to the raw connection object when toJSON is unavailable', () => {
-    mockStore.preferences.developerModeEnabled = true
+    mockPreferences.developerModeEnabled = true
     mockUseConnectionById.mockReturnValue({ id: 'conn-2', theirLabel: 'Beta Inc' })
     renderScreen()
     fireEvent.press(screen.getByTestId('id/ViewJSON'))
@@ -157,7 +161,7 @@ describe('ContactDetailsScreen', () => {
   })
 
   it('renders without crashing when the connection is missing', () => {
-    mockStore.preferences.developerModeEnabled = true
+    mockPreferences.developerModeEnabled = true
     mockUseConnectionById.mockReturnValue(undefined)
     renderScreen()
     // Empty-object fallback for the JSON blob.

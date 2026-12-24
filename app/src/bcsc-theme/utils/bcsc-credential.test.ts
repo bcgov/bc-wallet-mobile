@@ -1,4 +1,5 @@
-import { BCSCAccountType, BCSCCardProcess, BCSCCardType, CredentialInfo } from 'react-native-bcsc-core'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { BCSCAccountType, BCSCCardType, CredentialInfo } from 'react-native-bcsc-core'
 import { createMinimalCredential, createVerifiedCredential, isCredentialDeactivated } from './bcsc-credential'
 import { BCSCEvent, BCSCReason } from './id-token'
 
@@ -61,9 +62,9 @@ describe('createMinimalCredential', () => {
 
 describe('createVerifiedCredential', () => {
   it.each([
-    [BCSCCardProcess.BCSCPhoto, BCSCCardType.PhotoCard, BCSCAccountType.PhotoCard],
-    [BCSCCardProcess.BCSCNonPhoto, BCSCCardType.NonPhotoCard, BCSCAccountType.NonPhotoCard],
-    [BCSCCardProcess.NonBCSC, BCSCCardType.NonBcsc, BCSCAccountType.NoBcscCard],
+    [CardProcess.BCSCPhoto, BCSCCardType.PhotoCard, BCSCAccountType.PhotoCard],
+    [CardProcess.BCSCNonPhoto, BCSCCardType.NonPhotoCard, BCSCAccountType.NonPhotoCard],
+    [CardProcess.NonBCSC, BCSCCardType.NonBcsc, BCSCAccountType.NoBcscCard],
   ])('types the credential for the %s process', (cardProcess, cardType, accountType) => {
     const credential = createVerifiedCredential('https://issuer.example.com', 'client-123', cardProcess)
 

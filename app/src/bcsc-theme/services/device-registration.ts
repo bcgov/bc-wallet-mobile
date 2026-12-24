@@ -4,7 +4,8 @@ import { ErrorRegistry } from '@/errors/errorRegistry'
 import type { BifoldLogger } from '@bifold/core'
 import type { NativeAccount } from 'react-native-bcsc-core'
 // eslint-disable-next-line no-restricted-imports -- the one caller: the registration is saved and cleared here only
-import { clearRegistration, getAccount, getToken, setRegistration, TokenType } from 'react-native-bcsc-core'
+import { clearRegistration, getToken, setRegistration, TokenType } from 'react-native-bcsc-core'
+import { readAccount } from './account'
 
 const LOG_TAG = '[DeviceRegistration]'
 
@@ -44,7 +45,7 @@ const isNonEmptyString = (value: unknown): value is string => typeof value === '
 export const readStoredDeviceRegistration = async (
   account?: NativeAccount | null
 ): Promise<StoredDeviceRegistration> => {
-  const storedAccount = account === undefined ? await getAccount() : account
+  const storedAccount = account === undefined ? await readAccount() : account
 
   if (!storedAccount) {
     // Nothing is registered without an account, and the token read rejects without one

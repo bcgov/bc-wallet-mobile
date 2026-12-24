@@ -308,8 +308,9 @@ connection behind that would have stalled the next attempt.
 
 Facts that decide whether a settings row exists, such as the account security method behind
 "Change PIN", live in secure state (`store.bcscSecure`): hydrated from the native account record at
-launch and updated wherever the user changes them. A screen reads them synchronously; it never reads
-them natively on focus and re-renders, and a row whose gate is still unknown stays hidden.
+unlock and updated wherever the user changes them. A screen reads them synchronously through their
+store hook (`useAppSecurity` for the security method); it never reads them natively on focus and
+re-renders, and a row whose gate is still unknown stays hidden.
 
 **Why:** the settings sections animate layout changes (`LinearTransition`), so a row that appears or
 disappears after mount slides every row below it. "Change PIN" rendered on a default and was dropped
@@ -413,8 +414,8 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 - When something that fails silently could explain a step's failure, pass its health as that step's
   `context`, only on the steps it could explain. Use status codes only, never values: `getPushTokenStatus`
-  (placeholder push tokens) and `getAccountReadStatus` from bcsc-core (why `getAccount` resolved null). Call
-  `getAccountReadStatus` only after `getAccount` returns null, and never let a diagnostic call replace the
+  (placeholder push tokens) and `getAccountReadStatus` from bcsc-core (why `readAccount` resolved null). Call
+  `getAccountReadStatus` only after `readAccount` returns null, and never let a diagnostic call replace the
   real failure. `withAccount` already does this: its `AccountNotFoundError` carries the status as `readContext`.
 
 ## Derived state: compute it from its inputs, don't store a flag

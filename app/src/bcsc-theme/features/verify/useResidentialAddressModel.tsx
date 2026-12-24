@@ -3,8 +3,8 @@ import {
   useDeviceAuthorizationRecovery,
   useIsDeviceAuthorizationRecovering,
 } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useNonBCSCIdentity } from '@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
@@ -52,7 +52,7 @@ const useResidentialAddressModel = ({ navigation, onInvalidSubmit }: useResident
   const authorizationService = useAuthorizationService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { emitErrorModal } = useErrorAlert()
-  const { updateCardProcess } = useSecureActions()
+  const { birthdate, updateCardProcess } = useCardInfo()
   const { deviceCode, deviceCodeExpiresAt, updateDeviceCodes } = useDeviceCodes()
   const { userMetadata, residentialAddressDraft, updateUserMetadata, updateResidentialAddressDraft } =
     useNonBCSCIdentity()
@@ -176,9 +176,9 @@ const useResidentialAddressModel = ({ navigation, onInvalidSubmit }: useResident
 
     // missing required user attributes
     // making the assumption that the user metadata has been previously saved ie: Step 1
-    if (!store.bcscSecure.birthdate || !userMetadata?.name) {
+    if (!birthdate || !userMetadata?.name) {
       logger.error('ResidentialAddressScreen.handleSubmit -> invalid state detected', {
-        hasBirthdate: Boolean(store.bcscSecure.birthdate),
+        hasBirthdate: Boolean(birthdate),
         hasName: Boolean(userMetadata?.name),
       })
 
@@ -195,7 +195,7 @@ const useResidentialAddressModel = ({ navigation, onInvalidSubmit }: useResident
       const deviceAuthConfig = {
         firstName: userMetadata.name.first,
         lastName: userMetadata.name.last,
-        birthdate: formatBirthdateForApi(store.bcscSecure.birthdate),
+        birthdate: formatBirthdateForApi(birthdate),
         middleNames: userMetadata.name.middle,
         address: {
           streetAddress: mergedStreetAddress,
@@ -258,6 +258,7 @@ const useResidentialAddressModel = ({ navigation, onInvalidSubmit }: useResident
     validateForm,
     formState,
     store,
+    birthdate,
     userMetadata,
     deviceCode,
     deviceCodeExpiresAt,

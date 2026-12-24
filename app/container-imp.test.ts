@@ -1,8 +1,11 @@
 import { DispatchAction, LocalStorageKeys, PersistentStorage, TOKENS } from '@bifold/core'
 import { RemoteLogger, RemoteLoggerOptions } from '@bifold/remote-logs'
+import { BasicAppContext } from '@mocks/helpers/app'
+import { act, renderHook } from '@testing-library/react-native'
 import { Config } from 'react-native-config'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import { AppContainer } from './container-imp'
+import { useDeveloperSettings } from './src/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { BCLocalStorageKeys } from './src/store'
 import { MAX_APP_BUILD_HISTORY } from './src/utils/app-build'
 
@@ -276,5 +279,31 @@ describe('AppContainer TOKENS.LOAD_STATE (mediator preferences vs MEDIATOR_URL)'
     await loadPreferences()
 
     expect(storeCalls.map(({ key }) => key)).toEqual([LocalStorageKeys.Preferences])
+  })
+})
+
+describe('AppContainer TOKENS.LOAD_STATE (remote logging)', () => {
+  const relaunch = async () => {
+    const { registrations, logger } = buildContainer()
+    const loadState = registrations.get(TOKENS.LOAD_STATE) as (dispatch: jest.Mock) => Promise<void>
+    await loadState(jest.fn())
+    return logger
+  }
+
+  it('resumes a recorded remote logging session after a relaunch, until it is cleared', async () => {
+    const { result } = renderHook(() => useDeveloperSettings(), { wrapper: BasicAppContext })
+
+    act(() => {
+      result.current.recordRemoteLoggingSession(654321)
+    })
+    const resumed = await relaunch()
+    expect(resumed.remoteLoggingEnabled).toBe(true)
+    expect(resumed.sessionId).toBe(654321)
+
+    act(() => {
+      result.current.clearRemoteLoggingSession()
+    })
+    const cleared = await relaunch()
+    expect(cleared.remoteLoggingEnabled).toBe(false)
   })
 })

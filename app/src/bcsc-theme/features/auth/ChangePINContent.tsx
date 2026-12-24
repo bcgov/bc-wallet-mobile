@@ -1,11 +1,12 @@
 import { ChangePINForm } from '@/bcsc-theme/features/auth/components/ChangePINForm'
 import { PINEntryForm, PINEntryResult } from '@/bcsc-theme/features/auth/components/PINEntryForm'
 import { useWalletService } from '@/bcsc-theme/services/hooks/useWalletService'
-import { BCDispatchAction, BCState } from '@/store'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
+import { TOKENS, useServices } from '@bifold/core'
 import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native'
 import { useCallback } from 'react'
-import { AccountSecurityMethod, canPerformDeviceAuthentication, setAccountSecurityMethod } from 'react-native-bcsc-core'
+import { canPerformDeviceAuthentication } from 'react-native-bcsc-core'
 
 export interface ChangePINContentProps {
   isChangingExistingPIN: boolean
@@ -33,7 +34,7 @@ export const ChangePINContent = ({
   const navigation = useNavigation<NavigationProp<ParamListBase>>()
   const walletService = useWalletService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const [, dispatch] = useStore<BCState>()
+  const { updateSecurityMethod } = useAppSecurity()
 
   const handleChangePINSuccess = useCallback(
     async (result: PINEntryResult) => {
@@ -51,11 +52,9 @@ export const ChangePINContent = ({
   const handleCreatePINSuccess = useCallback(
     async (result: PINEntryResult) => {
       const isDeviceAuthAvailable = await canPerformDeviceAuthentication()
-      const method = isDeviceAuthAvailable
-        ? AccountSecurityMethod.PinWithDeviceAuth
-        : AccountSecurityMethod.PinNoDeviceAuth
-      await setAccountSecurityMethod(method)
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_SECURITY_METHOD, payload: [method] })
+      await updateSecurityMethod(
+        isDeviceAuthAvailable ? SecurityMethod.PinWithDeviceAuth : SecurityMethod.PinNoDeviceAuth
+      )
 
       logger.info('Switched to PIN security method')
 
@@ -65,7 +64,7 @@ export const ChangePINContent = ({
         onCreatePINSuccess()
       }
     },
-    [logger, navigation, walletService, onCreatePINSuccess, dispatch]
+    [logger, navigation, walletService, onCreatePINSuccess, updateSecurityMethod]
   )
 
   if (isChangingExistingPIN) {

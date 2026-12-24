@@ -1,7 +1,8 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { BCState } from '@/store'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { selectAccountFlags } from '../state/account-flags/selectors'
+import { selectCardInfo } from '../state/card-info/selectors'
 import { selectDeviceCodes } from '../state/device-codes/selectors'
 import { selectAdditionalEvidence } from '../state/evidence/selectors'
 import { selectVerificationProgress } from '../state/verification-progress/selectors'
@@ -45,7 +46,7 @@ const getIdStepRoute = (store: BCState, idCompletion: StepCompletionResult['id']
     }
   }
   if (idCompletion.nonBcscNeedsAdditionalCard) {
-    return { name: BCSCScreens.EvidenceTypeList, params: { cardProcess: BCSCCardProcess.NonBCSC } }
+    return { name: BCSCScreens.EvidenceTypeList, params: { cardProcess: CardProcess.NonBCSC } }
   }
   if (idCompletion.nonPhotoBcscNeedsAdditionalCard) {
     return { name: BCSCScreens.AdditionalIdentificationRequired }
@@ -56,7 +57,8 @@ const getIdStepRoute = (store: BCState, idCompletion: StepCompletionResult['id']
   // cardProcess or deviceCode means the card is already authorized, or the user is in the
   // Non-BCSC evidence flow — both handled above — so this only catches the pre-authorization
   // serial state.
-  if (store.bcscSecure.serial && !selectDeviceCodes(store).deviceCode && !store.bcscSecure.cardProcess) {
+  const { serial, cardProcess } = selectCardInfo(store)
+  if (serial && !selectDeviceCodes(store).deviceCode && !cardProcess) {
     return { name: BCSCScreens.EnterBirthdate }
   }
   return { name: BCSCScreens.IdentitySelection }
@@ -112,7 +114,7 @@ export const getResumeStepRoute = (store: BCState): ResumeStepRoute => {
     case 'address':
       return { name: BCSCScreens.ResidentialAddress }
     case 'email':
-      return { name: BCSCScreens.EnterEmail, params: { cardProcess: store.bcscSecure.cardProcess as BCSCCardProcess } }
+      return { name: BCSCScreens.EnterEmail, params: { cardProcess: selectCardInfo(store).cardProcess as CardProcess } }
     case 'verify':
       return { name: BCSCScreens.VerificationMethodSelection }
     case 'transfer':

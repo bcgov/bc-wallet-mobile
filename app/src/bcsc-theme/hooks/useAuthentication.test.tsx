@@ -59,7 +59,10 @@ describe('useAuthentication', () => {
 
     // disclaimer already dismissed — getHideDeviceAuthPrepFlag returns true
     jest.mocked(getHideDeviceAuthPrepFlag).mockResolvedValue(true)
-    jest.mocked(Bifold.useStore).mockReturnValue([{} as any, jest.fn()])
+    // The lock screen: secure state is empty until unlock loads it
+    jest
+      .mocked(Bifold.useStore)
+      .mockReturnValue([{ bcscSecure: {}, authentication: { didAuthenticate: false } } as any, jest.fn()])
     jest.mocked(useAlertsModule.useAlerts).mockReturnValue({
       deviceAuthenticationErrorAlert: jest.fn(),
       problemWithAppAlert: jest.fn(),

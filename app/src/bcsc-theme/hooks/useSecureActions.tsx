@@ -1,16 +1,19 @@
+import { readAccount } from '@/bcsc-theme/services/account'
 import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { saveEvidence } from '@/bcsc-theme/services/evidence'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
+import { toSecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
+import { CardProcess, toCardProcess, toNativeCardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction, BCSCSecureState, BCState, NonBCSCUserMetadata } from '@/store'
 import { throwNativeBcscError } from '@bcsc-theme/utils/native-error-map'
-import { BifoldLogger, DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
+import { BifoldLogger, TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback } from 'react'
 import { Platform } from 'react-native'
 import {
-  BCSCCardProcess,
   CredentialInfo,
   deleteAccountFlags,
   deleteAuthorizationRequest,
@@ -19,7 +22,6 @@ import {
   deleteSavedServices,
   deleteToken,
   EvidenceMetadata,
-  getAccount,
   getAccountFlags,
   getAuthorizationRequest,
   getCredential,
@@ -69,7 +71,6 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  * ```tsx
  * const {
  *   updateTokens,
- *   updateUserInfo,
  *   hydrateSecureState,
  *   clearSecureState,
  *   deleteSecureData
@@ -93,6 +94,7 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  */
 export const useSecureActions = () => {
   const [, dispatch] = useStore<BCState>()
+  const { updateDidAuthenticate, updateWalletKey } = useAppSecurity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
   const { verificationStarted } = useVerificationProgress()
@@ -222,6 +224,8 @@ export const useSecureActions = () => {
    * Update user info in state and persist to native storage
    *
    * @param userInfo - The card details to save. The email is saved through `useAccountFlags`.
+   * @deprecated Use `updateSerialAndBirthdate` from `useCardInfo` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateUserInfo = useCallback(
     async (userInfo: { birthdate?: Date; serial?: string }) => {
@@ -274,11 +278,14 @@ export const useSecureActions = () => {
    *
    * State changes only after the native write succeeds, so a failed write leaves the previous process in
    * place rather than one native storage doesn't hold.
+   *
+   * @deprecated Use `updateCardProcess` from `useCardInfo` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateCardProcess = useCallback(
-    async (cardProcess: BCSCCardProcess | undefined | null) => {
+    async (cardProcess: CardProcess | undefined | null) => {
       if (cardProcess !== undefined) {
-        await persistAuthorizationRequest({ cardProcess: cardProcess ?? undefined })
+        await persistAuthorizationRequest({ cardProcess: toNativeCardProcess(cardProcess) })
       }
 
       dispatch({
@@ -303,20 +310,6 @@ export const useSecureActions = () => {
       payload: [true],
     })
   }, [dispatch])
-
-  /**
-   * Update wallet key in state
-   * This is the PBKDF2 hash of the PIN used for Askar wallet encryption
-   */
-  const updateWalletKey = useCallback(
-    (walletKey?: string) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_WALLET_KEY,
-        payload: [walletKey],
-      })
-    },
-    [dispatch]
-  )
 
   /**
    * Update a saved service bookmark status and persist to native storage.
@@ -383,7 +376,7 @@ export const useSecureActions = () => {
       logger.info('Hydrating secure state from native storage...')
 
       // The registration (client ID, issuer and its token) is read through its owner, from this account
-      const account = await getAccount()
+      const account = await readAccount()
 
       // Load the rest from native storage in parallel
       const [
@@ -742,7 +735,7 @@ export const useSecureActions = () => {
         userCode: authRequest?.userCode,
         deviceCodeExpiresAt: authRequest?.expiry ? new Date(authRequest.expiry * 1000) : undefined,
         cardProcess,
-        securityMethod: account?.securityMethod,
+        securityMethod: account ? toSecurityMethod(account.securityMethod) : undefined,
 
         ...effectiveTokens,
 
@@ -805,11 +798,8 @@ export const useSecureActions = () => {
     logger.info('Logging out user - clearing secure state and marking as not authenticated')
     clearSecureState()
     dispatch({ type: BCDispatchAction.SET_HAS_ACCOUNT, payload: [true] })
-    dispatch({
-      type: DispatchAction.DID_AUTHENTICATE,
-      payload: [false],
-    })
-  }, [logger, clearSecureState, dispatch])
+    updateDidAuthenticate(false)
+  }, [logger, clearSecureState, dispatch, updateDidAuthenticate])
 
   /**
    * Completely removes sensitive data from native storage.
@@ -867,6 +857,9 @@ export const useSecureActions = () => {
    * card's data would otherwise be restored on the next unlock and pre-filled for another ID.
    *
    * State changes only after the native write succeeds, so a failure leaves the two in step.
+   *
+   * @deprecated Use `clearSerialAndBirthdate` from `useCardInfo` instead.
+   * Removed once every caller has moved to the hook.
    */
   const deleteCardInfo = useCallback(async () => {
     try {
@@ -914,7 +907,6 @@ export const useSecureActions = () => {
     updateUserInfo,
     clearAuthorizationRequest,
     updateCardProcess,
-    updateWalletKey,
     continueVerificationProcess,
     updateSavedService,
     handleSuccessfulAuth,
@@ -923,6 +915,7 @@ export const useSecureActions = () => {
     logout,
     deleteSecureData,
     deleteVerificationData,
+    /** @deprecated Use `clearSerialAndBirthdate` from `useCardInfo` instead. */
     deleteScannedCardData: deleteCardInfo,
   }
 }
@@ -953,7 +946,7 @@ async function dropAbandonedEvidence(evidence: EvidenceMetadata[], logger: Bifol
 function hydrateCardProcess(
   authRequest: NativeAuthorizationRequest | null,
   evidenceData: EvidenceMetadata[]
-): BCSCCardProcess | undefined {
+): CardProcess | undefined {
   // If there's no authorization request, we can't determine the card process
   if (!authRequest) {
     return
@@ -961,12 +954,12 @@ function hydrateCardProcess(
 
   // If cardProcess is already set in the authRequest, use that
   if (authRequest.cardProcess) {
-    return authRequest.cardProcess
+    return toCardProcess(authRequest.cardProcess)
   }
 
   // If there's no deviceCode and there is evidence data, assume NonBCSC process
   if (!authRequest.deviceCode && evidenceData.length > 0) {
-    return BCSCCardProcess.NonBCSC
+    return CardProcess.NonBCSC
   }
 }
 

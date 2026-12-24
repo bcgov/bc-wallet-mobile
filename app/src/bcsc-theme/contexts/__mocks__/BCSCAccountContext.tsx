@@ -1,6 +1,6 @@
 import React from 'react'
 
-export const useAccount = jest.fn(() => ({
+export const useBCSCAccount = jest.fn(() => ({
   given_name: 'John',
   family_name: 'Doe',
   birthdate: '1990-01-01',

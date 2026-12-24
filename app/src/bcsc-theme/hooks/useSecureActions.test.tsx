@@ -1,3 +1,5 @@
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
@@ -116,6 +118,7 @@ describe('useSecureActions', () => {
           isHydrated: true,
           additionalEvidenceData: [],
         },
+        authentication: { didAuthenticate: true },
       } as any,
       mockDispatch,
     ])
@@ -149,7 +152,7 @@ describe('useSecureActions', () => {
       jest.mocked(setAuthorizationRequest).mockRejectedValueOnce(nativeError('E_SET_AUTH_REQUEST_ERROR'))
       const { result } = renderHook(() => useSecureActions())
 
-      await expect(result.current.updateCardProcess(BCSCCardProcess.BCSCPhoto)).rejects.toMatchObject({
+      await expect(result.current.updateCardProcess(CardProcess.BCSCPhoto)).rejects.toMatchObject({
         appEvent: AppEventCode.NATIVE_STORAGE_WRITE_FAILED,
       })
     })
@@ -291,7 +294,7 @@ describe('useSecureActions', () => {
       expect(setAccount).not.toHaveBeenCalled()
     })
 
-    it('hydrates securityMethod from the account record', async () => {
+    it('hydrates securityMethod from the account record, as the app enum', async () => {
       jest.mocked(getAccount).mockResolvedValue({
         ...baseAccount,
         issuer: 'https://idsit.gov.bc.ca',
@@ -306,7 +309,20 @@ describe('useSecureActions', () => {
         await result.current.hydrateSecureState()
       })
 
-      expect(captureHydrateField('securityMethod')).toBe(AccountSecurityMethod.DeviceAuth)
+      expect(captureHydrateField('securityMethod')).toBe(SecurityMethod.DeviceAuth)
+    })
+
+    it('hydrates no securityMethod when there is no account record', async () => {
+      jest.mocked(getAccount).mockResolvedValue(null)
+      jest.mocked(getAuthorizationRequest).mockResolvedValue(null)
+
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.hydrateSecureState()
+      })
+
+      expect(captureHydrateField('securityMethod')).toBeUndefined()
     })
 
     it('fills nothing in when the account already has issuer and clientID', async () => {
@@ -1359,6 +1375,7 @@ describe('useSecureActions', () => {
         {
           bcsc: { credentialMetadata: { bcscReason: 'Expired by System' } },
           bcscSecure: { isHydrated: true, additionalEvidenceData: [] },
+          authentication: { didAuthenticate: true },
         } as any,
         mockDispatch,
       ])
@@ -1389,12 +1406,14 @@ describe('useSecureActions', () => {
     })
 
     it('leaves the device unverified while a started verification is being resumed, so the finish step completes setup', async () => {
-      jest
-        .mocked(Bifold.useStore)
-        .mockReturnValue([
-          { bcsc: { verificationStarted: true }, bcscSecure: { isHydrated: true, additionalEvidenceData: [] } } as any,
-          mockDispatch,
-        ])
+      jest.mocked(Bifold.useStore).mockReturnValue([
+        {
+          bcsc: { verificationStarted: true },
+          bcscSecure: { isHydrated: true, additionalEvidenceData: [] },
+          authentication: { didAuthenticate: true },
+        } as any,
+        mockDispatch,
+      ])
 
       const { result } = renderHook(() => useSecureActions())
       await act(async () => {
@@ -1518,8 +1537,7 @@ describe('useSecureActions', () => {
     })
   })
 
-  // A failed unlock must leave nothing behind, so tapping Unlock again behaves like a first attempt.
-  describe('handleSuccessfulAuth retry after a hydration failure', () => {
+  describe('handleSuccessfulAuth', () => {
     const readError = () => Object.assign(new Error('native E_GET_ACCOUNT_ERROR'), { code: 'E_GET_ACCOUNT_ERROR' })
     const mockGetTokensForRefreshToken = jest.fn()
 
@@ -1546,6 +1564,22 @@ describe('useSecureActions', () => {
       } as any)
     })
 
+    it('stores the wallet key it is given once secure state is loaded, then unlocks', async () => {
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.handleSuccessfulAuth('wallet-key')
+      })
+
+      const actions = mockDispatch.mock.calls.map(([action]) => action)
+      expect(actions.slice(-3)).toEqual([
+        expect.objectContaining({ type: BCDispatchAction.HYDRATE_SECURE_STATE }),
+        { type: BCDispatchAction.UPDATE_SECURE_WALLET_KEY, payload: ['wallet-key'] },
+        { type: BCDispatchAction.SUCCESSFUL_AUTH },
+      ])
+    })
+
+    // A failed unlock must leave nothing behind, so tapping Unlock again behaves like a first attempt
     it('leaves the store, keychain and server untouched when a native read fails', async () => {
       jest.mocked(getAccount).mockRejectedValueOnce(readError())
       const { result } = renderHook(() => useSecureActions())
@@ -1588,6 +1622,23 @@ describe('useSecureActions', () => {
       expect(mockGetTokensForRefreshToken).toHaveBeenCalledWith('stored-refresh')
       expect(captureHydrateField('isHydrated')).toBe(true)
       expect(captureHydrateField('refreshToken')).toBe('fresh-refresh')
+    })
+  })
+
+  describe('logout', () => {
+    it('clears secure state, keeps the account known, then marks the user as not unlocked', () => {
+      const { result } = renderHook(() => useSecureActions())
+
+      act(() => {
+        result.current.logout()
+      })
+
+      // The root routes on these: the account stays known, so it shows the lock screen, not onboarding
+      expect(mockDispatch.mock.calls.map(([action]) => [action.type, action.payload])).toEqual([
+        [BCDispatchAction.CLEAR_SECURE_STATE, [undefined]],
+        [BCDispatchAction.SET_HAS_ACCOUNT, [true]],
+        [Bifold.DispatchAction.DID_AUTHENTICATE, [false]],
+      ])
     })
   })
 
@@ -1637,7 +1688,7 @@ describe('useSecureActions', () => {
       const { result } = renderHook(() => useSecureActions())
 
       await act(async () => {
-        await result.current.updateCardProcess(BCSCCardProcess.NonBCSC)
+        await result.current.updateCardProcess(CardProcess.NonBCSC)
       })
 
       expect(setAuthorizationRequest).toHaveBeenCalledWith(
@@ -1645,18 +1696,39 @@ describe('useSecureActions', () => {
       )
       expect(mockDispatch).toHaveBeenCalledWith({
         type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS,
-        payload: [BCSCCardProcess.NonBCSC],
+        payload: [CardProcess.NonBCSC],
       })
       expect(jest.mocked(setAuthorizationRequest).mock.invocationCallOrder[0]).toBeLessThan(
         mockDispatch.mock.invocationCallOrder[0]
       )
     })
 
+    it('clears the saved process, keeping the other saved fields', async () => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValue({
+        deviceCode: 'device-code',
+        userCode: 'USER',
+        cardProcess: BCSCCardProcess.BCSCPhoto,
+      } as any)
+      const { result } = renderHook(() => useSecureActions())
+
+      await act(async () => {
+        await result.current.updateCardProcess(null)
+      })
+
+      const written = jest.mocked(setAuthorizationRequest).mock.calls[0][0]
+      expect(written).toMatchObject({ deviceCode: 'device-code', userCode: 'USER' })
+      expect(written.cardProcess).toBeUndefined()
+      expect(mockDispatch).toHaveBeenCalledWith({
+        type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS,
+        payload: [null],
+      })
+    })
+
     it('leaves state unchanged when the native write fails', async () => {
       jest.mocked(setAuthorizationRequest).mockRejectedValueOnce(new Error('write failed'))
       const { result } = renderHook(() => useSecureActions())
 
-      await expect(result.current.updateCardProcess(BCSCCardProcess.NonBCSC)).rejects.toBeDefined()
+      await expect(result.current.updateCardProcess(CardProcess.NonBCSC)).rejects.toBeDefined()
 
       expect(mockDispatch).not.toHaveBeenCalledWith(
         expect.objectContaining({ type: BCDispatchAction.UPDATE_SECURE_CARD_PROCESS })
@@ -1937,7 +2009,7 @@ describe('useSecureActions', () => {
         await result.current.hydrateSecureState()
       })
 
-      expect(captureHydratedCardProcess()).toBe(BCSCCardProcess.NonBCSC)
+      expect(captureHydratedCardProcess()).toBe(CardProcess.NonBCSC)
     })
 
     it('still infers NonBCSC when a failed combo-card scan left a stale serial (no deviceCode)', async () => {
@@ -1951,7 +2023,7 @@ describe('useSecureActions', () => {
         await result.current.hydrateSecureState()
       })
 
-      expect(captureHydratedCardProcess()).toBe(BCSCCardProcess.NonBCSC)
+      expect(captureHydratedCardProcess()).toBe(CardProcess.NonBCSC)
     })
 
     it('does not infer NonBCSC once a deviceCode shows the card was actually authorized', async () => {
@@ -1987,7 +2059,7 @@ describe('useSecureActions', () => {
         await result.current.hydrateSecureState()
       })
 
-      expect(captureHydratedCardProcess()).toBe(BCSCCardProcess.BCSCPhoto)
+      expect(captureHydratedCardProcess()).toBe(CardProcess.BCSCPhoto)
     })
   })
 

@@ -2,13 +2,17 @@ import DevConfirmationGate from '@/bcsc-theme/components/DevConfirmationGate'
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
 import { mediatorLabel } from '@/bcsc-theme/features/agent/services/mediator-service'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { Switch } from '@/components/Switch'
 import { BCThemeNames, Mode } from '@/constants'
 import { useFeatureFlags } from '@/remote-config/FeatureFlags'
 import { useRemoteConfig } from '@/remote-config/RemoteConfig'
 import { AutoCredentialMonitor } from '@/services/auto-credential'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { isProductionBundle } from '@/utils/environment'
 import {
@@ -138,7 +142,7 @@ const RowDetail: React.FC<{ label: string; value: string }> = ({ label, value })
 const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ style }) => {
   const { t } = useTranslation()
   const { ColorPalette } = useTheme()
-  const [store] = useStore<BCState>()
+  const { selectedMediator } = usePreferences()
   const navigation = useNavigation()
   const route = useRoute()
 
@@ -159,12 +163,7 @@ const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ s
             <Row
               title={t('BCSC.ConfigureMediator.ScreenTitle')}
               endAdornment={<Icon name="chevron-right" size={24} color={ColorPalette.brand.primary} />}
-              subContent={
-                <RowDetail
-                  label={t('Developer.SelectedMediator')}
-                  value={mediatorLabel(store.preferences.selectedMediator)}
-                />
-              }
+              subContent={<RowDetail label={t('Developer.SelectedMediator')} value={mediatorLabel(selectedMediator)} />}
             />
           </ListButton>
         </ListButtonGroup>
@@ -176,13 +175,32 @@ const ConfigureMediatorSection: React.FC<{ style: StyleProp<ViewStyle> }> = ({ s
 const Developer: React.FC = () => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
+  const { didAuthenticate } = useAppSecurity()
+  const {
+    environment,
+    proxyEnabled,
+    updateProxy,
+    appToAppPersonFlowEnabled,
+    updateAppToAppPersonFlow,
+    recordRemoteLoggingSession,
+    clearRemoteLoggingSession,
+  } = useDeveloperSettings()
+  const {
+    hasSeenOnboardingIntro,
+    acceptedTermsOfUseVersion,
+    updateHasSeenOnboardingIntro,
+    updateAcceptedTermsOfUseVersion,
+  } = useOnboarding()
+  const { developerModeEnabled, updateDeveloperMode } = usePreferences()
   const { client: apiClient } = useBCSCApiClientState()
   const { ColorPalette, Spacing, setTheme, themeName } = useTheme()
   const [logger] = useServices([TOKENS.UTIL_LOGGER]) as [RemoteLogger]
   const [credentialProvisioningMonitor] = useServices([TOKENS.UTIL_CREDENTIAL_PROVISIONING_MONITOR])
   const [environmentModalVisible, setEnvironmentModalVisible] = useState<boolean>(false)
   const [errorAlertTestModalVisible, setErrorAlertTestModalVisible] = useState<boolean>(false)
-  const [devMode, setDevMode] = useState<boolean>(true)
+  // The preference toggles below (verifier, dev credentials, connection inviter, dev verifier templates, wallet
+  // naming, prevent auto-lock, shareable link) are BC Wallet only and hidden in BCSC mode. They read and write the
+  // store directly on purpose, left for the BC Wallet rework rather than moved to usePreferences (#5197)
   const [useVerifierCapability, setUseVerifierCapability] = useState<boolean>(!!store.preferences.useVerifierCapability)
   const [acceptDevCredentials, setAcceptDevCredentials] = useState<boolean>(!!store.preferences.acceptDevCredentials)
   const [useConnectionInviterCapability, setConnectionInviterCapability] = useState(
@@ -194,8 +212,6 @@ const Developer: React.FC = () => {
   const [preventAutoLock, setPreventAutoLock] = useState(!!store.preferences.preventAutoLock)
   const [remoteLoggingEnabled, setRemoteLoggingEnabled] = useState(logger?.remoteLoggingEnabled)
   const [enableShareableLink, setEnableShareableLink] = useState(!!store.preferences.enableShareableLink)
-  const [enableProxy, setEnableProxy] = useState(!!store.developer.enableProxy)
-  const [enableAppToAppPersonFlow, setEnableAppToAppPersonFlow] = useState(!!store.developer.enableAppToAppPersonFlow)
   const [tokensDeleted, setTokensDeleted] = useState<boolean>(false)
   const [personCredentialFetchStatus, setPersonCredentialFetchStatus] = useState<string>('idle')
   const remoteConfig = useRemoteConfig()
@@ -247,11 +263,7 @@ const Developer: React.FC = () => {
   }
 
   const toggleSwitch = () => {
-    dispatch({
-      type: DispatchAction.ENABLE_DEVELOPER_MODE,
-      payload: [!devMode],
-    })
-    setDevMode(!devMode)
+    updateDeveloperMode(!developerModeEnabled)
   }
 
   const toggleVerifierCapabilitySwitch = () => {
@@ -319,10 +331,7 @@ const Developer: React.FC = () => {
       DeviceEventEmitter.emit(RemoteLoggerEventTypes.ENABLE_REMOTE_LOGGING, remoteLoggingEnabled)
       setRemoteLoggingEnabled(remoteLoggingEnabled)
 
-      dispatch({
-        type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE,
-        payload: [{ enabledAt: undefined, sessionId: undefined }],
-      })
+      clearRemoteLoggingSession()
 
       return
     }
@@ -333,15 +342,12 @@ const Developer: React.FC = () => {
   const onEnableRemoteLoggingPressed = () => {
     const remoteLoggingEnabled = true
     DeviceEventEmitter.emit(RemoteLoggerEventTypes.ENABLE_REMOTE_LOGGING, remoteLoggingEnabled)
-    dispatch({
-      type: BCDispatchAction.REMOTE_DEBUGGING_STATUS_UPDATE,
-      payload: [{ enabledAt: new Date(), sessionId: logger.sessionId }],
-    })
+    recordRemoteLoggingSession(logger.sessionId)
     setRemoteLoggingEnabled(remoteLoggingEnabled)
 
     setRemoteLoggingWarningModalVisible(false)
 
-    if (store.authentication.didAuthenticate) {
+    if (didAuthenticate) {
       navigation.navigate(Screens.Home as never)
     }
   }
@@ -367,22 +373,6 @@ const Developer: React.FC = () => {
     setEnableShareableLink((previousState) => !previousState)
   }
 
-  const toggleEnableProxySwitch = () => {
-    dispatch({
-      type: BCDispatchAction.TOGGLE_PROXY,
-      payload: [!enableProxy],
-    })
-    setEnableProxy((previousState) => !previousState)
-  }
-
-  const toggleEnableAppToAppPersonFlowSwitch = () => {
-    dispatch({
-      type: BCDispatchAction.TOGGLE_APP_TO_APP_PERSON_FLOW,
-      payload: [!enableAppToAppPersonFlow],
-    })
-    setEnableAppToAppPersonFlow((previousState) => !previousState)
-  }
-
   const toggleTheme = () => {
     if (themeName === BCThemeNames.Dark) {
       setTheme(BCThemeNames.Light)
@@ -394,19 +384,13 @@ const Developer: React.FC = () => {
   const staleTermsOfUseAcceptance = () => {
     // Set a version that will never match the server's, so the Terms of Use
     // re-acceptance modal is presented on the next unlock (MainStack mount)
-    dispatch({
-      type: BCDispatchAction.UPDATE_ACCEPTED_TERMS_OF_USE_VERSION,
-      payload: ['-1'],
-    })
+    updateAcceptedTermsOfUseVersion('-1')
   }
 
   const resetOnboardingIntro = () => {
     // Clear the "seen" flag so the welcome/intro is shown again the next time AuthStack mounts
     // (i.e. the next app launch or unlock) — mirrors how the intro is gated for returning users.
-    dispatch({
-      type: BCDispatchAction.SEEN_ONBOARDING_INTRO,
-      payload: [false],
-    })
+    updateHasSeenOnboardingIntro(false)
   }
 
   const deleteTokens = async () => {
@@ -486,7 +470,7 @@ const Developer: React.FC = () => {
             <ToggleRow
               title={t('Developer.DeveloperMode')}
               bold
-              value={devMode}
+              value={developerModeEnabled}
               onToggle={toggleSwitch}
               accessibilityLabel={t('Developer.Toggle')}
               testID={testIdWithKey(TestIds.developer.toggleDeveloper)}
@@ -512,7 +496,7 @@ const Developer: React.FC = () => {
                         title={t('Developer.Environment')}
                         endAdornment={
                           <ThemedText variant="bold" style={{ color: ColorPalette.brand.primary }}>
-                            {store.developer.environment.name.toUpperCase()}
+                            {environment.name.toUpperCase()}
                           </ThemedText>
                         }
                       />
@@ -524,7 +508,7 @@ const Developer: React.FC = () => {
                       title={t('PasteUrl.UseShareableLink')}
                       value={enableShareableLink}
                       onToggle={toggleShareableLinkSwitch}
-                      disabled={!store.authentication.didAuthenticate}
+                      disabled={!didAuthenticate}
                       accessibilityLabel={t('PasteUrl.UseShareableLink')}
                       testID={testIdWithKey(TestIds.developer.toggleUseShareableLink)}
                     />
@@ -593,8 +577,8 @@ const Developer: React.FC = () => {
                     <ToggleRow
                       key="appToAppPersonFlow"
                       title={t('Developer.EnableAppToAppPersonFlow')}
-                      value={enableAppToAppPersonFlow}
-                      onToggle={toggleEnableAppToAppPersonFlowSwitch}
+                      value={appToAppPersonFlowEnabled}
+                      onToggle={() => updateAppToAppPersonFlow(!appToAppPersonFlowEnabled)}
                       accessibilityLabel={t('Developer.EnableAppToAppPersonFlow')}
                       testID={testIdWithKey(TestIds.developer.toggleEnableAppToAppPersonFlow)}
                     />
@@ -622,8 +606,8 @@ const Developer: React.FC = () => {
             />
             <ToggleRow
               title={t('Developer.EnableProxy')}
-              value={enableProxy}
-              onToggle={toggleEnableProxySwitch}
+              value={proxyEnabled}
+              onToggle={() => updateProxy(!proxyEnabled)}
               accessibilityLabel={t('Developer.EnableProxy')}
               testID={testIdWithKey(TestIds.developer.toggleEnableProxy)}
             />
@@ -660,10 +644,7 @@ const Developer: React.FC = () => {
                     title={t('Developer.StaleTermsOfUse')}
                     endAdornment={<Icon name="restore" size={24} color={ColorPalette.brand.primary} />}
                     subContent={
-                      <RowDetail
-                        label={t('Developer.AcceptedTermsVersion')}
-                        value={store.bcsc.acceptedTermsOfUseVersion ?? '—'}
-                      />
+                      <RowDetail label={t('Developer.AcceptedTermsVersion')} value={acceptedTermsOfUseVersion ?? '—'} />
                     }
                   />
                 </ListButton>
@@ -676,10 +657,7 @@ const Developer: React.FC = () => {
                     title={t('Developer.ResetOnboardingIntro')}
                     endAdornment={<Icon name="restore" size={24} color={ColorPalette.brand.primary} />}
                     subContent={
-                      <RowDetail
-                        label={t('Developer.OnboardingIntroSeen')}
-                        value={String(store.bcsc.hasSeenOnboardingIntro ?? false)}
-                      />
+                      <RowDetail label={t('Developer.OnboardingIntroSeen')} value={String(hasSeenOnboardingIntro)} />
                     }
                   />
                 </ListButton>

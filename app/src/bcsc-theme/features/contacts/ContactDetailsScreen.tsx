@@ -1,4 +1,5 @@
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { BCSCMainStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { TestIds } from '@/test-ids/registry'
 import { a11yLabel } from '@/utils/accessibility'
@@ -55,6 +56,7 @@ const ContactDetailsScreen = ({ navigation, route }: ContactDetailsScreenProps) 
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
   const [store] = useStore()
+  const { developerModeEnabled } = usePreferences()
   const connection = useConnectionById(connectionId)
   const { isPinned, togglePin } = usePinnedContacts()
   const pinned = isPinned(connectionId)
@@ -162,7 +164,7 @@ const ContactDetailsScreen = ({ navigation, route }: ContactDetailsScreenProps) 
               onPress={onEditName}
               testID={testIdWithKey(TestIds.main.contactDetails.editName)}
             />,
-            store.preferences.developerModeEnabled ? (
+            developerModeEnabled ? (
               <ActionButton
                 key="viewJson"
                 icon="code-braces"

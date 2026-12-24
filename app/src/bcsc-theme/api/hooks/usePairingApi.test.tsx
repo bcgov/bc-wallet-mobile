@@ -10,7 +10,6 @@ import usePairingApi from './usePairingApi'
 import { AccountNotFoundError, withAccount } from './withAccountGuard'
 
 // Prettier automatically adds a ; at the start of some lines, which causes eslint no-extra-semi to complain
-/* eslint-disable no-extra-semi */
 
 const mockLogger = {
   info: jest.fn(),

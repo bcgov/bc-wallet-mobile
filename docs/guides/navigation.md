@@ -54,7 +54,7 @@ NavigationContainer              contexts/NavigationContainerContext.tsx
 
 1. Delete its `Stack.Screen` from every stack that registers it, its params entries and its enum member.
 2. Run `yarn typecheck`, then grep for the enum member. Typed calls fail to compile; untyped ones (`as never`, `NavigationProp<any>`) do not.
-3. Delete what only it used: the component, ViewModel, tests and snapshots; its translation keys in `en`, `fr` and `pt-br`; its test-ID keys (the registry test fails on a key with no call site) and the e2e descriptors that use them.
+3. Delete what only it used: the component, ViewModel, tests and snapshots; its translation keys in `en`; its test-ID keys (the registry test fails on a key with no call site) and the e2e descriptors that use them.
 4. Update any test that lists the stack's routes.
 
 ## Adding a navigator or a phase
