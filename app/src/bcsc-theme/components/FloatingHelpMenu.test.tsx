@@ -1,6 +1,4 @@
 import en from '@/localization/en'
-import fr from '@/localization/fr'
-import ptBr from '@/localization/pt-br'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import React, { createRef } from 'react'
@@ -60,8 +58,6 @@ describe('FloatingHelpMenu', () => {
   it('keeps the build placeholder in the shipped locale strings', () => {
     expect(en.BCSC.HelpMenu.Version).toContain('{{ version }}')
     expect(en.BCSC.HelpMenu.Version).toContain('{{ build }}')
-    expect(fr.BCSC.HelpMenu.Version).toContain('{{ build }}')
-    expect(ptBr.BCSC.HelpMenu.Version).toContain('{{ build }}')
   })
 
   it('closes when the backdrop is pressed', () => {

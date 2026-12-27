@@ -7,10 +7,13 @@ import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
 import { readAccount } from '@/bcsc-theme/services/account'
 import { readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { WALLET_ID } from '@/constants'
 import { BCDispatchAction, BCSCState, BCState } from '@/store'
-import { DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback } from 'react'
 import { clearAllKeychainData, NativeAccount, removeAccount } from 'react-native-bcsc-core'
 import { Config } from 'react-native-config'
@@ -43,7 +46,10 @@ type FactoryResetResult =
 export const useFactoryReset = () => {
   const { client, isClientReady } = useBCSCApiClientState()
   const registration = useRegistrationApi(client, Boolean(isClientReady))
-  const [store, dispatch] = useStore<BCState>()
+  const [, dispatch] = useStore<BCState>()
+  const { walletKey, updateDidAuthenticate } = useAppSecurity()
+  const { proxyEnabled } = useDeveloperSettings()
+  const { selectedMediator, walletLabel } = usePreferences()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { clearSecureState, deleteSecureData } = useSecureActions()
   const agentCtx = useBCSCAgentSafe()
@@ -140,17 +146,17 @@ export const useFactoryReset = () => {
           deleteAttempted = await agentCtx.teardownAgent()
         }
 
-        if (!deleteAttempted && store.bcscSecure.walletKey) {
+        if (!deleteAttempted && walletKey) {
           // No agent deleted the store, but it is keyed with the key about to be cleared: purge it
           // by file URI, or it orphans a store no future key can open and every later init fails.
           try {
             logger.info('FactoryReset: No active agent; purging any orphaned wallet store...')
             await purgeWalletStore({
               ledgers: ledgerResolver.ledgers,
-              walletSecret: { id: WALLET_ID, key: store.bcscSecure.walletKey },
-              mediatorUrl: store.preferences?.selectedMediator ?? '',
-              walletLabel: store.preferences?.walletName || 'BC Wallet',
-              enableProxy: store.developer?.enableProxy ?? false,
+              walletSecret: { id: WALLET_ID, key: walletKey },
+              mediatorUrl: selectedMediator,
+              walletLabel,
+              enableProxy: proxyEnabled,
               proxyBaseUrl: Config.INDY_VDR_PROXY_URL,
               logger,
             })
@@ -182,7 +188,7 @@ export const useFactoryReset = () => {
         client.clearTokens()
 
         logger.info('FactoryReset: Logging out user...')
-        dispatch({ type: DispatchAction.DID_AUTHENTICATE, payload: [false] })
+        updateDidAuthenticate(false)
 
         logger.info('FactoryReset: BCSC factory reset completed successfully')
         return { success: true }
@@ -200,10 +206,11 @@ export const useFactoryReset = () => {
       dispatch,
       client,
       agentCtx,
-      store.bcscSecure.walletKey,
-      store.preferences?.selectedMediator,
-      store.preferences?.walletName,
-      store.developer?.enableProxy,
+      walletKey,
+      updateDidAuthenticate,
+      selectedMediator,
+      walletLabel,
+      proxyEnabled,
     ]
   )
 

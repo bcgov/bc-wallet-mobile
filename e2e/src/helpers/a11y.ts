@@ -42,3 +42,20 @@ export async function rowShowsWord(rowTestId: string, word: string): Promise<boo
   const child = $(`android=new UiSelector().resourceId("${rowTestId}").childSelector(new UiSelector().text("${word}"))`)
   return child.isExisting()
 }
+
+/**
+ * Does a row's own accessibilityLabel contain `text`? For rows whose label differs from what they show,
+ * like Auto Lock's "Auto lock time 3 minutes" behind a visible "3 min". Both platforms read the same
+ * label (iOS `label`, Android `content-desc`). The app's `a11yLabel()` joins words with non-breaking
+ * spaces, which are read as plain ones; `text` matches on word boundaries ('3 minutes' not '13 minutes').
+ */
+export async function rowLabelIncludes(rowTestId: string, text: string): Promise<boolean> {
+  const row = driver.isIOS ? $(`~${rowTestId}`) : $(`android=new UiSelector().resourceId("${rowTestId}")`)
+  try {
+    const label = ((await row.getAttribute(driver.isIOS ? 'label' : 'content-desc')) ?? '').replaceAll('\u00A0', ' ')
+    const escaped = text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+    return new RegExp(String.raw`\b${escaped}\b`).test(label)
+  } catch {
+    return false
+  }
+}

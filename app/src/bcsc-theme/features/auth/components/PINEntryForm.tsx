@@ -4,6 +4,7 @@ import { PINInput } from '@/bcsc-theme/components/PINInput'
 import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { toAppError } from '@/bcsc-theme/utils/native-error-map'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { TestIds } from '@/test-ids/registry'
@@ -23,7 +24,7 @@ import { a11yLabel } from '@utils/accessibility'
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Keyboard, StyleSheet, TextInput, View } from 'react-native'
-import { AccountSecurityMethod, canPerformDeviceAuthentication, setPIN as setNativePIN } from 'react-native-bcsc-core'
+import { canPerformDeviceAuthentication, setPIN as setNativePIN } from 'react-native-bcsc-core'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
 
 export interface PINEntryResult {
@@ -111,8 +112,8 @@ export const PINEntryForm: React.FC<PINEntryFormProps> = ({
           issuer: client.endpoints.issuer,
           getSecurityMethod: async () =>
             (await canPerformDeviceAuthentication())
-              ? AccountSecurityMethod.PinWithDeviceAuth
-              : AccountSecurityMethod.PinNoDeviceAuth,
+              ? SecurityMethod.PinWithDeviceAuth
+              : SecurityMethod.PinNoDeviceAuth,
         })
 
         const { success, walletKey } = await setNativePIN(pin1)

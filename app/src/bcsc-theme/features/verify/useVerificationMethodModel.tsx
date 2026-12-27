@@ -1,15 +1,15 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ServiceHours, VideoDestinations } from '@/bcsc-theme/api/hooks/useVideoCallApi'
 import useVideoPrompts from '@/bcsc-theme/hooks/useVideoPrompts'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { checkFileSystemFreeStorage, removeFileSafely } from '@/bcsc-theme/utils/file-info'
 import { formatServiceAndUnavailableHours, isLiveCallAvailable } from '@/bcsc-theme/utils/service-hours-formatter'
 import { AppError, ErrorRegistry } from '@/errors'
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCState } from '@/store'
 import { BCSCScreens, BCSCVerifyStackParams } from '@bcsc-theme/types/navigators'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useEffect, useState } from 'react'
 import { getLiveCallVideoQueue } from './live-call/utils/videoDestinations'
@@ -22,7 +22,7 @@ type useVerificationMethodModelProps = {
 }
 
 const useVerificationMethodModel = ({ navigation }: useVerificationMethodModelProps) => {
-  const [store] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
   const { photoPath, videoPath, videoThumbnailPath, clearPhotoAndVideo } = useVerificationMedia()
   const [sendVideoLoading, setSendVideoLoading] = useState(false)
   const [liveCallLoading, setLiveCallLoading] = useState(false)
@@ -115,7 +115,7 @@ const useVerificationMethodModel = ({ navigation }: useVerificationMethodModelPr
           : await Promise.all([videoCallApi.getVideoDestinations(), videoCallApi.getServiceHours()])
 
       const formattedHours = formatServiceAndUnavailableHours(resolvedServiceHours)
-      const liveCallVideoQueue = getLiveCallVideoQueue(store.developer.environment, resolvedDestinations)
+      const liveCallVideoQueue = getLiveCallVideoQueue(environment, resolvedDestinations)
 
       if (!liveCallVideoQueue) {
         navigation.navigate(BCSCScreens.CallBusyOrClosed, {
@@ -143,7 +143,7 @@ const useVerificationMethodModel = ({ navigation }: useVerificationMethodModelPr
     } finally {
       setLiveCallLoading(false)
     }
-  }, [store.developer.environment, navigation, logger, destinations, serviceHours, videoCallApi])
+  }, [environment, navigation, logger, destinations, serviceHours, videoCallApi])
 
   return {
     handlePressSendVideo,

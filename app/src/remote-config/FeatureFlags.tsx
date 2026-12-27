@@ -1,6 +1,5 @@
-import { BCState } from '@/store'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { getInitialEnvironment, IASEnvironment } from '@/utils/environment'
-import { useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
 import { getRemoteConfig, useRemoteConfig } from './RemoteConfig'
 import { RemoteConfig } from './remote-config-utils'
@@ -15,9 +14,9 @@ export type FeatureGates = ReturnType<typeof useFeatureFlags>['featureGates']
  */
 export const useFeatureFlags = () => {
   const remoteConfig = useRemoteConfig()
-  const [store] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
   const featureFlags = remoteConfig.getValue('featureFlags')
-  const apiBaseUrl = store.developer.environment.iasApiBaseUrl
+  const apiBaseUrl = environment.iasApiBaseUrl
 
   const getFeatureFlag = useCallback(
     <TFlag extends FeatureFlag>(flag: TFlag): boolean => {

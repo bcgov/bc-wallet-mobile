@@ -38,10 +38,13 @@ const mockUpdateCardProcess = jest.fn()
 const mockUpdateResidentialAddressDraft = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
-  default: jest.fn(() => ({
-    updateCardProcess: mockUpdateCardProcess,
-  })),
+  default: jest.fn(() => ({})),
 }))
+// The real hook reads the card details from the seeded store; only its write is replaced
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/card-info/useCardInfo')
+  return { useCardInfo: () => ({ ...actual.useCardInfo(), updateCardProcess: mockUpdateCardProcess }) }
+})
 // The real hook reads the name, address and draft from the seeded store; only its writes are replaced
 jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity', () => {
   const actual = jest.requireActual('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity')

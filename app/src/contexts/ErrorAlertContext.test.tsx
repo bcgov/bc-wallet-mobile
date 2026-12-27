@@ -41,18 +41,12 @@ jest.mock('@/bcsc-theme/state/app-install/useAppInstall', () => ({
   }),
 }))
 
+jest.mock('@/bcsc-theme/state/developer-settings/useDeveloperSettings', () => ({
+  useDeveloperSettings: () => ({ remoteLoggingSessionId: 123 }),
+}))
+
 jest.mock('@bifold/core', () => ({
   testIdWithKey: (key: string) => `com.aries.bifold:id/${key}`,
-  useStore: jest.fn().mockReturnValue([
-    {
-      developer: {
-        remoteDebugging: {
-          sessionId: 123,
-        },
-      },
-    },
-    jest.fn(),
-  ]),
   useTheme: () => ({
     ColorPalette: {
       grayscale: {
@@ -213,6 +207,7 @@ describe('ErrorAlertContext', () => {
             installId: 'test-install-id',
             // Same hop for the build history, so modal reports can tell an update from a fresh install
             buildHistory: '4.0.0+100 < 3.9.0+90',
+            sessionId: 123,
           }),
           errorKey: 1,
         })
