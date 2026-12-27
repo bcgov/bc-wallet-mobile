@@ -12,13 +12,11 @@ import {
 
 /**
  * The user's app preferences (auto-lock time, proof request expiry, mediators, wallet name and developer mode),
- * and the only app code that writes them. Each write changes what this hook returns at once; Bifold's reducer
+ * and the only BCSC code that writes them. Each write changes what this hook returns at once; Bifold's reducer
  * persists it in the background.
  *
  * The fields live in Bifold's `preferences` slice, and Bifold code that BCSC runs uses them directly:
  * - Bifold's reducer saves the slice and loads it at startup.
- * - Bifold's `useDeveloperMode` turns developer mode on after repeated taps; the Settings and Preface screens
- *   keep using it on purpose.
  * - Bifold's `CredentialDetails` and `ProofRequest` screens read `developerModeEnabled` to show debug details.
  * Moving a field off that slice breaks those readers. Developer mode is the only field they read, so moving it
  * means Bifold has to take the value from the app first (through its container) instead of from the store.

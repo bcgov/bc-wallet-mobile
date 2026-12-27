@@ -1,7 +1,8 @@
 import { Callout } from '@/bcsc-theme/components/Callout'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { BCSCOnboardingStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
-import { BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import AnalyticsIcon from '@assets/img/analytics-icon.svg'
@@ -13,7 +14,6 @@ import {
   ThemedText,
   TOKENS,
   useServices,
-  useStore,
   useTheme,
 } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -31,7 +31,8 @@ export const OnboardingOptInAnalyticsScreen: React.FC<OnboardingOptInAnalyticsSc
 }: OnboardingOptInAnalyticsScreenProps): React.ReactElement => {
   const { t } = useTranslation()
   const { Spacing } = useTheme()
-  const [store, dispatch] = useStore<BCState>()
+  const { environment } = useDeveloperSettings()
+  const { updateAnalyticsOptIn } = useOnboarding()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
 
   const styles = StyleSheet.create({
@@ -54,8 +55,8 @@ export const OnboardingOptInAnalyticsScreen: React.FC<OnboardingOptInAnalyticsSc
     logger.info('User accepted analytics opt-in')
     void nextScreen()
     try {
-      await Analytics.initializeTracker(store.developer.environment.analyticsAppId)
-      dispatch({ type: BCDispatchAction.UPDATE_ANALYTICS_OPT_IN, payload: [true] })
+      await Analytics.initializeTracker(environment.analyticsAppId)
+      updateAnalyticsOptIn(true)
     } catch (error) {
       logger.error(
         'Failed to initialize analytics tracker on opt-in',
@@ -69,7 +70,7 @@ export const OnboardingOptInAnalyticsScreen: React.FC<OnboardingOptInAnalyticsSc
 
   const handleDeniedPressed = () => {
     logger.info('User denied analytics opt-in')
-    dispatch({ type: BCDispatchAction.UPDATE_ANALYTICS_OPT_IN, payload: [false] })
+    updateAnalyticsOptIn(false)
     void nextScreen()
   }
 

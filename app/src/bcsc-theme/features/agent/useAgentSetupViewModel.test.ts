@@ -28,7 +28,7 @@ const mockedStore = (overrides: Record<string, unknown> = {}) => {
     authentication: { didAuthenticate: true },
     bcscSecure: { walletKey: 'wallet-key-hash' },
     preferences: { selectedMediator: 'https://mediator.example', walletName: 'BC Wallet', usePushNotifications: false },
-    developer: { enableProxy: false },
+    developer: { enableProxy: false, remoteDebugging: {} },
     migration: { didMigrateToAskar: true },
     ...overrides,
   }
@@ -80,6 +80,29 @@ describe('useAgentSetupViewModel', () => {
     expect(result.current.error).toBeNull()
     expect(agentService.buildAgent).toHaveBeenCalled()
     expect(agentService.warmCache).toHaveBeenCalled()
+  })
+
+  it('registers this device for push notifications when the user turned them on', async () => {
+    const { activate } = jest.requireMock('@/utils/PushNotificationsHelper')
+    jest.mocked(Bifold.useStore).mockReturnValue(
+      mockedStore({
+        preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: true },
+      }) as never
+    )
+
+    const { result } = renderHook(() => useAgentSetupViewModel())
+
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(activate).toHaveBeenCalledWith(result.current.agent, expect.any(AbortSignal))
+  })
+
+  it('leaves push notifications alone when the user turned them off', async () => {
+    const { activate } = jest.requireMock('@/utils/PushNotificationsHelper')
+
+    const { result } = renderHook(() => useAgentSetupViewModel())
+
+    await waitFor(() => expect(result.current.status).toBe('ready'))
+    expect(activate).not.toHaveBeenCalled()
   })
 
   it('missing walletKey yields 2902 WALLET_SECRET_NOT_FOUND error', async () => {
@@ -150,7 +173,7 @@ describe('useAgentSetupViewModel', () => {
       authentication: { didAuthenticate: true },
       bcscSecure: { walletKey: 'wallet-key-hash' },
       preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: false },
-      developer: { enableProxy: false },
+      developer: { enableProxy: false, remoteDebugging: {} },
       migration: { didMigrateToAskar: true },
     }
     jest.mocked(Bifold.useStore).mockImplementation(() => [store as never, jest.fn()])
@@ -258,7 +281,7 @@ describe('useAgentSetupViewModel', () => {
       authentication: { didAuthenticate: true },
       bcscSecure: { walletKey: 'wallet-key-hash' },
       preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: false },
-      developer: { enableProxy: false },
+      developer: { enableProxy: false, remoteDebugging: {} },
       migration: { didMigrateToAskar: true },
     }
     jest.mocked(Bifold.useStore).mockImplementation(() => [store as never, jest.fn()])
@@ -826,7 +849,7 @@ describe('useAgentSetupViewModel', () => {
       authentication: { didAuthenticate: true },
       bcscSecure: { walletKey: 'wallet-key-hash' },
       preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: false },
-      developer: { enableProxy: false },
+      developer: { enableProxy: false, remoteDebugging: {} },
       migration: { didMigrateToAskar: true },
     }
     jest.mocked(Bifold.useStore).mockImplementation(() => [store as never, jest.fn()])
@@ -898,7 +921,7 @@ describe('useAgentSetupViewModel', () => {
         authentication: { didAuthenticate: true },
         bcscSecure: { walletKey: 'wallet-key-hash' },
         preferences: { selectedMediator: 'https://m', walletName: 'BC Wallet', usePushNotifications: false },
-        developer: { enableProxy: false },
+        developer: { enableProxy: false, remoteDebugging: {} },
         migration: { didMigrateToAskar: true },
       }
       jest.mocked(Bifold.useStore).mockImplementation(() => [store as never, jest.fn()])

@@ -1,5 +1,5 @@
 import { useFactoryReset } from '@/bcsc-theme/api/hooks/useFactoryReset'
-import { BCDispatchAction } from '@/store'
+import { BCDispatchAction, initialState } from '@/store'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
 import { IASEnvironment } from '@/utils/environment'
 import { useServices, useStore } from '@bifold/core'
@@ -20,7 +20,7 @@ describe('useSwitchEnvironment', () => {
   const setup = (factoryResetResult: { success: true } | { success: false; error: Error }) => {
     const dispatch = jest.fn()
     const logger = { info: jest.fn(), error: jest.fn() }
-    jest.mocked(useStore).mockReturnValue([{}, dispatch] as any)
+    jest.mocked(useStore).mockReturnValue([initialState, dispatch] as any)
     jest.mocked(useServices).mockReturnValue([logger] as any)
     jest.mocked(useFactoryReset).mockReturnValue(jest.fn().mockResolvedValue(factoryResetResult))
     jest.mocked(setIssuer).mockResolvedValue(true)

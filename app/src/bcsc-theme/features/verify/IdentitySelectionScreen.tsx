@@ -1,14 +1,13 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { useLoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationReset } from '@/bcsc-theme/hooks/useVerificationReset'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
 import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import ScanExampleImage from '@assets/img/scan_example.png'
 import {
@@ -19,7 +18,6 @@ import {
   ThemedText,
   TOKENS,
   useServices,
-  useStore,
   useTheme,
 } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -38,9 +36,8 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
 }: IdentitySelectionScreenProps) => {
   const { t } = useTranslation()
   const { Spacing } = useTheme()
-  const [store] = useStore<BCState>()
   const { deviceCode, userCode } = useDeviceCodes()
-  const { updateCardProcess, deleteScannedCardData: deleteCardInfo } = useSecureActions()
+  const { updateCardProcess, clearSerialAndBirthdate } = useCardInfo()
   const verificationReset = useVerificationReset()
   const loadingScreen = useLoadingScreen()
   const { getWait } = useRateLimit()
@@ -62,8 +59,6 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
     return unsubscribe
   }, [verificationReset, navigation, deviceCode, userCode, loadingScreen])
 
-  const hasScannedCardData = Boolean(store.bcscSecure.birthdate || store.bcscSecure.serial)
-
   /**
    * Clears what an earlier attempt left on file and sets the card process before navigating, so a failed
    * storage write keeps the user here with an alert instead of in a flow whose state was half written.
@@ -75,9 +70,7 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
       screen: BCSCScreens.ScanSerial | BCSCScreens.DualIdentificationRequired
     ) => {
       try {
-        if (hasScannedCardData) {
-          await deleteCardInfo()
-        }
+        await clearSerialAndBirthdate()
         await updateCardProcess(cardProcess)
         navigation.navigate(screen)
       } catch (error) {
@@ -85,7 +78,7 @@ const IdentitySelectionScreen: React.FC<IdentitySelectionScreenProps> = ({
         failedToWriteToLocalStorageAlert(error)
       }
     },
-    [hasScannedCardData, deleteCardInfo, updateCardProcess, navigation, logger, failedToWriteToLocalStorageAlert]
+    [clearSerialAndBirthdate, updateCardProcess, navigation, logger, failedToWriteToLocalStorageAlert]
   )
 
   const onPressScan = useCallback(async () => {

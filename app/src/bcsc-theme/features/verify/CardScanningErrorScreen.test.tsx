@@ -10,12 +10,11 @@ import React from 'react'
 import CardScanningErrorScreen from './CardScanningErrorScreen'
 
 const mockUpdateCardProcess = jest.fn()
-const mockDeleteScannedCardData = jest.fn()
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
+const mockClearSerialAndBirthdate = jest.fn()
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo', () => ({
+  useCardInfo: jest.fn(() => ({
     updateCardProcess: mockUpdateCardProcess,
-    deleteScannedCardData: mockDeleteScannedCardData,
+    clearSerialAndBirthdate: mockClearSerialAndBirthdate,
   })),
 }))
 
@@ -136,22 +135,15 @@ describe('CardScanningErrorScreen', () => {
       expect(JSON.stringify(infoSpy.mock.calls)).not.toContain('K12345678')
     })
 
-    it('clears a previously scanned serial and birthdate', async () => {
-      const screen = renderScreen({
-        bcscSecure: { ...initialState.bcscSecure, serial: 'K12345678', birthdate: new Date(1982, 0, 4) },
-      })
-
-      await pressUseAnotherId(screen)
-
-      expect(mockDeleteScannedCardData).toHaveBeenCalledTimes(1)
-    })
-
-    it('leaves card data alone when nothing was scanned', async () => {
+    it('asks for the scanned serial and birthdate to be cleared, then sets the card process', async () => {
       const screen = renderScreen()
 
       await pressUseAnotherId(screen)
 
-      expect(mockDeleteScannedCardData).not.toHaveBeenCalled()
+      expect(mockClearSerialAndBirthdate).toHaveBeenCalledTimes(1)
+      expect(mockClearSerialAndBirthdate.mock.invocationCallOrder[0]).toBeLessThan(
+        mockUpdateCardProcess.mock.invocationCallOrder[0]
+      )
     })
   })
 

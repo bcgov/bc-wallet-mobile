@@ -1,10 +1,10 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import BulletPointWithText from '@/components/BulletPointWithText'
 import { BC_SERVICE_LOCATION_URL } from '@/constants'
-import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { BCSCScreens, BCSCVerifyStackParams } from '@bcsc-theme/types/navigators'
 import {
@@ -16,7 +16,6 @@ import {
   TOKENS,
   useAnimatedComponents,
   useServices,
-  useStore,
   useTheme,
 } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -31,7 +30,7 @@ type VerifyInPersonScreenProps = {
 
 const VerifyInPersonScreen = ({ navigation }: VerifyInPersonScreenProps) => {
   const { Spacing, ColorPalette, Buttons } = useTheme()
-  const [store] = useStore<BCState>()
+  const { serial, cardProcess } = useCardInfo()
   const { deviceCode, userCode, deviceCodeExpiresAt } = useDeviceCodes()
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -89,10 +88,10 @@ const VerifyInPersonScreen = ({ navigation }: VerifyInPersonScreenProps) => {
             {t('BCSC.VerifyIdentity.YouHaveNotBeenVerified')}
           </ThemedText>
         )}
-        {store.bcscSecure.cardProcess !== CardProcess.NonBCSC ? (
+        {cardProcess !== CardProcess.NonBCSC ? (
           <ThemedText variant={'labelSubtitle'}>
             {t('BCSC.VerifyIdentity.CardSerialNumber', {
-              serial: store.bcscSecure.serial ?? 'N/A',
+              serial: serial ?? 'N/A',
             })}
           </ThemedText>
         ) : null}
@@ -143,7 +142,7 @@ const VerifyInPersonScreen = ({ navigation }: VerifyInPersonScreenProps) => {
         <BulletPointWithText translationKey={'BCSC.VerifyIdentity.ThisDevice'} />
         <BulletPointWithText
           translationKey={
-            store.bcscSecure.cardProcess === CardProcess.NonBCSC
+            cardProcess === CardProcess.NonBCSC
               ? 'BCSC.VerifyIdentity.PiecesOfID'
               : 'BCSC.VerifyIdentity.YourBCServicesCard'
           }

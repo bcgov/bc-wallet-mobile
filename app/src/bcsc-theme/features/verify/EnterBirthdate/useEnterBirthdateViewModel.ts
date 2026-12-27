@@ -1,8 +1,8 @@
 import { DeviceVerificationOption } from '@/bcsc-theme/api/hooks/useAuthorizationApi'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
-import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
@@ -19,7 +19,7 @@ export const useEnterBirthdateViewModel = (
   const [store] = useStore<BCState>()
   const authorizationService = useAuthorizationService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { updateUserInfo, updateCardProcess } = useSecureActions()
+  const { serial: savedSerial, birthdate: savedBirthdate, updateSerialAndBirthdate, updateCardProcess } = useCardInfo()
   const { updateDeviceCodes } = useDeviceCodes()
   const { updateEmail } = useAccountFlags()
   const { updateVerificationOptions } = useVerificationRequest()
@@ -27,7 +27,7 @@ export const useEnterBirthdateViewModel = (
 
   const authorizeDevice = useCallback(
     async (serial: string, date: Date) => {
-      await updateUserInfo({ birthdate: date })
+      await updateSerialAndBirthdate({ birthdate: date })
       const deviceAuth = await attemptWithRecovery(
         () => authorizationService.authorizeDevice(serial, date, { cardNotFoundToScanningError: true }),
         BCSCScreens.EnterBirthdate
@@ -78,7 +78,7 @@ export const useEnterBirthdateViewModel = (
       navigation,
       logger,
       store,
-      updateUserInfo,
+      updateSerialAndBirthdate,
       updateEmail,
       updateDeviceCodes,
       updateCardProcess,
@@ -105,8 +105,8 @@ export const useEnterBirthdateViewModel = (
   }
 
   return {
-    serial: store.bcscSecure.serial,
-    initialDate: store.bcscSecure.birthdate,
+    serial: savedSerial,
+    initialDate: savedBirthdate,
     authorizeDevice,
     isDateValid,
   }

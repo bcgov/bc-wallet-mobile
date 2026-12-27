@@ -1,7 +1,6 @@
-import { useStore } from '@bifold/core'
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { IASEnvironment } from '@utils/environment'
 import React, { useCallback } from 'react'
-import { BCDispatchAction, BCState } from '../store'
 import EnvironmentSelector from './EnvironmentSelector'
 
 interface WalletEnvironmentProps {
@@ -14,7 +13,7 @@ interface WalletEnvironmentProps {
  * Does not require factory reset since BC Wallet doesn't depend on BCSC providers.
  */
 const WalletEnvironmentScreen: React.FC<WalletEnvironmentProps> = ({ shouldDismissModal }) => {
-  const [, dispatch] = useStore<BCState>()
+  const { updateEnvironment } = useDeveloperSettings()
 
   /**
    * Handles the change of the IAS environment by updating the store.
@@ -25,13 +24,10 @@ const WalletEnvironmentScreen: React.FC<WalletEnvironmentProps> = ({ shouldDismi
    */
   const handleEnvironmentChange = useCallback(
     async (environment: IASEnvironment) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_ENVIRONMENT,
-        payload: [environment],
-      })
+      updateEnvironment(environment)
       shouldDismissModal()
     },
-    [dispatch, shouldDismissModal]
+    [updateEnvironment, shouldDismissModal]
   )
 
   return <EnvironmentSelector onEnvironmentChange={handleEnvironmentChange} onCancel={shouldDismissModal} />

@@ -1,10 +1,10 @@
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import { AttestationRestrictions, NOTIFICATION_REFRESH_INTERVAL_MS } from '@/constants'
 import { declineProofRequest } from '@/hooks/useDeclineProofRequest'
 import { BCState } from '@/store'
 import {
   BasicMessageMetadata,
   CredentialMetadata,
-  ProofRequestExpirationTime,
   basicMessageCustomMetadata,
   credentialCustomMetadata,
   useStore,
@@ -47,6 +47,7 @@ const isProofRequestExpired = (
 export const useNotifications = (): Array<CredentialNotificationRecord> => {
   const { agent } = useOptionalAgent<BCAgent>()
   const [store] = useStore<BCState>()
+  const { proofRequestExpirationMs, developerModeEnabled } = usePreferences()
   const offers = useCredentialByState(DidCommCredentialState.OfferReceived)
   const proofsRequested = useProofByState(DidCommProofState.RequestReceived)
   const [nonAttestationProofs, setNonAttestationProofs] = useState<DidCommProofExchangeRecord[]>([])
@@ -61,8 +62,6 @@ export const useNotifications = (): Array<CredentialNotificationRecord> => {
   const proofsDone = useProofByState(doneStates)
   const [now, setNow] = useState(() => Date.now())
   const { t } = useTranslation()
-  const proofRequestExpirationMs =
-    store.preferences.proofRequestExpirationMs ?? ProofRequestExpirationTime.FortyEightHours
 
   // Single source of truth for which pending proof requests have aged out. Refetched on each tick
   // consumed both to hide them from the list and to decline them in dev mode.
@@ -155,7 +154,7 @@ export const useNotifications = (): Array<CredentialNotificationRecord> => {
   // Once a proof "expires" hide it from the notification list
   // If developer mode is active, auto decline the proof
   useEffect(() => {
-    if (!store.preferences.developerModeEnabled || !agent) {
+    if (!developerModeEnabled || !agent) {
       return
     }
 
@@ -166,7 +165,7 @@ export const useNotifications = (): Array<CredentialNotificationRecord> => {
       autoDecliningProofIds.add(proof.id)
       void declineProofRequest(agent, proof, t('ProofRequest.Declined'))
     })
-  }, [agent, expiredProofs, t, store.preferences.developerModeEnabled])
+  }, [agent, expiredProofs, t, developerModeEnabled])
 
   return notifications
 }

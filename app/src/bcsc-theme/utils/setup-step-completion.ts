@@ -1,6 +1,7 @@
 import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { AccountSetupType, BCState } from '@/store'
 import { selectAccountFlags } from '../state/account-flags/selectors'
+import { selectCardInfo } from '../state/card-info/selectors'
 import { selectDeviceCodes } from '../state/device-codes/selectors'
 import { EvidenceEntry, selectAdditionalEvidence } from '../state/evidence/selectors'
 import { selectVerificationProgress } from '../state/verification-progress/selectors'
@@ -25,7 +26,7 @@ interface IdStepStatus {
 }
 
 const computeIdStepStatus = (store: BCState): IdStepStatus => {
-  const { cardProcess, serial } = store.bcscSecure
+  const { cardProcess, serial } = selectCardInfo(store)
   const additionalEvidence = selectAdditionalEvidence(store)
   const hasSerial = Boolean(serial)
   const isCombinedCard = cardProcess === CardProcess.BCSCPhoto

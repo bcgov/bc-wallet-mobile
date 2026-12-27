@@ -38,6 +38,11 @@
 # Android versionCode = build run number, so a version upgraded from must always be
 # an older run than the build under test (Android refuses downgrade installs).
 name: Publish Release E2E Builds
+# A release, not Publish, starts this, so it is named for the tag: version and
+# build for a Publish tag (bcsc-v4.1.1-8677), the version alone for a bare one
+# (bcsc-v4.2.0). A dispatch that attaches under another name shows that too.
+run-name: >-
+  E2E builds for ${{ inputs.release_tag || github.event.release.tag_name }}${{ inputs.asset_name && format(' as {0}', inputs.asset_name) || '' }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
   # Only the default branch's copy of this file sees release events
