@@ -21,7 +21,9 @@ for (let i = 0; i < argv.length; i += 2) {
   if (argv[i] === '--reports' && value) reports.push(value)
   else if (argv[i] === '--out' && value) out = resolve(value)
   else {
-    console.error(`[a11y-baseline] unknown or incomplete option ${argv[i]}\nusage: yarn a11y:baseline --reports <dir> [--out file]`)
+    console.error(
+      `[a11y-baseline] unknown or incomplete option ${argv[i]}\nusage: yarn a11y:baseline --reports <dir> [--out file]`
+    )
     process.exit(2)
   }
 }
@@ -41,6 +43,8 @@ writeFileSync(out, `${JSON.stringify(baseline, null, 2)}\n`)
 for (const platform of platforms) {
   const screens = Object.keys(baseline[platform] ?? {}).length
   const signatures = Object.values(baseline[platform] ?? {}).reduce((n, list) => n + list.length, 0)
-  console.error(`[a11y-baseline] ${platform}: ${screens} screens, ${signatures} signatures (from ${loaded[platform]?.source})`)
+  console.error(
+    `[a11y-baseline] ${platform}: ${screens} screens, ${signatures} signatures (from ${loaded[platform]?.source})`
+  )
 }
 console.error(`[a11y-baseline] wrote ${out}`)

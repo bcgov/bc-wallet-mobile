@@ -66,7 +66,9 @@ export function loadSessions(reportDirs: ReportDir[]): SessionAttempt[] {
   for (const dir of reportDirs) {
     const sessionsDir = join(dir.path, 'sessions')
     if (!existsSync(sessionsDir)) continue
-    for (const entry of readdirSync(sessionsDir).filter((name) => name.endsWith('.json')).sort((a, b) => a.localeCompare(b))) {
+    for (const entry of readdirSync(sessionsDir)
+      .filter((name) => name.endsWith('.json'))
+      .sort((a, b) => a.localeCompare(b))) {
       let record: SessionRecord
       try {
         record = JSON.parse(readFileSync(join(sessionsDir, entry), 'utf8')) as SessionRecord
@@ -112,7 +114,12 @@ export function groupAttempts(attempts: SessionAttempt[]): SessionGroup[] {
   const groups = new Map<string, SessionGroup>()
   for (const attempt of attempts) {
     const key = `${attempt.platform}|${attempt.file}|${attempt.source}`
-    const group = groups.get(key) ?? { platform: attempt.platform, file: attempt.file, source: attempt.source, attempts: [] }
+    const group = groups.get(key) ?? {
+      platform: attempt.platform,
+      file: attempt.file,
+      source: attempt.source,
+      attempts: [],
+    }
     group.attempts.push(attempt)
     groups.set(key, group)
   }
@@ -151,7 +158,12 @@ export function suitesFromAttempt(attempt: SessionAttempt): SuiteResult[] {
   const bySuite = new Map<string, TestResult[]>()
   for (const test of attempt.tests) {
     const tests = bySuite.get(test.suite) ?? []
-    tests.push({ name: test.title, status: test.status === 'skipped' ? 'skipped' : test.status, message: test.message, timeSec: 0 })
+    tests.push({
+      name: test.title,
+      status: test.status === 'skipped' ? 'skipped' : test.status,
+      message: test.message,
+      timeSec: 0,
+    })
     bySuite.set(test.suite, tests)
   }
   if (!bySuite.size) bySuite.set(specTitles(attempt.file)?.describes[0] ?? '', [])
@@ -195,7 +207,8 @@ export function applySessions(results: RunResults, groups: SessionGroup[]): void
       const rebuilt = suitesFromAttempt(last)
       run.suites.push(...rebuilt)
       own.push(...rebuilt)
-      if (!run.sources.includes(group.source)) run.sources = [...run.sources, group.source].sort((a, b) => a.localeCompare(b))
+      if (!run.sources.includes(group.source))
+        run.sources = [...run.sources, group.source].sort((a, b) => a.localeCompare(b))
       results[group.platform] = run
     }
     for (const suite of own) {

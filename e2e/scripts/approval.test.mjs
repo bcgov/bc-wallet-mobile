@@ -118,7 +118,10 @@ test('the test API is sent a counter approval keyed by the code alone', async (t
   await approveInPersonRequest(DISPLAYED_CODE, PHOTO)
   await approveInPersonRequest(CODE, NON_PHOTO)
 
-  const decision = { path: `/test/idv/v1/verifications/${CODE}/decision`, body: { channel: 'COUNTER', decision: 'APPROVE' } }
+  const decision = {
+    path: `/test/idv/v1/verifications/${CODE}/decision`,
+    body: { channel: 'COUNTER', decision: 'APPROVE' },
+  }
   assert.deepEqual(api.requests, [decision, decision])
 })
 
@@ -176,7 +179,10 @@ test('a send-video review on the API decides the usercode the journey read', asy
   journeyWithUsercode()
   markSubmissionQueued()
 
-  assert.deepEqual(await reviewSendVideoRequest({ decision: 'approve', ...HOLDER }), { source: 'api', decision: 'APPROVE' })
+  assert.deepEqual(await reviewSendVideoRequest({ decision: 'approve', ...HOLDER }), {
+    source: 'api',
+    decision: 'APPROVE',
+  })
   assert.equal(hasQueuedSubmission(), false)
   await reviewSendVideoRequest({ decision: 'reject', verificationComment: 'Your video was unclear.', ...HOLDER })
 
@@ -185,7 +191,10 @@ test('a send-video review on the API decides the usercode the journey read', asy
     body: { channel: 'SEND_VIDEO', decision: 'APPROVE' },
   })
   const { channel, decision, userMessage, internalComment } = api.requests[1].body
-  assert.deepEqual({ channel, decision, userMessage }, { channel: 'SEND_VIDEO', decision: 'DECLINE', userMessage: 'Your video was unclear.' })
+  assert.deepEqual(
+    { channel, decision, userMessage },
+    { channel: 'SEND_VIDEO', decision: 'DECLINE', userMessage: 'Your video was unclear.' }
+  )
   assert.match(internalComment, /^e2e (run \d+|a local run) \(no device\): scripted review$/)
   assertNamesNoHolder(api.lines.join('\n'))
 })
@@ -193,7 +202,10 @@ test('a send-video review on the API decides the usercode the journey read', asy
 test('a send-video review on the API needs the usercode read first', async (t) => {
   const api = fakeApi(t)
   setTestUser(TestUsers.photo)
-  await assert.rejects(reviewSendVideoRequest({ decision: 'approve', ...HOLDER }), /No usercode was read for this journey/)
+  await assert.rejects(
+    reviewSendVideoRequest({ decision: 'approve', ...HOLDER }),
+    /No usercode was read for this journey/
+  )
   assert.equal(api.requests.length, 0)
 })
 

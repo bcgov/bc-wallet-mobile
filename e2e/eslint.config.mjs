@@ -7,6 +7,7 @@ import wdioPlugin from 'eslint-plugin-wdio'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 import { sonarRules } from '../eslint-sonar.mjs'
+import { typeAwareRules } from './eslint-type-aware.mjs'
 
 const sonarPlugins = { sonarjs, unicorn, promise, import: importPlugin, '@typescript-eslint': tseslint.plugin }
 // Rules existing code still breaks, see sonarRules in ../eslint-sonar.mjs
@@ -51,7 +52,10 @@ export default [
         tsconfigRootDir: import.meta.dirname,
       },
     },
-    rules: sonarRules({ language: 'ts', plugins: sonarPlugins, typed: true, warnOnly: sonarWarnOnly }),
+    rules: {
+      ...sonarRules({ language: 'ts', plugins: sonarPlugins, typed: true, warnOnly: sonarWarnOnly }),
+      ...typeAwareRules,
+    },
   },
   {
     files: ['**/*.{js,mjs,cjs}'],

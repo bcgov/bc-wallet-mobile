@@ -368,7 +368,7 @@ async function resolveDensity(): Promise<{ dpi: number; assumed: boolean }> {
   const fromCaps = Number(caps.deviceScreenDensity)
   if (Number.isFinite(fromCaps) && fromCaps > 0) return { dpi: fromCaps, assumed: false }
   try {
-    const info = (await driver.execute('mobile: deviceInfo')) as { displayDensity?: number }
+    const info = await driver.execute<{ displayDensity?: number } | undefined, []>('mobile: deviceInfo')
     if (info?.displayDensity && info.displayDensity > 0) return { dpi: info.displayDensity, assumed: false }
   } catch {
     // fall through to the assumption

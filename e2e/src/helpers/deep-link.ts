@@ -28,7 +28,7 @@ export function currentPlatform(): DeepLinkPlatform {
  */
 export async function getCurrentAppId(): Promise<string> {
   if (driver.isIOS) {
-    const info = (await driver.execute('mobile: activeAppInfo')) as { bundleId?: string }
+    const info = await driver.execute<{ bundleId?: string } | undefined, []>('mobile: activeAppInfo')
     if (!info?.bundleId) {
       throw new Error('Unable to resolve iOS bundle id from mobile: activeAppInfo')
     }

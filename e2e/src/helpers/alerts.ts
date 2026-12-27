@@ -7,7 +7,15 @@ const DEFAULT_DISMISS_TIMEOUT_MS = 3_000
 const ANDROID_PERMISSION_TAP_ATTEMPTS = 3
 
 // 'Open' accepts the iOS "Open in <app>?" confirmation raised when a deep link resolves to the app.
-const IOS_APPROVE_ALERT_BUTTON_LABELS = ['Allow', 'Allow While Using App', 'Allow Once', 'OK', 'Trust', 'Continue', 'Open']
+const IOS_APPROVE_ALERT_BUTTON_LABELS = [
+  'Allow',
+  'Allow While Using App',
+  'Allow Once',
+  'OK',
+  'Trust',
+  'Continue',
+  'Open',
+]
 // iOS renders the apostrophe in "Don't Allow" as U+2019 — matching only the straight form let the deny
 // fall through to the label-blind dismiss fallback. Both are listed; the rendered form is OS-dependent.
 const IOS_DECLINE_ALERT_BUTTON_LABELS = ["Don't Allow", 'Don\u2019t Allow', 'Deny', 'Cancel', 'Not Now']
@@ -19,8 +27,7 @@ const ANDROID_RESET_APP_SELECTOR = 'android=new UiSelector().textMatches("(?i)^r
 const ANDROID_ALERT_OK_SELECTOR = 'android=new UiSelector().textMatches("(?i)^ok$")'
 // Android 12+ sensor-privacy toggle (SystemUI) — raised when the mic/camera is blocked device-wide. Not a
 // permission-controller dialog, so the resourceId probes never see it; matched by its title copy.
-const ANDROID_SENSOR_PRIVACY_TITLE_SELECTOR =
-  String.raw`android=new UiSelector().textMatches("(?i)^unblock( device)? (microphone|camera|camera and microphone)\?$")`
+const ANDROID_SENSOR_PRIVACY_TITLE_SELECTOR = String.raw`android=new UiSelector().textMatches("(?i)^unblock( device)? (microphone|camera|camera and microphone)\?$")`
 const ANDROID_SENSOR_PRIVACY_ACCEPT_SELECTOR = 'android=new UiSelector().textMatches("(?i)^unblock$")'
 const ANDROID_SENSOR_PRIVACY_DISMISS_SELECTOR = 'android=new UiSelector().textMatches("(?i)^cancel$")'
 
@@ -190,10 +197,13 @@ async function resolveAndroidPermissionDialog(action: 'accept' | 'dismiss', appe
 
   // Unblocking flips a device-wide toggle, so the next session on this rack device starts clean.
   if (await hasAndroidSensorPrivacyDialog()) {
-    const selector = action === 'accept' ? ANDROID_SENSOR_PRIVACY_ACCEPT_SELECTOR : ANDROID_SENSOR_PRIVACY_DISMISS_SELECTOR
+    const selector =
+      action === 'accept' ? ANDROID_SENSOR_PRIVACY_ACCEPT_SELECTOR : ANDROID_SENSOR_PRIVACY_DISMISS_SELECTOR
     await $(selector).click()
     if (await waitForDismissal(DEFAULT_DISMISS_TIMEOUT_MS)) {
-      console.log(`[alerts] ${action === 'accept' ? 'Unblocked' : 'Left blocked'} the device sensor (sensor-privacy dialog)`)
+      console.log(
+        `[alerts] ${action === 'accept' ? 'Unblocked' : 'Left blocked'} the device sensor (sensor-privacy dialog)`
+      )
       return
     }
     throw new Error(`[alerts] Tapped the sensor-privacy dialog's ${action} button but it did not dismiss`)

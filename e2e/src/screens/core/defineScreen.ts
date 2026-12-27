@@ -270,7 +270,7 @@ export class Screen<S extends ScreenSpec> {
 
   /** Tap a declared role. Only roles the descriptor declares type-check. */
   async tap(role: PresentRoles<S>): Promise<void> {
-    await this.tapRole(role as ActionRole)
+    await this.tapRole(role)
   }
 
   /**
@@ -279,7 +279,7 @@ export class Screen<S extends ScreenSpec> {
    * Android swallows a tap dispatched mid-transition; never for a non-idempotent action.
    */
   async tapToNavigate(role: PresentRoles<S>, options?: TapToNavigateOptions): Promise<void> {
-    await this.engine.tapToNavigate(resolveTestId(this.roleId(role as ActionRole)), {
+    await this.engine.tapToNavigate(resolveTestId(this.roleId(role)), {
       ...options,
       scroll: this.spec.scroll,
     })
@@ -293,17 +293,13 @@ export class Screen<S extends ScreenSpec> {
    * rendered but not yet interactive. Required for controls whose id survives the push (a header
    * Back), where departure cannot be read at all.
    */
-  async tapToReach(
-    role: PresentRoles<S>,
-    destination: ScreenPresence,
-    options?: TapToNavigateOptions
-  ): Promise<void> {
-    await this.tapRoleToReach(role as ActionRole, destination, options)
+  async tapToReach(role: PresentRoles<S>, destination: ScreenPresence, options?: TapToNavigateOptions): Promise<void> {
+    await this.tapRoleToReach(role, destination, options)
   }
 
   /** Wait until a declared role is enabled, then tap it. */
   async tapWhenEnabled(role: PresentRoles<S>, timeout?: number): Promise<void> {
-    await this.engine.waitForEnabledAndTap(resolveTestId(this.roleId(role as ActionRole)), timeout, this.spec.scroll)
+    await this.engine.waitForEnabledAndTap(resolveTestId(this.roleId(role)), timeout, this.spec.scroll)
   }
 
   /** Tap a named link. */
@@ -372,5 +368,5 @@ export class Screen<S extends ScreenSpec> {
 export function defineScreen<const S extends ScreenSpec>(
   spec: S
 ): Omit<Screen<S>, 'back' | 'help'> & RoleNamespaces<S> {
-  return new Screen<S>(spec) as unknown as Omit<Screen<S>, 'back' | 'help'> & RoleNamespaces<S>
+  return new Screen<S>(spec)
 }

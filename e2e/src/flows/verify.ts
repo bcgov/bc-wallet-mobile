@@ -1,8 +1,8 @@
+import { normalizeUsercode } from '../api/ias-test.js'
 import type { TestUser } from '../constants.js'
 import { COMBO_CARD_BARCODE_MASKS, Timeouts } from '../constants.js'
 import { acceptAppAlert, acceptSystemAlert, acceptSystemAlertsUntil, tapAlertButton } from '../helpers/alerts.js'
 import { describeAppError, isAppErrorShowing, throwIfAppErrorShowing } from '../helpers/app-error.js'
-import { normalizeUsercode } from '../api/ias-test.js'
 import {
   ApproveInPersonInput,
   approveInPersonRequest,
@@ -716,7 +716,9 @@ export async function waitForSendVideoDecision(
   expected: 'verified' | 'cancelled',
   options: { reviewed?: SendVideoReview } = {}
 ): Promise<void> {
-  const reviewed = options.reviewed ? `Per the review, ${describeReview(options.reviewed)}` : 'The review reported success'
+  const reviewed = options.reviewed
+    ? `Per the review, ${describeReview(options.reviewed)}`
+    : 'The review reported success'
 
   const status = await driver.waitUntil(
     async (): Promise<'verified' | 'cancelled' | false> => {

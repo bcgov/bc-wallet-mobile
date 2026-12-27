@@ -29,16 +29,27 @@ export const UPGRADE_STATES: readonly UpgradeStateInfo[] = [
     id: 'partial',
     suite: 'upgradePartial',
     title: 'Partial',
-    description: 'nothing submitted: an unverified account, a saved serial, a captured document, partial non-BCSC progress',
+    description:
+      'nothing submitted: an unverified account, a saved serial, a captured document, partial non-BCSC progress',
   },
-  { id: 'submitted', suite: 'upgradeSubmitted', title: 'Submitted', description: 'a request the server holds but has not decided' },
+  {
+    id: 'submitted',
+    suite: 'upgradeSubmitted',
+    title: 'Submitted',
+    description: 'a request the server holds but has not decided',
+  },
   {
     id: 'approved',
     suite: 'upgradeApproved',
     title: 'Approved, not finished in-app',
     description: 'the decision landed while the app was closed, and the update came before the user reopened it',
   },
-  { id: 'verified', suite: 'upgradeVerified', title: 'Completed', description: 'a verified account with its device credential' },
+  {
+    id: 'verified',
+    suite: 'upgradeVerified',
+    title: 'Completed',
+    description: 'a verified account with its device credential',
+  },
 ]
 
 export interface UpgradePath {
@@ -57,7 +68,8 @@ export interface UpgradePath {
 
 const everyLineage = (spec: string): Record<Lineage, string> => ({ v3: spec, v403: spec, current: spec })
 
-const V3_NO_RESUME = "not representable from v3: the current build never reads v3's typed-serial file, and a migrant's captured document is re-asked and cleaned up"
+const V3_NO_RESUME =
+  "not representable from v3: the current build never reads v3's typed-serial file, and a migrant's captured document is re-asked and cleaned up"
 const V3_NO_SEND_VIDEO = 'v3 has no send-video selectors (in-person is its only path)'
 const V3_NO_NON_BCSC = 'v3 has no non-BCSC selectors'
 const V403_NO_SEND_VIDEO = 'no frozen 4.0.3 send-video walk'
