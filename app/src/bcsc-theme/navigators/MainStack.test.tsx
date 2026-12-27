@@ -117,6 +117,7 @@ jest.mock('../../screens/Developer', () => 'Developer')
 jest.mock('../features/account-transfer/transferer/TransferQRDisplayScreen', () => 'TransferQRDisplayScreen')
 jest.mock('../features/account-transfer/transferer/TransferQRInformationScreen', () => 'TransferQRInformationScreen')
 jest.mock('../features/account-transfer/transferer/TransferSuccessScreen', () => 'TransferSuccessScreen')
+jest.mock('../features/account-transfer/transferee/TransferScanLockoutScreen', () => 'TransferScanLockoutScreen')
 jest.mock('../features/account/AccountRenewalFinalWarningScreen', () => ({
   AccountRenewalFinalWarningScreen: 'AccountRenewalFinalWarningScreen',
 }))
@@ -307,6 +308,15 @@ describe('MainStack', () => {
 
     expect(screenNames).not.toContain(BCSCScreens.VerificationSuccess)
     expect(screenNames).toContain(BCSCScreens.MainSettings)
+  })
+
+  it('registers the transfer scan lockout, where the Home scanner sends a rate-limited scan', () => {
+    const view = render(<MainStack />)
+    const screens = view.UNSAFE_queryAllByType(jest.requireMock('@react-navigation/stack').Screen)
+    const lockout = screens.find((screen) => screen.props.name === BCSCScreens.TransferScanLockout)
+
+    expect(queryScreenNames(view)).toContain(BCSCScreens.TransferScanLockout)
+    expect(lockout?.props.component).toBe('TransferScanLockoutScreen')
   })
 
   // Bifold's Connection screen reads the agent as it renders and throws without one

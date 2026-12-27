@@ -12,6 +12,8 @@ import QRScannerScreen from './QRScannerScreen'
 
 const mockNavigate = jest.fn()
 const mockParentNavigate = jest.fn()
+const mockParentReplace = jest.fn()
+const mockIsFocused = jest.fn(() => true)
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
 jest.mock('@bifold/core', () => ({
@@ -26,7 +28,8 @@ jest.mock('@/contexts/ErrorAlertContext', () => {
 // Stable across renders like the real navigation object, so callbacks only change when their other deps do
 const mockNavigation = {
   navigate: mockNavigate,
-  getParent: () => ({ navigate: mockParentNavigate }),
+  getParent: () => ({ navigate: mockParentNavigate, replace: mockParentReplace }),
+  isFocused: () => mockIsFocused(),
 }
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: jest.fn(),
@@ -55,6 +58,7 @@ describe('QRScannerScreen', () => {
   let onPairingCodeFound: (code: string) => void
   let onTransferSuccess: () => void
   let onAlreadyVerified: () => void
+  let onRateLimited: () => void
   let onConnectionFound: (id: string) => void
   let onMediatorInvitation: (uri: string) => void
 
@@ -65,9 +69,10 @@ describe('QRScannerScreen', () => {
       onPairingCodeFound = cb
       return { matches: (u: string) => u === 'pairing', handle: pairingHandle }
     })
-    ;(useAccountTransferQRCodeStrategy as jest.Mock).mockImplementation((success, verified) => {
+    ;(useAccountTransferQRCodeStrategy as jest.Mock).mockImplementation((success, verified, rateLimited) => {
       onTransferSuccess = success
       onAlreadyVerified = verified
+      onRateLimited = rateLimited
       return { matches: () => false, handle: jest.fn() }
     })
     ;(useDidCommOobQRCodeStrategy as jest.Mock).mockImplementation((cb, options) => {
@@ -133,6 +138,23 @@ describe('QRScannerScreen', () => {
     onAlreadyVerified()
     expect(mockParentNavigate).toHaveBeenCalledWith(BCSCScreens.VerificationSuccess)
     expect(mockParentNavigate).toHaveBeenCalledWith(BCSCScreens.AlreadyVerifiedSuccess)
+  })
+
+  it('replaces the scanner with the lockout screen when the server makes this device wait', () => {
+    render(<QRScannerScreen />)
+    onRateLimited()
+
+    expect(mockParentReplace).toHaveBeenCalledWith(BCSCScreens.TransferScanLockout)
+    expect(mockParentNavigate).not.toHaveBeenCalled()
+  })
+
+  it('leaves navigation alone for a wait that arrives after the user left the scanner', () => {
+    mockIsFocused.mockReturnValueOnce(false)
+
+    render(<QRScannerScreen />)
+    onRateLimited()
+
+    expect(mockParentReplace).not.toHaveBeenCalled()
   })
 
   it('navigates the parent stack to the connection screen when a connection is found', () => {

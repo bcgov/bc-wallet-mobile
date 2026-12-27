@@ -93,10 +93,11 @@ describe('extractTransferToken', () => {
 describe('useAccountTransferQRCodeStrategy', () => {
   const onSuccess = jest.fn()
   const onAlreadyVerified = jest.fn()
+  const onRateLimited = jest.fn()
   let mockApiClient: { tokens: unknown }
 
   const setup = (alreadyVerifiedHandler?: () => void) =>
-    renderHook(() => useAccountTransferQRCodeStrategy(onSuccess, alreadyVerifiedHandler)).result.current
+    renderHook(() => useAccountTransferQRCodeStrategy(onSuccess, alreadyVerifiedHandler, onRateLimited)).result.current
 
   beforeEach(() => {
     jest.clearAllMocks()
@@ -376,17 +377,14 @@ describe('useAccountTransferQRCodeStrategy', () => {
   })
 
   describe('rate limited', () => {
-    const onRateLimited = jest.fn()
-    const setupWithRateLimit = () =>
-      renderHook(() => useAccountTransferQRCodeStrategy(onSuccess, undefined, onRateLimited)).result.current
-    const rateLimitedError = () =>
+    const rateLimitedError = (headers: Record<string, string> = { 'retry-after': '1200' }) =>
       new AppError(
         'rate limited',
         { category: ErrorCategory.NETWORK, appEvent: AppEventCode.ERR_212_RETRY_LATER, statusCode: 2109 },
         {
           cause: new AxiosError('failed', 'ERR_BAD_RESPONSE', undefined, undefined, {
             status: 429,
-            headers: { 'retry-after': '1200' },
+            headers,
           } as any),
           track: false,
         }
@@ -397,7 +395,7 @@ describe('useAccountTransferQRCodeStrategy', () => {
       jest.mocked(Bifold).useStore.mockReturnValue([{ bcsc: {}, bcscSecure: {} } as any, dispatch])
       mockVerifyAttestation.mockRejectedValue(rateLimitedError())
 
-      await expect(setupWithRateLimit().handle(validQrValue)).resolves.toBeUndefined()
+      await expect(setup().handle(validQrValue)).resolves.toBeUndefined()
 
       expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: BCDispatchAction.RATE_LIMIT_RECEIVED }))
       expect(onRateLimited).toHaveBeenCalledTimes(1)
@@ -405,7 +403,7 @@ describe('useAccountTransferQRCodeStrategy', () => {
       expect(mockUpdateTokens).not.toHaveBeenCalled()
     })
 
-    it('does not contact the server again while the wait is running', async () => {
+    it('does not contact the server during a wait another scanner recorded', async () => {
       const retryAt = new Date(Date.now() + 10 * 60 * 1000).toISOString()
       jest
         .mocked(Bifold)
@@ -414,18 +412,23 @@ describe('useAccountTransferQRCodeStrategy', () => {
           jest.fn(),
         ])
 
-      await setupWithRateLimit().handle(validQrValue)
+      await setup().handle(validQrValue)
 
       expect(onRateLimited).toHaveBeenCalledTimes(1)
       expect(mockAuthorizeDevice).not.toHaveBeenCalled()
       expect(mockVerifyAttestation).not.toHaveBeenCalled()
     })
 
-    it('fails as before when the scanner has no rate-limit handler', async () => {
-      const error = rateLimitedError()
+    it.each([
+      ['no Retry-After', {}],
+      ['an unusable Retry-After', { 'retry-after': 'soon' }],
+    ])('fails like any other error on a 429 with %s', async (_label, headers) => {
+      const error = rateLimitedError(headers)
       mockVerifyAttestation.mockRejectedValue(error)
 
       await expect(setup().handle(validQrValue)).rejects.toBe(error)
+
+      expect(onRateLimited).not.toHaveBeenCalled()
     })
   })
 
