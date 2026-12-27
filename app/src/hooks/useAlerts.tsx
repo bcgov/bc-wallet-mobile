@@ -392,6 +392,26 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
     [emitAlert, t]
   )
 
+  const transferCodeRejectedAlert = useCallback(
+    (onVerifyInstead: AlertOnPressAction) => {
+      emitAlert(t('Alerts.TransferCodeRejected.Title'), t('Alerts.TransferCodeRejected.Description'), {
+        event: AppEventCode.TRANSFER_CODE_REJECTED,
+        actions: [
+          {
+            text: t('Alerts.TransferCodeRejected.Action1'),
+            style: 'default',
+          },
+          {
+            text: t('Alerts.TransferCodeRejected.Action2'),
+            style: 'cancel',
+            onPress: onVerifyInstead,
+          },
+        ],
+      })
+    },
+    [emitAlert, t]
+  )
+
   const accountTransferUnavailableAlert = useCallback(
     (error?: AppError | unknown) => {
       emitErrorModal(
@@ -430,6 +450,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       loginRequestExpiredAlert,
       forgetPairingsAlert: _createBasicAlert(AppEventCode.FORGET_ALL_PAIRINGS, 'ForgetPairings'), // Informative success alert
       pairingCodeScannedDuringTransferAlert,
+      transferCodeRejectedAlert,
       accountTransferUnavailableAlert,
 
       unknownErrorModal,
@@ -522,6 +543,7 @@ export const useAlerts = (navigationProp?: NavigationProp<any>) => {
       cancelVerificationRequestAlert,
       loginRequestExpiredAlert,
       pairingCodeScannedDuringTransferAlert,
+      transferCodeRejectedAlert,
       accountTransferUnavailableAlert,
       _createBasicAlert,
       unknownErrorModal,

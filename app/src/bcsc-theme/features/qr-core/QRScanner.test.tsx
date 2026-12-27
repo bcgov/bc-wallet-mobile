@@ -5,7 +5,7 @@ import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { useAutoRequestPermission } from '@/hooks/useAutoRequestPermission'
 import { useFocusEffect } from '@react-navigation/native'
 import { useCameraPermission } from 'react-native-vision-camera'
-import QRScanner from './QRScanner'
+import QRScanner, { QRScannerProps } from './QRScanner'
 
 jest.mock('@bifold/core', () => ({
   ScanCamera: jest.fn().mockReturnValue(null),
@@ -183,5 +183,103 @@ describe('QRScanner', () => {
     } finally {
       jest.useRealTimers()
     }
+  })
+
+  describe('restarting after an alert', () => {
+    const onRestart = jest.fn()
+    const mockContext = (isAlertVisible: boolean, isErrorModalVisible = false) =>
+      jest
+        .mocked(useErrorAlert)
+        .mockReturnValue({ isAlertVisible, isErrorModalVisible } as ReturnType<typeof useErrorAlert>)
+    const scanner = (props: Partial<QRScannerProps> = {}) => (
+      <QRScanner {...defaultProps} restartAfterAlert onRestart={onRestart} {...props} />
+    )
+    const passDelay = () => act(() => jest.advanceTimersByTime(1000))
+
+    beforeEach(() => {
+      jest.useFakeTimers()
+      mockContext(true)
+    })
+
+    afterEach(() => {
+      jest.useRealTimers()
+      jest.mocked(useErrorAlert).mockReturnValue({ isErrorModalVisible: false } as ReturnType<typeof useErrorAlert>)
+    })
+
+    it('does nothing while the alert is showing', () => {
+      render(scanner())
+      passDelay()
+
+      expect(onRestart).not.toHaveBeenCalled()
+      expect(mockCameraMounted).toHaveBeenCalledTimes(1)
+    })
+
+    it('releases the lock and remounts the camera once the delay after the alert passes', () => {
+      const { rerender } = render(scanner())
+      mockContext(false)
+      rerender(scanner())
+
+      act(() => jest.advanceTimersByTime(999))
+      expect(onRestart).not.toHaveBeenCalled()
+      expect(mockCameraMounted).toHaveBeenCalledTimes(1)
+
+      act(() => jest.advanceTimersByTime(1))
+      expect(onRestart).toHaveBeenCalledTimes(1)
+      expect(mockCameraMounted).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+      ['the screen unmounts', (view: ReturnType<typeof render>) => view.unmount()],
+      [
+        'the restart is no longer wanted',
+        (view: ReturnType<typeof render>) => view.rerender(scanner({ restartAfterAlert: false })),
+      ],
+    ])('does neither if %s first', (_label, interrupt) => {
+      const view = render(scanner())
+      mockContext(false)
+      view.rerender(scanner())
+
+      interrupt(view)
+      passDelay()
+
+      expect(onRestart).not.toHaveBeenCalled()
+      expect(mockCameraMounted).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits for a second alert raised inside the delay to close', () => {
+      const { rerender } = render(scanner())
+      mockContext(false)
+      rerender(scanner())
+      mockContext(true)
+      rerender(scanner())
+      passDelay()
+      expect(onRestart).not.toHaveBeenCalled()
+
+      mockContext(false)
+      rerender(scanner())
+      passDelay()
+
+      expect(onRestart).toHaveBeenCalledTimes(1)
+      expect(mockCameraMounted).toHaveBeenCalledTimes(2)
+    })
+
+    it('leaves the camera alone while a scan is processing', () => {
+      mockContext(false)
+      render(scanner({ isProcessing: true }))
+      passDelay()
+
+      expect(onRestart).toHaveBeenCalledTimes(1)
+      expect(mockCameraMounted).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the lock when an error modal closes over a still-open alert', () => {
+      mockContext(true, true)
+      const { rerender } = render(scanner())
+      mockContext(true, false)
+      rerender(scanner())
+      passDelay()
+
+      expect(onRestart).not.toHaveBeenCalled()
+    })
   })
 })

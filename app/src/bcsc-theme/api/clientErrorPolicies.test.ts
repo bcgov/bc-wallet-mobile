@@ -7,6 +7,7 @@ import {
   alreadyVerifiedErrorPolicy,
   attestationPollingErrorPolicy,
   attestationRateLimitErrorPolicy,
+  attestationRejectedErrorPolicy,
   AxiosAppError,
   birthdateLockoutErrorPolicy,
   ClientErrorHandlingPolicies,
@@ -1166,6 +1167,42 @@ describe('clientErrorPolicies', () => {
       ['the polling endpoint', rateLimited(), context(`${attestation}/some-jwt-id`)],
     ])('does not match with %s, leaving the global alert', (_label, error, ctx) => {
       expect(attestationRateLimitErrorPolicy.matches(error, ctx as any)).toBe(false)
+    })
+  })
+
+  describe('attestationRejectedErrorPolicy', () => {
+    const attestation = 'https://idsit.gov.bc.ca/device/attestations'
+    const context = (endpoint: string, statusCode = 400) => ({
+      statusCode,
+      endpoint,
+      apiEndpoints: { attestation },
+      logger: { info: jest.fn() },
+    })
+
+    it.each(['err_209_bad_request', 'err_212_retry_later', 'invalid_registration_request'])(
+      'is the first policy to match a 400 on the transfer submission, whatever its code (%s)',
+      (code) => {
+        const policy = ClientErrorHandlingPolicies.find((p) => p.matches(newError(code), context(attestation) as any))
+
+        expect(policy).toBe(attestationRejectedErrorPolicy)
+      }
+    )
+
+    it.each([
+      ['the polling endpoint', context(`${attestation}/some-jwt-id`)],
+      ['another status', context(attestation, 500)],
+      ['another endpoint', context('https://idsit.gov.bc.ca/device/token')],
+    ])('does not match %s', (_label, ctx) => {
+      expect(attestationRejectedErrorPolicy.matches(newError('err_209_bad_request'), ctx as any)).toBe(false)
+    })
+
+    it('only logs, leaving the popup to the scanner', () => {
+      const ctx = { ...context(attestation), alerts: { badRequestAlert: jest.fn() } }
+
+      attestationRejectedErrorPolicy.handle(newError('err_209_bad_request'), ctx as any)
+
+      expect(ctx.logger.info).toHaveBeenCalledTimes(1)
+      expect(ctx.alerts.badRequestAlert).not.toHaveBeenCalled()
     })
   })
 
