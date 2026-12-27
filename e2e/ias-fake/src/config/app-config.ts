@@ -19,6 +19,12 @@ const parsePort = (value: string | undefined): number => {
   return port
 }
 
+const trimTrailingSlashes = (url: string): string => {
+  let end = url.length
+  while (url[end - 1] === '/') end--
+  return url.slice(0, end)
+}
+
 export class AppConfig {
   constructor(
     readonly port: number,
@@ -31,7 +37,7 @@ export class AppConfig {
   static fromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
     return new AppConfig(
       parsePort(env.PORT),
-      env.PUBLIC_BASE_URL?.replace(/\/+$/, '') || undefined,
+      trimTrailingSlashes(env.PUBLIC_BASE_URL ?? '') || undefined,
       readPackageVersion(),
       env.GIT_SHA || 'dev'
     )

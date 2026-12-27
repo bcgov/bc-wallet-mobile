@@ -32,7 +32,9 @@ const TRANSPORT_KINDS = {
   no_date: [],
 } satisfies Record<TransportFaultDto['kind'], string[]>
 const PATCH_KIND = 'patch'
-const KNOWN_KINDS = [...Object.keys(TRANSPORT_KINDS), ...CRYPTO_FAULT_KINDS, PATCH_KIND].sort().join(', ')
+const KNOWN_KINDS = [...Object.keys(TRANSPORT_KINDS), ...CRYPTO_FAULT_KINDS, PATCH_KIND]
+  .sort((a, b) => (a < b ? -1 : 1))
+  .join(', ')
 const MAX_SKEW_MINUTES = 1440
 const SKEW_RANGE: IntegerRange = { min: -MAX_SKEW_MINUTES, max: MAX_SKEW_MINUTES }
 const STATUS_RANGE: IntegerRange = { min: 200, max: 599 }

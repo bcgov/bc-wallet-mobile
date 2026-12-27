@@ -34,7 +34,7 @@ export class RouteCatalogService implements OnApplicationBootstrap {
   }
 
   names(): string[] {
-    return [...this.known].sort()
+    return [...this.known].sort((a, b) => (a < b ? -1 : 1))
   }
 
   private add(name: string | undefined) {
