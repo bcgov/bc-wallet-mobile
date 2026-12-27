@@ -49,7 +49,7 @@ jobs:
           key: ${{ runner.os }}-yarn-ias-fake-${{ hashFiles('e2e/ias-fake/yarn.lock') }}
           restore-keys: ${{ runner.os }}-yarn-ias-fake-
 
-      - run: yarn install --immutable
+      - run: yarn install --immutable --mode=skip-build
       - run: yarn typecheck
       - run: yarn lint
       - run: yarn format
