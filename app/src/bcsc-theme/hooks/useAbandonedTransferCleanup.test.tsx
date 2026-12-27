@@ -194,6 +194,26 @@ describe('useAbandonedTransferCleanup', () => {
       expect(clearDeviceCodes).not.toHaveBeenCalled()
     })
 
+    it.each([
+      ['the code the scan created', 'scan-device-code', 'scan-device-code'],
+      ['an older code', 'older-device-code', undefined],
+      ['a code that was never saved', undefined, 'scan-device-code'],
+    ])('leaves %s to a scanner once tokens are issued', async (_label, deviceCode, scanDeviceCode) => {
+      const { result } = renderCleanup({ deviceCode, refreshToken: 'refresh-token' })
+      await result.current({ current: scanDeviceCode })
+
+      expect(cycleRegistration).not.toHaveBeenCalled()
+      expect(clearDeviceCodes).not.toHaveBeenCalled()
+    })
+
+    it('ignores the tokens for a caller that is not a scanner', async () => {
+      const { result } = renderCleanup({ deviceCode: 'transfer-device-code', refreshToken: 'refresh-token' })
+      await result.current()
+
+      expect(cycleRegistration).toHaveBeenCalledTimes(1)
+      expect(clearDeviceCodes).toHaveBeenCalledTimes(1)
+    })
+
     it('tries again later when the registration could not be cycled', async () => {
       cycleRegistration.mockRejectedValueOnce(new Error('network'))
       const scanDeviceCodeRef = { current: 'scan-device-code' }

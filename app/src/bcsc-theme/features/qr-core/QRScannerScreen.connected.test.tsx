@@ -22,12 +22,13 @@ jest.mock('@/bcsc-theme/features/agent/BCSCAgentProvider', () => ({
 
 const mockVerifyAttestation = jest.fn()
 const mockAuthorizeDevice = jest.fn()
+const mockDeviceToken = jest.fn()
 
 jest.mock('@/bcsc-theme/api/hooks/useApi', () => ({
   __esModule: true,
   default: () => ({
     deviceAttestation: { verifyAttestation: mockVerifyAttestation },
-    token: {},
+    token: { deviceToken: mockDeviceToken },
     authorization: { authorizeDevice: mockAuthorizeDevice },
   }),
 }))
@@ -138,6 +139,42 @@ describe('QRScannerScreen with a transfer code the server rejects', () => {
     expect(mockVerifyAttestation).toHaveBeenCalledTimes(2)
     expect(navigation.navigate).not.toHaveBeenCalledWith(BCSCScreens.VerificationSuccess)
     expect(navigation.navigate).not.toHaveBeenCalled()
+  })
+
+  describe.each([
+    ['nothing collected', {}],
+    ['a card serial saved', { serial: 'S12345678' }],
+  ])('"Verify instead" after a transfer that succeeded, with %s', (_label, collected) => {
+    it('keeps the registration, the device code and the tokens', async () => {
+      const cycleRegistration = jest.fn()
+      jest
+        .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+        .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+          typeof useRegistrationServiceModule.useRegistrationService
+        >)
+      // The test translator returns the key, which is not a locale, so dating the reminder would throw
+      jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('today')
+      mockAuthorizeDevice.mockResolvedValue({ device_code: 'scan-device-code', user_code: 'ABCD', expires_in: 3600 })
+      mockVerifyAttestation.mockResolvedValueOnce({ success: true })
+      mockDeviceToken.mockResolvedValue({ access_token: 'access-token', refresh_token: 'refresh-token' })
+
+      const { scan, press, savedState } = renderScanner(collected)
+      await scan('good')
+      expect(savedState().refreshToken).toBe('refresh-token')
+
+      // Back from the success screen
+      refocus()
+      await scan('expired')
+      await press(1)
+
+      expect(cycleRegistration).not.toHaveBeenCalled()
+      expect(savedState()).toMatchObject({
+        ...collected,
+        deviceCode: 'scan-device-code',
+        refreshToken: 'refresh-token',
+        accessToken: 'access-token',
+      })
+    })
   })
 
   describe.each([

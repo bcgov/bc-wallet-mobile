@@ -41,7 +41,9 @@ export const useAbandonedTransferCleanup = () => {
 
   return useCallback(
     async (scanDeviceCodeRef?: ScanDeviceCodeRef) => {
-      if (!hasSomethingToUndo(storeRef.current, scanDeviceCodeRef?.current)) {
+      // A scanner must not delete a client that IAS has issued tokens to: it holds the transferred account
+      const holdsAccount = scanDeviceCodeRef && storeRef.current.bcscSecure.refreshToken
+      if (holdsAccount || !hasSomethingToUndo(storeRef.current, scanDeviceCodeRef?.current)) {
         return
       }
 
