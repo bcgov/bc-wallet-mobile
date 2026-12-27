@@ -92,13 +92,15 @@ describe('QRScannerScreen', () => {
       onPairingCodeFound = cb
       return { matches: (u: string) => u === 'pairing', handle: pairingHandle }
     })
-    ;(useAccountTransferQRCodeStrategy as jest.Mock).mockImplementation((success, verified, rateLimited, rejected) => {
-      onRejected = rejected
-      onTransferSuccess = success
-      onAlreadyVerified = verified
-      onRateLimited = rateLimited
-      return { matches: () => false, handle: jest.fn() }
-    })
+    ;(useAccountTransferQRCodeStrategy as jest.Mock).mockImplementation(
+      (success, verified, rateLimited, rejectedCode) => {
+        onRejected = rejectedCode.onRejected
+        onTransferSuccess = success
+        onAlreadyVerified = verified
+        onRateLimited = rateLimited
+        return { matches: () => false, handle: jest.fn() }
+      }
+    )
     ;(useDidCommOobQRCodeStrategy as jest.Mock).mockImplementation((cb, options) => {
       onConnectionFound = cb
       onMediatorInvitation = options.onMediatorInvitation

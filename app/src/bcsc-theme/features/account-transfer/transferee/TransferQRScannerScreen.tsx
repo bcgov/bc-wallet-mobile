@@ -1,5 +1,4 @@
 import QRScanner from '@/bcsc-theme/features/qr-core/QRScanner'
-import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
@@ -24,7 +23,6 @@ type TransferQRScannerScreenProps = {
 const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) => {
   const { updateAccountSetupType } = useVerificationProgress()
   const { pairingCodeScannedDuringTransferAlert } = useAlerts()
-  const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
   // Held under the login code alert and its cleanup: a refocus would let the camera submit codes the user can't see
   const holdsScanLockRef = useRef(false)
 
@@ -41,6 +39,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
   }, [navigation, updateAccountSetupType])
 
   const rejectedCodePopup = useTransferCodeRejectedPopup({ navigation, onVerify: verifyOnThisDevice })
+  const { undoFailedTransfer } = rejectedCodePopup
 
   const verificationSuccess = useCallback(() => {
     navigation.navigate(BCSCScreens.VerificationSuccess)
@@ -55,14 +54,14 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
       },
       async () => {
         // action: "Verify instead" - a failed transfer may have authorized this device; undo it, then verify here
-        await cleanUpAbandonedTransfer()
+        await undoFailedTransfer()
         holdsScanLockRef.current = false
         if (navigation.isFocused()) {
           verifyOnThisDevice()
         }
       }
     )
-  }, [cleanUpAbandonedTransfer, navigation, pairingCodeScannedDuringTransferAlert, verifyOnThisDevice])
+  }, [undoFailedTransfer, navigation, pairingCodeScannedDuringTransferAlert, verifyOnThisDevice])
 
   // The instructions screen shows the wait and keeps scanning off until it ends
   const onRateLimited = useCallback(() => {
@@ -77,7 +76,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
     verificationSuccess,
     undefined,
     onRateLimited,
-    rejectedCodePopup.onRejected
+    rejectedCodePopup
   )
 
   const strategies = useMemo(

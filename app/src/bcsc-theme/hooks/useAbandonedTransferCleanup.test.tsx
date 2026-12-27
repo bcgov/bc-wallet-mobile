@@ -153,4 +153,56 @@ describe('useAbandonedTransferCleanup', () => {
     expect(clearDeviceCodes).toHaveBeenCalledTimes(1)
     expect(error).not.toHaveBeenCalled()
   })
+
+  describe('with the device code a scan created', () => {
+    const cycleRegistration = jest.fn()
+    const clearDeviceCodes = jest.fn()
+    const collected = { serial: 'S12345678', additionalEvidenceData: [{ metadata: [] }] }
+
+    beforeEach(() => {
+      cycleRegistration.mockReset().mockResolvedValue(undefined)
+      clearDeviceCodes.mockReset().mockResolvedValue(undefined)
+      jest
+        .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+        .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+          typeof useRegistrationServiceModule.useRegistrationService
+        >)
+      jest
+        .spyOn(useDeviceCodesModule, 'useDeviceCodes')
+        .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useDeviceCodesModule.useDeviceCodes>)
+    })
+
+    it.each([
+      ['was saved', 'scan-device-code'],
+      ['was never saved', undefined],
+    ])('undoes it, whatever has been collected, when the code %s, then forgets it', async (_label, deviceCode) => {
+      const scanDeviceCodeRef = { current: 'scan-device-code' }
+
+      const { result } = renderCleanup({ ...collected, deviceCode })
+      await result.current(scanDeviceCodeRef)
+
+      expect(cycleRegistration).toHaveBeenCalledTimes(1)
+      expect(clearDeviceCodes).toHaveBeenCalledTimes(1)
+      expect(scanDeviceCodeRef.current).toBeUndefined()
+    })
+
+    it('leaves a saved code the scan did not create', async () => {
+      const { result } = renderCleanup({ ...collected, deviceCode: 'verification-device-code' })
+      await result.current({ current: 'scan-device-code' })
+
+      expect(cycleRegistration).not.toHaveBeenCalled()
+      expect(clearDeviceCodes).not.toHaveBeenCalled()
+    })
+
+    it('tries again later when the registration could not be cycled', async () => {
+      cycleRegistration.mockRejectedValueOnce(new Error('network'))
+      const scanDeviceCodeRef = { current: 'scan-device-code' }
+      const { result } = renderCleanup({ ...collected, deviceCode: undefined })
+
+      await result.current(scanDeviceCodeRef)
+      await result.current(scanDeviceCodeRef)
+
+      expect(cycleRegistration).toHaveBeenCalledTimes(2)
+    })
+  })
 })

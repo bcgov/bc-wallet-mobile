@@ -10,6 +10,7 @@ import { act, fireEvent, render } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
 import React from 'react'
 import { createDeviceSignedJWT, getAccount } from 'react-native-bcsc-core'
+import * as useRegistrationServiceModule from '../../../services/hooks/useRegistrationService'
 import * as accountTransferStrategyModule from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import { clearRejectedTransferCodes } from '../../qr-core/qr-code-strategies/useAccountTransferQRCodeStrategy'
 import * as pairingCodeStrategyModule from '../../qr-core/qr-code-strategies/usePairingCodeQRCodeStrategy'
@@ -24,12 +25,13 @@ const mockNavigation = {
 } as any
 
 const mockVerifyAttestation = jest.fn()
+const mockAuthorizeDevice = jest.fn()
 
 jest.mock('../../../api/hooks/useApi', () => ({
   __esModule: true,
   default: jest.fn(() => ({
     registration: { updateRegistration: jest.fn() },
-    authorization: { authorizeDevice: jest.fn().mockResolvedValue(null) },
+    authorization: { authorizeDevice: mockAuthorizeDevice },
     deviceAttestation: { verifyAttestation: mockVerifyAttestation },
     token: {
       deviceToken: jest.fn().mockResolvedValue({
@@ -367,7 +369,7 @@ describe('TransferQRScanner', () => {
       return {
         savedSetupType: () => accountSetupType,
         ...view,
-        reject: () => act(() => strategySpy.mock.calls.at(-1)![3]()),
+        reject: () => act(() => strategySpy.mock.calls.at(-1)![3].onRejected()),
         verifyInstead: () => transferCodeRejectedAlert.mock.calls.at(-1)![0](),
       }
     }
@@ -411,6 +413,83 @@ describe('TransferQRScanner', () => {
 
       expect(mockNavigation.dispatch).not.toHaveBeenCalled()
       expect(savedSetupType()).toBe(AccountSetupType.TransferAccount)
+    })
+  })
+
+  describe('"Verify instead" after a failed scan created the device code', () => {
+    const cycleRegistration = jest.fn()
+
+    beforeEach(() => {
+      // Earlier cases leave their hook spies in place
+      jest.restoreAllMocks()
+      clearRejectedTransferCodes()
+      cycleRegistration.mockResolvedValue(undefined)
+      // The test translator returns the key, which is not a locale, so dating the reminder would throw
+      jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('today')
+      jest
+        .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+        .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+          typeof useRegistrationServiceModule.useRegistrationService
+        >)
+      mockAuthorizeDevice.mockResolvedValue({ device_code: 'scan-device-code', user_code: 'ABCD', expires_in: 3600 })
+      mockVerifyAttestation.mockRejectedValue(
+        new AppError('rejected', ErrorRegistry.BAD_REQUEST, {
+          cause: new AxiosError('failed', 'ERR_BAD_REQUEST', undefined, undefined, { status: 400 } as any),
+          track: false,
+        })
+      )
+      jest.mocked(getAccount).mockResolvedValue({ issuer: 'https://issuer.example.com', clientID: 'id' } as any)
+      jest.mocked(createDeviceSignedJWT).mockResolvedValue('jwt')
+    })
+
+    const scanRejectedCode = async () => {
+      let saved!: BCState['bcscSecure']
+      const SecureStateProbe = () => {
+        saved = useStore<BCState>()[0].bcscSecure
+        return null
+      }
+      const view = render(
+        <BasicAppContext initialStateOverride={{ bcscSecure: { ...initialState.bcscSecure, serial: 'S12345678' } }}>
+          <TransferQRScannerScreen navigation={mockNavigation} />
+          <SecureStateProbe />
+        </BasicAppContext>
+      )
+      const scan = (url: string) =>
+        act(async () => {
+          await view.UNSAFE_getByType(ScanCamera).props.handleCodeScan(url)
+        })
+      const press = (button: number) =>
+        act(async () => {
+          fireEvent.press(view.getByTestId(testIdWithKey(`AlertAction${button}`)))
+        })
+      await scan('https://example.com/selfsetup.html?expired')
+
+      return { scan, press, savedState: () => saved }
+    }
+
+    const expectUndone = (savedState: BCState['bcscSecure']) => {
+      expect(cycleRegistration).toHaveBeenCalledTimes(1)
+      expect(savedState.deviceCode).toBeUndefined()
+      expect(savedState.serial).toBe('S12345678')
+    }
+
+    it('undoes it from the rejected code popup', async () => {
+      const { press, savedState } = await scanRejectedCode()
+
+      await press(1)
+
+      expectUndone(savedState())
+    })
+
+    it('undoes it from the login code popup of a later scan', async () => {
+      const { scan, press, savedState } = await scanRejectedCode()
+      await press(0)
+      act(() => jest.advanceTimersByTime(1000))
+      await scan('https://example.com/pairingqrcode.html#SKGAZZ')
+
+      await press(1)
+
+      expectUndone(savedState())
     })
   })
 

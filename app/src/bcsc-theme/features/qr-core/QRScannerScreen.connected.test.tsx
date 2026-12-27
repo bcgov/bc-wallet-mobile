@@ -1,7 +1,7 @@
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { AppError, ErrorRegistry } from '@/errors'
-import { initialState } from '@/store'
-import { ScanCamera, testIdWithKey } from '@bifold/core'
+import { BCState, initialState } from '@/store'
+import { ScanCamera, testIdWithKey, useStore } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import { act, fireEvent, render } from '@testing-library/react-native'
@@ -9,6 +9,7 @@ import { AxiosError } from 'axios'
 import React from 'react'
 import { createDeviceSignedJWT, getAccount } from 'react-native-bcsc-core'
 import * as abandonedTransferCleanupModule from '../../hooks/useAbandonedTransferCleanup'
+import * as useRegistrationServiceModule from '../../services/hooks/useRegistrationService'
 import { clearRejectedTransferCodes } from './qr-code-strategies/useAccountTransferQRCodeStrategy'
 import QRScannerScreen from './QRScannerScreen'
 
@@ -20,10 +21,15 @@ jest.mock('@/bcsc-theme/features/agent/BCSCAgentProvider', () => ({
 }))
 
 const mockVerifyAttestation = jest.fn()
+const mockAuthorizeDevice = jest.fn()
 
 jest.mock('@/bcsc-theme/api/hooks/useApi', () => ({
   __esModule: true,
-  default: () => ({ deviceAttestation: { verifyAttestation: mockVerifyAttestation }, token: {}, authorization: {} }),
+  default: () => ({
+    deviceAttestation: { verifyAttestation: mockVerifyAttestation },
+    token: {},
+    authorization: { authorizeDevice: mockAuthorizeDevice },
+  }),
 }))
 
 const qrUrl = (token: string) => `https://example.com/selfsetup.html?${token}`
@@ -50,12 +56,16 @@ describe('QRScannerScreen with a transfer code the server rejects', () => {
     jest.restoreAllMocks()
   })
 
-  const renderScanner = () => {
+  const renderScanner = (bcscSecure: Partial<BCState['bcscSecure']> = { deviceCode: 'saved-device-code' }) => {
+    let saved!: BCState['bcscSecure']
+    const SecureStateProbe = () => {
+      saved = useStore<BCState>()[0].bcscSecure
+      return null
+    }
     const view = render(
-      <BasicAppContext
-        initialStateOverride={{ bcscSecure: { ...initialState.bcscSecure, deviceCode: 'saved-device-code' } }}
-      >
+      <BasicAppContext initialStateOverride={{ bcscSecure: { ...initialState.bcscSecure, ...bcscSecure } }}>
         <QRScannerScreen />
+        <SecureStateProbe />
       </BasicAppContext>
     )
     const scan = (token: string) =>
@@ -71,7 +81,7 @@ describe('QRScannerScreen with a transfer code the server rejects', () => {
       act(() => jest.advanceTimersByTime(1000))
     }
 
-    return { ...view, scan, press, tryAgain }
+    return { ...view, scan, press, tryAgain, savedState: () => saved }
   }
 
   const refocus = () => act(() => jest.mocked(useFocusEffect).mock.calls.forEach(([onFocus]) => onFocus()))
@@ -128,5 +138,78 @@ describe('QRScannerScreen with a transfer code the server rejects', () => {
     expect(mockVerifyAttestation).toHaveBeenCalledTimes(2)
     expect(navigation.navigate).not.toHaveBeenCalledWith(BCSCScreens.VerificationSuccess)
     expect(navigation.navigate).not.toHaveBeenCalled()
+  })
+
+  describe.each([
+    ['a card serial', { serial: 'S12345678' }],
+    ['evidence', { additionalEvidenceData: [{ metadata: [] }] }],
+  ])('"Verify instead" with %s saved', (_label, collected) => {
+    const cycleRegistration = jest.fn()
+
+    beforeEach(() => {
+      cycleRegistration.mockResolvedValue(undefined)
+      // The test translator returns the key, which is not a locale, so dating the reminder would throw
+      jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('today')
+      jest
+        .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+        .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+          typeof useRegistrationServiceModule.useRegistrationService
+        >)
+      mockAuthorizeDevice.mockResolvedValue({ device_code: 'scan-device-code', user_code: 'ABCD', expires_in: 3600 })
+    })
+
+    const expectUndone = (savedState: BCState['bcscSecure']) => {
+      expect(cycleRegistration).toHaveBeenCalledTimes(1)
+      expect(savedState.deviceCode).toBeUndefined()
+      expect(savedState).toMatchObject(collected)
+    }
+
+    it('undoes the device code the failed scan created', async () => {
+      const { scan, press, savedState } = renderScanner(collected)
+      await scan('expired')
+      expect(savedState().deviceCode).toBe('scan-device-code')
+
+      await press(1)
+
+      expectUndone(savedState())
+    })
+
+    it('keeps a device code that existed before the scan', async () => {
+      const { scan, press, savedState } = renderScanner({ ...collected, deviceCode: 'older-device-code' })
+      await scan('expired')
+
+      await press(1)
+
+      expect(cycleRegistration).not.toHaveBeenCalled()
+      expect(savedState().deviceCode).toBe('older-device-code')
+    })
+
+    it.each([
+      ['was rejected from memory', 'expired', 1],
+      ['reused the code', 'fresh', 2],
+    ])('still undoes it after a second scan that %s', async (_second, token, requests) => {
+      const { scan, press, tryAgain, savedState } = renderScanner(collected)
+      await scan('expired')
+      await tryAgain()
+      await scan(token)
+      expect(mockVerifyAttestation).toHaveBeenCalledTimes(requests)
+      expect(mockAuthorizeDevice).toHaveBeenCalledTimes(1)
+
+      await press(1)
+
+      expectUndone(savedState())
+    })
+
+    it('does not cycle the registration again once it has been undone', async () => {
+      const { scan, press } = renderScanner(collected)
+      await scan('expired')
+      await press(1)
+
+      refocus()
+      await scan('expired')
+      await press(1)
+
+      expect(cycleRegistration).toHaveBeenCalledTimes(1)
+    })
   })
 })

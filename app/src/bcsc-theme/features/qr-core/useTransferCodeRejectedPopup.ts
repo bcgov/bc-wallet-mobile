@@ -19,6 +19,9 @@ export const useTransferCodeRejectedPopup = ({
 }: TransferCodeRejectedPopupOptions) => {
   const { transferCodeRejectedAlert } = useAlerts()
   const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
+  // Lives as long as the scanner, so a later scan that reuses or remembers the code can still undo it
+  const scanDeviceCodeRef = useRef<string | undefined>(undefined)
+  const undoFailedTransfer = useCallback(() => cleanUpAbandonedTransfer(scanDeviceCodeRef), [cleanUpAbandonedTransfer])
   const [awaitingRetry, setAwaitingRetry] = useState(false)
   const [isCleaningUp, setIsCleaningUp] = useState(false)
   // A ref, so a focus effect that reads it doesn't re-run when the popup or its cleanup comes and goes
@@ -29,13 +32,13 @@ export const useTransferCodeRejectedPopup = ({
     // Set before the first await, in the same event that closes the popup, so the camera does not restart
     setAwaitingRetry(false)
     setIsCleaningUp(true)
-    await cleanUpAbandonedTransfer()
+    await undoFailedTransfer()
     setIsCleaningUp(false)
     onCleanedUp?.()
     if (navigation.isFocused()) {
       onVerify()
     }
-  }, [cleanUpAbandonedTransfer, navigation, onCleanedUp, onVerify])
+  }, [undoFailedTransfer, navigation, onCleanedUp, onVerify])
 
   const onRejected = useCallback(() => {
     if (!navigation.isFocused()) {
@@ -54,7 +57,15 @@ export const useTransferCodeRejectedPopup = ({
     }
   }, [])
 
-  return { awaitingRetry, isCleaningUp, onRejected, endRetry, unlessHoldingScanLock }
+  return {
+    awaitingRetry,
+    isCleaningUp,
+    onRejected,
+    scanDeviceCodeRef,
+    undoFailedTransfer,
+    endRetry,
+    unlessHoldingScanLock,
+  }
 }
 
 /**

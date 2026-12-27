@@ -100,16 +100,18 @@ describe('useAccountTransferQRCodeStrategy', () => {
   const onAlreadyVerified = jest.fn()
   const onRateLimited = jest.fn()
   const onRejected = jest.fn()
+  const rejectedCode = { onRejected, scanDeviceCodeRef: { current: undefined as string | undefined } }
   let mockApiClient: { tokens: unknown }
 
   const setup = (alreadyVerifiedHandler?: () => void) =>
-    renderHook(() => useAccountTransferQRCodeStrategy(onSuccess, alreadyVerifiedHandler, onRateLimited, onRejected))
+    renderHook(() => useAccountTransferQRCodeStrategy(onSuccess, alreadyVerifiedHandler, onRateLimited, rejectedCode))
       .result.current
 
   beforeEach(() => {
     jest.clearAllMocks()
 
     mockApiClient = { tokens: null }
+    rejectedCode.scanDeviceCodeRef.current = undefined
     mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
     mockVerifyAttestation.mockResolvedValue({ success: true })
     mockDeviceToken.mockResolvedValue({
@@ -174,6 +176,17 @@ describe('useAccountTransferQRCodeStrategy', () => {
 
       expect(mockAuthorizeDevice).not.toHaveBeenCalled()
       expect(mockVerifyAttestation).toHaveBeenCalledWith(expect.objectContaining({ device_code: 'existing-code' }))
+    })
+
+    it.each([
+      ['the email', mockUpdateEmail],
+      ['the device codes', mockUpdateDeviceCodes],
+    ])('keeps the device code it created when saving %s fails', async (_label, save) => {
+      save.mockRejectedValueOnce(new Error('storage write failed'))
+
+      await expect(setup().handle(validQrValue)).rejects.toThrow('storage write failed')
+
+      expect(rejectedCode.scanDeviceCodeRef.current).toBe(mockDeviceAuth.device_code)
     })
 
     it('registers before attesting', async () => {
@@ -445,7 +458,7 @@ describe('useAccountTransferQRCodeStrategy', () => {
 
     it('sends nothing when a wait becomes active while the request is being signed', async () => {
       const { result, rerender } = renderHook(() =>
-        useAccountTransferQRCodeStrategy(onSuccess, undefined, onRateLimited, onRejected)
+        useAccountTransferQRCodeStrategy(onSuccess, undefined, onRateLimited, rejectedCode)
       )
       jest.mocked(createDeviceSignedJWT).mockImplementationOnce(async () => {
         jest.mocked(Bifold).useStore.mockReturnValue([waitingStore() as any, jest.fn()])

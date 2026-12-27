@@ -1,4 +1,5 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
+import { ScanDeviceCodeRef } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
@@ -50,9 +51,10 @@ export const useAccountTransferQRCodeStrategy = (
    */
   onRateLimited: () => void,
   /**
-   * Called instead of failing when the server rejects the transfer code, or has rejected it before.
+   * `onRejected` is called instead of failing when the server rejects the transfer code, or has rejected it before.
+   * `scanDeviceCodeRef` is given the device code a scan creates, so that "Verify instead" can undo it.
    */
-  onRejected: () => void
+  { onRejected, scanDeviceCodeRef }: { onRejected: () => void; scanDeviceCodeRef: ScanDeviceCodeRef }
 ): QRCodeStrategy => {
   const { t } = useTranslation()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -83,6 +85,8 @@ export const useAccountTransferQRCodeStrategy = (
     updateStep('deviceAuthorization')
     const deviceAuth = await attemptWithRecovery(() => authorization.authorizeDevice(), route.name)
     registeredDuringScan.current = true
+    // Set before the saves, either of which can fail
+    scanDeviceCodeRef.current = deviceAuth.device_code
 
     const expiresAt = new Date(Date.now() + deviceAuth.expires_in * 1000)
 
@@ -101,7 +105,16 @@ export const useAccountTransferQRCodeStrategy = (
 
     deviceCodeRef.current = deviceAuth.device_code
     deviceCodeExpiresAtRef.current = expiresAt
-  }, [savedDeviceCode, savedExpiresAt, attemptWithRecovery, authorization, route.name, updateDeviceCodes, updateEmail])
+  }, [
+    savedDeviceCode,
+    savedExpiresAt,
+    attemptWithRecovery,
+    authorization,
+    route.name,
+    updateDeviceCodes,
+    updateEmail,
+    scanDeviceCodeRef,
+  ])
 
   // Fields are picked one by one: a whole error can carry a server response
   const rememberRejectedCode = useCallback(

@@ -116,7 +116,7 @@ const QRScannerScreen: React.FC = () => {
     onAccountTransferSuccess,
     onAlreadyVerified,
     onRateLimited,
-    rejectedCodePopup.onRejected
+    rejectedCodePopup
   )
   const didCommOobQRCodeStrategy = useDidCommOobQRCodeStrategy(onConnectionFound, { onMediatorInvitation })
 
