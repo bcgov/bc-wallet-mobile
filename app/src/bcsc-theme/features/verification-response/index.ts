@@ -1,8 +1,4 @@
-export type {
-  VerificationResponseEventType,
-  VerificationResponseNavigationEvent,
-  VerificationResponseNavigationListener,
-} from './types'
+export type { VerificationResponseEvent, VerificationResponseEventType, VerificationResponseListener } from './types'
 export { VerificationResponseService } from './VerificationResponseService'
 export {
   VerificationResponseServiceProvider,

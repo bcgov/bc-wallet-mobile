@@ -1,8 +1,5 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
-import {
-  useVerificationResponseService,
-  VerificationResponseNavigationEvent,
-} from '@/bcsc-theme/features/verification-response'
+import { useVerificationResponseService, VerificationResponseEvent } from '@/bcsc-theme/features/verification-response'
 import { useEvidenceService } from '@/bcsc-theme/services/hooks/useEvidenceService'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { selectVerificationRequest } from '@/bcsc-theme/state/verification-request/selectors'
@@ -18,8 +15,8 @@ import { useCallback, useEffect, useRef } from 'react'
  * Hook that listens for verification response push notifications and records the reviewed status in the
  * store. It does not navigate.
  *
- * This hook should be used in the VerifyStack navigator to handle the case where a user
- * receives a push notification indicating their verification has been reviewed.
+ * The verify and main stacks both use it, as the user can be in either when a push notification says
+ * their verification has been reviewed.
  *
  * Handles verification response events:
  *
@@ -56,9 +53,11 @@ export const useVerificationResponseListener = () => {
 
     try {
       if (!deviceCode || !userCode || !verificationRequestId) {
-        logger.error(
-          `[useVerificationResponseListener] Missing deviceCode ${deviceCode} or userCode ${userCode} or verificationRequestId ${verificationRequestId}`
-        )
+        // Names only: the codes are credentials, and logs are remote
+        const missing = Object.entries({ deviceCode, userCode, verificationRequestId })
+          .filter(([, value]) => !value)
+          .map(([name]) => name)
+        logger.error(`[useVerificationResponseListener] Missing ${missing.join(', ')}`)
         return
       }
 
@@ -90,7 +89,7 @@ export const useVerificationResponseListener = () => {
 
       if (status === VerificationRequestStatus.PENDING) {
         recordVerificationRequestStatus(VerificationRequestStatus.PENDING)
-        logger.info(`[useVerificationResponseListener] Verification status is '${status}', not navigating`)
+        logger.info('[useVerificationResponseListener] Verification request still pending, recorded status')
         return
       }
 
@@ -110,8 +109,8 @@ export const useVerificationResponseListener = () => {
     }
   }, [logger, deviceCode, userCode, verificationRequestId, evidenceService, token, recordVerificationRequestStatus])
 
-  const handleNavigationEvent = useCallback(
-    async (event: VerificationResponseNavigationEvent) => {
+  const handleResponseEvent = useCallback(
+    async (event: VerificationResponseEvent) => {
       if (event.eventType === 'request_reviewed') {
         await handleRequestReviewed()
       } else {
@@ -122,7 +121,7 @@ export const useVerificationResponseListener = () => {
   )
 
   useEffect(() => {
-    const unsubscribe = verificationResponseService.onNavigationRequest(handleNavigationEvent)
+    const unsubscribe = verificationResponseService.onVerificationResponse(handleResponseEvent)
 
     // Process any pending approval that was buffered before this hook mounted
     // (e.g., cold-start from push notification)
@@ -132,5 +131,5 @@ export const useVerificationResponseListener = () => {
     }
 
     return unsubscribe
-  }, [verificationResponseService, handleNavigationEvent, logger])
+  }, [verificationResponseService, handleResponseEvent, logger])
 }
