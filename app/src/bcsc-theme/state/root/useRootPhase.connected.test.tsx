@@ -12,7 +12,7 @@ describe('useRootPhase with the real store', () => {
     const { result, rerender } = renderHook(
       ({ showVerifyStack, updateRequired }: { showVerifyStack: boolean; updateRequired: boolean }) => {
         const [, dispatch] = useStore<BCState>()
-        const phase = useRootPhase({ appReady: true, awaitingStatusForResume: false, updateRequired, showVerifyStack })
+        const phase = useRootPhase({ appReady: true, awaitingStatus: false, updateRequired, showVerifyStack })
 
         return { dispatch, phase }
       },

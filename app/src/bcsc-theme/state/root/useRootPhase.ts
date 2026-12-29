@@ -12,14 +12,14 @@ import { RootPhaseRoutingFacts, selectRootPhase } from './selectors'
  */
 export const useRootPhase = ({
   appReady,
-  awaitingStatusForResume,
+  awaitingStatus,
   updateRequired,
   showVerifyStack,
 }: RootPhaseRoutingFacts): RootPhase => {
   const [store] = useStore<BCState>()
 
   return useMemo(
-    () => selectRootPhase(store, { appReady, awaitingStatusForResume, updateRequired, showVerifyStack }),
-    [store, appReady, awaitingStatusForResume, updateRequired, showVerifyStack]
+    () => selectRootPhase(store, { appReady, awaitingStatus, updateRequired, showVerifyStack }),
+    [store, appReady, awaitingStatus, updateRequired, showVerifyStack]
   )
 }

@@ -9,14 +9,14 @@ import { getRootPhase, RootPhase, RootPhaseFacts } from './root-phase'
  */
 export type RootPhaseRoutingFacts = Pick<
   RootPhaseFacts,
-  'appReady' | 'awaitingStatusForResume' | 'updateRequired' | 'showVerifyStack'
+  'appReady' | 'awaitingStatus' | 'updateRequired' | 'showVerifyStack'
 >
 
 /** Reads the root phase rule's inputs from the store; `routing` carries the ones the store does not hold. */
 export const selectRootPhase = (state: BCState, routing: RootPhaseRoutingFacts): RootPhase =>
   getRootPhase({
     appReady: routing.appReady,
-    awaitingStatusForResume: routing.awaitingStatusForResume,
+    awaitingStatus: routing.awaitingStatus,
     updateRequired: routing.updateRequired,
     hasAccount: selectAccount(state).hasAccount,
     didAuthenticate: selectAppSecurity(state).didAuthenticate,

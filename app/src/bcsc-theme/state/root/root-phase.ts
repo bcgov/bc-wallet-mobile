@@ -5,7 +5,7 @@
  * navigation is involved; `getRootTransition` decides how each swap animates.
  */
 export enum RootPhase {
-  /** Startup: the app is not ready, or a would-resume user is waiting on the IAS status */
+  /** Startup: the app is not ready, or the IAS status it waits on is not known yet */
   Loading = 'loading',
   /**
    * The build is below the server's minimum: the update screen and nothing else. It cuts off whatever is
@@ -26,8 +26,11 @@ export enum RootPhase {
 export interface RootPhaseFacts {
   /** State, API client and account are all ready */
   appReady: boolean
-  /** A user who would resume verification is still waiting on the IAS status */
-  awaitingStatusForResume: boolean
+  /**
+   * Startup is waiting on the first IAS status: a BCSC build needs it to know whether an update is required
+   * before any session starts, and a user who would resume verification needs it to know whether IAS is up
+   */
+  awaitingStatus: boolean
   /** The server status says this build is no longer supported. False while the status is unknown */
   updateRequired: boolean
   /** An account exists on this device */
@@ -50,7 +53,7 @@ export interface RootPhaseFacts {
 export const getRootPhase = (facts: RootPhaseFacts): RootPhase => {
   const {
     appReady,
-    awaitingStatusForResume,
+    awaitingStatus,
     updateRequired,
     hasAccount,
     didAuthenticate,
@@ -58,8 +61,8 @@ export const getRootPhase = (facts: RootPhaseFacts): RootPhase => {
     showVerifyStack,
   } = facts
 
-  // Loading until the app is ready and, for a would-resume user, IAS status is known
-  if (!appReady || awaitingStatusForResume) {
+  // Loading until the app is ready and the IAS status it waits on is known
+  if (!appReady || awaitingStatus) {
     return RootPhase.Loading
   }
 

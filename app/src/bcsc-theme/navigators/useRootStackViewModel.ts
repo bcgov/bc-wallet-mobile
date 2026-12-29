@@ -207,6 +207,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const { verificationStarted } = useVerificationProgress()
   const { isLoading: globalLoading } = useLoadingScreen()
   const { didAuthenticate } = useAppSecurity()
+  const { hasChecked: serverStatusChecked } = useServerStatus()
   const appUpdate = useAppUpdate()
   useSystemChecks(SystemCheckScope.STARTUP)
   useSystemModalsOnPhaseStack()
@@ -236,10 +237,17 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   // TODO (MD): Remove this gate after all users are on v4.2.0+
   const showInvalidEnvironment = store.stateLoaded && isProductionBundle() && !isProductionEnvironment(environment)
 
-  // Startup does not wait for the status: until it is known the app runs as if supported
-  const updateRequired = isBCServicesCardBundle() && appUpdate === AppUpdate.Mandatory
+  // Only BCSC builds check the minimum build: IAS does not know other bundles' build numbers
+  const checksForUpdate = isBCServicesCardBundle()
+  const updateRequired = checksForUpdate && appUpdate === AppUpdate.Mandatory
 
-  const phase = useRootPhase({ appReady, awaitingStatusForResume, updateRequired, showVerifyStack })
+  // A BCSC build waits for the first status, so a required update is known before a session starts: switching
+  // to Update afterwards would tear down a session still setting up. A failed fetch counts as checked, so an
+  // offline launch carries on (after the request's own timeout). Later refreshes never re-enter Loading: a
+  // minimum raised mid-session cuts in at once, as a required update is a hard stop
+  const awaitingStatus = awaitingStatusForResume || (checksForUpdate && !serverStatusChecked)
+
+  const phase = useRootPhase({ appReady, awaitingStatus, updateRequired, showVerifyStack })
   const transition = useRootTransition(
     { phase, verifyStackKey: phase === RootPhase.Verify ? verifyStackKey : undefined },
     {

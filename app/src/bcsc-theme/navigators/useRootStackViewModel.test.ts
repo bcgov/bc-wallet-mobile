@@ -269,9 +269,22 @@ describe('useRootStackViewModel', () => {
       expect(result.current.phase).toBe(RootPhase.Main)
     })
 
-    it('does not hold startup for the status', () => {
+    it('holds startup until the first status, so a session never starts only to be cut off', () => {
       useStoreWith(mockStore(HOME))
       mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
+      const { result, rerender } = renderViewModel()
+      expect(result.current.phase).toBe(RootPhase.Loading)
+      expect(result.current.inSession).toBe(false)
+
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+      rerender({})
+
+      expect(registeredRoutes()).toEqual(['loading', 'update'])
+    })
+
+    it('carries on when the first status fetch fails', () => {
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue({ isAvailable: null, hasChecked: true, serverStatus: null })
 
       const { result } = renderViewModel()
 
@@ -282,6 +295,16 @@ describe('useRootStackViewModel', () => {
       jest.mocked(environment.isBCServicesCardBundle).mockReturnValue(false)
       useStoreWith(mockStore(HOME))
       mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Main)
+    })
+
+    it('does not hold startup for the status on another bundle', () => {
+      jest.mocked(environment.isBCServicesCardBundle).mockReturnValue(false)
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
 
       const { result } = renderViewModel()
 

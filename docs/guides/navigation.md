@@ -11,7 +11,7 @@ NavigationContainer              contexts/NavigationContainerContext.tsx
 └─ BCSCRootStack                 navigators/RootStack.tsx
    └─ session providers          agent, account, system-check runs: on in verify and main
       └─ Root.Navigator          registers one route, the current phase's
-         ├─ Loading              loading: startup
+         ├─ Loading              loading: startup, and the first IAS status on BCSC builds
          ├─ MandatoryUpdate      update: build below the server's minimum
          ├─ BCSCOnboardingStack  onboarding: no account
          ├─ BCSCAuthStack        auth: locked
