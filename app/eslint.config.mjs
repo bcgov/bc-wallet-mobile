@@ -183,6 +183,7 @@ export default [
       'scripts/get-next-bump.ts',
       '.yarn/',
       'bifold/**/*',
+      'coverage/',
     ],
   },
   {
