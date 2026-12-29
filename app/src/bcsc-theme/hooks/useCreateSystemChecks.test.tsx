@@ -86,7 +86,12 @@ jest.mock('@/contexts/NavigationContainerContext', () => ({
 // System checks
 // --------------------
 jest.mock('@/services/system-checks/AnalyticsSystemCheck', () => ({
-  AnalyticsSystemCheck: class AnalyticsSystemCheck {},
+  AnalyticsSystemCheck: class AnalyticsSystemCheck {
+    args: unknown[]
+    constructor(...args: unknown[]) {
+      this.args = args
+    }
+  },
 }))
 
 jest.mock('@/bcsc-theme/contexts/ServerStatusContext', () => ({
@@ -146,7 +151,12 @@ jest.mock('@/services/system-checks/ServerClockSkewSystemCheck', () => ({
 }))
 
 jest.mock('@/services/system-checks/TermsOfUseSystemCheck', () => ({
-  TermsOfUseSystemCheck: class TermsOfUseSystemCheck {},
+  TermsOfUseSystemCheck: class TermsOfUseSystemCheck {
+    args: unknown[]
+    constructor(...args: unknown[]) {
+      this.args = args
+    }
+  },
 }))
 
 jest.mock('@/services/system-checks/VerificationSessionExpiredSystemCheck', () => ({
@@ -215,6 +225,7 @@ jest.mock('@/store', () => ({
     SET_INSTALL_ID: 'bcsc/setInstallId',
     SET_REGISTERED_BUILD: 'bcsc/setRegisteredBuild',
     VERIFICATION_STATUS_RECEIVED: 'bcsc/verificationStatusReceived',
+    UPDATE_ACCEPTED_TERMS_OF_USE_VERSION: 'bcsc/updateAcceptedTermsOfUseVersion',
   },
 }))
 
@@ -1604,6 +1615,61 @@ describe('useGetSystemChecks', () => {
       const [check] = (await result.current[SystemCheckScope.VERIFY].getSystemChecks()) as any[]
 
       expect(check.requestWithDeviceCode).toBeUndefined()
+    })
+  })
+
+  describe('the onboarding answers it hands to the checks', () => {
+    // An unverified user, so no check needs a session; returns the dispatch spy
+    const mockStoreWithAnswers = (bcsc: Record<string, unknown> = {}) => {
+      const dispatch = jest.fn()
+      mockUseStore.mockReturnValue([
+        { stateLoaded: true, developer: { environment: {} }, bcsc, bcscSecure: { isHydrated: true } },
+        dispatch,
+      ])
+      mockUseServices.mockReturnValue([{ info: jest.fn(), error: jest.fn() }])
+      mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
+      mockUseNavigationContainer.mockReturnValue({ isNavigationReady: true })
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      jest.spyOn(React, 'useContext').mockReturnValue({ account: null })
+      return dispatch
+    }
+
+    // Builds the real check from what the hook handed it, so a wrong value or callback in any slot fails
+    const realChecks = {
+      ...jest.requireActual('@/services/system-checks/AnalyticsSystemCheck'),
+      ...jest.requireActual('@/services/system-checks/TermsOfUseSystemCheck'),
+    }
+    const realCheck = async (scope: SystemCheckScope, name: string) => {
+      const { result } = renderHook(() => useCreateSystemChecks())
+      const checks = await result.current[scope].getSystemChecks()
+      const { args } = checks.find((check) => check.constructor.name === name) as unknown as { args: unknown[] }
+      return new realChecks[name](...args)
+    }
+
+    it('starts the tracker at launch only for a user who opted in', async () => {
+      mockStoreWithAnswers({ analyticsOptIn: true })
+      expect((await realCheck(SystemCheckScope.STARTUP, 'AnalyticsSystemCheck')).runCheck()).toBe(false)
+
+      mockStoreWithAnswers({ analyticsOptIn: false })
+      expect((await realCheck(SystemCheckScope.STARTUP, 'AnalyticsSystemCheck')).runCheck()).toBe(true)
+    })
+
+    it('asks again when the accepted terms are out of date', async () => {
+      mockStoreWithAnswers({ acceptedTermsOfUseVersion: '7' })
+      mockUseConfigApi.mockReturnValue({ getTermsOfUse: jest.fn().mockResolvedValue({ version: '8' }) })
+
+      expect(await (await realCheck(SystemCheckScope.MAIN_STACK, 'TermsOfUseSystemCheck')).runCheck()).toBe(false)
+    })
+
+    it('records the current terms for a user with no accepted version', async () => {
+      const dispatch = mockStoreWithAnswers()
+      mockUseConfigApi.mockReturnValue({ getTermsOfUse: jest.fn().mockResolvedValue({ version: '8' }) })
+
+      const check = await realCheck(SystemCheckScope.MAIN_STACK, 'TermsOfUseSystemCheck')
+      expect(await check.runCheck()).toBe(true)
+      check.onSuccess()
+
+      expect(dispatch).toHaveBeenCalledWith({ type: 'bcsc/updateAcceptedTermsOfUseVersion', payload: ['8'] })
     })
   })
 })

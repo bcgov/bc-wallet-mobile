@@ -1,18 +1,12 @@
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { CACHED_LEDGER_READ_TIMEOUT_MS } from '@/constants'
-import { BCLocalStorageKeys, BCState } from '@/store'
+import { BCLocalStorageKeys } from '@/store'
 import { activate } from '@/utils/PushNotificationsHelper'
 import { getBCAgentModules } from '@/utils/bc-agent-modules'
-import {
-  createLinkSecretIfRequired,
-  PersistentStorage,
-  TOKENS,
-  useServices,
-  useStore,
-  WalletSecret,
-} from '@bifold/core'
+import { createLinkSecretIfRequired, PersistentStorage, TOKENS, useServices, WalletSecret } from '@bifold/core'
 import { Agent } from '@credo-ts/core'
 import {
   DidCommConnectionEventTypes,
@@ -57,9 +51,9 @@ const loadCachedLedgers = async (): Promise<IndyVdrPoolConfig[] | undefined> => 
 const useBCAgentSetup = () => {
   const [agent, setAgent] = useState<Agent | null>(null)
   const agentInstanceRef = useRef<Agent | null>(null)
-  const [store] = useStore<BCState>()
   const { proxyEnabled } = useDeveloperSettings()
   const { selectedMediator, walletLabel } = usePreferences()
+  const { pushNotificationsEnabled } = usePushNotifications()
   const [logger, attestationMonitor, credentialProvisioningMonitor, credDefs, schemas] = useServices([
     TOKENS.UTIL_LOGGER,
     TOKENS.UTIL_ATTESTATION_MONITOR,
@@ -396,7 +390,7 @@ const useBCAgentSetup = () => {
       logger.info('Creating link secret if required...')
       await createLinkSecretIfRequired(newAgent)
 
-      if (store.preferences.usePushNotifications) {
+      if (pushNotificationsEnabled) {
         logger.info('Activating push notifications...')
         void activate(newAgent)
       }
@@ -416,7 +410,7 @@ const useBCAgentSetup = () => {
     },
     [
       selectedMediator,
-      store.preferences.usePushNotifications,
+      pushNotificationsEnabled,
       logger,
       createNewAgent,
       warmUpCache,

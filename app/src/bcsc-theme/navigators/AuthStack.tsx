@@ -1,5 +1,4 @@
-import { BCState } from '@/store'
-import { useDefaultStackOptions, useStore, useTheme } from '@bifold/core'
+import { useDefaultStackOptions, useTheme } from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { createStackNavigator, StackNavigationProp } from '@react-navigation/stack'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +19,7 @@ import { ServiceNoticeScreen } from '../features/service-notice/ServiceNoticeScr
 import { AuthPrivacyPolicyScreen } from '../features/settings/AuthPrivacyPolicyScreen'
 import { AuthSettingsScreen } from '../features/settings/AuthSettingsScreen'
 import { WebViewScreen } from '../features/webview/WebViewScreen'
+import { useOnboarding } from '../state/onboarding/useOnboarding'
 import { BCSCAuthStackParams, BCSCScreens, BCSCStacks } from '../types/navigators'
 import { renderSystemModals } from './system-modals'
 
@@ -44,10 +44,10 @@ const AuthStack = (): React.ReactElement => {
   const { t } = useTranslation()
   const theme = useTheme()
   const defaultStackOptions = useDefaultStackOptions(theme)
-  const [store] = useStore<BCState>()
+  const { hasSeenOnboardingIntro } = useOnboarding()
   // Returning users see the one-time welcome/intro before unlocking; once seen, AuthStack opens
   // straight on the unlock (account landing) screen.
-  const showIntro = !store.bcsc.hasSeenOnboardingIntro
+  const showIntro = !hasSeenOnboardingIntro
   useBCSCStack(BCSCStacks.Auth)
 
   return (

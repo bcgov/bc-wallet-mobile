@@ -1,7 +1,6 @@
 import { TermsOfUseResponseData } from '@/bcsc-theme/api/hooks/useConfigApi'
+import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { BCSCMainStackParams, BCSCModals, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
-import { BCDispatchAction, BCState } from '@/store'
-import { useStore } from '@bifold/core'
 import { StackScreenProps } from '@react-navigation/stack'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -23,19 +22,16 @@ type TermsOfUseUpdatedProps = StackScreenProps<TermsOfUseUpdatedParams, BCSCModa
  */
 export const TermsOfUseUpdated = ({ navigation }: TermsOfUseUpdatedProps): React.ReactElement => {
   const { t } = useTranslation()
-  const [, dispatch] = useStore<BCState>()
+  const { updateAcceptedTermsOfUseVersion } = useOnboarding()
 
   const handleAccept = useCallback(
     (termsOfUse: TermsOfUseResponseData) => {
-      dispatch({
-        type: BCDispatchAction.UPDATE_ACCEPTED_TERMS_OF_USE_VERSION,
-        payload: [String(termsOfUse.version)],
-      })
+      updateAcceptedTermsOfUseVersion(String(termsOfUse.version))
 
       // The system check opens this over a screen of its stack, so there is always one to return to
       navigation.goBack()
     },
-    [dispatch, navigation]
+    [updateAcceptedTermsOfUseVersion, navigation]
   )
 
   return <TermsOfUseContent onAccept={handleAccept} headerText={t('BCSC.Modals.TermsOfUseUpdated.Header')} />

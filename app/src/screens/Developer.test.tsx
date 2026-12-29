@@ -8,7 +8,7 @@ import { AuthProvider, ReducerAction, StoreContext, testIdWithKey, TOKENS, useSe
 import { RemoteLoggerEventTypes } from '@bifold/remote-logs'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { useNavigation, useRoute } from '@react-navigation/native'
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native'
 import React, { PropsWithChildren, useMemo } from 'react'
 import { DeviceEventEmitter } from 'react-native'
 import { deleteToken, TokenType } from 'react-native-bcsc-core'
@@ -195,6 +195,40 @@ describe('Developer Screen', () => {
     expect(mockClearTokens).not.toHaveBeenCalled()
     expect(mockLogger.info).not.toHaveBeenCalled()
     expect(queryByText('true')).toBeNull()
+  })
+
+  describe('onboarding answers', () => {
+    const renderWithAnswers = () =>
+      render(
+        <BasicAppContext
+          initialStateOverride={{
+            mode: Mode.BCSC,
+            bcsc: { ...initialState.bcsc, hasSeenOnboardingIntro: true, acceptedTermsOfUseVersion: '8' },
+          }}
+        >
+          <AuthProvider>
+            <Developer />
+          </AuthProvider>
+        </BasicAppContext>
+      )
+
+    test('makes the accepted terms out of date, so the next unlock asks again', () => {
+      const row = renderWithAnswers().getByTestId(testIdWithKey(TestIds.developer.staleTermsOfUse))
+      expect(within(row).getByText(/8/)).toBeTruthy()
+
+      fireEvent.press(row)
+
+      expect(within(row).getByText(/-1/)).toBeTruthy()
+    })
+
+    test('marks the intro as not seen, so the next launch shows it again', () => {
+      const row = renderWithAnswers().getByTestId(testIdWithKey(TestIds.developer.resetOnboardingIntro))
+      expect(within(row).getByText(/true/)).toBeTruthy()
+
+      fireEvent.press(row)
+
+      expect(within(row).getByText(/false/)).toBeTruthy()
+    })
   })
 
   describe('configure mediator', () => {

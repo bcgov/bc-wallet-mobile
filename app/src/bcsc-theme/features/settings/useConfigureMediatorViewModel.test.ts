@@ -1,6 +1,7 @@
 import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { switchMediator } from '@/bcsc-theme/features/agent/services/mediator-service'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
 import { BCSCQRCoreScreens, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { activate, deactivate } from '@/utils/PushNotificationsHelper'
 import * as Bifold from '@bifold/core'
@@ -14,6 +15,7 @@ jest.mock('@/bcsc-theme/features/agent/services/mediator-service', () => ({
   switchMediator: jest.fn(),
 }))
 jest.mock('@/bcsc-theme/state/preferences/usePreferences')
+jest.mock('@/bcsc-theme/state/push-notifications/usePushNotifications')
 jest.mock('@/utils/PushNotificationsHelper', () => ({ activate: jest.fn(), deactivate: jest.fn() }))
 const mockFailedToSwitchMediatorAlert = jest.fn()
 jest.mock('@/hooks/useAlerts', () => ({
@@ -21,7 +23,6 @@ jest.mock('@/hooks/useAlerts', () => ({
 }))
 jest.mock('@bifold/core', () => ({
   ...jest.requireActual('@bifold/core'),
-  useStore: jest.fn(),
   useServices: jest.fn(),
 }))
 // The build's mediator is the one the picker lists first; served as both the default and the named export
@@ -45,12 +46,11 @@ interface Preferences {
   availableMediators?: string[]
   selectedMediator?: string
   walletLabel?: string
-  usePushNotifications?: boolean
+  pushNotificationsEnabled?: boolean
 }
 
-const setPreferences = ({ usePushNotifications = true, ...preferences }: Preferences = {}) => {
-  // Push notifications are not a usePreferences field yet (usePushNotifications, #5304)
-  jest.mocked(Bifold.useStore).mockReturnValue([{ preferences: { usePushNotifications } } as never, jest.fn()])
+const setPreferences = ({ pushNotificationsEnabled = true, ...preferences }: Preferences = {}) => {
+  jest.mocked(usePushNotifications).mockReturnValue({ pushNotificationsEnabled, updatePushNotifications: jest.fn() })
   jest.mocked(usePreferences).mockReturnValue({
     availableMediators: [current, other],
     selectedMediator: current,
@@ -168,7 +168,7 @@ describe('useConfigureMediatorViewModel', () => {
   })
 
   it('leaves push notifications alone when they are off', async () => {
-    setPreferences({ usePushNotifications: false })
+    setPreferences({ pushNotificationsEnabled: false })
     const { result } = renderHook(() => useConfigureMediatorViewModel())
 
     await act(() => result.current.selectMediator(other))
