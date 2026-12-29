@@ -48,10 +48,9 @@ describe('Auth journey: unlock', () => {
     await selectAccountLandingIfPresent()
     await AccountLandingScreen.tap('primary')
     await EnterPINScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
-    // GetHelp pushes the Forgot-PIN AuthWebView. Assert the webview itself opened (a positive,
-    // testID-free signal via the native WebView element) rather than that the PIN screen "left":
-    // AuthStack keeps EnterPIN mounted underneath the pushed webview, so Android still reports its
-    // PINInput as displayed.
+    // GetHelp pushes the Forgot-PIN AuthWebView. Its content has no testIDs, so assert the native WebView
+    // element. The stack detaches the PIN screen while the webview covers it, so seeing the PIN field
+    // again proves that Back closed the webview.
     await EnterPINScreen.link('getHelp')
     await expectWebViewOpen({ timeout: Timeouts.SCREEN_TRANSITION })
     await AuthWebViewScreen.back.tap()

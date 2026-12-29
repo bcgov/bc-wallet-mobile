@@ -44,9 +44,8 @@ export interface ExpectWebViewOpenOptions {
  * `title`, until the native stack header reads it. Both signals are testID-free and ignore the page
  * content, which is external and out of scope by design.
  *
- * Prefer this over asserting the previous screen "left": a pushed screen keeps the previous one
- * mounted underneath, so on Android the underlying screen's elements still report as displayed
- * (XCUITest hides the covered screen, which is why an absence check passes on iOS but not Android).
+ * Prefer this over asserting the previous screen "left": on Android a wait for an element to go can time
+ * out after it has gone, because the driver spends 10s looking for it again on each poll.
  */
 export async function expectWebViewOpen({
   title,
