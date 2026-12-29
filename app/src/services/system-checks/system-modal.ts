@@ -1,4 +1,4 @@
-import { BCSCModals, BCSCStacks } from '@/bcsc-theme/types/navigators'
+import { BCSCStacks, BCSCSystemModalParams } from '@/bcsc-theme/types/navigators'
 import { NavigationState } from '@react-navigation/native'
 import { SystemCheckNavigation } from './system-checks'
 
@@ -27,7 +27,10 @@ const getFocusedPath = (state: NavigationState | undefined): NavigationState[] =
  * @param modal - The modal route to look for.
  * @returns True if the modal is showing.
  */
-export const isSystemModalFocused = (state: NavigationState | undefined, modal: BCSCModals): boolean => {
+export const isSystemModalFocused = (
+  state: NavigationState | undefined,
+  modal: keyof BCSCSystemModalParams
+): boolean => {
   const leaf = getFocusedPath(state).at(-1)
 
   return leaf?.routes[leaf.index ?? 0]?.name === modal
@@ -47,7 +50,7 @@ const PHASE_STACKS = new Set<string>([BCSCStacks.Onboarding, BCSCStacks.Auth, BC
  * @param modal - The modal route to look for.
  * @returns True if a navigator on the focused path registers the modal route.
  */
-export const canShowSystemModal = (state: NavigationState | undefined, modal: BCSCModals): boolean => {
+export const canShowSystemModal = (state: NavigationState | undefined, modal: keyof BCSCSystemModalParams): boolean => {
   const path = getFocusedPath(state)
   if (path.some((navigator) => navigator.routeNames?.includes(modal))) {
     return true
@@ -65,7 +68,7 @@ export const canShowSystemModal = (state: NavigationState | undefined, modal: BC
  * @param navigation - Navigation whose `getState()` is the root navigator's state.
  * @param modal - The modal route to open.
  */
-export const openSystemModal = (navigation: SystemCheckNavigation, modal: BCSCModals): void => {
+export const openSystemModal = (navigation: SystemCheckNavigation, modal: keyof BCSCSystemModalParams): void => {
   // Read the navigation state once so both guards observe the same snapshot
   const state = navigation.getState()
 
@@ -85,7 +88,7 @@ export const openSystemModal = (navigation: SystemCheckNavigation, modal: BCSCMo
  * @param navigation - Navigation whose `getState()` is the root navigator's state.
  * @param modal - The modal route to close.
  */
-export const closeSystemModal = (navigation: SystemCheckNavigation, modal: BCSCModals): void => {
+export const closeSystemModal = (navigation: SystemCheckNavigation, modal: keyof BCSCSystemModalParams): void => {
   const leaf = getFocusedPath(navigation.getState()).at(-1)
   const focusedRoute = leaf?.routes[leaf.index ?? 0]
 

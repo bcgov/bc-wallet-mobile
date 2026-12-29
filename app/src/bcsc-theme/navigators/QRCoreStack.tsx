@@ -27,6 +27,8 @@ import { createFloatingHelpMenuButton } from '../components/FloatingHelpMenuHead
 import { HeaderBackButton } from '../components/HeaderBackButton'
 import { createTabHeader } from '../components/NavigationHeaders'
 
+const Tab = createBottomTabNavigator<BCSCQRCoreTabParams>()
+
 type TabBarIconProps = {
   focused: boolean
 }
@@ -44,13 +46,7 @@ const createQRBackButton = () => {
   const QRBackButton = () => {
     const navigation = useNavigation()
 
-    return (
-      <HeaderBackButton
-        accessibilityLabel="Back"
-        testID={testIdWithKey(TestIds.common.back)}
-        onPress={() => navigation.getParent()?.goBack()}
-      />
-    )
+    return <HeaderBackButton accessibilityLabel="Back" onPress={() => navigation.getParent()?.goBack()} />
   }
   return QRBackButton
 }
@@ -92,7 +88,6 @@ const createTabBarIcon = (label: string, iconName: string) => {
 const ScopedQRDisplay = withAgentReadyGate(QRDisplay, testIdWithKey(TestIds.main.qrDisplay.loading))
 
 const QRCoreStack: React.FC = () => {
-  const Tab = createBottomTabNavigator<BCSCQRCoreTabParams>()
   const theme = useTheme()
   const { TabTheme } = theme
   const { t } = useTranslation()
@@ -123,7 +118,7 @@ const QRCoreStack: React.FC = () => {
 
     if (!isServerAvailable) {
       logger.debug('[QRCoreStack] Server unavailable, redirecting to ServiceOutage screen')
-      navigation.navigate(BCSCModals.ServiceOutage, {})
+      navigation.navigate(BCSCModals.ServiceOutage)
     } else if (isExpired) {
       logger.debug('[QRCoreStack] User is not actively verified, redirecting to ReverifyAccount screen')
       navigation.navigate(BCSCScreens.ReverifyAccount, { isExpired: true })

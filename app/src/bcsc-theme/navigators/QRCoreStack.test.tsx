@@ -200,7 +200,7 @@ describe('QRCoreStack', () => {
 
       getListeners(BCSCQRCoreScreens.PairingCode).focus()
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
     })
 
     it('prevents the tab press and redirects to the outage screen', () => {
@@ -210,7 +210,7 @@ describe('QRCoreStack', () => {
       getListeners(BCSCQRCoreScreens.PairingCode).tabPress(event)
 
       expect(event.preventDefault).toHaveBeenCalled()
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
     })
 
     it('redirects to the outage screen even for an unverified account', () => {
@@ -221,7 +221,7 @@ describe('QRCoreStack', () => {
 
       getListeners(BCSCQRCoreScreens.PairingCode).focus()
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
       expect(mockNavigation.navigate).not.toHaveBeenCalledWith(BCSCScreens.ReverifyAccount, expect.anything())
     })
 
