@@ -40,7 +40,6 @@ describe('Auth journey: returning-user intro', () => {
     await DeveloperScreen.link('resetOnboardingIntro')
     await driver.pause(PREFERENCE_WRITE_SETTLE_MS)
     // The row's own readout has no testID; the next checkpoint's intro is the observable effect.
-    // AuthStack sets no `headerBackTestID`, so this screen is left by relaunching.
   })
 
   it('shows the welcome intro on the next launch and slides on to AccountLanding', async () => {

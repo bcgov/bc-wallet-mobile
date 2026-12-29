@@ -14,7 +14,7 @@ import {
 } from '../../../src/flows/auth.js'
 import { skipToHome } from '../../../src/flows/onboarding.js'
 import { expectWebViewOpen } from '../../../src/helpers/webview.js'
-import { AccountLandingScreen, EnterPINScreen, LockoutScreen } from '../../../src/screens/auth.js'
+import { AccountLandingScreen, AuthWebViewScreen, EnterPINScreen, LockoutScreen } from '../../../src/screens/auth.js'
 import { AutoLockScreen, HomeScreen, RemoveAccountConfirmScreen, SettingsScreen } from '../../../src/screens/main.js'
 
 /**
@@ -51,10 +51,11 @@ describe('Auth journey: unlock', () => {
     // GetHelp pushes the Forgot-PIN AuthWebView. Assert the webview itself opened (a positive,
     // testID-free signal via the native WebView element) rather than that the PIN screen "left":
     // AuthStack keeps EnterPIN mounted underneath the pushed webview, so Android still reports its
-    // PINInput as displayed. We do NOT tap the webview back — AuthStack sets no headerBackTestID, so
-    // that button is not addressable — the next checkpoint's relaunchApp() recovers to AccountLanding.
+    // PINInput as displayed.
     await EnterPINScreen.link('getHelp')
     await expectWebViewOpen({ timeout: Timeouts.SCREEN_TRANSITION })
+    await AuthWebViewScreen.back.tap()
+    await EnterPINScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
   })
 
   it('rejects a wrong PIN inline and unlocks on retry', async () => {

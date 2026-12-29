@@ -5,8 +5,7 @@ import { describeCurrentScreen } from './screens.js'
  * Selector for the platform's native in-app WebView container. `react-native-webview` renders a
  * native `android.webkit.WebView` (Android) / `WKWebView` → `XCUIElementTypeWebView` (iOS). Its
  * presence is a testID-free positive signal that an in-app webview has opened — the only reliable
- * marker for a webview whose content renders no testIDs and whose stack back button is not
- * addressable (notably the AuthWebView; see screens/auth.ts).
+ * marker for a webview, whose content renders no testIDs.
  */
 function webViewSelector(): string {
   return driver.isIOS
