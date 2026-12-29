@@ -1,8 +1,13 @@
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
+import { DidCommConnectionRecord } from '@credo-ts/didcomm'
 import { fireEvent, render, screen } from '@testing-library/react-native'
-import React from 'react'
+import React, { PropsWithChildren } from 'react'
 
 import ContactDetailsScreen from './ContactDetailsScreen'
+
+type NamedContact = Pick<DidCommConnectionRecord, 'id' | 'theirLabel' | 'alias'> | undefined
+type ScreenProps = React.ComponentProps<typeof ContactDetailsScreen>
+type ListButtonProps = PropsWithChildren<{ onPress: () => void; testID: string; accessibilityLabel: string }>
 
 const mockUseConnectionById = jest.fn()
 const mockIsPinned = jest.fn()
@@ -10,8 +15,7 @@ const mockTogglePin = jest.fn()
 const mockFormatTime = jest.fn()
 const mockNavigate = jest.fn()
 
-// Mutable store so individual tests can flip developer mode.
-const mockStore = { preferences: { alternateContactNames: {} as Record<string, string> } }
+// Mutable preferences so individual tests can flip developer mode.
 const mockPreferences = { developerModeEnabled: false }
 
 jest.mock('@/bcsc-theme/state/preferences/usePreferences', () => ({
@@ -22,20 +26,22 @@ jest.mock('@bifold/react-hooks', () => ({
   useConnectionById: (id: string) => mockUseConnectionById(id),
 }))
 
-jest.mock('./services/usePinnedContacts', () => ({
-  usePinnedContacts: () => ({ isPinned: mockIsPinned, togglePin: mockTogglePin }),
+let mockSavedNames: Record<string, string> = {}
+const mockGetContactName = (record: NamedContact) =>
+  (record && (mockSavedNames[record.id] || record.theirLabel || record.alias || record.id)) || ''
+
+jest.mock('@/bcsc-theme/state/contacts/useContacts', () => ({
+  useContacts: () => ({ isPinned: mockIsPinned, togglePin: mockTogglePin, getContactName: mockGetContactName }),
 }))
 
 jest.mock('@bifold/core', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
   const ReactInFactory = require('react')
   return {
-    ScreenWrapper: ({ children }: any) => ReactInFactory.createElement('View', null, children),
-    ThemedText: ({ children }: any) => ReactInFactory.createElement('Text', null, children),
+    ScreenWrapper: ({ children }: PropsWithChildren) => ReactInFactory.createElement('View', null, children),
+    ThemedText: ({ children }: PropsWithChildren) => ReactInFactory.createElement('Text', null, children),
     testIdWithKey: (k: string) => `id/${k}`,
-    formatTime: (...args: any[]) => mockFormatTime(...args),
-    getConnectionName: (record: any) => record?.theirLabel ?? record?.alias ?? '',
-    useStore: () => [mockStore],
+    formatTime: (...args: unknown[]) => mockFormatTime(...args),
     useTheme: () => ({
       ColorPalette: {
         brand: { primary: '#000' },
@@ -49,11 +55,11 @@ jest.mock('@bifold/core', () => {
 
 // Lightweight ListButton stand-ins: expose testID/onPress so presses can be asserted.
 jest.mock('@/bcsc-theme/components/ListButton', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories are hoisted above imports, so they must require React
   const ReactInFactory = require('react')
   return {
-    ListButtonGroup: ({ children }: any) => ReactInFactory.createElement('View', null, children),
-    ListButton: ({ children, onPress, testID, accessibilityLabel }: any) =>
+    ListButtonGroup: ({ children }: PropsWithChildren) => ReactInFactory.createElement('View', null, children),
+    ListButton: ({ children, onPress, testID, accessibilityLabel }: ListButtonProps) =>
       ReactInFactory.createElement('Pressable', { testID, onPress, accessibilityLabel }, children),
   }
 })
@@ -61,8 +67,8 @@ jest.mock('@/bcsc-theme/components/ListButton', () => {
 jest.mock('react-native-vector-icons/MaterialCommunityIcons', () => 'CommunityIcon')
 jest.mock('react-native-vector-icons/MaterialIcons', () => 'Icon')
 
-const navigation = { navigate: mockNavigate } as any
-const route = { params: { connectionId: 'conn-1' } } as any
+const navigation = { navigate: mockNavigate } as unknown as ScreenProps['navigation']
+const route = { params: { connectionId: 'conn-1' } } as unknown as ScreenProps['route']
 
 const renderScreen = () => render(<ContactDetailsScreen navigation={navigation} route={route} />)
 
@@ -71,6 +77,7 @@ describe('ContactDetailsScreen', () => {
     mockNavigate.mockReset()
     mockIsPinned.mockReset().mockReturnValue(false)
     mockTogglePin.mockReset()
+    mockSavedNames = {}
     mockFormatTime.mockReset().mockReturnValue('date-stub')
     mockPreferences.developerModeEnabled = false
     mockUseConnectionById.mockReset().mockReturnValue({
@@ -86,6 +93,13 @@ describe('ContactDetailsScreen', () => {
     expect(screen.getByText('Acme Corp')).toBeTruthy()
     expect(screen.getByText('BCSC.Contacts.Details.ConnectedAt')).toBeTruthy()
     expect(mockFormatTime).toHaveBeenCalledWith(new Date(0), { includeHour: true })
+  })
+
+  it('shows the name the user gave the contact instead of its label', () => {
+    mockSavedNames = { 'conn-1': 'Sam' }
+    renderScreen()
+    expect(screen.getByText('Sam')).toBeTruthy()
+    expect(screen.queryByText('Acme Corp')).toBeNull()
   })
 
   it('omits the connected-at timestamp when the connection has no createdAt', () => {
