@@ -17,7 +17,7 @@ import { useAppUpdate } from '../state/update/useAppUpdate'
 import { BCSCAuthStackParams, BCSCMainStackParams, BCSCScreens } from '../types/navigators'
 
 /** The container renders on Home (MainStack) and account landing (AuthStack); both register this route. */
-type ServiceNoticeParamList = Pick<BCSCMainStackParams & BCSCAuthStackParams, BCSCScreens.ServiceNotice>
+type ServiceNoticeParamList = Pick<BCSCMainStackParams | BCSCAuthStackParams, BCSCScreens.ServiceNotice>
 
 export enum BannersScope {
   Home = 'home',

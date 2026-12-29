@@ -6,15 +6,15 @@ import { StackNavigationProp } from '@react-navigation/stack'
 import React, { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StyleSheet, View } from 'react-native'
-import { BCSCAuthStackParams, BCSCScreens } from '../../types/navigators'
+import { BCSCMainStackParams, BCSCScreens } from '../../types/navigators'
 
-type AuthNavigation = StackNavigationProp<BCSCAuthStackParams>
+type MainNavigation = StackNavigationProp<BCSCMainStackParams>
 
 const WalletNameDisplay: React.FC = () => {
   const { nickname } = useAccount()
   const { TextTheme } = useTheme()
   const { t } = useTranslation()
-  const navigation = useNavigation<AuthNavigation>()
+  const navigation = useNavigation<MainNavigation>()
 
   const handleEdit = useCallback(() => {
     navigation.navigate(BCSCScreens.EditNickname)
