@@ -843,12 +843,10 @@ describe('useAgentSetupViewModel', () => {
     expect(result.current.agent).toBeNull()
   })
 
-  it('shuts down the agent when the provider unmounts (the real sign-out path)', async () => {
-    // Regression test: sign-out unmounts BCSCAgentProvider (RootStack swaps in
-    // AuthStack) rather than re-rendering this hook with didAuthenticate=false.
-    // Previously nothing shut the agent down on unmount, so it lingered as a
-    // zombie holding the wallet + mediator socket and the next sign-in's agent
-    // collided with it — issuance hung until the app was force-restarted.
+  it('shuts down the agent when the provider unmounts', async () => {
+    // Left running, it would hold the wallet and the mediator socket, and the next agent would collide
+    // with it: issuance hung until the app was force-restarted. Signing out disables the hook instead,
+    // which has its own case above.
     const builtAgent = mockAgent()
     jest.mocked(agentService.buildAgent).mockReturnValue(builtAgent)
 
