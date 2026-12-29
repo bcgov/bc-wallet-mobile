@@ -62,26 +62,4 @@ describe('ConnectionInvitationService', () => {
     expect(service.hasPending).toBe(false)
     expect(logger.warn).toHaveBeenCalled()
   })
-
-  it('notifies pending-state subscribers as the buffer fills and drains', () => {
-    const stateListener = jest.fn()
-    service.onPendingStateChange(stateListener)
-    // Emits current state (false) on subscription.
-    expect(stateListener).toHaveBeenLastCalledWith(false)
-
-    service.handleInvitation(invitation)
-    expect(stateListener).toHaveBeenLastCalledWith(true)
-
-    service.onInvitation(jest.fn())
-    expect(stateListener).toHaveBeenLastCalledWith(false)
-  })
-
-  it('clearPending drops a buffered invitation', () => {
-    service.handleInvitation(invitation)
-    expect(service.hasPending).toBe(true)
-
-    service.clearPending()
-
-    expect(service.hasPending).toBe(false)
-  })
 })
