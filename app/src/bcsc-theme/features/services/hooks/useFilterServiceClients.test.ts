@@ -1,9 +1,9 @@
 import * as useApi from '@/bcsc-theme/api/hooks/useApi'
 import { ClientMetadata } from '@/bcsc-theme/api/hooks/useMetadataApi'
 import { useFilterServiceClients } from '@/bcsc-theme/features/services/hooks/useFilterServiceClients'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import * as Bifold from '@bifold/core'
 import { renderHook, waitFor } from '@testing-library/react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 jest.mock('@bifold/core')
 jest.mock('@/bcsc-theme/api/hooks/useApi')
@@ -17,7 +17,7 @@ const mockServiceClientA: ClientMetadata = {
   claims_description: 'claims',
   suppress_confirmation_info: false,
   suppress_bookmark_prompt: false,
-  allowed_identification_processes: [BCSCCardProcess.BCSCPhoto],
+  allowed_identification_processes: [CardProcess.BCSCPhoto],
   bc_address: true,
   service_listing_sort_order: 2,
 }
@@ -30,7 +30,7 @@ const mockServiceClientB: ClientMetadata = {
   claims_description: 'claims',
   suppress_confirmation_info: false,
   suppress_bookmark_prompt: false,
-  allowed_identification_processes: [BCSCCardProcess.NonBCSC],
+  allowed_identification_processes: [CardProcess.NonBCSC],
   bc_address: false,
   service_listing_sort_order: 2,
 }
@@ -43,7 +43,7 @@ const mockServiceClientC: ClientMetadata = {
   claims_description: 'claims',
   suppress_confirmation_info: false,
   suppress_bookmark_prompt: false,
-  allowed_identification_processes: [BCSCCardProcess.NonBCSC],
+  allowed_identification_processes: [CardProcess.NonBCSC],
   bc_address: false,
   service_listing_sort_order: 1,
 }
@@ -57,7 +57,7 @@ const mockServiceClientD: ClientMetadata = {
   claims_description: 'claims',
   suppress_confirmation_info: false,
   suppress_bookmark_prompt: false,
-  allowed_identification_processes: [BCSCCardProcess.BCSCPhoto],
+  allowed_identification_processes: [CardProcess.BCSCPhoto],
   bc_address: true,
   service_listing_sort_order: undefined,
 }
@@ -174,7 +174,7 @@ describe('useFilterServiceClients', () => {
 
       const hook = renderHook(() =>
         useFilterServiceClients({
-          cardProcessFilter: BCSCCardProcess.NonBCSC,
+          cardProcessFilter: CardProcess.NonBCSC,
           savedServiceClientIds: [mockServiceClientD.client_ref_id],
         })
       )
@@ -199,7 +199,7 @@ describe('useFilterServiceClients', () => {
       } as any)
       bifoldMock.useServices.mockReturnValue([{ error: jest.fn() }] as any)
 
-      const hook = renderHook(() => useFilterServiceClients({ cardProcessFilter: BCSCCardProcess.BCSCPhoto }))
+      const hook = renderHook(() => useFilterServiceClients({ cardProcessFilter: CardProcess.BCSCPhoto }))
 
       expect(hook.result.current.isLoading).toBe(true)
       await waitFor(() => {
@@ -352,7 +352,7 @@ describe('useFilterServiceClients', () => {
 
       const hook = renderHook(() =>
         useFilterServiceClients({
-          cardProcessFilter: BCSCCardProcess.BCSCPhoto,
+          cardProcessFilter: CardProcess.BCSCPhoto,
           requireBCAddressFilter: true,
           partialNameFilter: 'ALPHA',
         })
@@ -379,7 +379,7 @@ describe('useFilterServiceClients', () => {
 
       const hook = renderHook(() =>
         useFilterServiceClients({
-          cardProcessFilter: BCSCCardProcess.NonBCSC,
+          cardProcessFilter: CardProcess.NonBCSC,
           requireBCAddressFilter: true,
           partialNameFilter: 'ALPHA',
         })

@@ -87,7 +87,7 @@ const iasError = (definition: Parameters<typeof AppError.fromErrorDefinition>[0]
 const storeWith = (bcscSecure: Record<string, unknown>) => [
   {
     stateLoaded: true,
-    developer: { environment: { analyticsAppId: 'test-app-id' } },
+    developer: { environment: { analyticsAppId: 'test-app-id' }, remoteDebugging: {} },
     bcsc: {},
     bcscSecure: {
       isHydrated: true,

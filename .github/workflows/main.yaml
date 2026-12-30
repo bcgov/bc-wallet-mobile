@@ -31,6 +31,12 @@ on:
     branches: [main, 'release/**']
   merge_group:
 
+concurrency:
+  # Only PR runs share a group. Every other run, including the main and release
+  # builds Publish ships, gets a group of its own, so it's never cancelled.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   check-secrets:
     # Fork PRs never have access to repo/org secrets (including

@@ -308,8 +308,9 @@ connection behind that would have stalled the next attempt.
 
 Facts that decide whether a settings row exists, such as the account security method behind
 "Change PIN", live in secure state (`store.bcscSecure`): hydrated from the native account record at
-launch and updated wherever the user changes them. A screen reads them synchronously; it never reads
-them natively on focus and re-renders, and a row whose gate is still unknown stays hidden.
+unlock and updated wherever the user changes them. A screen reads them synchronously through their
+store hook (`useAppSecurity` for the security method); it never reads them natively on focus and
+re-renders, and a row whose gate is still unknown stays hidden.
 
 **Why:** the settings sections animate layout changes (`LinearTransition`), so a row that appears or
 disappears after mount slides every row below it. "Change PIN" rendered on a default and was dropped
@@ -421,8 +422,9 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 State that follows from other state is derived on read, never saved as a flag that something has to remember
 to set and clear. For store-backed state that means a rule, a selector and a hook, which live together in
-`bcsc-theme/state/<domain>/`; `state/` is UI-free and makes no API calls. A store-backed domain's hook also
-owns that domain's writes: see "Writes" in
+`bcsc-theme/state/<domain>/`; `state/` is UI-free and makes no API calls. A domain may also keep its own
+storage module there (`state/contacts/pinned-contacts-store.ts`), used only by that domain's hook, so the hook
+alone knows where the data lives. A store-backed domain's hook also owns that domain's writes: see "Writes" in
 [`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md). Facts that live in device
 storage owned by one service follow "Facts outside the store" in the same guide. The card expiry phase
 (`bcsc-theme/state/account/`) is the example:
@@ -683,6 +685,15 @@ navigation action, is two sources of truth that can disagree, across unlock, loc
 `continueVerificationProcess` callers, `useLeaveVerification`, the once-per-session resume and the outage
 fallback. The declarative switch had the slide available all along; it only needed the animation turned
 back on and told which way each change goes.
+
+**Why each phase is its own stack**, and not a `Group` on one navigator or an Expo Router route group: a phase
+stack is a lifetime as well as a route table. Its hooks, its loading gate and its choice of first screen start
+when the phase is entered and end when it is left, and a `Group` can hold none of them. On one navigator, a route
+that two phases share would also stay open across the change between them, because React Navigation keeps every
+open route whose name is still registered: a no-internet modal open at a lock would be left with nothing beneath
+it. A `Group` is for sharing registrations between stacks, as `renderSystemModals` does. Expo Router brings its
+own navigation core, while Bifold's screens import React Navigation 6, and it needs Expo, which the app removed.
+Look at it again if Bifold moves off React Navigation 6.
 
 ## Safe areas: chrome in view on its first frame reads the hook
 

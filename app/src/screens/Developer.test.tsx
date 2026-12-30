@@ -1,14 +1,16 @@
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { Mode } from '@/constants'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCDispatchAction, BCState, initialState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import * as environment from '@/utils/environment'
 import { AuthProvider, ReducerAction, StoreContext, testIdWithKey, TOKENS, useServices, useStore } from '@bifold/core'
+import { RemoteLoggerEventTypes } from '@bifold/remote-logs'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { useNavigation, useRoute } from '@react-navigation/native'
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native'
 import React, { PropsWithChildren, useMemo } from 'react'
+import { DeviceEventEmitter } from 'react-native'
 import { deleteToken, TokenType } from 'react-native-bcsc-core'
 import Developer from './Developer'
 
@@ -64,9 +66,12 @@ describe('Developer Screen', () => {
     jest.restoreAllMocks()
   })
 
+  // The screen is only reachable with developer mode on
+  const developerModeOn = { preferences: { ...initialState.preferences, developerModeEnabled: true } }
+
   test('screen renders correctly', () => {
     const tree = render(
-      <BasicAppContext>
+      <BasicAppContext initialStateOverride={developerModeOn}>
         <AuthProvider>
           <Developer />
         </AuthProvider>
@@ -74,6 +79,39 @@ describe('Developer Screen', () => {
     )
 
     expect(tree).toMatchSnapshot()
+  })
+
+  test('turns developer mode off from its switch', () => {
+    const { getByLabelText } = render(
+      <BasicAppContext initialStateOverride={developerModeOn}>
+        <AuthProvider>
+          <Developer />
+        </AuthProvider>
+      </BasicAppContext>
+    )
+    const toggle = getByLabelText('Developer.Toggle')
+    expect(toggle.props.accessibilityState.checked).toBe(true)
+
+    fireEvent.press(toggle)
+
+    expect(getByLabelText('Developer.Toggle').props.accessibilityState.checked).toBe(false)
+  })
+
+  test('starts the developer mode switch off when the stored preference is off, and turns it on', () => {
+    const developerModeOff = { preferences: { ...initialState.preferences, developerModeEnabled: false } }
+    const { getByLabelText } = render(
+      <BasicAppContext initialStateOverride={developerModeOff}>
+        <AuthProvider>
+          <Developer />
+        </AuthProvider>
+      </BasicAppContext>
+    )
+    const toggle = getByLabelText('Developer.Toggle')
+    expect(toggle.props.accessibilityState.checked).toBe(false)
+
+    fireEvent.press(toggle)
+
+    expect(getByLabelText('Developer.Toggle').props.accessibilityState.checked).toBe(true)
   })
 
   test('shows the IAS section with the environment switch in BCSC mode on a non-production bundle', () => {
@@ -159,6 +197,40 @@ describe('Developer Screen', () => {
     expect(queryByText('true')).toBeNull()
   })
 
+  describe('onboarding answers', () => {
+    const renderWithAnswers = () =>
+      render(
+        <BasicAppContext
+          initialStateOverride={{
+            mode: Mode.BCSC,
+            bcsc: { ...initialState.bcsc, hasSeenOnboardingIntro: true, acceptedTermsOfUseVersion: '8' },
+          }}
+        >
+          <AuthProvider>
+            <Developer />
+          </AuthProvider>
+        </BasicAppContext>
+      )
+
+    test('makes the accepted terms out of date, so the next unlock asks again', () => {
+      const row = renderWithAnswers().getByTestId(testIdWithKey(TestIds.developer.staleTermsOfUse))
+      expect(within(row).getByText(/8/)).toBeTruthy()
+
+      fireEvent.press(row)
+
+      expect(within(row).getByText(/-1/)).toBeTruthy()
+    })
+
+    test('marks the intro as not seen, so the next launch shows it again', () => {
+      const row = renderWithAnswers().getByTestId(testIdWithKey(TestIds.developer.resetOnboardingIntro))
+      expect(within(row).getByText(/true/)).toBeTruthy()
+
+      fireEvent.press(row)
+
+      expect(within(row).getByText(/false/)).toBeTruthy()
+    })
+  })
+
   describe('configure mediator', () => {
     const renderInMainStack = () => {
       jest.mocked(useRoute).mockReturnValue({ name: BCSCScreens.MainDeveloper, params: {} } as never)
@@ -200,7 +272,68 @@ describe('Developer Screen', () => {
     })
   })
 
+  test.each([
+    ['ledger proxy', TestIds.developer.toggleEnableProxy, 'enableProxy'],
+    ['app-to-app person flow', TestIds.developer.toggleEnableAppToAppPersonFlow, 'enableAppToAppPersonFlow'],
+  ] as const)('the %s switch shows and saves each change', async (_name, testID, field) => {
+    let latest: BCState | undefined
+    const ReadStore = () => {
+      const [state] = useStore<BCState>()
+      latest = state
+      return null
+    }
+    const { getByTestId } = render(
+      <BasicAppContext initialStateOverride={{ mode: Mode.BCWallet }}>
+        <AuthProvider>
+          <Developer />
+        </AuthProvider>
+        <ReadStore />
+      </BasicAppContext>
+    )
+    const toggle = () => getByTestId(testIdWithKey(testID))
+    // The row ignores a second press until the first one settles
+    const press = () => act(async () => void fireEvent.press(toggle()))
+
+    await press()
+    expect(toggle().props.accessibilityState.checked).toBe(true)
+    expect(latest?.developer[field]).toBe(true)
+
+    await press()
+    expect(toggle().props.accessibilityState.checked).toBe(false)
+    expect(latest?.developer[field]).toBe(false)
+  })
+
   describe('remote logging', () => {
+    test('turning it on saves the session the logger starts, with its start time', () => {
+      const logger = { ...mockLogger, remoteLoggingEnabled: false, sessionId: 0 }
+      mockUseServices.mockReturnValue([logger])
+      // The real logger creates its session when it hears this event, so the screen must send it before saving
+      const loggerListener = DeviceEventEmitter.addListener(RemoteLoggerEventTypes.ENABLE_REMOTE_LOGGING, () => {
+        logger.sessionId = 654321
+      })
+      let latest: BCState | undefined
+      const ReadStore = () => {
+        const [state] = useStore<BCState>()
+        latest = state
+        return null
+      }
+
+      const { getByTestId } = render(
+        <BasicAppContext>
+          <AuthProvider>
+            <Developer />
+          </AuthProvider>
+          <ReadStore />
+        </BasicAppContext>
+      )
+      fireEvent.press(getByTestId(testIdWithKey(TestIds.developer.toggleRemoteLogging)))
+      fireEvent.press(getByTestId(testIdWithKey(TestIds.developer.remoteLogWarning.agree)))
+      fireEvent.press(getByTestId(testIdWithKey(TestIds.developer.remoteLogWarning.turnOn)))
+      loggerListener.remove()
+
+      expect(latest?.developer.remoteDebugging).toEqual({ enabledAt: expect.any(Date), sessionId: 654321 })
+    })
+
     test('turning it off dispatches a cleared record with the fields the reducer reads', () => {
       mockUseServices.mockReturnValue([{ ...mockLogger, remoteLoggingEnabled: true, sessionId: 123456 }])
       const dispatched: ReducerAction<unknown>[] = []

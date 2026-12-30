@@ -1,4 +1,5 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BCSCSecureState, initialBCSCSecureState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
@@ -7,7 +8,6 @@ import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import VerifyInPersonScreen from './VerifyInPersonScreen'
 
 jest.mock('@/bcsc-theme/api/hooks/useApi')
@@ -41,7 +41,7 @@ describe('VerifyInPerson', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.BCSCPhoto,
+            cardProcess: CardProcess.BCSCPhoto,
             serial: '1234567890',
             userCode: '12345678',
             deviceCode: 'device-code',
@@ -61,7 +61,7 @@ describe('VerifyInPerson', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             // serial is intentionally set; should still be hidden when NonBCSC
             serial: '1234567890',
             userCode: '12345678',

@@ -1,14 +1,9 @@
 import { AbstractBifoldLogger } from '@bifold/core'
-import { BCSCScreens } from '../../types/navigators'
-import {
-  VerificationResponseEventType,
-  VerificationResponseNavigationEvent,
-  VerificationResponseNavigationListener,
-} from './types'
+import { VerificationResponseEventType, VerificationResponseListener } from './types'
 
 /**
  * Central service for handling verification approval push notifications.
- * Manages buffering of pending approvals and navigation event emission.
+ * Manages buffering of pending approvals and event emission. Its listeners record the outcome; none navigates.
  *
  * This follows the same pattern as PairingService for consistency.
  *
@@ -17,10 +12,10 @@ import {
  *
  */
 export class VerificationResponseService {
-  private readonly navigationListeners = new Set<VerificationResponseNavigationListener>()
+  private readonly listeners = new Set<VerificationResponseListener>()
 
   /**
-   * Stores at most one pending approval event when no navigation listeners are registered.
+   * Stores at most one pending approval event when no listeners are registered.
    *
    * NOTE: This is intentionally a single value, not a queue. If multiple verification
    * approval notifications arrive while there are no listeners (e.g., during cold start),
@@ -31,9 +26,9 @@ export class VerificationResponseService {
 
   constructor(private readonly logger: AbstractBifoldLogger) {}
 
-  public onNavigationRequest(listener: VerificationResponseNavigationListener): () => void {
-    this.navigationListeners.add(listener)
-    return () => this.navigationListeners.delete(listener)
+  public onVerificationResponse(listener: VerificationResponseListener): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
   }
 
   public get hasPendingApproval(): boolean {
@@ -41,8 +36,8 @@ export class VerificationResponseService {
   }
 
   /**
-   * Process any pending approval by emitting navigation.
-   * Used when the app becomes ready to handle navigation.
+   * Process any pending approval by emitting it to the listeners.
+   * Used once a listener has registered.
    * @returns the event type if there was a pending approval to process, null otherwise
    */
   public processPendingApproval(): VerificationResponseEventType | null {
@@ -50,7 +45,7 @@ export class VerificationResponseService {
       this.logger.info(`[VerificationResponseService] Processing pending approval: ${this.pendingApproval}`)
       const eventType = this.pendingApproval
       this.pendingApproval = null
-      this.emitNavigation(eventType)
+      this.emitResponse(eventType)
       return eventType
     }
     return null
@@ -59,17 +54,17 @@ export class VerificationResponseService {
   /**
    * Handle a verification request reviewed notification (send-video).
    * The notification indicates the video was reviewed, but we need to check status to know if approved.
-   * If navigation listeners are registered, emits navigation immediately.
+   * If listeners are registered, emits the event immediately.
    * Otherwise, buffers the request as pending for when a listener is added.
    *
-   * @returns true if navigation was emitted immediately, false if buffered
+   * @returns true if the event was emitted immediately, false if buffered
    */
   public handleRequestReviewed(): boolean {
     this.logger.info('[VerificationResponseService] Verification request reviewed (send-video)')
 
-    if (this.navigationListeners.size > 0) {
+    if (this.listeners.size > 0) {
       this.logger.info('[VerificationResponseService] Emitting request_reviewed event')
-      this.emitNavigation('request_reviewed')
+      this.emitResponse('request_reviewed')
       return true
     } else {
       this.logger.info('[VerificationResponseService] Buffering request_reviewed (no listeners)')
@@ -78,15 +73,7 @@ export class VerificationResponseService {
     }
   }
 
-  /**
-   * Emit navigation event to success screen.
-   * @param eventType - The type of verification event triggering navigation
-   */
-  public emitNavigation(eventType: VerificationResponseEventType) {
-    const event: VerificationResponseNavigationEvent = {
-      screen: BCSCScreens.VerificationSuccess,
-      eventType,
-    }
-    this.navigationListeners.forEach((listener) => listener(event))
+  private emitResponse(eventType: VerificationResponseEventType) {
+    this.listeners.forEach((listener) => listener({ eventType }))
   }
 }

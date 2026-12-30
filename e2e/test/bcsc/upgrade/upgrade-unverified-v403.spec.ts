@@ -4,7 +4,7 @@ import { unlockWithPin } from '../../../src/flows/auth.js'
 import { openSettings } from '../../../src/flows/main.js'
 import { onboardOnV403, openSettingsV403 } from '../../../src/flows/onboarding-v403.js'
 import { prevBuildFromEnv } from '../../../src/flows/prev-build/index.js'
-import { rowShowsWord } from '../../../src/helpers/a11y.js'
+import { rowLabelIncludes, rowShowsWord } from '../../../src/helpers/a11y.js'
 import { installCurrentBuildOverRunningApp, relaunchAfterInstall } from '../../../src/helpers/app-install.js'
 import { readSettingsVersionFooter } from '../../../src/helpers/developer.js'
 import { annotate } from '../../../src/helpers/sauce.js'
@@ -70,7 +70,7 @@ describe('Upgrade with an unverified account from the 4.0.x lineage: the PIN and
   it('keeps the Auto Lock setting across the upgrade', async () => {
     await openSettings()
     await SettingsScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
-    assert.ok(await rowShowsWord(SettingsRowIds.autoLock, '3 min'), 'Auto Lock should survive the upgrade')
+    assert.ok(await rowLabelIncludes(SettingsRowIds.autoLock, '3 minutes'), 'Auto Lock should survive the upgrade')
   })
 
   it('runs the current build, not the 4.0.3 one', async () => {

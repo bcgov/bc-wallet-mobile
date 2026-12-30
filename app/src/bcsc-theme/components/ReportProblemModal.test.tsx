@@ -156,6 +156,20 @@ describe('ReportProblemModal', () => {
     expect(mockReportProblem).toHaveBeenCalledWith(expect.objectContaining({ buildHistory: '4.0.0+100 < 3.9.0+90' }))
   })
 
+  it('includes the remote logging session ID in the report', () => {
+    const { getByTestId } = renderModal(jest.fn(), {
+      developer: {
+        ...initialState.developer,
+        remoteDebugging: { enabledAt: new Date('2026-01-01T00:00:00.000Z'), sessionId: 123456 },
+      },
+    })
+
+    enterDescription(getByTestId)
+    fireEvent.press(getByTestId(testIdWithKey('ReportProblemSubmit')))
+
+    expect(mockReportProblem).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 123456 }))
+  })
+
   it('sends an empty build history when none has been recorded', () => {
     const { getByTestId } = renderModal()
 

@@ -1,6 +1,7 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { Screens, Stacks } from '@bifold/core'
 import { NavigatorScreenParams } from '@react-navigation/native'
-import { BCSCCardProcess, EvidenceType } from 'react-native-bcsc-core'
+import { EvidenceType } from 'react-native-bcsc-core'
 import { DeviceAuthorizationError } from '../features/verify/deviceAuthorizationError'
 import { BCSCReason } from '../utils/id-token'
 import { FormattedServicePeriod } from '../utils/service-hours-formatter'
@@ -21,17 +22,6 @@ export enum BCSCModals {
   ServiceOutage = 'BCSCServiceOutage',
   TermsOfUseUpdated = 'BCSCTermsOfUseUpdated',
   VerificationSessionExpired = 'BCSCVerificationSessionExpired',
-}
-
-/**
- * Params for the {@link BCSCModals.ServiceOutage} route, registered identically in every stack
- * that can reach it (MainStack, VerifyStack, AuthStack, OnboardingStack). Shared as a named type
- * so a screen used across more than one of those stacks (e.g. VerifyPromptScreen) can type its
- * `navigation.navigate(BCSCModals.ServiceOutage, ...)` call against a single source of truth.
- */
-export type ServiceOutageParams = {
-  statusMessage?: string
-  contactLink?: string
 }
 
 /**
@@ -122,7 +112,6 @@ export enum BCSCScreens {
   AccountDetails = 'Account Details',
   AccountSetup = 'Start Setup',
   OnboardingSettings = `${BCSCStacks.Onboarding} In App Settings`,
-  OnboardingSetupTypes = 'Setup Options',
   OnboardingIntro = 'Intro',
   OnboardingPrivacyPolicy = `${BCSCStacks.Onboarding} Privacy Information`,
   OnboardingPrivacyInformation = `${BCSCStacks.Onboarding} Settings Privacy Information`,
@@ -136,7 +125,6 @@ export enum BCSCScreens {
   VerifyPrompt = `${BCSCStacks.Verify} Verify Prompt`,
   MainVerifyPrompt = `${BCSCStacks.Main} Verify Prompt`,
   MainCancelledReview = `${BCSCStacks.Main} Cancelled Review`,
-  MainLoading = `${BCSCStacks.Main} Loading`,
   MainSettings = `${BCSCStacks.Main} In App Settings`,
   MainWebView = `${BCSCStacks.Main} Web view`,
   MainPrivacyPolicy = `${BCSCStacks.Main} Privacy Information`,
@@ -180,7 +168,6 @@ export enum BCSCQRCoreScreens {
   Scanner = 'Scanner',
   Display = 'Display',
   PairingCode = 'PairingCode',
-  AccountNotVerified = 'AccountNotVerified',
 }
 
 /**
@@ -201,13 +188,18 @@ export type BCSCQRCoreTabParams = {
   [BCSCQRCoreScreens.Scanner]: undefined
   [BCSCQRCoreScreens.Display]: undefined
   [BCSCQRCoreScreens.PairingCode]: { pairingCode?: string } | undefined
-  [BCSCQRCoreScreens.AccountNotVerified]: undefined
 }
 
-export type BCSCOnboardingStackParams = {
+/** The modals that `renderSystemModals` registers in every phase stack. */
+export type BCSCSystemModalParams = {
+  [BCSCModals.InternetDisconnected]: undefined
+  [BCSCModals.MandatoryUpdate]: undefined
+  [BCSCModals.ClockSkew]: undefined
+}
+
+export type BCSCOnboardingStackParams = BCSCSystemModalParams & {
   [BCSCScreens.OnboardingSettings]: undefined
   [BCSCScreens.OnboardingWebView]: { url: string; title: string }
-  [BCSCScreens.OnboardingSetupTypes]: undefined
   [BCSCScreens.OnboardingIntro]: undefined
   [BCSCScreens.OnboardingPrivacyPolicy]: undefined
   [BCSCScreens.OnboardingPrivacyInformation]: undefined
@@ -218,17 +210,9 @@ export type BCSCOnboardingStackParams = {
   [BCSCScreens.OnboardingOptInAnalytics]: undefined
   [BCSCScreens.OnboardingDeveloper]: undefined
   [BCSCScreens.OnboardingRemoveAccountConfirmation]: undefined
-
-  [BCSCModals.InternetDisconnected]: undefined
-  [BCSCModals.MandatoryUpdate]: undefined
-  [BCSCModals.ClockSkew]: undefined
-  // VerificationSessionExpired is intentionally NOT registered in the Onboarding stack — it is the
-  // post-reset destination, and an overlapping route name would let React Navigation preserve the
-  // modal across the stack swap so it never dismisses. See issue #4050.
-  [BCSCModals.ServiceOutage]: ServiceOutageParams
 }
 
-export type BCSCVerifyStackParams = {
+export type BCSCVerifyStackParams = BCSCSystemModalParams & {
   [BCSCScreens.VerifyPrompt]: undefined
   [BCSCScreens.AccountSetup]: undefined
   [BCSCScreens.SessionRecovery]: undefined
@@ -243,7 +227,7 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.UnknownCardType]: undefined
   [BCSCScreens.DeviceAuthorizationError]: { errorType: DeviceAuthorizationError }
   [BCSCScreens.BirthdateLockout]: undefined
-  [BCSCScreens.EnterEmail]: { cardProcess: BCSCCardProcess }
+  [BCSCScreens.EnterEmail]: { cardProcess: CardProcess }
   [BCSCScreens.EmailConfirmation]: { emailAddressId: string }
   [BCSCScreens.EmailVerified]: undefined
   [BCSCScreens.VerificationMethodSelection]: undefined
@@ -269,7 +253,7 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.AdditionalIdentificationRequired]: undefined
   [BCSCScreens.DualIdentificationRequired]: undefined
   [BCSCScreens.IDPhotoInformation]: { cardType: EvidenceType }
-  [BCSCScreens.EvidenceTypeList]: { cardProcess: BCSCCardProcess; photoFilter?: 'photo' | 'nonPhoto' }
+  [BCSCScreens.EvidenceTypeList]: { cardProcess: CardProcess; photoFilter?: 'photo' | 'nonPhoto' }
   [BCSCScreens.EvidenceCapture]: { cardType: EvidenceType }
   [BCSCScreens.EvidenceIDCollection]: { cardType: EvidenceType; documentNumber?: string }
   [BCSCScreens.StartCall]: undefined
@@ -285,12 +269,8 @@ export type BCSCVerifyStackParams = {
   [BCSCScreens.VerifyNotificationSettings]: undefined
   [BCSCScreens.VerifyAppSecurity]: undefined
   [BCSCScreens.VerifyChangePIN]: { isChangingExistingPIN?: boolean } | undefined
-  [BCSCModals.InternetDisconnected]: undefined
-  [BCSCModals.MandatoryUpdate]: undefined
-  [BCSCModals.ClockSkew]: undefined
   [BCSCModals.VerificationSessionExpired]: undefined
   [BCSCModals.TermsOfUseUpdated]: undefined
-  [BCSCModals.ServiceOutage]: ServiceOutageParams
   [BCSCScreens.TransferAccountInstructions]: undefined
   [BCSCScreens.TransferAccountQRScan]: undefined
   [BCSCScreens.VerifyRemoveAccountConfirmation]: undefined
@@ -302,7 +282,7 @@ export type BCSCTabStackParams = {
   [BCSCScreens.Wallet]: undefined
 }
 
-export type BCSCMainStackParams = {
+export type BCSCMainStackParams = BCSCSystemModalParams & {
   [BCSCStacks.Tab]: NavigatorScreenParams<BCSCTabStackParams>
   [BCSCScreens.MainWebView]: { url: string; title: string }
   [BCSCScreens.ServiceNotice]: undefined
@@ -360,17 +340,12 @@ export type BCSCMainStackParams = {
   [BCSCScreens.MainCancelledReview]: { agentReason?: string }
   [BCSCScreens.MainVerifyPrompt]: undefined
 
-  [BCSCModals.InternetDisconnected]: undefined
-  [BCSCModals.MandatoryUpdate]: undefined
-  [BCSCModals.ClockSkew]: undefined
-  [BCSCModals.ServiceOutage]: ServiceOutageParams
+  [BCSCModals.ServiceOutage]: undefined
   [BCSCModals.DeviceInvalidated]: { invalidationReason: BCSCReason }
   [BCSCModals.TermsOfUseUpdated]: undefined
 }
 
-export type BCSCAuthStackParams = {
-  [BCSCScreens.PairingConfirmation]: { serviceName: string; serviceId: string; fromAppSwitch?: boolean }
-  [BCSCScreens.EditNickname]: undefined
+export type BCSCAuthStackParams = BCSCSystemModalParams & {
   [BCSCScreens.AuthIntro]: undefined
   [BCSCScreens.AccountLanding]: undefined
   [BCSCScreens.EnterPIN]: undefined
@@ -383,11 +358,6 @@ export type BCSCAuthStackParams = {
   [BCSCScreens.ServiceNotice]: undefined
   [BCSCScreens.AuthPrivacyPolicy]: undefined
   [BCSCScreens.AuthDeveloper]: undefined
-
-  [BCSCModals.InternetDisconnected]: undefined
-  [BCSCModals.MandatoryUpdate]: undefined
-  [BCSCModals.ClockSkew]: undefined
-  [BCSCModals.ServiceOutage]: ServiceOutageParams
 }
 
 /**
