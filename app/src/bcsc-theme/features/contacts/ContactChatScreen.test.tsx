@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import React from 'react'
 
@@ -8,21 +7,24 @@ const mockUseContactChat = jest.fn()
 const mockOnSend = jest.fn()
 const mockSetOptions = jest.fn()
 
-// Mutable store so individual tests can flip developer mode.
-const mockStore = { preferences: { developerModeEnabled: false } }
+// Mutable preferences so individual tests can flip developer mode.
+const mockPreferences = { developerModeEnabled: false }
+
+jest.mock('@/bcsc-theme/state/preferences/usePreferences', () => ({
+  usePreferences: () => mockPreferences,
+}))
 
 jest.mock('./services/useContactChat', () => ({
   useContactChat: (connectionId: string, navigation: any) => mockUseContactChat(connectionId, navigation),
 }))
 
 jest.mock('@bifold/core', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     ThemedText: ({ children, style }: any) => ReactInFactory.createElement('Text', { style }, children),
     testIdWithKey: (k: string) => `id/${k}`,
     formatTime: () => 'time-stub',
-    useStore: () => [mockStore],
     useTheme: () => ({
       ColorPalette: {
         brand: {
@@ -52,7 +54,7 @@ jest.mock('@react-navigation/elements', () => ({
 // Pass-through stand-ins that surface props (testID etc.) and invoke the
 // screen's render callbacks the way GiftedChat would.
 jest.mock('react-native-gifted-chat', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     GiftedChat: (props: any) =>
@@ -98,7 +100,7 @@ const renderScreen = () => render(<ContactChatScreen navigation={navigation} rou
 
 describe('ContactChatScreen', () => {
   beforeEach(() => {
-    mockStore.preferences.developerModeEnabled = false
+    mockPreferences.developerModeEnabled = false
     mockUseContactChat.mockReset().mockReturnValue({
       items: [textItem, textItemThem, connectedItem, eventItem, eventItemNoView],
       theirLabel: 'Acme Corp',
@@ -151,7 +153,7 @@ describe('ContactChatScreen', () => {
   })
 
   it('shows chat actions in developer mode', () => {
-    mockStore.preferences.developerModeEnabled = true
+    mockPreferences.developerModeEnabled = true
     renderScreen()
     expect(screen.getByTestId('chat-actions')).toBeTruthy()
   })

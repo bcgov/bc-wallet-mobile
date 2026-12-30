@@ -1,4 +1,5 @@
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
+import { selectCardInfo } from '@/bcsc-theme/state/card-info/selectors'
 import { selectDeviceCodes } from '@/bcsc-theme/state/device-codes/selectors'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { selectAdditionalEvidence } from '@/bcsc-theme/state/evidence/selectors'
@@ -25,9 +26,8 @@ export const useAbandonedTransferCleanup = () => {
   registrationServiceRef.current = registrationService
 
   return useCallback(async () => {
-    const { bcscSecure } = storeRef.current
     const { deviceCode } = selectDeviceCodes(storeRef.current)
-    if (!deviceCode || bcscSecure.serial || selectAdditionalEvidence(storeRef.current).length) {
+    if (!deviceCode || selectCardInfo(storeRef.current).serial || selectAdditionalEvidence(storeRef.current).length) {
       return
     }
 
@@ -42,8 +42,8 @@ export const useAbandonedTransferCleanup = () => {
 
     try {
       await clearDeviceCodes()
-    } catch (error) {
-      logger.error('[useAbandonedTransferCleanup] Failed to clear transfer device authorization', error as Error)
+    } catch {
+      // The removal already logged the failure; swallowing it here keeps the cleanup from throwing
     }
   }, [clearDeviceCodes, logger])
 }

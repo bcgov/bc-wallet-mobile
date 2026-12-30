@@ -1,8 +1,8 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useVerificationReminders } from '@/bcsc-theme/hooks/useVerificationReminders'
 import { getIdTokenMetadata } from '@/bcsc-theme/utils/id-token'
 import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
 import { createDeviceCodeRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
-import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { useCallback, useMemo } from 'react'
 import BCSCApiClient from '../client'
 import { withAccount } from './withAccountGuard'
@@ -29,6 +29,7 @@ export type TokenApi = ReturnType<typeof useTokenApi>
 
 const useTokenApi = (apiClient: BCSCApiClient) => {
   const { updateTokens } = useSecureActions()
+  const { cancelVerificationReminders } = useVerificationReminders()
   const deviceToken = useCallback(
     async (payload: DeviceTokenPayload) => {
       const { data } = await apiClient.post<TokenResponse>(
@@ -76,12 +77,12 @@ const useTokenApi = (apiClient: BCSCApiClient) => {
         }
 
         // doesn't throw
-        await cancelVerificationReminders(apiClient.logger)
+        await cancelVerificationReminders()
 
         return apiClient.tokens!
       })
     },
-    [apiClient, updateTokens]
+    [apiClient, updateTokens, cancelVerificationReminders]
   )
 
   /**

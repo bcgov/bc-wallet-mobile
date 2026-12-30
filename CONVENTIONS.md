@@ -1,6 +1,6 @@
 # Conventions
 
-Design and UI/UX decisions for bc-wallet-mobile. Add an entry here when a pattern is established or an approach is explicitly chosen over an alternative.
+Engineering and design conventions for bc-wallet-mobile. Add an entry here when a pattern is established or an approach is explicitly chosen over an alternative.
 
 ---
 
@@ -308,8 +308,9 @@ connection behind that would have stalled the next attempt.
 
 Facts that decide whether a settings row exists, such as the account security method behind
 "Change PIN", live in secure state (`store.bcscSecure`): hydrated from the native account record at
-launch and updated wherever the user changes them. A screen reads them synchronously; it never reads
-them natively on focus and re-renders, and a row whose gate is still unknown stays hidden.
+unlock and updated wherever the user changes them. A screen reads them synchronously through their
+store hook (`useAppSecurity` for the security method); it never reads them natively on focus and
+re-renders, and a row whose gate is still unknown stays hidden.
 
 **Why:** the settings sections animate layout changes (`LinearTransition`), so a row that appears or
 disappears after mount slides every row below it. "Change PIN" rendered on a default and was dropped
@@ -413,15 +414,19 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 - When something that fails silently could explain a step's failure, pass its health as that step's
   `context`, only on the steps it could explain. Use status codes only, never values: `getPushTokenStatus`
-  (placeholder push tokens) and `getAccountReadStatus` from bcsc-core (why `getAccount` resolved null). Call
-  `getAccountReadStatus` only after `getAccount` returns null, and never let a diagnostic call replace the
+  (placeholder push tokens) and `getAccountReadStatus` from bcsc-core (why `readAccount` resolved null). Call
+  `getAccountReadStatus` only after `readAccount` returns null, and never let a diagnostic call replace the
   real failure. `withAccount` already does this: its `AccountNotFoundError` carries the status as `readContext`.
 
 ## Derived state: compute it from its inputs, don't store a flag
 
-State that follows from other state is derived on read through a rule, a selector and a hook, never saved as a
-flag that something has to remember to set and clear. The three live together in `bcsc-theme/state/<domain>/`;
-`state/` holds only derived, UI-free state, not actions or API calls. The card expiry phase
+State that follows from other state is derived on read, never saved as a flag that something has to remember
+to set and clear. For store-backed state that means a rule, a selector and a hook, which live together in
+`bcsc-theme/state/<domain>/`; `state/` is UI-free and makes no API calls. A domain may also keep its own
+storage module there (`state/contacts/pinned-contacts-store.ts`), used only by that domain's hook, so the hook
+alone knows where the data lives. A store-backed domain's hook also owns that domain's writes: see "Writes" in
+[`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md). Facts that live in device
+storage owned by one service follow "Facts outside the store" in the same guide. The card expiry phase
 (`bcsc-theme/state/account/`) is the example:
 
 - `getAccountPhase` (`account-phase.ts`) is the only definition of "expired" and "expiring soon".
@@ -580,8 +585,8 @@ only says whether a PIN is right.
   after it for 1 day. The wrong PIN before each lock comes with a warning.
 - `pin-lockout-service.ts` (`bcsc-theme/features/auth/services/`) owns the attempt record, an AsyncStorage key
   of its own (`BCLocalStorageKeys.PinAttempts`), and is the only caller of native `verifyPIN`; ESLint blocks
-  the import everywhere else. Check a PIN with `verifyPinWithLockout` and read the lock with `readPinLockout`,
-  which works before the app is unlocked.
+  the import in the rest of `app/src/bcsc-theme`, apart from `*.test.ts` and `*.test.tsx` files. Check a PIN
+  with `verifyPinWithLockout` and read the lock with `readPinLockout`, which works before the app is unlocked.
 - The attempt is saved **before** the PIN is checked, so closing the app during a check cannot buy a guess
   that was never counted. If the record cannot be read or saved the PIN is not checked and the unlock fails
   with an error; a lock is never assumed away.
@@ -598,8 +603,9 @@ and the three are saved together and cleared together.
 
 - `device-registration.ts` (`bcsc-theme/services/`) is the only code that reads, saves and clears the
   registration. Hooks reach it through `saveRegistration` and `clearRegistration` in `useSecureActions`, which
-  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and any
-  `getToken`, `setToken` or `deleteToken` of `TokenType.Registration`, everywhere else.
+  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and direct
+  `getToken`, `getTokenWithDiagnostics`, `setToken` or `deleteToken` calls that pass `TokenType.Registration`,
+  everywhere else in `app/src`, apart from `*.test.ts` and `*.test.tsx` files.
 - A registration the server returns (create, update, or a rotated token) is saved with one native call. It
   writes the token first, then the client ID and issuer; if the second write fails the first is put back, so a
   failed save leaves the previous registration in place.
@@ -680,6 +686,15 @@ navigation action, is two sources of truth that can disagree, across unlock, loc
 fallback. The declarative switch had the slide available all along; it only needed the animation turned
 back on and told which way each change goes.
 
+**Why each phase is its own stack**, and not a `Group` on one navigator or an Expo Router route group: a phase
+stack is a lifetime as well as a route table. Its hooks, its loading gate and its choice of first screen start
+when the phase is entered and end when it is left, and a `Group` can hold none of them. On one navigator, a route
+that two phases share would also stay open across the change between them, because React Navigation keeps every
+open route whose name is still registered: a no-internet modal open at a lock would be left with nothing beneath
+it. A `Group` is for sharing registrations between stacks, as `renderSystemModals` does. Expo Router brings its
+own navigation core, while Bifold's screens import React Navigation 6, and it needs Expo, which the app removed.
+Look at it again if Bifold moves off React Navigation 6.
+
 ## Safe areas: chrome in view on its first frame reads the hook
 
 A native `SafeAreaView` learns its inset after it mounts: the view reports the inset to the renderer as a
@@ -732,15 +747,21 @@ its notification:
 **Why:** a user who started a login from a saved device and opened the app from its icon, rather than the
 notification, landed on Home with no login screen.
 
-## Comments: TSDoc on functions, "why not what" everywhere else
+## Comments: "why, not what"; a doc comment is TSDoc
 
-A function's doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`.
-Leave types out of the tags; the signature already has them. Leave out a tag that would only repeat the
-parameter name or its type (`@param props`, `@returns void`), and a doc block whose summary only restates the
-function's name. For an async function, say when the promise resolves or rejects if the type doesn't make it
-obvious. Every other comment explains why, an assumption, or an invariant, never what the next line
-does. No section banners and no commented-out code. `eslint-plugin-tsdoc` (`tsdoc/syntax`) checks the
-syntax: code samples go in fenced blocks under `@example`, and a literal `{`, `}` or `>` goes in backticks.
+Default to no comment. A comment explains why, an assumption, or an invariant, in 1–3 lines, never what the next
+line does. No section banners and no commented-out code.
+
+A doc comment goes on an exported function, hook or type, and only when it says something the signature can't:
+a side effect, a thrown error, a unit, an accepted range, what `null` means, or, for an async function, when the
+promise resolves or rejects. Internal helpers get none. Existing doc comments stay until the code they describe
+changes.
+
+A doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`. Leave types out
+of the tags; the signature already has them. Leave out a tag that would only repeat the parameter name or its
+type (`@param props`, `@returns void`), and a summary that only restates the name. Tag lines don't count toward
+the 1–3 lines. `eslint-plugin-tsdoc` (`tsdoc/syntax`) checks the syntax: code samples go in fenced blocks under
+`@example`, and a literal `{`, `}` or `>` goes in backticks.
 
 **Why:** the tags describe what the types can't (units, accepted ranges, what `null` means), and one shape
 for every doc comment is easier to read and review than a mix of TSDoc and bare summaries.

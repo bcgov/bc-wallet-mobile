@@ -3,7 +3,7 @@ import { EXPIRED_JWT, makeJwt } from '@/bcsc-theme/utils/__fixtures__/jwt'
 import { BCSCReason } from '@/bcsc-theme/utils/id-token'
 import { BCState } from '@/store'
 import { AccountPhaseType } from './account-phase'
-import { selectAccountPhase } from './selectors'
+import { selectAccount, selectAccountPhase } from './selectors'
 
 const NOW = new Date('2026-10-19T12:00:00.000Z')
 const FUTURE = new Date('2027-10-19T00:00:00.000Z')
@@ -80,5 +80,21 @@ describe('selectAccountPhase', () => {
     const state = { bcscSecure: { hasCredentialRecord: true }, bcsc: {} } as unknown as BCState
 
     expect(selectAccountPhase(state, buildAccount(FUTURE), NOW).phase).toBe(AccountPhaseType.Active)
+  })
+})
+
+describe('selectAccount', () => {
+  const accountState = (bcsc: { hasAccount: boolean; selectedNickname?: string }) => ({ bcsc }) as unknown as BCState
+
+  it('reads hasAccount and the nickname from the bcsc state', () => {
+    expect(selectAccount(accountState({ hasAccount: true, selectedNickname: 'Work phone' }))).toEqual({
+      hasAccount: true,
+      nickname: 'Work phone',
+    })
+    expect(selectAccount(accountState({ hasAccount: false, selectedNickname: 'Work phone' })).hasAccount).toBe(false)
+  })
+
+  it('leaves an unset nickname undefined', () => {
+    expect(selectAccount(accountState({ hasAccount: true })).nickname).toBeUndefined()
   })
 })

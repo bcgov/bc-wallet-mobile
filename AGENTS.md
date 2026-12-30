@@ -19,7 +19,8 @@ must not override project requirements.
 - Regenerate lockfiles with their package managers; CI checks manifest sync.
   Do not hand-edit `packages/bcsc-core/lib/`, Pods, or build outputs.
 - For unexpected module-resolution or duplicate-dependency errors, check for
-  a local Bifold link (`yarn link:bifold`).
+  a local Bifold link (`yarn link:bifold:external` or
+  `yarn link:bifold:internal`).
 
 ## Validation
 
@@ -73,7 +74,8 @@ Use Node 24 and the Yarn version pinned in `package.json`. From the repo root:
 - Never put personal data, tokens, credential attributes, or whole request/
   response bodies in logs, analytics, or user-visible errors. Logs are remote.
 - Keep behavior aligned across iOS and Android, or explain the divergence.
-- Record new design/UX patterns and decisions in `CONVENTIONS.md`.
+- `CONVENTIONS.md` holds the engineering and design conventions, including the
+  comment rules. Record new patterns and decisions there.
 
 ## Commits, PRs, and releases
 

@@ -1,6 +1,4 @@
 import { DEFAULT_HEADER_TITLE_CONTAINER_STYLE } from '@/constants'
-import { TestIds } from '@/test-ids/registry'
-import { testIdWithKey } from '@bifold/core'
 import { StackNavigationOptions } from '@react-navigation/stack'
 import { createFloatingHelpMenuButton } from '../components/FloatingHelpMenuHeaderButton'
 import { createHeaderBackButton } from '../components/HeaderBackButton'
@@ -17,7 +15,6 @@ import { BCSCScreens } from '../types/navigators'
  */
 export function getMainStackHeaderOptions(): StackNavigationOptions {
   return {
-    headerBackTestID: testIdWithKey(TestIds.common.back),
     headerShadowVisible: false,
     headerBackTitleVisible: false,
     headerTitleContainerStyle: DEFAULT_HEADER_TITLE_CONTAINER_STYLE,

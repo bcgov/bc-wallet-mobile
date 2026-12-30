@@ -1,8 +1,9 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { ProvinceCode } from '@/bcsc-theme/utils/address-utils'
 import { formatBirthdateForApi } from '@/bcsc-theme/utils/birthdate'
 import { useCallback, useMemo } from 'react'
 import type { BarcodePayload } from 'react-native-bcsc-core'
-import { BCSCCardProcess, createDeviceSignedJWT } from 'react-native-bcsc-core'
+import { createDeviceSignedJWT } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
 import { withAccount } from './withAccountGuard'
 
@@ -25,7 +26,7 @@ export interface DeviceAuthorizationResponse {
   verification_options: string // space delimited options ie: video_call back_check...
   evidence_upload_uri?: string // only when 'video_call' is one of the verification options
   video_service_hours?: string // only when 'video_call' is one of the verification options
-  process: BCSCCardProcess
+  process: CardProcess
   expires_in: number // seconds until verification code expires
 }
 

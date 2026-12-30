@@ -1,6 +1,7 @@
 import useRegistrationApi from '@/bcsc-theme/api/hooks/useRegistrationApi'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { readAccount } from '@/bcsc-theme/services/account'
 import { readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
 import { AppError, isAppError } from '@/errors/appError'
 import { ensureAppError } from '@/errors/errorHandler'
@@ -11,7 +12,6 @@ import { BCState } from '@/store'
 import { useStore } from '@bifold/core'
 import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native'
 import { useCallback, useMemo } from 'react'
-import { getAccount } from 'react-native-bcsc-core'
 
 /**
  * Maps AppEventCodes that can be thrown during registration to their
@@ -148,7 +148,7 @@ export const useRegistrationService = () => {
    * @throws AppError `ACCOUNT_NOT_FOUND` when there is no native account to hold the registration
    */
   const cycleRegistration = useCallback(async () => {
-    const account = await getAccount()
+    const account = await readAccount()
     if (!account) {
       // The registration is saved on the account record, so there is nothing to cycle without it.
       throw AppError.fromErrorDefinition(ErrorRegistry.ACCOUNT_NOT_FOUND)

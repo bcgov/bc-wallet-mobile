@@ -5,9 +5,7 @@ import {
   Screens,
   Stacks,
   testIdWithKey,
-  TOKENS,
   useDefaultStackOptions,
-  useServices,
   useTheme,
   useTour,
 } from '@bifold/core'
@@ -20,7 +18,7 @@ import Developer from '../../screens/Developer'
 import { createFloatingHelpMenuButton } from '../components/FloatingHelpMenuHeaderButton'
 import { createHeaderBackButton } from '../components/HeaderBackButton'
 import { WaitingScreenContent } from '../components/WaitingScreenContent'
-import { useAccount } from '../contexts/BCSCAccountContext'
+import { useBCSCAccount } from '../contexts/BCSCAccountContext'
 import { LoadingScreen, useLoadingScreen } from '../contexts/BCSCLoadingContext'
 import { useBCSCStack } from '../contexts/BCSCStackContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
@@ -47,10 +45,7 @@ import EditContactNameScreen from '../features/contacts/EditContactNameScreen'
 import RemoveContactScreen from '../features/contacts/RemoveContactScreen'
 import WhatAreContactsScreen from '../features/contacts/WhatAreContactsScreen'
 import CredentialJSONDetailsScreen from '../features/credentials/CredentialJSONDetailsScreen'
-import { ClockSkew } from '../features/modal/ClockSkew'
 import { DeviceInvalidated } from '../features/modal/DeviceInvalidated'
-import { InternetDisconnected } from '../features/modal/InternetDisconnected'
-import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { ServiceOutage } from '../features/modal/ServiceOutage'
 import { TermsOfUseUpdated } from '../features/modal/TermsOfUseUpdated'
 import { VerifyPromptScreen } from '../features/onboarding/VerifyPromptScreen'
@@ -81,7 +76,10 @@ import { BCSCMainStackParams, BCSCModals, BCSCScreens, BCSCStacks } from '../typ
 import { getMainStackHeaderOptions } from './header-options'
 import QRCoreStack from './QRCoreStack'
 import { getDefaultModalOptions } from './stack-utils'
+import { renderSystemModals } from './system-modals'
 import BCSCTabStack from './TabStack'
+
+const Stack = createStackNavigator<BCSCMainStackParams>()
 
 type CredentialDetailsProps = ComponentProps<typeof CredentialDetails>
 
@@ -206,35 +204,19 @@ interface MainStackProps {
 
 const MainStack = ({ enteredByCut = false }: MainStackProps) => {
   const { currentStep } = useTour()
-  const { isLoadingAccount } = useAccount()
+  const { isLoadingAccount } = useBCSCAccount()
   const { isVerified } = useVerificationState()
   const theme = useTheme()
   const { t } = useTranslation()
-  const Stack = createStackNavigator<BCSCMainStackParams>()
   const defaultStackOptions = useDefaultStackOptions(theme)
   const pairingService = usePairingService()
-  const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const navigation = useNavigation<StackNavigationProp<BCSCMainStackParams>>()
   // Consume any cold-start pairing request once and use it to seed the initial route
   const [pendingPairing] = useState(() => pairingService.consumePendingPairing())
-  const pairingInitialParams = useMemo(() => {
-    if (!pendingPairing) {
-      return undefined
-    }
-
-    const { serviceTitle, pairingCode } = pendingPairing
-
-    if (!serviceTitle || !pairingCode) {
-      logger?.error(
-        `[MainStack] Pending pairing missing fields: serviceTitle=${serviceTitle ?? 'missing'}, pairingCode=${
-          pairingCode ?? 'missing'
-        }`
-      )
-      return undefined
-    }
-
-    return pairingPayloadToServiceLoginParams(pendingPairing)
-  }, [logger, pendingPairing])
+  const pairingInitialParams = useMemo(
+    () => (pendingPairing ? pairingPayloadToServiceLoginParams(pendingPairing) : undefined),
+    [pendingPairing]
+  )
 
   const initialRouteName = pairingInitialParams ? BCSCScreens.ServiceLogin : BCSCStacks.Tab
 
@@ -292,7 +274,7 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
   }
 
   // Overlays rather than replaces the stack: the checks themselves navigate to screens registered
-  // below (terms of use, service outage), so the navigator has to stay mounted
+  // below (terms of use, reverify), so the navigator has to stay mounted
   const loadingView = isAwaitingSystemChecks ? <StackLoadingGate message={t('BCSC.Loading.AppStartup')} /> : null
 
   return (
@@ -302,7 +284,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
           initialRouteName={initialRouteName}
           screenOptions={{
             ...defaultStackOptions,
-            headerShown: false,
             title: '',
             ...getMainStackHeaderOptions(),
           }}
@@ -311,7 +292,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.Contacts}
             component={ScopedContacts}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.Contacts.Title'),
             })}
           />
@@ -319,7 +299,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.WhatAreContacts}
             component={WhatAreContactsScreen}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.Contacts.Title'),
               headerRight: () => null,
             })}
@@ -328,7 +307,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.ContactDetails}
             component={ScopedContactDetails}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.Contacts.Details.Title'),
             })}
           />
@@ -336,7 +314,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.EditContactName}
             component={ScopedEditContactName}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.Contacts.EditName.HeaderTitle'),
             })}
           />
@@ -344,7 +321,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.ContactJSONDetails}
             component={ContactJSONDetailsScreen}
             options={({ route }) => ({
-              headerShown: true,
               title: route.params?.title ?? t('BCSC.Contacts.JSON.Title'),
             })}
           />
@@ -352,7 +328,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.CredentialJSONDetails}
             component={CredentialJSONDetailsScreen}
             options={{
-              headerShown: true,
               title: t('Credentials.JSONDetailsTitle'),
             }}
           />
@@ -360,7 +335,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.ContactChat}
             component={ContactChatScreen}
             options={() => ({
-              headerShown: true,
               title: '',
             })}
           />
@@ -375,6 +349,7 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCStacks.Tab}
             component={BCSCTabStack}
             options={{
+              headerShown: false,
               animationEnabled: false,
             }}
           />
@@ -398,13 +373,11 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
               const { credentialId, proofId } = route.params
               if (credentialId || proofId) {
                 return {
-                  headerShown: true,
                   title: credentialId ? t('Screens.CredentialOffer') : t('Screens.ProofRequest'),
                 }
               }
 
               return {
-                headerShown: true,
                 headerLeft: () => null,
                 gestureEnabled: false,
                 title: t('BCSC.Scan.Connecting'),
@@ -413,12 +386,15 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
           />
           {/* The credential picker that a proof request's "Change credential" link opens. The stack
               renders its own header, styled through TOKENS.OBJECT_SCREEN_CONFIG (container-imp). */}
-          <Stack.Screen name={Stacks.ProofRequestsStack} component={ProofRequestStackScreen} />
+          <Stack.Screen
+            name={Stacks.ProofRequestsStack}
+            component={ProofRequestStackScreen}
+            options={{ headerShown: false }}
+          />
           <Stack.Screen
             name={Screens.CredentialDetails}
             component={ScopedCredentialDetails}
             options={{
-              headerShown: true,
               title: t('Screens.CredentialDetails'),
             }}
           />
@@ -426,7 +402,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.EditNickname}
             component={EditNicknameScreen}
             options={{
-              headerShown: true,
               title: t('BCSC.Screens.Nickname'),
             }}
           />
@@ -434,7 +409,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.AccountDetails}
             component={AccountDetailsScreen}
             options={{
-              headerShown: true,
               title: t('BCSC.Screens.AccountDetails'),
             }}
           />
@@ -442,7 +416,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.MainSettings}
             component={MainSettingsScreen}
             options={{
-              headerShown: true,
               title: t('BCSC.Screens.Settings'),
             }}
           />
@@ -450,7 +423,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.MainAutoLock}
             component={AutoLockScreen}
             options={{
-              headerShown: true,
               title: t('BCSC.Settings.AutoLockTime'),
             }}
           />
@@ -458,7 +430,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.ProofRequestExpiry}
             component={ProofRequestExpirationScreen}
             options={{
-              headerShown: true,
               title: t('BCSC.Settings.ProofRequestExpiry'),
             }}
           />
@@ -466,7 +437,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.ConfigureMediator}
             component={ConfigureMediatorScreen}
             options={{
-              headerShown: true,
               title: t('BCSC.ConfigureMediator.ScreenTitle'),
             }}
           />
@@ -474,7 +444,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.MainNotificationSettings}
             component={NotificationSettingsScreen}
             options={{
-              headerShown: true,
               title: t('BCSC.Settings.Notifications'),
             }}
           />
@@ -482,7 +451,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.MainAppSecurity}
             component={MainChangeSecurityScreen}
             options={{
-              headerShown: true,
               title: t('BCSC.Settings.AppSecurity.ScreenTitle'),
             }}
           />
@@ -490,7 +458,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.MainChangePIN}
             component={MainChangePINScreen}
             options={({ route }) => ({
-              headerShown: true,
               title: route.params?.isChangingExistingPIN
                 ? t('BCSC.ChangePIN.ScreenTitle')
                 : t('BCSC.Settings.ChangePIN.ScreenTitle'),
@@ -500,7 +467,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.ManualPairingCode}
             component={ManualPairingCode}
             options={() => ({
-              headerShown: true,
               headerRight: createFloatingHelpMenuButton({
                 webViewScreen: BCSCScreens.MainWebView,
                 learnMoreUrl: HelpCentreUrl.COMPUTER_LOGIN,
@@ -511,21 +477,19 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.MainWebView}
             component={WebViewScreen}
             options={({ route }) => ({
-              headerShown: true,
               title: route.params.title,
             })}
           />
+          <Stack.Screen name={BCSCScreens.ServiceNotice} component={ServiceNoticeScreen} />
           <Stack.Screen
-            name={BCSCScreens.ServiceNotice}
-            component={ServiceNoticeScreen}
-            options={{ headerShown: true }}
+            name={BCSCScreens.PairingConfirmation}
+            component={PairingConfirmation}
+            options={{ headerShown: false }}
           />
-          <Stack.Screen name={BCSCScreens.PairingConfirmation} component={PairingConfirmation} />
           <Stack.Screen
             name={BCSCScreens.MainRemoveAccountConfirmation}
             component={MainRemoveAccountConfirmationScreen}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.Account.RemoveAccount'),
             })}
           />
@@ -533,7 +497,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.MainResetWalletConfirmation}
             component={MainResetWalletConfirmationScreen}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.Wallet.Reset'),
             })}
           />
@@ -541,7 +504,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.TransferAccountQRInformation}
             component={TransferQRInformationScreen}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.TransferInformation.TransferAccount'),
             })}
           />
@@ -549,37 +511,20 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.TransferAccountQRDisplay}
             component={TransferQRDisplayScreen}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.TransferInformation.TransferAccount'),
             })}
           />
-          <Stack.Screen
-            name={BCSCScreens.TransferAccountSuccess}
-            component={TransferSuccessScreen}
-            options={() => ({
-              headerShown: true,
-            })}
-          />
-          <Stack.Screen
-            name={BCSCScreens.TransferAgeRestriction}
-            component={TransferAgeRestrictionScreen}
-            options={() => ({
-              headerShown: true,
-            })}
-          />
+          <Stack.Screen name={BCSCScreens.TransferAccountSuccess} component={TransferSuccessScreen} />
+          <Stack.Screen name={BCSCScreens.TransferAgeRestriction} component={TransferAgeRestrictionScreen} />
           <Stack.Screen
             name={BCSCScreens.ServiceLogin}
             component={ServiceLoginScreen}
             initialParams={pairingInitialParams}
-            options={() => ({
-              headerShown: true,
-            })}
           />
           <Stack.Screen
             name={BCSCScreens.MainPrivacyPolicy}
             component={MainPrivacyPolicyScreen}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.Screens.PrivacyInformation'),
             })}
           />
@@ -587,7 +532,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             name={BCSCScreens.ForgetAllPairings}
             component={ForgetAllPairingsScreen}
             options={() => ({
-              headerShown: true,
               title: t('BCSC.ForgetAllPairings.ScreenTitle'),
             })}
           />
@@ -596,30 +540,11 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             component={Developer}
             options={() => ({
               title: t('Developer.Title'),
-              headerShown: true,
             })}
           />
-          <Stack.Screen
-            name={BCSCScreens.AccountRenewalInformation}
-            component={AccountRenewalInformationScreen}
-            options={() => ({
-              headerShown: true,
-            })}
-          />
-          <Stack.Screen
-            name={BCSCScreens.AccountRenewalFirstWarning}
-            component={AccountRenewalFirstWarningScreen}
-            options={() => ({
-              headerShown: true,
-            })}
-          />
-          <Stack.Screen
-            name={BCSCScreens.AccountRenewalFinalWarning}
-            component={AccountRenewalFinalWarningScreen}
-            options={() => ({
-              headerShown: true,
-            })}
-          />
+          <Stack.Screen name={BCSCScreens.AccountRenewalInformation} component={AccountRenewalInformationScreen} />
+          <Stack.Screen name={BCSCScreens.AccountRenewalFirstWarning} component={AccountRenewalFirstWarningScreen} />
+          <Stack.Screen name={BCSCScreens.AccountRenewalFinalWarning} component={AccountRenewalFinalWarningScreen} />
           {/* Registered only until the user is verified. Saving the credential record is this screen's whole job,
               and on that change this stack remounts under BCSCIdTokenProvider and inherits its own
               navigation state, this screen focused. With the route gone, React Navigation drops it from
@@ -627,73 +552,17 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
               the user on a Continue with nothing left to do. Keyed on the record, not isDeviceVerifiedByIas:
               that turns true once tokens arrive, before the user can open this screen. */}
           {isVerified ? null : (
-            <Stack.Screen
-              name={BCSCScreens.VerificationSuccess}
-              component={VerificationSuccessScreen}
-              options={() => ({
-                headerShown: true,
-              })}
-            />
+            <Stack.Screen name={BCSCScreens.VerificationSuccess} component={VerificationSuccessScreen} />
           )}
           {isVerified ? (
-            <Stack.Screen
-              name={BCSCScreens.AlreadyVerifiedSuccess}
-              component={AlreadyVerifiedSuccessScreen}
-              options={() => ({
-                headerShown: true,
-              })}
-            />
+            <Stack.Screen name={BCSCScreens.AlreadyVerifiedSuccess} component={AlreadyVerifiedSuccessScreen} />
           ) : null}
-          <Stack.Screen
-            name={BCSCScreens.ReverifyAccount}
-            component={ReverifyAccountScreen}
-            options={() => ({
-              headerShown: true,
-            })}
-          />
-          <Stack.Screen
-            name={BCSCScreens.MainVerifyPrompt}
-            component={VerifyPromptScreenNoSkip}
-            options={() => ({
-              headerShown: true,
-            })}
-          />
-          <Stack.Screen
-            name={BCSCScreens.MainCancelledReview}
-            component={CancelledReview}
-            options={() => ({
-              headerShown: true,
-            })}
-          />
+          <Stack.Screen name={BCSCScreens.ReverifyAccount} component={ReverifyAccountScreen} />
+          <Stack.Screen name={BCSCScreens.MainVerifyPrompt} component={VerifyPromptScreenNoSkip} />
+          <Stack.Screen name={BCSCScreens.MainCancelledReview} component={CancelledReview} />
 
           {/* React navigation docs suggest modals at bottom of stack */}
-          <Stack.Screen
-            name={BCSCModals.InternetDisconnected}
-            component={InternetDisconnected}
-            options={{
-              ...getDefaultModalOptions(t('BCSC.Title')),
-              gestureEnabled: false,
-            }}
-          />
-
-          <Stack.Screen
-            name={BCSCModals.MandatoryUpdate}
-            component={MandatoryUpdate}
-            options={{
-              ...getDefaultModalOptions(t('BCSC.Title')),
-              gestureEnabled: false,
-            }}
-          />
-
-          <Stack.Screen
-            name={BCSCModals.ClockSkew}
-            component={ClockSkew}
-            options={{
-              ...getDefaultModalOptions(''),
-              gestureEnabled: false,
-              headerRight: createFloatingHelpMenuButton({ webViewScreen: BCSCScreens.MainWebView }),
-            }}
-          />
+          {renderSystemModals(t, BCSCScreens.MainWebView)}
 
           <Stack.Screen
             name={BCSCModals.DeviceInvalidated}
@@ -710,7 +579,6 @@ const MainStack = ({ enteredByCut = false }: MainStackProps) => {
             options={{
               ...getDefaultModalOptions(t('BCSC.Title')),
               headerLeft: createHeaderBackButton,
-              headerBackTestID: testIdWithKey(TestIds.common.back),
             }}
           />
 

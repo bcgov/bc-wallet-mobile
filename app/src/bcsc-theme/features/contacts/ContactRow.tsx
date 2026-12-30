@@ -1,5 +1,6 @@
+import { useContacts } from '@/bcsc-theme/state/contacts/useContacts'
 import { TestIds } from '@/test-ids/registry'
-import { formatTime, getConnectionName, testIdWithKey, ThemedText, useStore, useTheme } from '@bifold/core'
+import { formatTime, testIdWithKey, ThemedText, useTheme } from '@bifold/core'
 import { DidCommConnectionRecord } from '@credo-ts/didcomm'
 import React, { useMemo } from 'react'
 import { Image, StyleSheet, TouchableOpacity, View } from 'react-native'
@@ -14,18 +15,15 @@ interface ContactRowProps {
 }
 
 /**
- * List row for one DIDComm contact. Renders an initial-avatar, the connection
- * name (preferring `alternateContactNames`), a subtitle from the connection's
- * latest message/state, a relative timestamp, and an optional pinned indicator.
+ * List row for one DIDComm contact. Renders an initial-avatar, the contact's
+ * name, a subtitle from the connection's latest message/state, a relative
+ * timestamp, and an optional pinned indicator.
  */
 const ContactRow: React.FC<ContactRowProps> = ({ contact, pinned, onPress, onLongPress }) => {
   const { ColorPalette, Spacing } = useTheme()
-  const [store] = useStore()
+  const { getContactName } = useContacts()
 
-  const name = useMemo(
-    () => getConnectionName(contact, store.preferences.alternateContactNames),
-    [contact, store.preferences.alternateContactNames]
-  )
+  const name = useMemo(() => getContactName(contact), [contact, getContactName])
   const initial = useMemo(() => name.charAt(0).toUpperCase(), [name])
   const dateLabel = useMemo(
     () => formatTime(new Date(contact.updatedAt ?? contact.createdAt), { shortMonth: true, trim: true }),

@@ -1,5 +1,5 @@
 import * as agentProviderModule from '@/bcsc-theme/features/agent/BCSCAgentProvider'
-import * as useSecureActionsModule from '@/bcsc-theme/hooks/useSecureActions'
+import * as useAppSecurityModule from '@/bcsc-theme/state/app-security/useAppSecurity'
 import * as useAlertsModule from '@/hooks/useAlerts'
 import { AskarStoreManager } from '@credo-ts/askar'
 import { BasicAppContext } from '@mocks/helpers/app'
@@ -37,7 +37,7 @@ describe('useWalletService', () => {
     it('should return false and not update the stored key when no agent is available', async () => {
       jest.spyOn(agentProviderModule, 'useBCSCAgentSafe').mockReturnValue(null)
       const updateWalletKey = jest.fn()
-      jest.spyOn(useSecureActionsModule, 'default').mockReturnValue({ updateWalletKey } as any)
+      jest.spyOn(useAppSecurityModule, 'useAppSecurity').mockReturnValue({ updateWalletKey } as any)
       jest.spyOn(useAlertsModule, 'useAlerts').mockReturnValue({ failedToRotateWalletKeyAlert: jest.fn() } as any)
 
       const { result } = renderHook(() => useWalletService(), { wrapper: BasicAppContext })
@@ -50,7 +50,7 @@ describe('useWalletService', () => {
       const { agent, storeManager } = createAgentMocks()
       jest.spyOn(agentProviderModule, 'useBCSCAgentSafe').mockReturnValue({ agent } as any)
       const updateWalletKey = jest.fn()
-      jest.spyOn(useSecureActionsModule, 'default').mockReturnValue({ updateWalletKey } as any)
+      jest.spyOn(useAppSecurityModule, 'useAppSecurity').mockReturnValue({ updateWalletKey } as any)
       jest.spyOn(useAlertsModule, 'useAlerts').mockReturnValue({ failedToRotateWalletKeyAlert: jest.fn() } as any)
 
       const { result } = renderHook(() => useWalletService(), { wrapper: BasicAppContext })
@@ -64,7 +64,7 @@ describe('useWalletService', () => {
       const { agent, storeManager, askarModuleConfig } = createAgentMocks()
       jest.spyOn(agentProviderModule, 'useBCSCAgentSafe').mockReturnValue({ agent } as any)
       const updateWalletKey = jest.fn()
-      jest.spyOn(useSecureActionsModule, 'default').mockReturnValue({ updateWalletKey } as any)
+      jest.spyOn(useAppSecurityModule, 'useAppSecurity').mockReturnValue({ updateWalletKey } as any)
       jest.spyOn(useAlertsModule, 'useAlerts').mockReturnValue({ failedToRotateWalletKeyAlert: jest.fn() } as any)
 
       const { result } = renderHook(() => useWalletService(), { wrapper: BasicAppContext })
@@ -83,7 +83,7 @@ describe('useWalletService', () => {
       const { agent, storeManager } = createAgentMocks()
       storeManager.isStoreOpen.mockReturnValue(false)
       jest.spyOn(agentProviderModule, 'useBCSCAgentSafe').mockReturnValue({ agent } as any)
-      jest.spyOn(useSecureActionsModule, 'default').mockReturnValue({ updateWalletKey: jest.fn() } as any)
+      jest.spyOn(useAppSecurityModule, 'useAppSecurity').mockReturnValue({ updateWalletKey: jest.fn() } as any)
       jest.spyOn(useAlertsModule, 'useAlerts').mockReturnValue({ failedToRotateWalletKeyAlert: jest.fn() } as any)
 
       const { result } = renderHook(() => useWalletService(), { wrapper: BasicAppContext })
@@ -102,7 +102,7 @@ describe('useWalletService', () => {
       const renderTwoScreens = (updateWalletKey = jest.fn()) => {
         const mocks = createAgentMocks()
         jest.spyOn(agentProviderModule, 'useBCSCAgentSafe').mockReturnValue({ agent: mocks.agent } as any)
-        jest.spyOn(useSecureActionsModule, 'default').mockReturnValue({ updateWalletKey } as any)
+        jest.spyOn(useAppSecurityModule, 'useAppSecurity').mockReturnValue({ updateWalletKey } as any)
         jest.spyOn(useAlertsModule, 'useAlerts').mockReturnValue({ failedToRotateWalletKeyAlert: jest.fn() } as any)
 
         const changePIN = renderHook(() => useWalletService(), { wrapper: BasicAppContext })
@@ -158,7 +158,7 @@ describe('useWalletService', () => {
   it('should return a memoized rotateWalletKey', () => {
     const { agent } = createAgentMocks()
     jest.spyOn(agentProviderModule, 'useBCSCAgentSafe').mockReturnValue({ agent } as any)
-    jest.spyOn(useSecureActionsModule, 'default').mockReturnValue({ updateWalletKey: jest.fn() } as any)
+    jest.spyOn(useAppSecurityModule, 'useAppSecurity').mockReturnValue({ updateWalletKey: jest.fn() } as any)
     jest.spyOn(useAlertsModule, 'useAlerts').mockReturnValue({ failedToRotateWalletKeyAlert: jest.fn() } as any)
 
     const { result, rerender } = renderHook(() => useWalletService(), { wrapper: BasicAppContext })

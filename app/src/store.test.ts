@@ -1,4 +1,5 @@
 // Not imported via AppBanner: that would load the theme, which this suite's @bifold/core mock cannot support
+import { SecurityMethod } from './bcsc-theme/state/app-security/security-method'
 import { RateLimitedAction } from './bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCBanner } from './bcsc-theme/types/banners'
 import { InstallIdSystemCheck } from './services/system-checks/InstallIdSystemCheck'
@@ -44,6 +45,21 @@ describe('reducer', () => {
 
   const requestId = (state: typeof initialState, id?: string) =>
     reducer(state, { type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_REQUEST_ID, payload: [id] })
+
+  describe('UPDATE_SECURE_SERIAL', () => {
+    const serialOf = (state: typeof initialState, serial?: string) =>
+      reducer(state, { type: BCDispatchAction.UPDATE_SECURE_SERIAL, payload: [serial] }).bcscSecure.serial
+
+    it('stores the serial', () => {
+      expect(serialOf(initialState, 'S12345678')).toBe('S12345678')
+    })
+
+    it('leaves no serial when the serial is cleared', () => {
+      const state = { ...initialState, bcscSecure: { ...initialState.bcscSecure, serial: 'S12345678' } }
+
+      expect(serialOf(state, undefined)).toBeUndefined()
+    })
+  })
 
   describe('SET_REGISTERED_BUILD', () => {
     // The device-info mock reports version 4.0.0, build 100
@@ -676,6 +692,7 @@ describe('reducer', () => {
       bcscSecure: {
         ...initialState.bcscSecure,
         walletKey: 'wallet-key',
+        securityMethod: SecurityMethod.PinWithDeviceAuth,
         savedServices: ['service-a'],
         additionalEvidenceData: [{ metadata: [], documentNumber: 'A1' }],
       },
@@ -732,6 +749,12 @@ describe('reducer', () => {
         entry: 'new-wallet-key',
         read: (state: typeof initialState) => state.bcscSecure.walletKey,
         expected: 'new-wallet-key',
+      },
+      {
+        name: 'UPDATE_SECURE_SECURITY_METHOD',
+        entry: SecurityMethod.DeviceAuth,
+        read: (state: typeof initialState) => state.bcscSecure.securityMethod,
+        expected: SecurityMethod.DeviceAuth,
       },
       {
         name: 'UPDATE_SECURE_EVIDENCE_METADATA',
@@ -869,6 +892,34 @@ describe('reducer', () => {
 
       expect(mockedStoreValueForKey).toHaveBeenCalledWith(BCLocalStorageKeys.RemoteDebugging, remoteDebugging)
       expect(mockedRemoveValueForKey).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('an onboarding answer', () => {
+    // Every answer differs from the entry its action carries, so a lost entry would show
+    const answered: typeof initialState = {
+      ...initialState,
+      bcsc: {
+        ...initialState.bcsc,
+        analyticsOptIn: false,
+        hasSeenOnboardingIntro: true,
+        acceptedTermsOfUseVersion: '8',
+      },
+    }
+
+    // React reduces an action again when it retries a render after an error
+    it.each([
+      { name: 'UPDATE_ANALYTICS_OPT_IN', field: 'analyticsOptIn', entry: true },
+      { name: 'SEEN_ONBOARDING_INTRO', field: 'hasSeenOnboardingIntro', entry: false },
+      { name: 'UPDATE_ACCEPTED_TERMS_OF_USE_VERSION', field: 'acceptedTermsOfUseVersion', entry: '9' },
+    ] as const)('$name keeps and saves its entry when the same action is reduced twice', ({ name, field, entry }) => {
+      const action = { type: BCDispatchAction[name], payload: [entry] }
+
+      reducer(answered, action)
+      const result = reducer(answered, action)
+
+      expect(result.bcsc[field]).toBe(entry)
+      expect(mockedStoreValueForKey).toHaveBeenLastCalledWith(BCLocalStorageKeys.BCSC, result.bcsc)
     })
   })
 })

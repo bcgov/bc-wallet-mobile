@@ -153,19 +153,19 @@ describe('useVerificationRequest', () => {
       expect(result.current.request.verificationRequestStatusMessage).toBeUndefined()
     })
 
-    it('resolves, logs a warning and keeps the new values when the save fails', async () => {
+    it('resolves, keeps the new values and logs the failure once when the save fails', async () => {
       jest.mocked(setAuthorizationRequest).mockRejectedValue(nativeError('E_SET_AUTH_REQUEST_ERROR'))
       const { result } = renderWithRequest()
       const warn = jest.spyOn(result.current.logger, 'warn').mockImplementation(() => {})
+      const error = jest.spyOn(result.current.logger, 'error').mockImplementation(() => {})
 
       await act(async () => {
         await expect(result.current.request.updateVerificationRequest('request-b', 'sha-b')).resolves.toBeUndefined()
       })
 
       expect(result.current.request.verificationRequestId).toBe('request-b')
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('[updateVerificationRequest] Failed to persist verification request id')
-      )
+      expect(error).toHaveBeenCalledTimes(1)
+      expect(warn).not.toHaveBeenCalled()
     })
   })
 

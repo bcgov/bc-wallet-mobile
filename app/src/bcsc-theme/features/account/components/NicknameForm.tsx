@@ -3,6 +3,7 @@ import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { HighlightDivider } from '@/bcsc-theme/components/HighlightDivider'
 import { InputWithValidation } from '@/bcsc-theme/components/InputWithValidation'
 import useFocusFirstInvalidField from '@/bcsc-theme/hooks/useFocusFirstInvalidField'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { formStringLengths } from '@/constants'
 import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
@@ -34,7 +35,8 @@ const NicknameForm: React.FC<NicknameFormProps> = ({ onSubmit, isRenaming }) => 
   const { Spacing } = useTheme()
   const { ButtonLoading } = useAnimatedComponents()
   const [store] = useStore<BCState>()
-  const [accountNickname, setAccountNickname] = useState(store.bcsc.selectedNickname ?? '')
+  const { nickname } = useAccount()
+  const [accountNickname, setAccountNickname] = useState(nickname ?? '')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const { scrollViewRef, inputRefs, onFieldLayout, focusFirstInvalidField } = useFocusFirstInvalidField(FIELD_ORDER)

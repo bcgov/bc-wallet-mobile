@@ -84,7 +84,7 @@ describe('NotificationActionCard', () => {
       fireEvent.press(getByTestId(testIdWithKey('ViewNotification')))
 
       expect(baseProps.onPress).not.toHaveBeenCalled()
-      expect(useNavigation().navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(useNavigation().navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
     })
 
     it('ignores IAS status when requiresServerStatus is not set', () => {

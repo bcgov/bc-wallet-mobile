@@ -1,6 +1,7 @@
 import * as useRegistrationServiceModule from '@/bcsc-theme/services/hooks/useRegistrationService'
 import * as useDeviceCodesModule from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { BCState, initialState } from '@/store'
+import { TOKENS, useServices } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { renderHook } from '@testing-library/react-native'
 import React from 'react'
@@ -119,5 +120,37 @@ describe('useAbandonedTransferCleanup', () => {
     await result.current()
 
     expect(clearDeviceCodes).toHaveBeenCalledTimes(1)
+  })
+
+  it('resolves without logging a second error when clearing the device code fails', async () => {
+    const cycleRegistration = jest.fn().mockResolvedValue(undefined)
+    const clearDeviceCodes = jest.fn().mockRejectedValue(new Error('storage write failed'))
+    jest
+      .spyOn(useRegistrationServiceModule, 'useRegistrationService')
+      .mockReturnValue({ cycleRegistration } as unknown as ReturnType<
+        typeof useRegistrationServiceModule.useRegistrationService
+      >)
+    jest
+      .spyOn(useDeviceCodesModule, 'useDeviceCodes')
+      .mockReturnValue({ clearDeviceCodes } as unknown as ReturnType<typeof useDeviceCodesModule.useDeviceCodes>)
+
+    const { result } = renderHook(
+      () => ({ cleanup: useAbandonedTransferCleanup(), logger: useServices([TOKENS.UTIL_LOGGER])[0] }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <BasicAppContext
+            initialStateOverride={{ bcscSecure: { ...initialState.bcscSecure, deviceCode: 'transfer-device-code' } }}
+          >
+            {children}
+          </BasicAppContext>
+        ),
+      }
+    )
+    const error = jest.spyOn(result.current.logger, 'error').mockImplementation(() => {})
+
+    await expect(result.current.cleanup()).resolves.toBeUndefined()
+
+    expect(clearDeviceCodes).toHaveBeenCalledTimes(1)
+    expect(error).not.toHaveBeenCalled()
   })
 })

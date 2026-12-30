@@ -28,6 +28,7 @@ jest.mock('@/contexts/NavigationContainerContext', () => ({
 }))
 
 jest.mock('@bifold/core', () => ({
+  ...jest.requireActual('@bifold/core'),
   useStore: () => [
     {
       bcsc: { selectedNickname: 'TestNickname' },

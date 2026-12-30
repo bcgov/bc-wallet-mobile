@@ -16,8 +16,8 @@ const InVerifyFlowProbe = () => {
 }
 
 const BACK_ID = testIdWithKey(TestIds.common.back)
-// What the stack header hands headerLeft (headerBackTestID → testID)
-const headerProps = { canGoBack: true, testID: BACK_ID, accessibilityLabel: 'Back' } as any
+// What the stack header hands headerLeft
+const headerProps = { canGoBack: true, accessibilityLabel: 'Back' } as any
 
 const inProgress = (verificationSkipped: boolean): Partial<BCState> => ({
   bcsc: { ...initialState.bcsc, verificationSkipped },
@@ -35,7 +35,6 @@ describe('createVerifyHeaderBackButton', () => {
     jest.mocked(navigation.canGoBack).mockReturnValue(false)
     // Run the focus callback as an effect, emulating the screen gaining focus after render
     focusEffectMock.mockImplementation((callback: () => void) => {
-      // eslint-disable-next-line react-hooks/rules-of-hooks
       useEffect(callback, [callback])
     })
   })

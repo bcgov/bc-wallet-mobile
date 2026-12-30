@@ -29,7 +29,6 @@ import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, Alert, Linking, StyleSheet, TouchableOpacity, View } from 'react-native'
 import { ChallengeSource } from 'react-native-bcsc-core'
 import Icon from 'react-native-vector-icons/MaterialIcons'
-import { usePairingService } from '../pairing'
 import { LocalState, useServiceLoginState } from './hooks/useServiceLoginState'
 
 type ServiceLoginScreenProps = StackScreenProps<BCSCMainStackParams, BCSCScreens.ServiceLogin>
@@ -284,7 +283,6 @@ export const ServiceLoginScreen: React.FC<ServiceLoginScreenProps> = ({
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const alerts = useAlerts(navigation)
   const { isAvailable: isServerAvailable } = useServerStatus()
-  const pairingService = usePairingService()
   const { pairing, metadata } = useApi()
   const getQuickLoginURL = useQuickLoginURL()
   const { state, isLoading, serviceHydrated } = useServiceLoginState({
@@ -484,21 +482,15 @@ export const ServiceLoginScreen: React.FC<ServiceLoginScreenProps> = ({
   }, [state.privacyPolicyUri, logger, t])
 
   const onCancel = useCallback(() => {
-    // For cold start pairing, clear the pending pairing so RootStack switches stacks
-    if (pairingService.hasPendingPairing) {
-      pairingService.consumePendingPairing()
-      return
-    }
-
     if (navigation.canGoBack()) {
       navigation.goBack()
       return
     }
 
-    // No pending pairing and no back stack (e.g., pairing navigated directly onto main stack)
+    // Nothing beneath: a pairing that started the app opens this screen first
     navigation.navigate(BCSCStacks.Tab, { screen: BCSCScreens.Home })
     logger.info('ServiceLoginScreen: Cancel pressed without history, redirecting to Home tab')
-  }, [logger, navigation, pairingService])
+  }, [logger, navigation])
 
   if (!isServerAvailable) {
     return <ServiceOutage />

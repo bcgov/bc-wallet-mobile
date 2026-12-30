@@ -103,7 +103,7 @@ jest.mock('../contexts/BCSCAccountContext', () => {
     }, [])
     return children
   }
-  return { BCSCAccountProvider, useAccount: () => ({ account: mockAccount }) }
+  return { BCSCAccountProvider, useBCSCAccount: () => ({ account: mockAccount }) }
 })
 const mockSessionProviderRender = jest.fn()
 const mockSessionProviderMount = jest.fn()

@@ -10,6 +10,7 @@ import { AppEventCode } from '@/events/appEventCode'
 import { useAlerts } from '@/hooks/useAlerts'
 import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
+import { mockEvidenceError } from '@mocks/helpers/evidence-error'
 import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { IASEnvironment } from '@utils/environment'
 import { BCSCCardType } from 'react-native-bcsc-core'
@@ -67,6 +68,7 @@ describe('useVerificationMethodModel', () => {
     },
     developer: {
       environment: IASEnvironment.DEV,
+      remoteDebugging: {},
     },
   }
 
@@ -375,6 +377,40 @@ describe('useVerificationMethodModel', () => {
       expect(removeFileSafely).not.toHaveBeenCalled()
       expect(mockLogger.error).not.toHaveBeenCalled()
       expect(result.current.sendVideoLoading).toBe(false)
+    })
+  })
+
+  describe('handlePressSendVideo when the request is rejected', () => {
+    const pressSendVideoAgainst = async (status: number) => {
+      const { appError } = mockEvidenceError(status, { method: 'post', path: '/v1/verifications' })
+      mockEvidenceApi.createVerificationRequest.mockRejectedValue(appError)
+      const { result } = renderHook(() => useVerificationMethodModel({ navigation: mockNavigation }))
+
+      await act(async () => {
+        await result.current.handlePressSendVideo()
+      })
+
+      return result
+    }
+
+    it('shows nothing of its own when the verification session has expired', async () => {
+      const result = await pressSendVideoAgainst(401)
+
+      expect(mockEvidenceApi.createVerificationRequest).toHaveBeenCalledTimes(1)
+      expect(mockVideoPromptsMissingAlert).not.toHaveBeenCalled()
+      expect(mockNavigation.navigate).not.toHaveBeenCalled()
+      expect(removeFileSafely).not.toHaveBeenCalled()
+      expect(result.current.sendVideoLoading).toBe(false)
+    })
+
+    it('still alerts with a 2412 on a server error', async () => {
+      await pressSendVideoAgainst(502)
+
+      expect(mockVideoPromptsMissingAlert).toHaveBeenCalledTimes(1)
+      expect(mockVideoPromptsMissingAlert).toHaveBeenCalledWith(
+        expect.objectContaining({ appEvent: AppEventCode.VIDEO_PROMPTS_MISSING })
+      )
+      expect(mockNavigation.navigate).not.toHaveBeenCalled()
     })
   })
 

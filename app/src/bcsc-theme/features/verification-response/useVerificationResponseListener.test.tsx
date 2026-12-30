@@ -4,7 +4,6 @@ import { AppEventCode } from '@/events/appEventCode'
 import { useNavigation } from '@mocks/@react-navigation/native'
 import { mockAppError } from '@mocks/helpers/error'
 import { act, renderHook, waitFor } from '@testing-library/react-native'
-import { BCSCScreens } from '../../types/navigators'
 import { useVerificationResponseListener } from './useVerificationResponseListener'
 
 // Mock react-navigation
@@ -152,17 +151,17 @@ describe('useVerificationResponseListener', () => {
     mockVerificationResponseService = new VerificationResponseService(mockLogger as any)
   })
 
-  it('should subscribe to navigation events on mount', () => {
-    const onNavigationRequestSpy = jest.spyOn(mockVerificationResponseService, 'onNavigationRequest')
+  it('should subscribe to verification responses on mount', () => {
+    const onVerificationResponseSpy = jest.spyOn(mockVerificationResponseService, 'onVerificationResponse')
 
     renderHook(() => useVerificationResponseListener())
 
-    expect(onNavigationRequestSpy).toHaveBeenCalledWith(expect.any(Function))
+    expect(onVerificationResponseSpy).toHaveBeenCalledWith(expect.any(Function))
   })
 
   it('should unsubscribe from service on unmount', () => {
     const unsubscribeMock = jest.fn()
-    jest.spyOn(mockVerificationResponseService, 'onNavigationRequest').mockReturnValue(unsubscribeMock)
+    jest.spyOn(mockVerificationResponseService, 'onVerificationResponse').mockReturnValue(unsubscribeMock)
 
     const { unmount } = renderHook(() => useVerificationResponseListener())
 
@@ -302,7 +301,7 @@ describe('useVerificationResponseListener', () => {
         expectStatusReceived({ status: 'pending' })
       })
 
-      expect(mockLogger.info).toHaveBeenCalledWith(expect.stringContaining("status is 'pending', not navigating"))
+      expect(mockLogger.info).toHaveBeenCalledWith(expect.stringContaining('still pending, recorded status'))
       expect(mockCheckDeviceCodeStatus).not.toHaveBeenCalled()
     })
 
@@ -349,8 +348,11 @@ describe('useVerificationResponseListener', () => {
       try {
         triggerReview()
 
+        // The whole message: the codes it does have stay out of the log
         await waitFor(() => {
-          expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('verificationRequestId undefined'))
+          expect(mockLogger.error).toHaveBeenCalledWith(
+            '[useVerificationResponseListener] Missing verificationRequestId'
+          )
         })
       } finally {
         useStore.mockImplementation(originalUseStore)
@@ -371,7 +373,7 @@ describe('useVerificationResponseListener', () => {
 
         // Validation happens before API call, so getVerificationRequestStatus should NOT be called
         await waitFor(() => {
-          expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('Missing deviceCode undefined'))
+          expect(mockLogger.error).toHaveBeenCalledWith('[useVerificationResponseListener] Missing deviceCode')
         })
       } finally {
         jest.mocked(useDeviceCodes).mockImplementation(originalUseDeviceCodes)
@@ -443,24 +445,23 @@ describe('useVerificationResponseListener', () => {
 
   describe('unknown event types', () => {
     it('should log warning for unknown event type', async () => {
-      // Capture the navigation handler that gets registered
-      let navigationHandler: ((event: any) => void) | undefined
+      // Capture the handler that gets registered
+      let responseHandler: ((event: any) => void) | undefined
 
-      const onNavigationRequestSpy = jest.spyOn(mockVerificationResponseService, 'onNavigationRequest')
-      onNavigationRequestSpy.mockImplementation((handler) => {
-        navigationHandler = handler
+      const onVerificationResponseSpy = jest.spyOn(mockVerificationResponseService, 'onVerificationResponse')
+      onVerificationResponseSpy.mockImplementation((handler) => {
+        responseHandler = handler
         return jest.fn() // Return unsubscribe function
       })
 
       renderHook(() => useVerificationResponseListener())
 
-      expect(onNavigationRequestSpy).toHaveBeenCalledWith(expect.any(Function))
+      expect(onVerificationResponseSpy).toHaveBeenCalledWith(expect.any(Function))
 
       // Call the handler directly with an unknown event type
       await act(async () => {
-        if (navigationHandler) {
-          await navigationHandler({
-            screen: BCSCScreens.VerificationSuccess,
+        if (responseHandler) {
+          await responseHandler({
             eventType: 'unknown_event_type' as any,
           })
         }

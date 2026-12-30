@@ -1,4 +1,5 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { DriversLicenseMetadata } from '@/bcsc-theme/utils/card-barcode-decoder'
 import { getPhotoMetadata } from '@/bcsc-theme/utils/file-info'
 import { isAxiosAppError } from '@/errors/appError'
@@ -10,7 +11,7 @@ import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
-import { BCSCCardProcess, PhotoMetadata } from 'react-native-bcsc-core'
+import { PhotoMetadata } from 'react-native-bcsc-core'
 import { useCameraPermission } from 'react-native-vision-camera'
 import { BCSCScreens } from '../../../types/navigators'
 import EvidenceCaptureScreen from './EvidenceCaptureScreen'
@@ -420,7 +421,7 @@ describe('EvidenceCapture', () => {
 
     const cardType = buildEvidenceType([frontSide])
     const tree = renderScreen(cardType, {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.NonBCSC },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.NonBCSC },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -457,7 +458,7 @@ describe('EvidenceCapture', () => {
 
     const cardType = buildEvidenceType([frontSide])
     const tree = renderScreen(cardType, {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.NonBCSC },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.NonBCSC },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -478,7 +479,7 @@ describe('EvidenceCapture', () => {
     await waitFor(() => expect(mockRemoveEvidenceByType).toHaveBeenCalledWith(cardType))
     expect(mockTruncateEvidence).not.toHaveBeenCalled()
     expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.EvidenceTypeList, {
-      cardProcess: BCSCCardProcess.NonBCSC,
+      cardProcess: CardProcess.NonBCSC,
     })
     expect(mockDocumentExpiredAlert).toHaveBeenCalled()
   })
@@ -495,7 +496,7 @@ describe('EvidenceCapture', () => {
     mockIsAxiosAppError.mockReturnValue(true)
 
     const tree = renderScreen(buildEvidenceType([frontSide]), {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.NonBCSC },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.NonBCSC },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -538,7 +539,7 @@ describe('EvidenceCapture', () => {
 
     const cardType = buildEvidenceType([frontSide])
     const tree = renderScreen(cardType, {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.NonBCSC },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.NonBCSC },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -567,7 +568,7 @@ describe('EvidenceCapture', () => {
     expect(mockHandleScanBarcodes).toHaveBeenCalledTimes(2)
     await waitFor(() => expect(mockRemoveEvidenceByType).toHaveBeenCalledWith(cardType))
     expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.EvidenceTypeList, {
-      cardProcess: BCSCCardProcess.NonBCSC,
+      cardProcess: CardProcess.NonBCSC,
     })
     expect(mockDocumentExpiredAlert).toHaveBeenCalled()
     expect(mockUpdateEvidenceMetadata).not.toHaveBeenCalled()
@@ -585,7 +586,7 @@ describe('EvidenceCapture', () => {
     const tree = renderScreen(cardType, {
       bcscSecure: {
         ...initialBCSCSecureState,
-        cardProcess: BCSCCardProcess.BCSCNonPhoto,
+        cardProcess: CardProcess.BCSCNonPhoto,
         // The 2D barcode's zero-padded form of the serial the camera read from the 1D barcode
         serial: '00S00023254',
       },
@@ -609,7 +610,7 @@ describe('EvidenceCapture', () => {
     expect(mockTruncateEvidence).not.toHaveBeenCalled()
     expect(mockNavigation.navigate).toHaveBeenCalledWith({
       name: BCSCScreens.EvidenceTypeList,
-      params: { cardProcess: BCSCCardProcess.BCSCNonPhoto },
+      params: { cardProcess: CardProcess.BCSCNonPhoto },
       merge: true,
     })
     expect(mockBcscCardAlreadyAddedAlert).toHaveBeenCalled()
@@ -623,7 +624,7 @@ describe('EvidenceCapture', () => {
     })
 
     const tree = renderScreen(buildEvidenceType([frontSide]), {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto, serial: 'S00023254' },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto, serial: 'S00023254' },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -653,7 +654,7 @@ describe('EvidenceCapture', () => {
     mockRemoveEvidenceByType.mockRejectedValueOnce(new Error('persist failed'))
 
     const tree = renderScreen(buildEvidenceType([frontSide]), {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto, serial: 'S00023254' },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto, serial: 'S00023254' },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -685,7 +686,7 @@ describe('EvidenceCapture', () => {
     const cardType = buildEvidenceType([frontSide])
 
     const tree = renderScreen(cardType, {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto, serial: 'S00023254' },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto, serial: 'S00023254' },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -734,7 +735,7 @@ describe('EvidenceCapture', () => {
     const cardType = buildEvidenceType([frontSide])
 
     const tree = renderScreen(cardType, {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto, serial: 'S00023254' },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto, serial: 'S00023254' },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 

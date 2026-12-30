@@ -28,9 +28,8 @@ interface VerifyPromptScreenProps {
    */
   onAnswered?: () => void
   /**
-   * Optional callback fired right after "Continue". When the prompt is the entry screen of
-   * VerifyStack, this navigates (with a slide) to the next step within the same navigator
-   * instead of relying on a RootStack stack swap, which would jump.
+   * Fired right after "Continue". Set by VerifyStack, where continuing keeps the phase on verify, so
+   * this is what moves the user on: it slides the next step in over the prompt.
    */
   onContinue?: () => void
 }

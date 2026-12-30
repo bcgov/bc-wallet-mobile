@@ -28,7 +28,6 @@ export type PairingNavigationEvent = {
 }
 
 export type PairingNavigationListener = (event: PairingNavigationEvent) => void
-export type PendingPairingListener = (hasPending: boolean) => void
 
 export const pairingPayloadToServiceLoginParams = (payload: PairingPayload): PairingNavigationEvent['params'] => ({
   serviceTitle: payload.serviceTitle,

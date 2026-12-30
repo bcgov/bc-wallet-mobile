@@ -1,3 +1,4 @@
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import * as Bifold from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { render } from '@testing-library/react-native'
@@ -16,6 +17,7 @@ jest.mock('@/bcsc-theme/contexts/ServerStatusContext', () => ({
 let capturedNavigatorProps: any
 
 jest.mock('@bifold/core')
+jest.mock('@/bcsc-theme/state/preferences/usePreferences', () => ({ usePreferences: jest.fn() }))
 jest.mock('@react-navigation/native')
 jest.mock('@react-navigation/bottom-tabs', () => {
   const Navigator = (props: any) => {
@@ -81,7 +83,7 @@ describe('QRCoreStack', () => {
       Spacing: { lg: 24 },
     } as any)
     jest.mocked(Bifold.useServices).mockReturnValue([mockLogger] as any)
-    jest.mocked(Bifold.useStore).mockReturnValue([{ preferences: { developerModeEnabled: false } }, jest.fn()] as any)
+    jest.mocked(usePreferences).mockReturnValue({ developerModeEnabled: false } as any)
     jest.mocked(Bifold.testIdWithKey).mockImplementation((key: string) => key)
 
     jest.mocked(useCardStatus).mockReturnValue({ isActivelyVerified: true, isExpired: false } as any)
@@ -198,7 +200,7 @@ describe('QRCoreStack', () => {
 
       getListeners(BCSCQRCoreScreens.PairingCode).focus()
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
     })
 
     it('prevents the tab press and redirects to the outage screen', () => {
@@ -208,7 +210,7 @@ describe('QRCoreStack', () => {
       getListeners(BCSCQRCoreScreens.PairingCode).tabPress(event)
 
       expect(event.preventDefault).toHaveBeenCalled()
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
     })
 
     it('redirects to the outage screen even for an unverified account', () => {
@@ -219,7 +221,7 @@ describe('QRCoreStack', () => {
 
       getListeners(BCSCQRCoreScreens.PairingCode).focus()
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
       expect(mockNavigation.navigate).not.toHaveBeenCalledWith(BCSCScreens.ReverifyAccount, expect.anything())
     })
 
@@ -304,7 +306,7 @@ describe('QRCoreStack', () => {
     })
 
     const renderTabIcon = (focused: boolean, fontScale: number) => {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const RN = require('react-native')
       const spy = jest
         .spyOn(RN, 'useWindowDimensions')
@@ -328,7 +330,7 @@ describe('QRCoreStack', () => {
     })
 
     it('adds the QR display tab when developer mode is enabled', () => {
-      jest.mocked(Bifold.useStore).mockReturnValue([{ preferences: { developerModeEnabled: true } }, jest.fn()] as any)
+      jest.mocked(usePreferences).mockReturnValue({ developerModeEnabled: true } as any)
       render(<QRCoreStack />)
       const screens = React.Children.toArray(capturedNavigatorProps.children) as any[]
       expect(screens.some((s) => s.props.name === BCSCQRCoreScreens.Display)).toBe(true)
@@ -336,7 +338,7 @@ describe('QRCoreStack', () => {
 
     // The display calls a Bifold connection hook as it renders, which throws until the agent is ready
     it('mounts the QR display tab behind the agent gate', () => {
-      jest.mocked(Bifold.useStore).mockReturnValue([{ preferences: { developerModeEnabled: true } }, jest.fn()] as any)
+      jest.mocked(usePreferences).mockReturnValue({ developerModeEnabled: true } as any)
       render(<QRCoreStack />)
       const screens = React.Children.toArray(capturedNavigatorProps.children) as any[]
       const display = screens.find((s) => s.props.name === BCSCQRCoreScreens.Display)

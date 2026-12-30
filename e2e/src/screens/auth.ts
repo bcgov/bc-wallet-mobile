@@ -23,12 +23,10 @@ export const AccountLandingScreen = defineScreen({
  * Pre-authentication settings (`AuthSettings`, the AccountLanding header-left destination). Same
  * `SettingsContent` as Main/Onboarding, but `didAuthenticate` is still false so the whole
  * `AuthenticatedSection` is ABSENT; the always-rendered `ContactUs` row is the arrival marker.
- *
- * No `back` role — AuthStack sets no `headerBackTestID` (see the note at the foot of this file), so
- * leave this surface by relaunching.
  */
 export const AuthSettingsScreen = defineScreen({
   self: bcsc(TestIds.main.settings.contactUs),
+  back: bcsc(TestIds.common.back),
   links: {
     // Absent until the footer version line is tapped into developer mode (see `helpers/developer.ts`).
     developerMode: bcsc(TestIds.main.settings.developerMode),
@@ -42,6 +40,7 @@ export const AuthSettingsScreen = defineScreen({
 export const EnterPINScreen = defineScreen({
   self: bcsc(auth.enterPin.pin),
   primary: bcsc(auth.enterPin.continue),
+  back: bcsc(TestIds.common.back),
   inputs: {
     pin: bcsc(auth.enterPin.pin),
   },
@@ -82,15 +81,19 @@ export const DeviceAuthAppResetScreen = defineScreen({
  * `AccountLanding`'s Unlock goes straight here while locked. `RemoveAccount` is the screen's only
  * testID; the wrong-PIN inline error on EnterPIN has none (match its "Incorrect PIN" copy by text).
  * `primary` removes nothing itself: it opens the shared remove-account confirmation
- * (`RemoveAccountConfirmScreen` in `main.ts`), the one AuthStack screen whose header Back is
- * addressable, and Back returns here.
+ * (`RemoveAccountConfirmScreen` in `main.ts`), and Back returns here.
  */
 export const LockoutScreen = defineScreen({
   self: bcsc(auth.lockout.removeAccount),
   primary: bcsc(auth.lockout.removeAccount),
 })
 
-// NB: there is deliberately no AuthWebView descriptor. Unlike MainStack/OnboardingStack, AuthStack sets
-// no `headerBackTestID`, so its custom `createHeaderBackButton` renders testID `String(undefined)` —
-// the AuthStack back button is not addressable as `Back`. Tests that open an AuthWebView (e.g. EnterPIN
-// → Get Help) assert the navigation and recover by relaunching, rather than tapping that back button.
+/**
+ * The in-app WebView over the PIN stack (`AuthWebView` — EnterPIN's Get Help, the help menu's Learn More).
+ * It renders no content testIDs: prove arrival with `helpers/webview.ts` expectWebViewOpen, then pop it with
+ * the header `back` (mirrors `OnboardingWebViewScreen`).
+ */
+export const AuthWebViewScreen = defineScreen({
+  self: bcsc(TestIds.common.back),
+  back: bcsc(TestIds.common.back),
+})

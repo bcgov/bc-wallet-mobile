@@ -112,6 +112,28 @@ export const serverErrors = (message: (status: number) => string): Partial<Recor
 const isRedirect = (response: Response): boolean =>
   response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)
 
+// undici resends a POST on 421 when the body is replayable; a stream is not, so a non-idempotent write goes out once.
+const fetchInit = (headers: Record<string, string>, request: ApiRequest): RequestInit => {
+  const base = {
+    method: request.method,
+    headers,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    ...(request.redirect && { redirect: request.redirect }),
+  }
+  if (request.body === undefined) return base
+  const json = JSON.stringify(request.body)
+  if (request.redirect !== 'manual') return { ...base, body: json }
+  const bytes = new TextEncoder().encode(json)
+  const body = new ReadableStream({
+    start: (controller) => {
+      controller.enqueue(bytes)
+      controller.close()
+    },
+  })
+  // `duplex` is required for a stream body but missing from the DOM RequestInit type.
+  return { ...base, body, duplex: 'half' } as RequestInit
+}
+
 // fetch's own header error quotes the whole bearer value, so the headers are validated first and the value never reaches output.
 const validatedHeaders = (token: string, hasBody: boolean): Record<string, string> => {
   const headers = buildHeaders(token, hasBody)
@@ -131,13 +153,7 @@ const dispatch = async (host: string, url: string, token: string, request: ApiRe
   const headers = validatedHeaders(token, request.body !== undefined)
   let response: Response
   try {
-    response = await fetch(url, {
-      method: request.method,
-      headers,
-      body: request.body === undefined ? undefined : JSON.stringify(request.body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      ...(request.redirect && { redirect: request.redirect }),
-    })
+    response = await fetch(url, fetchInit(headers, request))
   } catch (error) {
     throw networkFailure(host, error, outcomeUnknown)
   }

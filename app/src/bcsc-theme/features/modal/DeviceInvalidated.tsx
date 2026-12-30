@@ -1,8 +1,9 @@
 import { useFactoryReset } from '@/bcsc-theme/api/hooks/useFactoryReset'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { BCSCMainStackParams, BCSCModals } from '@/bcsc-theme/types/navigators'
 import { BCSCReason } from '@/bcsc-theme/utils/id-token'
-import { BCSCState, BCState } from '@/store'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { BCSCState } from '@/store'
+import { TOKENS, useServices } from '@bifold/core'
 import { useFocusEffect } from '@react-navigation/native'
 import { StackScreenProps } from '@react-navigation/stack'
 import { useCallback } from 'react'
@@ -14,7 +15,7 @@ type DeviceInvalidatedProps = StackScreenProps<BCSCMainStackParams, BCSCModals.D
 
 export const DeviceInvalidated = ({ route }: DeviceInvalidatedProps): React.ReactElement => {
   const { t } = useTranslation()
-  const [store] = useStore<BCState>()
+  const { nickname } = useAccount()
   const invalidationReason = route.params?.invalidationReason
   const factoryReset = useFactoryReset()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -31,10 +32,10 @@ export const DeviceInvalidated = ({ route }: DeviceInvalidatedProps): React.Reac
     const factoryResetParams: Partial<Record<BCSCReason, Partial<BCSCState>>> = {
       // Can add more cases here for different BCSCReason types in the future
       [BCSCReason.Cancel]: {
-        selectedNickname: store.bcsc.selectedNickname,
+        selectedNickname: nickname,
       },
       [BCSCReason.CanceledByAgent]: {
-        selectedNickname: store.bcsc.selectedNickname,
+        selectedNickname: nickname,
       },
       [BCSCReason.CanceledByUser]: {}, // Empty for a 'new install state'
       [BCSCReason.CanceledByAdditionalCard]: {},
@@ -47,7 +48,7 @@ export const DeviceInvalidated = ({ route }: DeviceInvalidatedProps): React.Reac
     if (!result.success) {
       logger.error('Factory reset failed', result.error)
     }
-  }, [factoryReset, logger, store.bcsc.selectedNickname, invalidationReason])
+  }, [factoryReset, logger, nickname, invalidationReason])
 
   const contentTextMap: Partial<Record<BCSCReason, string>> = {
     // Can add more cases here for different BCSCReason types in the future

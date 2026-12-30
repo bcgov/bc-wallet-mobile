@@ -1,3 +1,5 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { getProvinceCode } from '@/bcsc-theme/utils/address-utils'
 import { BC_SERVICES_CARD_BARCODE, DRIVERS_LICENSE_BARCODE, OLD_BC_SERVICES_CARD_BARCODE } from '@/constants'
@@ -6,7 +8,7 @@ import { TOKENS, useServices, useStore } from '@bifold/core'
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef } from 'react'
-import { BCSCCardProcess, EvidenceType } from 'react-native-bcsc-core'
+import { EvidenceType } from 'react-native-bcsc-core'
 import { BarcodeFormat } from 'react-native-vision-camera-barcode-scanner'
 import { DeviceAuthorizationResponse, DeviceVerificationOption } from '../api/hooks/useAuthorizationApi'
 import { ScannedCardAuthorizationResult, useAuthorizationService } from '../services/hooks/useAuthorizationService'
@@ -25,7 +27,6 @@ import {
 } from '../utils/card-barcode-decoder'
 import { getResumeStepRoute } from '../utils/resume-step-route'
 import { useDeviceAuthorizationRecovery } from './useDeviceAuthorizationRecovery'
-import { useSecureActions } from './useSecureActions'
 
 // One array shared across every render: a new array would recreate the native scanner output and reconfigure the camera
 const CARD_CODE_TYPES = [
@@ -65,7 +66,7 @@ export const useCardScanner = () => {
   const route = useRoute<RouteProp<BCSCVerifyStackParams>>()
   const attemptWithRecovery = useDeviceAuthorizationRecovery()
   const scannerEnabledRef = useRef(true)
-  const { updateUserInfo, updateCardProcess } = useSecureActions()
+  const { updateSerialAndBirthdate, updateCardProcess } = useCardInfo()
   const { additionalEvidence, removeEvidenceByType, clearAdditionalEvidence } = useEvidence()
   const { updateDeviceCodes } = useDeviceCodes()
   const { updateEmail } = useAccountFlags()
@@ -161,14 +162,14 @@ export const useCardScanner = () => {
       )
 
       if (result.kind === 'authorized') {
-        await updateUserInfo(scannedCard)
+        await updateSerialAndBirthdate(scannedCard)
         await applyDeviceAuthorization(result.deviceAuth, scannedCard)
       }
 
       logger.info('[CardScanner] Scanned card checked against /device/barcodes', { result: result.kind })
       return result
     },
-    [authorizationService, attemptWithRecovery, route.name, updateUserInfo, applyDeviceAuthorization, logger]
+    [authorizationService, attemptWithRecovery, route.name, updateSerialAndBirthdate, applyDeviceAuthorization, logger]
   )
 
   /**
@@ -183,8 +184,8 @@ export const useCardScanner = () => {
    * @returns The IDs kept.
    */
   const settleEvidenceForCardProcess = useCallback(
-    async (process: BCSCCardProcess, photographedAs: EvidenceType): Promise<EvidenceEntry[]> => {
-      if (process === BCSCCardProcess.BCSCNonPhoto) {
+    async (process: CardProcess, photographedAs: EvidenceType): Promise<EvidenceEntry[]> => {
+      if (process === CardProcess.BCSCNonPhoto) {
         return removeEvidenceByType(photographedAs)
       }
 
@@ -222,7 +223,7 @@ export const useCardScanner = () => {
           }),
         route.name
       )
-      await updateUserInfo({ serial: bcscSerial, birthdate: license.birthDate })
+      await updateSerialAndBirthdate({ serial: bcscSerial, birthdate: license.birthDate })
       // Settled before routing, which resumes the user from the IDs left on file
       const keptEvidence = await settleEvidenceForCardProcess(deviceAuth.process, photographedAs)
       await applyDeviceAuthorization(deviceAuth, { serial: bcscSerial, birthdate: license.birthDate }, keptEvidence)
@@ -233,7 +234,7 @@ export const useCardScanner = () => {
       authorizationService,
       attemptWithRecovery,
       route.name,
-      updateUserInfo,
+      updateSerialAndBirthdate,
       settleEvidenceForCardProcess,
       applyDeviceAuthorization,
       logger,
@@ -248,10 +249,10 @@ export const useCardScanner = () => {
    */
   const handleScanBCServicesCard = useCallback(
     async (bcscSerial: string) => {
-      await updateUserInfo({ serial: bcscSerial })
+      await updateSerialAndBirthdate({ serial: bcscSerial })
       navigation.reset({ index: 0, routes: [{ name: BCSCScreens.EnterBirthdate }] })
     },
-    [updateUserInfo, navigation]
+    [updateSerialAndBirthdate, navigation]
   )
 
   /**
@@ -286,10 +287,10 @@ export const useCardScanner = () => {
 
       // Save birthdate from barcode so downstream screens can prepopulate
       if (license.birthDate && !Number.isNaN(license.birthDate.getTime())) {
-        await updateUserInfo({ birthdate: license.birthDate })
+        await updateSerialAndBirthdate({ birthdate: license.birthDate })
       }
     },
-    [updateUserMetadata, updateUserInfo]
+    [updateUserMetadata, updateSerialAndBirthdate]
   )
 
   /**

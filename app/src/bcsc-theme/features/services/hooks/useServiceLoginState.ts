@@ -1,6 +1,6 @@
 import { ClientMetadata } from '@/bcsc-theme/api/hooks/useMetadataApi'
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'
-import { useEffect, useReducer, useRef } from 'react'
+import { useEffect, useReducer } from 'react'
 import { usePairingService } from '../../pairing'
 
 export type LocalState = {
@@ -64,7 +64,6 @@ export const useServiceLoginState = ({
     serviceTitle: initialServiceTitle,
     pairingCode: initialPairingCode,
   })
-  const pendingConsumedRef = useRef(false)
 
   const {
     data: serviceClients,
@@ -113,46 +112,6 @@ export const useServiceLoginState = ({
       service: client,
     })
   }, [isLoading, logger, serviceClientId, serviceClients, state.serviceTitle])
-
-  useEffect(() => {
-    logger.debug(
-      `ServiceLoginScreen: Pending pairing check - serviceClientId: ${serviceClientId}, pendingConsumedRef: ${
-        pendingConsumedRef.current
-      }, hasLoginData: ${Boolean(state.pairingCode || state.serviceTitle)}, hasPendingPairing: ${
-        pairingService.hasPendingPairing
-      }`
-    )
-
-    if (serviceClientId) {
-      return
-    }
-
-    if (pendingConsumedRef.current) {
-      return
-    }
-
-    const hasLoginData = Boolean(state.pairingCode || state.serviceTitle)
-    if (hasLoginData) {
-      return
-    }
-
-    if (!pairingService.hasPendingPairing) {
-      return
-    }
-
-    const pending = pairingService.consumePendingPairing()
-    if (!pending) {
-      return
-    }
-
-    pendingConsumedRef.current = true
-    logger.info(`ServiceLoginScreen: Consuming pending pairing for ${pending.serviceTitle}`)
-
-    dispatch({
-      serviceTitle: pending.serviceTitle,
-      pairingCode: pending.pairingCode,
-    })
-  }, [serviceClientId, logger, state.pairingCode, state.serviceTitle, pairingService])
 
   // Listen for live pairing events while the screen is mounted.
   // This handles the case where the user opens an external browser, logs in,
