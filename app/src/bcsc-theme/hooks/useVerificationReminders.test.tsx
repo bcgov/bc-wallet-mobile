@@ -1,6 +1,5 @@
 import { useVerificationReminders } from '@/bcsc-theme/hooks/useVerificationReminders'
 import en from '@/localization/en'
-import fr from '@/localization/fr'
 import notifee from '@notifee/react-native'
 import { act, renderHook } from '@testing-library/react-native'
 import i18next, { TFunction } from 'i18next'
@@ -20,6 +19,16 @@ const LATER_DEADLINE = new Date('2026-06-15T08:00:00Z')
 
 const TITLE = 'Finish verifying your identity'
 const bodyFor = (date: string) => `Verify your identity to finish setting up the app by ${date}.`
+
+const frenchFixture = {
+  BCSC: {
+    LocaleStringFormat: 'fr-CA',
+    VerificationReminder: {
+      Title: 'Finish verifying your identity (FR)',
+      Body: 'Verify your identity to finish setting up the app by {{date}}. (FR)',
+    },
+  },
+}
 
 const createTrigger = notifee.createTriggerNotification as jest.Mock
 const cancelTriggers = notifee.cancelTriggerNotifications as jest.Mock
@@ -48,7 +57,7 @@ describe('useVerificationReminders', () => {
 
   beforeAll(async () => {
     english = await createTranslator('en', en)
-    french = await createTranslator('fr', fr)
+    french = await createTranslator('fr', frenchFixture)
   })
 
   beforeEach(() => {
