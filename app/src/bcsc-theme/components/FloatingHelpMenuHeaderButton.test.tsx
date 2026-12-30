@@ -1,10 +1,18 @@
+import { FEEDBACK_URL, HelpCentreUrl } from '@/constants'
 import { BCState, initialState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
+import { openLink } from '@/utils/links'
 import { testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import React from 'react'
-import { createVerifyHelpMenuButton, VerifyHelpMenuButtonOptions } from './FloatingHelpMenuHeaderButton'
+import {
+  createStandaloneHelpMenuButton,
+  createVerifyHelpMenuButton,
+  VerifyHelpMenuButtonOptions,
+} from './FloatingHelpMenuHeaderButton'
+
+jest.mock('@/utils/links', () => ({ ...jest.requireActual('@/utils/links'), openLink: jest.fn() }))
 
 const mockLeaveVerification = jest.fn()
 jest.mock('../hooks/useLeaveVerification', () => ({
@@ -133,5 +141,51 @@ describe('createVerifyHelpMenuButton', () => {
 
     expect(screen.queryByText(RESTART)).toBeNull()
     expect(mockPromptRestartVerification).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createStandaloneHelpMenuButton', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    jest.useFakeTimers()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  const openMenu = () => {
+    const StandaloneHelpMenuButton = createStandaloneHelpMenuButton()
+    render(
+      <BasicAppContext>
+        <StandaloneHelpMenuButton />
+      </BasicAppContext>
+    )
+    fireEvent.press(screen.getByTestId(testIdWithKey(TestIds.common.help)))
+    act(() => jest.advanceTimersByTime(1000))
+  }
+
+  it.each([
+    ['BCSC.HelpMenu.LearnMore', HelpCentreUrl.HOME],
+    ['BCSC.HelpMenu.GiveFeedback', FEEDBACK_URL],
+  ])('opens %s in the browser and closes the menu', (row, url) => {
+    openMenu()
+
+    fireEvent.press(screen.getByText(row))
+    act(() => jest.advanceTimersByTime(1000))
+
+    expect(openLink).toHaveBeenCalledTimes(1)
+    expect(openLink).toHaveBeenCalledWith(url)
+    expect(screen.queryByText(row)).toBeNull()
+  })
+
+  it('opens the report form once the menu has closed', () => {
+    openMenu()
+
+    fireEvent.press(screen.getByText('BCSC.HelpMenu.ReportProblem'))
+    act(() => jest.advanceTimersByTime(1000))
+
+    expect(screen.queryByText('BCSC.HelpMenu.LearnMore')).toBeNull()
+    expect(screen.getByText('BCSC.ReportProblem.Title')).toBeTruthy()
   })
 })

@@ -2,6 +2,7 @@ import { TOKENS, useDefaultStackOptions, useServices, useTheme } from '@bifold/c
 import { createStackNavigator } from '@react-navigation/stack'
 import React, { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { createStandaloneHelpMenuButton } from '../components/FloatingHelpMenuHeaderButton'
 import { createStackHeader } from '../components/NavigationHeaders'
 import { BCSCAccountProvider } from '../contexts/BCSCAccountContext'
 import { BCSCActivityProvider } from '../contexts/BCSCActivityContext'
@@ -23,6 +24,9 @@ import { useRootStackViewModel } from './useRootStackViewModel'
 import VerifyStack from './VerifyStack'
 
 const Root = createStackNavigator<BCSCRootStackParams>()
+
+// Created once: a new component on each render would remount the button and close its open menu
+const UpdateHelpMenuButton = createStandaloneHelpMenuButton()
 
 /** The root's only route until state, API client and account are ready. */
 const AppStartupLoadingScreen: React.FC = () => {
@@ -95,6 +99,7 @@ const BCSCRootStack: React.FC = () => {
               header: createStackHeader,
               headerShadowVisible: false,
               title: t('BCSC.Title'),
+              headerRight: UpdateHelpMenuButton,
             }}
           >
             {() =>

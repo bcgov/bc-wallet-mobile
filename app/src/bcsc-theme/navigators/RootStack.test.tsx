@@ -220,6 +220,16 @@ describe('BCSCRootStack', () => {
       expect(routeOptions).not.toHaveProperty('animationTypeForReplace')
     })
 
+    it('keeps the same help menu button on the update screen across renders, so an open menu stays open', () => {
+      const { rerender } = renderWith({ phase: RootPhase.Update, inSession: false })
+      const headerRight = lastNavigatorRender().routeOptions?.headerRight
+      expect(headerRight).toEqual(expect.any(Function))
+
+      rerenderWith(rerender, { phase: RootPhase.Update, inSession: false, isUnlocked: false })
+
+      expect(lastNavigatorRender().routeOptions?.headerRight).toBe(headerRight)
+    })
+
     it('keeps auto-lock running behind the update screen until the app is locked', () => {
       const { rerender } = renderWith({ phase: RootPhase.Update, inSession: false, isUnlocked: true })
       expect(mockActivityProviderRender).toHaveBeenCalled()

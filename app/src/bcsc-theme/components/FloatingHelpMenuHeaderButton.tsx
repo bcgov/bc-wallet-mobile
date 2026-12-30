@@ -102,31 +102,43 @@ const ReportProblemListButton = ({
 }
 
 /**
- * "Give feedback" menu row. Opens the feedback form in the device browser rather than an in-app
- * WebView, so the row carries the external-link affordance. Passing non-string children opts out of
- * ListButton's automatic ThemedText wrapping and a11y label, hence both are supplied here.
+ * A menu row that opens a page in the device browser rather than an in-app WebView, so it carries the
+ * external-link affordance. Passing non-string children opts out of ListButton's automatic ThemedText
+ * wrapping and a11y label, hence both are supplied here.
  */
-const GiveFeedbackListButton = ({ onClose, position }: MenuRowProps) => {
+const BrowserLinkListButton = ({ label, url, onClose, position }: MenuRowProps & { label: string; url: string }) => {
   const { t } = useTranslation()
   const { ColorPalette } = useTheme()
 
   const handlePress = useCallback(() => {
-    void openLink(FEEDBACK_URL)
+    void openLink(url)
     onClose()
-  }, [onClose])
+  }, [url, onClose])
 
   return (
     <ListButton
       position={position}
       onPress={handlePress}
-      accessibilityLabel={a11yLabel(t('BCSC.HelpMenu.GiveFeedback'))}
+      accessibilityLabel={a11yLabel(label)}
       accessibilityHint={t('Global.A11y.OpensInBrowser')}
     >
-      <ThemedText style={{ flex: 1, color: ColorPalette.brand.headerText }}>
-        {t('BCSC.HelpMenu.GiveFeedback')}
-      </ThemedText>
+      <ThemedText style={{ flex: 1, color: ColorPalette.brand.headerText }}>{label}</ThemedText>
       <Icon name="open-in-new" size={20} color={ColorPalette.brand.headerText} />
     </ListButton>
+  )
+}
+
+/** "Give feedback" menu row. Opens the feedback form in the device browser. */
+const GiveFeedbackListButton = ({ onClose, position }: MenuRowProps) => {
+  const { t } = useTranslation()
+
+  return (
+    <BrowserLinkListButton
+      label={t('BCSC.HelpMenu.GiveFeedback')}
+      url={FEEDBACK_URL}
+      onClose={onClose}
+      position={position}
+    />
   )
 }
 
@@ -232,6 +244,34 @@ export const createFloatingHelpMenuButton = ({
   }
 
   return FloatingHelpMenuHeaderRight
+}
+
+/**
+ * Factory for the help menu button of a screen outside every stack, where no WebView screen is registered:
+ * the default menu, with "Learn more" opening the help centre in the device browser instead.
+ *
+ * @returns A React component that renders the help menu button.
+ */
+export const createStandaloneHelpMenuButton = () => {
+  const StandaloneHelpMenuHeaderRight = () => {
+    const { t } = useTranslation()
+    const floatingHelpMenuRef = useRef<FloatingHelpMenuRef>(null)
+    const closeMenu = useCallback(() => floatingHelpMenuRef.current?.close(), [])
+    const reportProblem = useReportProblem(floatingHelpMenuRef)
+
+    return (
+      <>
+        <FloatingHelpMenuButton ref={floatingHelpMenuRef} icon={DEFAULT_HELP_ICON}>
+          <BrowserLinkListButton label={t('BCSC.HelpMenu.LearnMore')} url={HelpCentreUrl.HOME} onClose={closeMenu} />
+          <GiveFeedbackListButton onClose={closeMenu} />
+          <ReportProblemListButton onPress={reportProblem.open} />
+        </FloatingHelpMenuButton>
+        <ReportProblemModal visible={reportProblem.visible} onClose={reportProblem.hide} />
+      </>
+    )
+  }
+
+  return StandaloneHelpMenuHeaderRight
 }
 
 export type VerifyHelpMenuButtonOptions = {
