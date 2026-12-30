@@ -48,6 +48,53 @@ index 27241c69c6233e07b98239f226549cb13ef4fcf9..fe8628a77a7e875f21db3865d20417b4
  	}
  }
  /**
+diff --git a/build/modules/credentials/protocol/revocation-notification/services/DidCommRevocationNotificationService.mjs b/build/modules/credentials/protocol/revocation-notification/services/DidCommRevocationNotificationService.mjs
+index 0b83d3f480ec54d19880199db24f0b0a4f8f60f2..49fe697c70f7b066bfc48fd881ff6475535cba22 100644
+--- a/build/modules/credentials/protocol/revocation-notification/services/DidCommRevocationNotificationService.mjs
++++ b/build/modules/credentials/protocol/revocation-notification/services/DidCommRevocationNotificationService.mjs
+@@ -8,7 +8,7 @@ import { DidCommCredentialExchangeRepository } from "../../../repository/DidComm
+ import "../../../repository/index.mjs";
+ import { DidCommRevocationNotificationV2Message } from "../messages/DidCommRevocationNotificationV2Message.mjs";
+ import { v1ThreadRegex, v2AnonCredsRevocationFormat, v2AnonCredsRevocationIdentifierRegex, v2IndyRevocationFormat, v2IndyRevocationIdentifierRegex } from "../util/revocationIdentifier.mjs";
+-import { CredoError, EventEmitter, InjectionSymbols, inject, injectable } from "@credo-ts/core";
++import { CredoError, EventEmitter, InjectionSymbols, W3cCredentialRepository, inject, injectable } from "@credo-ts/core";
+ 
+ //#region src/modules/credentials/protocol/revocation-notification/services/DidCommRevocationNotificationService.ts
+ var _ref, _ref2;
+@@ -29,7 +29,8 @@ let DidCommRevocationNotificationService = class DidCommRevocationNotificationSe
+ 			connectionId: connection.id
+ 		}] };
+ 		this.logger.trace("Getting record by query for revocation notification:", query);
+-		const credentialExchangeRecord = await this.credentialRepository.getSingleByQuery(agentContext, query);
++		const credentialExchangeRecord = await this.credentialRepository.findSingleByQuery(agentContext, query) ?? await this.findByW3cCredentialRecord(agentContext, anonCredsRevocationRegistryId, anonCredsCredentialRevocationId, connection);
++		if (!credentialExchangeRecord) throw new CredoError(`No credential exchange record found for revocation registry ${anonCredsRevocationRegistryId} and credential revocation id ${anonCredsCredentialRevocationId} on connection ${connection.id}`);
+ 		credentialExchangeRecord.revocationNotification = new DidCommRevocationNotification(comment);
+ 		await this.credentialRepository.update(agentContext, credentialExchangeRecord);
+ 		this.logger.trace("Emitting DidCommRevocationNotificationReceivedEvent");
+@@ -38,6 +39,23 @@ let DidCommRevocationNotificationService = class DidCommRevocationNotificationSe
+ 			payload: { credentialExchangeRecord: credentialExchangeRecord.clone() }
+ 		});
+ 	}
++	// The AnonCreds format tags the exchange record with the qualified id only; the W3C record carries both forms.
++	// Keep the connectionId filter: rev reg ids are public, so without it any connection could revoke another
++	// issuer's credential.
++	async findByW3cCredentialRecord(agentContext, anonCredsUnqualifiedRevocationRegistryId, anonCredsCredentialRevocationId, connection) {
++		if (anonCredsUnqualifiedRevocationRegistryId.startsWith("did:")) return null;
++		const w3cCredentialQuery = {
++			anonCredsUnqualifiedRevocationRegistryId,
++			anonCredsCredentialRevocationId
++		};
++		this.logger.trace("Credential exchange record not found. Getting W3C credential records by query for revocation notification:", w3cCredentialQuery);
++		const w3cCredentialRecords = await agentContext.dependencyManager.resolve(W3cCredentialRepository).findByQuery(agentContext, w3cCredentialQuery);
++		if (w3cCredentialRecords.length === 0) return null;
++		return this.credentialRepository.findSingleByQuery(agentContext, {
++			connectionId: connection.id,
++			$or: w3cCredentialRecords.map(({ id }) => ({ credentialIds: [id] }))
++		});
++	}
+ 	/**
+ 	* Process a received {@link DidCommRevocationNotificationV1Message}. This will create a
+ 	* {@link DidCommRevocationNotification} and store it in the corresponding {@link CredentialRecord}
 diff --git a/build/modules/routing/DidCommMediationRecipientApi.mjs b/build/modules/routing/DidCommMediationRecipientApi.mjs
 index 1f4452ab9630d7a13598b187f1ad7efebd471fba..f75c1fbd5dcddfb5a15488e28ff68d2550526bf0 100644
 --- a/build/modules/routing/DidCommMediationRecipientApi.mjs

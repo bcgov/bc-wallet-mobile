@@ -2351,7 +2351,7 @@ __metadata:
 
 "@credo-ts/didcomm@patch:@credo-ts/didcomm@npm%3A0.7.0#~/.yarn/patches/@credo-ts-didcomm-npm-0.7.0-e7c274e2fd.patch":
   version: 0.7.0
-  resolution: "@credo-ts/didcomm@patch:@credo-ts/didcomm@npm%3A0.7.0#~/.yarn/patches/@credo-ts-didcomm-npm-0.7.0-e7c274e2fd.patch::version=0.7.0&hash=5f2db8"
+  resolution: "@credo-ts/didcomm@patch:@credo-ts/didcomm@npm%3A0.7.0#~/.yarn/patches/@credo-ts-didcomm-npm-0.7.0-e7c274e2fd.patch::version=0.7.0&hash=9d2a16"
   dependencies:
     "@credo-ts/core": "npm:0.7.0"
     class-transformer: "npm:0.5.1"
@@ -2359,7 +2359,7 @@ __metadata:
     luxon: "npm:^3.7.2"
     query-string: "npm:^9.3.1"
     rxjs: "npm:^7.8.2"
-  checksum: 10c0/1de3c4774c89afc6b928dc3234f4e87afbaab052cd62bd160079ecfb5310eedf550bace22b153a82d76b87a525c76966a81118c23b150d38894c8ead48654147
+  checksum: 10c0/562c5a46eca380fbb1bfb17534d800e838bc723303542d93719714969a4108fb261a5364d1d12abfb006b7bae9be5e588bed52f5338177a2919299898e3a5b46
   languageName: node
   linkType: hard
 
