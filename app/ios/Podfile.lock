@@ -1763,7 +1763,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-netinfo (12.0.1):
+  - react-native-netinfo (12.0.2):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3388,7 +3388,7 @@ SPEC CHECKSUMS:
   react-native-drop-shadow: aeb76e4b46c09924b4a8ee3d454dd00fdb5c62d9
   react-native-get-random-values: d16467cf726c618e9c7a8c3c39c31faa2244bbba
   react-native-keyboard-controller: 8224a2d68ef0068c9b46c4e5372844e333910cb7
-  react-native-netinfo: 2f906d5d9a639090ed1c079135d6485a95f749f1
+  react-native-netinfo: 07f0263cbc667b14ecdc5dc7e191364f84da1450
   react-native-orientation-locker: ee8bb2177365ca74f51dc1e11218fe544634d523
   react-native-safe-area-context: 6b4966397ada0f7dd481e4486a2ef936834861a1
   react-native-screenguard: 6be60c4564e883f1a5a4c348fec4000f020df5c4
