@@ -1,3 +1,5 @@
+import { UNEXPIRED_JWT } from '@/bcsc-theme/utils/__fixtures__/jwt'
+import { BCSCEvent } from '@/bcsc-theme/utils/id-token'
 import { BCLocalStorageKeys, BCState, initialState } from '@/store'
 import { PersistentStorage, useStore } from '@bifold/core'
 import { useNavigation } from '@mocks/@react-navigation/native'
@@ -10,6 +12,11 @@ import { VerifyPromptScreen } from './VerifyPromptScreen'
 const mockUseServerStatus = jest.fn()
 jest.mock('@/bcsc-theme/contexts/ServerStatusContext', () => ({
   useServerStatus: () => mockUseServerStatus(),
+}))
+
+const mockRestartVerification = jest.fn()
+jest.mock('@/bcsc-theme/hooks/useRestartVerification', () => ({
+  useRestartVerificationAction: () => mockRestartVerification,
 }))
 
 /** Exposes whether the user is in the verify flow so tests can observe useLeaveVerification. */
@@ -108,6 +115,66 @@ describe('VerifyPromptScreen', () => {
     // first-time verifier
     expect(bcscWrites()).toContainEqual(expect.objectContaining({ verificationStarted: true }))
     expect(bcscWrites()).not.toContainEqual(expect.objectContaining({ verificationSkipped: false }))
+  })
+
+  describe('for a registration cancelled or expired before setup finished', () => {
+    const renderWithInactiveCard = (
+      event: BCSCEvent,
+      props: Partial<React.ComponentProps<typeof VerifyPromptScreen>> = {}
+    ) =>
+      render(
+        <BasicAppContext
+          initialStateOverride={{
+            bcsc: { ...initialState.bcsc, credentialMetadata: { bcscEvent: event } as never },
+            bcscSecure: { ...initialState.bcscSecure, refreshToken: UNEXPIRED_JWT },
+          }}
+        >
+          <VerifyPromptScreen {...props} />
+        </BasicAppContext>
+      )
+
+    it.each([BCSCEvent.Cancel, BCSCEvent.Expire])('starts over from the main-app entry (%s)', async (event) => {
+      const tree = renderWithInactiveCard(event, { showSkip: false })
+
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+
+      // The restart owns re-entering the flow, so the plain start is not also run
+      expect(mockRestartVerification).toHaveBeenCalledTimes(1)
+      expect(bcscWrites()).not.toContainEqual(expect.objectContaining({ verificationStarted: true }))
+    })
+
+    it('answers the prompt and starts over from the verify flow, without sliding to a step of the old one', async () => {
+      const onAnswered = jest.fn()
+      const onContinue = jest.fn()
+      const tree = renderWithInactiveCard(BCSCEvent.Expire, { onAnswered, onContinue })
+
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+
+      expect(onAnswered).toHaveBeenCalledTimes(1)
+      expect(bcscWrites()).toContainEqual(expect.objectContaining({ verificationSkipped: false }))
+      expect(mockRestartVerification).toHaveBeenCalledTimes(1)
+      expect(onContinue).not.toHaveBeenCalled()
+    })
+
+    it('ignores a second press while it is starting over', async () => {
+      let finishRestart: () => void = () => undefined
+      mockRestartVerification.mockReturnValueOnce(new Promise<void>((resolve) => (finishRestart = resolve)))
+      const tree = renderWithInactiveCard(BCSCEvent.Expire, { showSkip: false })
+
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+      await act(async () => finishRestart())
+
+      expect(mockRestartVerification).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('during an IAS outage', () => {
