@@ -26,10 +26,7 @@ export enum RootPhase {
 export interface RootPhaseFacts {
   /** State, API client and account are all ready */
   appReady: boolean
-  /**
-   * Startup is waiting on the first IAS status: a BCSC build needs it to know whether an update is required
-   * before any session starts, and a user who would resume verification needs it to know whether IAS is up
-   */
+  /** A user resuming verification needs the first IAS status to decide whether IAS is up. */
   awaitingStatus: boolean
   /** The server status says this build is no longer supported. False while the status is unknown */
   updateRequired: boolean

@@ -1,4 +1,3 @@
-import { UPDATE_CHECK_STARTUP_MAX_WAIT_MS } from '@/constants'
 import { ErrorRegistry } from '@/errors'
 import * as environment from '@/utils/environment'
 import { IASEnvironment } from '@/utils/environment'
@@ -283,17 +282,30 @@ describe('useRootStackViewModel', () => {
       expect(result.current.phase).toBe(RootPhase.Main)
     })
 
-    it('holds startup until the first status, so a session never starts only to be cut off', () => {
+    it.each<[string, Record<string, any>, RootPhase]>([
+      ['a fresh install', { bcsc: { hasAccount: false } }, RootPhase.Onboarding],
+      ['the lock screen', { bcsc: { hasAccount: true }, authentication: { didAuthenticate: false } }, RootPhase.Auth],
+      ['a signed-in session', HOME, RootPhase.Main],
+    ])('does not delay %s for the first status', (_name, overrides, expectedPhase) => {
+      useStoreWith(mockStore(overrides))
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(expectedPhase)
+    })
+
+    it('cuts to update when the first status arrives after startup proceeds', () => {
       useStoreWith(mockStore(HOME))
       mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
       const { result, rerender } = renderViewModel()
-      expect(result.current.phase).toBe(RootPhase.Loading)
-      expect(result.current.inSession).toBe(false)
+      expect(result.current.phase).toBe(RootPhase.Main)
 
       mockUseServerStatus.mockReturnValue(UNSUPPORTED)
       rerender({})
 
-      expect(registeredRoutes()).toEqual(['loading', 'update'])
+      expect(registeredRoutes()).toEqual(['main', 'update'])
+      expect(swapTransitions()).toEqual([NO_ANIMATION])
     })
 
     it('carries on when the first status fetch fails', () => {
@@ -305,85 +317,25 @@ describe('useRootStackViewModel', () => {
       expect(result.current.phase).toBe(RootPhase.Main)
     })
 
-    describe('the cap on the startup wait', () => {
-      const PENDING = { isAvailable: true, hasChecked: false, serverStatus: null }
-      const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms))
+    it('keeps a user resuming verification waiting for the status that determines whether IAS is up', () => {
+      useStoreWith(
+        mockStore({
+          ...HOME,
+          bcsc: { hasAccount: true, verificationStarted: true },
+          bcscSecure: { hasCredentialRecord: false },
+        })
+      )
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
 
-      beforeEach(() => {
-        jest.useFakeTimers()
-        useStoreWith(mockStore(HOME))
-        mockUseServerStatus.mockReturnValue(PENDING)
-      })
+      const { result } = renderViewModel()
 
-      afterEach(() => {
-        jest.useRealTimers()
-      })
-
-      it('lets startup carry on once the cap is reached, and not before', () => {
-        const { result } = renderViewModel()
-
-        wait(UPDATE_CHECK_STARTUP_MAX_WAIT_MS - 1)
-        expect(result.current.phase).toBe(RootPhase.Loading)
-
-        wait(1)
-        expect(result.current.phase).toBe(RootPhase.Main)
-      })
-
-      it('counts from launch, whatever changes during the wait', () => {
-        mockIsClientReady.mockReturnValue(false)
-        const { result, rerender } = renderViewModel()
-
-        wait(UPDATE_CHECK_STARTUP_MAX_WAIT_MS - 1)
-        // The client becomes ready late, and a return to the app has started another fetch
-        mockIsClientReady.mockReturnValue(true)
-        mockUseServerStatus.mockReturnValue({ ...PENDING, isChecking: true })
-        rerender({})
-        expect(result.current.phase).toBe(RootPhase.Loading)
-
-        wait(1)
-        expect(result.current.phase).toBe(RootPhase.Main)
-      })
-
-      it('still blocks when a required update is learned of after the cap', () => {
-        const { rerender } = renderViewModel()
-        wait(UPDATE_CHECK_STARTUP_MAX_WAIT_MS)
-
-        mockUseServerStatus.mockReturnValue(UNSUPPORTED)
-        rerender({})
-
-        expect(registeredRoutes()).toEqual(['loading', 'main', 'update'])
-      })
-
-      it('keeps a user resuming verification waiting, as that wait is for whether IAS is up', () => {
-        useStoreWith(
-          mockStore({
-            ...HOME,
-            bcsc: { hasAccount: true, verificationStarted: true },
-            bcscSecure: { hasCredentialRecord: false },
-          })
-        )
-        const { result } = renderViewModel()
-
-        wait(UPDATE_CHECK_STARTUP_MAX_WAIT_MS)
-
-        expect(result.current.phase).toBe(RootPhase.Loading)
-      })
+      expect(result.current.phase).toBe(RootPhase.Loading)
     })
 
     it('never blocks another bundle, whose build numbers IAS does not know', () => {
       jest.mocked(environment.isBCServicesCardBundle).mockReturnValue(false)
       useStoreWith(mockStore(HOME))
       mockUseServerStatus.mockReturnValue(UNSUPPORTED)
-
-      const { result } = renderViewModel()
-
-      expect(result.current.phase).toBe(RootPhase.Main)
-    })
-
-    it('does not hold startup for the status on another bundle', () => {
-      jest.mocked(environment.isBCServicesCardBundle).mockReturnValue(false)
-      useStoreWith(mockStore(HOME))
-      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
 
       const { result } = renderViewModel()
 
