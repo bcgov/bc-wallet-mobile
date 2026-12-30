@@ -1,19 +1,12 @@
 import { RadioListScreen } from '@/bcsc-theme/components/RadioListScreen'
-import { AutoLockTime, DispatchAction, useStore } from '@bifold/core'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { AutoLockTime } from '@bifold/core'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
 export const AutoLockScreen: React.FC = () => {
   const { t } = useTranslation()
-  const [store, dispatch] = useStore()
-  const currentLockoutTime = store.preferences.autoLockTime ?? AutoLockTime.FiveMinutes
-
-  const handleTimeoutChange = (time: number) => {
-    dispatch({
-      type: DispatchAction.AUTO_LOCK_TIME,
-      payload: [time],
-    })
-  }
+  const { autoLockTime, updateAutoLockTime } = usePreferences()
 
   return (
     <RadioListScreen
@@ -43,8 +36,8 @@ export const AutoLockScreen: React.FC = () => {
             ]
           : []),
       ]}
-      currentValue={currentLockoutTime}
-      onSelect={handleTimeoutChange}
+      currentValue={autoLockTime}
+      onSelect={updateAutoLockTime}
     />
   )
 }

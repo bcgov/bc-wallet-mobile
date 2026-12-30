@@ -1,12 +1,11 @@
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { popToThenPush, RouteToPush } from '@/bcsc-theme/utils/pop-to-then-navigate'
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCState } from '@/store'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import { NavigationProp, useFocusEffect } from '@react-navigation/native'
 import { useCallback, useRef, useState } from 'react'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 /**
  * Moves the user from a failed or wrong card scan into the non-BCSC flow: saves the card process,
@@ -26,9 +25,8 @@ export const useEnterNonBcscFlow = (
   navigation: Pick<NavigationProp<BCSCVerifyStackParams>, 'dispatch' | 'isFocused'>,
   logTag: string
 ) => {
-  const [store] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { updateCardProcess, deleteScannedCardData } = useSecureActions()
+  const { updateCardProcess, clearSerialAndBirthdate } = useCardInfo()
   const { failedToWriteToLocalStorageAlert } = useAlerts()
   // The ref guards synchronously against a double tap; the state drives the UI.
   const isEnteringRef = useRef(false)
@@ -46,8 +44,6 @@ export const useEnterNonBcscFlow = (
     }, [setEntering])
   )
 
-  const hasScannedCardData = Boolean(store.bcscSecure.birthdate || store.bcscSecure.serial)
-
   /**
    * @param routes - The non-BCSC flow routes to open above IdentitySelection, in order.
    * @param reason - Why the user is leaving, for the log. Must not hold card data.
@@ -61,10 +57,8 @@ export const useEnterNonBcscFlow = (
 
       try {
         logger.info(`${logTag} ${reason}, entering the non-BCSC flow`)
-        if (hasScannedCardData) {
-          await deleteScannedCardData()
-        }
-        await updateCardProcess(BCSCCardProcess.NonBCSC)
+        await clearSerialAndBirthdate()
+        await updateCardProcess(CardProcess.NonBCSC)
 
         // The user went back while the writes ran; don't pull them into the flow they left.
         if (!navigation.isFocused()) {
@@ -83,9 +77,8 @@ export const useEnterNonBcscFlow = (
       logTag,
       navigation,
       updateCardProcess,
-      deleteScannedCardData,
+      clearSerialAndBirthdate,
       failedToWriteToLocalStorageAlert,
-      hasScannedCardData,
       setEntering,
     ]
   )

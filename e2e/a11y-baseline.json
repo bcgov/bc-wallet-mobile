@@ -67,8 +67,8 @@
       "touch-target|EditText|com.ariesbifold:id/birthDate-input"
     ],
     "EnterPIN": [
-      "touch-target|Button|com.ariesbifold:id/HelpMenu",
-      "touch-target|Button|undefined"
+      "touch-target|Button|com.ariesbifold:id/Back",
+      "touch-target|Button|com.ariesbifold:id/HelpMenu"
     ],
     "HelpMenu": [
       "touch-target|Button|Close"

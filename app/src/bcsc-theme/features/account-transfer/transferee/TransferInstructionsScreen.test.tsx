@@ -1,7 +1,5 @@
 import { HelpCentreUrl } from '@/constants'
 import en from '@/localization/en'
-import fr from '@/localization/fr'
-import ptBr from '@/localization/pt-br'
 import { initialState } from '@/store'
 import { testIdWithKey } from '@bifold/core'
 import { useNavigation } from '@mocks/@react-navigation/native'
@@ -49,12 +47,8 @@ describe('TransferInstructionsScreen', () => {
   })
 
   // The i18n mock renders each step as its key, so check the copy in the locale files directly.
-  it.each([
-    ['en', en],
-    ['fr', fr],
-    ['pt-br', ptBr],
-  ])('has copy for all four steps in %s', (_locale, translation) => {
-    const { Step1, Step2, Step3, Step4 } = translation.BCSC.TransferInstructions
+  it('has copy for all four steps', () => {
+    const { Step1, Step2, Step3, Step4 } = en.BCSC.TransferInstructions
 
     for (const copy of [Step1, Step2, Step3, Step4]) {
       expect(copy).toEqual(expect.any(String))

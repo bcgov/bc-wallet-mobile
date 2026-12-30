@@ -4,6 +4,7 @@ import ManualPairing from '@/bcsc-theme/features/pairing/ManualPairing'
 import QRDisplay from '@/bcsc-theme/features/qr-core/QRDisplay'
 import QRScannerScreen from '@/bcsc-theme/features/qr-core/QRScannerScreen'
 import { useCardStatus } from '@/bcsc-theme/hooks/useCardStatus'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
 import {
   BCSCMainStackParams,
   BCSCModals,
@@ -12,17 +13,8 @@ import {
   BCSCScreens,
 } from '@/bcsc-theme/types/navigators'
 import { DEFAULT_HEADER_TITLE_CONTAINER_STYLE, HelpCentreUrl, TAB_SCENE_CONTAINER_STYLE } from '@/constants'
-import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
-import {
-  testIdWithKey,
-  ThemedText,
-  TOKENS,
-  useDefaultStackOptions,
-  useServices,
-  useStore,
-  useTheme,
-} from '@bifold/core'
+import { testIdWithKey, ThemedText, TOKENS, useDefaultStackOptions, useServices, useTheme } from '@bifold/core'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { useNavigation } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -34,6 +26,8 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
 import { createFloatingHelpMenuButton } from '../components/FloatingHelpMenuHeaderButton'
 import { HeaderBackButton } from '../components/HeaderBackButton'
 import { createTabHeader } from '../components/NavigationHeaders'
+
+const Tab = createBottomTabNavigator<BCSCQRCoreTabParams>()
 
 type TabBarIconProps = {
   focused: boolean
@@ -52,13 +46,7 @@ const createQRBackButton = () => {
   const QRBackButton = () => {
     const navigation = useNavigation()
 
-    return (
-      <HeaderBackButton
-        accessibilityLabel="Back"
-        testID={testIdWithKey(TestIds.common.back)}
-        onPress={() => navigation.getParent()?.goBack()}
-      />
-    )
+    return <HeaderBackButton accessibilityLabel="Back" onPress={() => navigation.getParent()?.goBack()} />
   }
   return QRBackButton
 }
@@ -100,7 +88,6 @@ const createTabBarIcon = (label: string, iconName: string) => {
 const ScopedQRDisplay = withAgentReadyGate(QRDisplay, testIdWithKey(TestIds.main.qrDisplay.loading))
 
 const QRCoreStack: React.FC = () => {
-  const Tab = createBottomTabNavigator<BCSCQRCoreTabParams>()
   const theme = useTheme()
   const { TabTheme } = theme
   const { t } = useTranslation()
@@ -108,7 +95,7 @@ const QRCoreStack: React.FC = () => {
   const { isActivelyVerified, isExpired } = useCardStatus()
   const { isAvailable: isServerAvailable } = useServerStatus()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const [store] = useStore<BCState>()
+  const { developerModeEnabled } = usePreferences()
   const defaultStackOptions = useDefaultStackOptions(theme)
 
   const styles = StyleSheet.create({
@@ -131,7 +118,7 @@ const QRCoreStack: React.FC = () => {
 
     if (!isServerAvailable) {
       logger.debug('[QRCoreStack] Server unavailable, redirecting to ServiceOutage screen')
-      navigation.navigate(BCSCModals.ServiceOutage, {})
+      navigation.navigate(BCSCModals.ServiceOutage)
     } else if (isExpired) {
       logger.debug('[QRCoreStack] User is not actively verified, redirecting to ReverifyAccount screen')
       navigation.navigate(BCSCScreens.ReverifyAccount, { isExpired: true })
@@ -195,7 +182,7 @@ const QRCoreStack: React.FC = () => {
             }),
           }}
         />
-        {store.preferences.developerModeEnabled ? (
+        {developerModeEnabled ? (
           <Tab.Screen
             name={BCSCQRCoreScreens.Display}
             component={ScopedQRDisplay}

@@ -218,7 +218,7 @@ describe('System Checks', () => {
         expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.InternetDisconnected)
       })
 
-      it('should not navigate when no navigator is mounted (root-stack swap window)', () => {
+      it('should not navigate when no navigator is mounted', () => {
         const isConnected = false
         const isInternetReachable = false
         const mockNavigation = {

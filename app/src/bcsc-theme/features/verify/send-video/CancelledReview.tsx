@@ -57,8 +57,8 @@ const CancelledReview = ({ route }: CancelledReviewProps) => {
       // Signals failure by returning false (with its own alert), never by throwing.
       const success = await verificationReset()
       if (success) {
-        // Leaves via store state, not navigation: each stack registers this screen under its
-        // own route name, so the RootStack swap drops it and lands on the new initialRouteName.
+        // Leaves by changing the phase, not by navigating: the stack this screen is on goes, and a
+        // new verify stack picks its first step.
         resumeVerification()
       }
     } finally {

@@ -20,17 +20,11 @@ jest.mock('@/bcsc-theme/hooks/useDataLoader', () => ({
   default: (...args: any[]) => mockUseDataLoader(...args),
 }))
 
-let mockHasPendingPairing = false
-const mockConsumePending = jest.fn()
 const mockOnNavigationRequest = jest.fn()
 let navigationCallback: ((event: { params: { serviceTitle: string; pairingCode: string } }) => void) | null = null
 
 jest.mock('../../pairing', () => ({
   usePairingService: jest.fn(() => ({
-    get hasPendingPairing() {
-      return mockHasPendingPairing
-    },
-    consumePendingPairing: mockConsumePending,
     onNavigationRequest: (callback: (event: { params: { serviceTitle: string; pairingCode: string } }) => void) => {
       navigationCallback = callback
       mockOnNavigationRequest(callback)
@@ -44,8 +38,6 @@ describe('useServiceLoginState', () => {
     mockData = []
     mockIsLoading = false
     mockLoad = jest.fn()
-    mockHasPendingPairing = false
-    mockConsumePending.mockReset()
     mockOnNavigationRequest.mockReset()
     navigationCallback = null
     logger.info.mockReset()
@@ -174,74 +166,6 @@ describe('useServiceLoginState', () => {
     )
 
     await waitFor(() => expect(result.current.state.service).toBeUndefined())
-    expect(result.current.serviceHydrated).toBe(false)
-  })
-
-  it('does not consume pending pairing when serviceClientId is present', () => {
-    const metadata = { getClientMetadata: jest.fn() }
-    mockHasPendingPairing = true
-    mockConsumePending.mockReturnValue({ serviceTitle: 'Pending', pairingCode: 'CODE' })
-
-    const { result } = renderHook(() =>
-      useServiceLoginState({
-        serviceClientId: 'client-locked',
-        metadata,
-        logger,
-      })
-    )
-
-    expect(mockConsumePending).not.toHaveBeenCalled()
-    expect(result.current.state.pairingCode).toBeUndefined()
-  })
-
-  it('does not consume pending pairing when pairing code already present', () => {
-    const metadata = { getClientMetadata: jest.fn() }
-    mockHasPendingPairing = true
-    mockConsumePending.mockReturnValue({ serviceTitle: 'Pending', pairingCode: 'CODE' })
-
-    const { result } = renderHook(() =>
-      useServiceLoginState({
-        pairingCode: 'EXISTING',
-        metadata,
-        logger,
-      })
-    )
-
-    expect(mockConsumePending).not.toHaveBeenCalled()
-    expect(result.current.state.pairingCode).toBe('EXISTING')
-  })
-
-  it('consumes pending pairing when no service or pairing data exists', async () => {
-    const metadata = { getClientMetadata: jest.fn() }
-    mockHasPendingPairing = true
-    mockConsumePending.mockReturnValue({ serviceTitle: 'Pending Service', pairingCode: 'PAIR-999' })
-
-    const { result } = renderHook(() =>
-      useServiceLoginState({
-        metadata,
-        logger,
-      })
-    )
-
-    await waitFor(() => expect(result.current.state.pairingCode).toBe('PAIR-999'))
-    expect(result.current.state.serviceTitle).toBe('Pending Service')
-    expect(mockConsumePending).toHaveBeenCalledTimes(1)
-  })
-
-  it('ignores pending pairing when consume returns null', async () => {
-    const metadata = { getClientMetadata: jest.fn() }
-    mockHasPendingPairing = true
-    mockConsumePending.mockReturnValue(null)
-
-    const { result } = renderHook(() =>
-      useServiceLoginState({
-        metadata,
-        logger,
-      })
-    )
-
-    await waitFor(() => expect(result.current.state.pairingCode).toBeUndefined())
-    expect(mockConsumePending).toHaveBeenCalledTimes(1)
     expect(result.current.serviceHydrated).toBe(false)
   })
 

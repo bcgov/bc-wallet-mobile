@@ -1,10 +1,11 @@
 import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { mediatorHost, mediatorLabel, switchMediator } from '@/bcsc-theme/features/agent/services/mediator-service'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
 import { BCSCMainStackParams, BCSCQRCoreScreens, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCDispatchAction, BCState } from '@/store'
 import { activate, deactivate } from '@/utils/PushNotificationsHelper'
-import { DispatchAction, TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import { Agent } from '@credo-ts/core'
 import { useNavigation } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -30,27 +31,31 @@ export interface MediatorOption {
  */
 export const useConfigureMediatorViewModel = (scannedMediatorUri?: string) => {
   const { t } = useTranslation()
-  const [store, dispatch] = useStore<BCState>()
   const { waitForAgent } = useBCSCAgent()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const navigation = useNavigation<StackNavigationProp<BCSCMainStackParams, BCSCScreens.ConfigureMediator>>()
   const { failedToSwitchMediatorAlert } = useAlerts(navigation)
   const [switchingTo, setSwitchingTo] = useState<string | null>(null)
 
-  const { availableMediators, selectedMediator, usePushNotifications, walletName } = store.preferences
+  const { pushNotificationsEnabled } = usePushNotifications()
   // The mediator sees this wallet under the label the agent is built with (see useAgentSetupViewModel)
-  const walletLabel = walletName || 'BC Wallet'
+  const {
+    availableMediators,
+    selectedMediator,
+    setSelectedMediator,
+    addAvailableMediator,
+    removeAvailableMediator,
+    walletLabel,
+  } = usePreferences()
 
   useEffect(() => {
     if (!scannedMediatorUri) {
       return
     }
-    if (!availableMediators.includes(scannedMediatorUri)) {
-      dispatch({ type: DispatchAction.ADD_AVAILABLE_MEDIATOR, payload: [scannedMediatorUri] })
-    }
+    addAvailableMediator(scannedMediatorUri)
     // Consumed: the route keeps its params, and a mediator removed later must not come back from them
     navigation.setParams({ scannedMediatorUri: undefined })
-  }, [scannedMediatorUri, availableMediators, dispatch, navigation])
+  }, [scannedMediatorUri, addAvailableMediator, navigation])
 
   const mediators = useMemo<MediatorOption[]>(
     () =>
@@ -72,23 +77,23 @@ export const useConfigureMediatorViewModel = (scannedMediatorUri?: string) => {
     async (agent: Agent, url: string) => {
       // The device token follows the mediator: taken off the current one first, then registered with
       // whichever mediator the switch leaves in place
-      if (usePushNotifications) {
+      if (pushNotificationsEnabled) {
         await deactivate(agent).catch((error) =>
           logger.warn(`Clearing the device token before the mediator switch failed: ${error}`)
         )
       }
       try {
         await switchMediator(agent, { mediatorUrl: url, label: walletLabel }, logger)
-        dispatch({ type: DispatchAction.SET_SELECTED_MEDIATOR, payload: [url] })
+        setSelectedMediator(url)
       } finally {
-        if (usePushNotifications) {
+        if (pushNotificationsEnabled) {
           await activate(agent).catch((error) =>
             logger.warn(`Push notification registration after the mediator switch failed: ${error}`)
           )
         }
       }
     },
-    [usePushNotifications, walletLabel, logger, dispatch]
+    [pushNotificationsEnabled, walletLabel, logger, setSelectedMediator]
   )
 
   const selectMediator = useCallback(
@@ -118,9 +123,9 @@ export const useConfigureMediatorViewModel = (scannedMediatorUri?: string) => {
       if (switchingTo || !mediators.some((mediator) => mediator.url === url && mediator.removable)) {
         return
       }
-      dispatch({ type: BCDispatchAction.REMOVE_AVAILABLE_MEDIATOR, payload: [url] })
+      removeAvailableMediator(url)
     },
-    [switchingTo, mediators, dispatch]
+    [switchingTo, mediators, removeAvailableMediator]
   )
 
   const scanMediator = useCallback(() => {

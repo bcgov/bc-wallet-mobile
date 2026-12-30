@@ -18,8 +18,8 @@ import { discardInFlightVerificationRequests } from './useVideoPrompts'
  *
  * Any pending verification request is first cancelled with IAS (best effort: a
  * failed cancel is logged and the restart carries on), then all verification progress is reset
- * (see {@link useVerificationReset}) behind a loading screen, then the user re-enters the verify
- * flow so the RootStack remounts the VerifyStack at the first verification step.
+ * (see {@link useVerificationReset}) behind a loading screen. The reset leaves the verify phase and
+ * this enters it again, so a new verify stack opens on its first step.
  *
  * @returns Callback that runs the restart. It does not throw: a failed reset
  * already shows the factory reset alert, and a failed cancel is logged.

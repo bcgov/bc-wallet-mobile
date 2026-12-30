@@ -4,7 +4,7 @@ import { unlockWithPin } from '../../../src/flows/auth.js'
 import { openSettings } from '../../../src/flows/main.js'
 import { skipToHome } from '../../../src/flows/onboarding.js'
 import { prevBuildFromEnv } from '../../../src/flows/prev-build/index.js'
-import { rowShowsWord } from '../../../src/helpers/a11y.js'
+import { rowLabelIncludes, rowShowsWord } from '../../../src/helpers/a11y.js'
 import { installCurrentBuildOverRunningApp, relaunchAfterInstall } from '../../../src/helpers/app-install.js'
 import { expectDeveloperModeHidden, readSettingsVersionFooter } from '../../../src/helpers/developer.js'
 import { annotate } from '../../../src/helpers/sauce.js'
@@ -72,7 +72,7 @@ describe('Upgrade with an unverified account: the PIN and settings survive', () 
   it('keeps the Auto Lock setting across the upgrade', async () => {
     await openSettings()
     await SettingsScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
-    assert.ok(await rowShowsWord(SettingsRowIds.autoLock, '3 min'), 'Auto Lock should survive the upgrade')
+    assert.ok(await rowLabelIncludes(SettingsRowIds.autoLock, '3 minutes'), 'Auto Lock should survive the upgrade')
   })
 
   it('keeps developer mode off across the upgrade: the Developer options row is absent', async () => {

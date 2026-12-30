@@ -1,6 +1,6 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { NavigationAction, NavigationState } from '@react-navigation/native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { popToThenNavigate, popToThenPush } from './pop-to-then-navigate'
 
 type ResetPayload = { key: string; index: number; routes: { key?: string; name: string; params?: object }[] }
@@ -112,7 +112,7 @@ describe('popToThenPush', () => {
   const toEvidenceList = (navigation: { dispatch: jest.Mock }) =>
     popToThenPush<BCSCVerifyStackParams>(navigation, BCSCScreens.IdentitySelection, [
       { name: BCSCScreens.DualIdentificationRequired },
-      { name: BCSCScreens.EvidenceTypeList, params: { cardProcess: BCSCCardProcess.NonBCSC } },
+      { name: BCSCScreens.EvidenceTypeList, params: { cardProcess: CardProcess.NonBCSC } },
     ])
 
   it('drops every route above the anchor and opens the routes on top, in order', () => {
@@ -127,7 +127,7 @@ describe('popToThenPush', () => {
       BCSCScreens.EvidenceTypeList,
     ])
     expect(payload.index).toBe(2)
-    expect(payload.routes[2].params).toEqual({ cardProcess: BCSCCardProcess.NonBCSC })
+    expect(payload.routes[2].params).toEqual({ cardProcess: CardProcess.NonBCSC })
   })
 
   it('keeps the routes up to the anchor with their keys', () => {

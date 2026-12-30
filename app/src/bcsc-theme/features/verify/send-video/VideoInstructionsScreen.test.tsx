@@ -1,15 +1,19 @@
+import useApi from '@/bcsc-theme/api/hooks/useApi'
 import useVideoPrompts, { PromptsResult } from '@/bcsc-theme/hooks/useVideoPrompts'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
+import { initialState } from '@/store'
 import { testIdWithKey } from '@bifold/core'
 import { useFocusEffect } from '@mocks/@react-navigation/native'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
+import { mockEvidenceError } from '@mocks/helpers/evidence-error'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React, { useEffect } from 'react'
 import { ScrollView } from 'react-native'
 import VideoInstructionsScreen from './VideoInstructionsScreen'
 
+jest.mock('@/bcsc-theme/api/hooks/useApi')
 jest.mock('@/bcsc-theme/hooks/useVideoPrompts')
 
 const mockVideoPromptsMissingAlert = jest.fn()
@@ -18,6 +22,11 @@ jest.mock('@/hooks/useAlerts', () => ({
 }))
 
 const promptsState = { bcsc: { prompts: [{ id: 1, prompt: 'Say your name' }] } } as any
+
+const openRequestState = {
+  ...promptsState,
+  bcscSecure: { ...initialState.bcscSecure, verificationRequestId: 'request-id' },
+}
 
 const promptsError = AppError.fromErrorDefinition(ErrorRegistry.VIDEO_PROMPTS_MISSING, { track: false })
 
@@ -28,9 +37,9 @@ describe('VideoInstructions', () => {
   // Callbacks currently registered through useFocusEffect, so a test can refocus a mounted screen.
   const focusCallbacks = new Set<() => void | (() => void)>()
 
-  const renderScreen = () =>
+  const renderScreen = (state = promptsState) =>
     render(
-      <BasicAppContext initialStateOverride={promptsState}>
+      <BasicAppContext initialStateOverride={state}>
         <VideoInstructionsScreen navigation={mockNavigation as never} />
       </BasicAppContext>
     )
@@ -162,6 +171,20 @@ describe('VideoInstructions', () => {
     expect(mockVideoPromptsMissingAlert).not.toHaveBeenCalled()
     await waitFor(() => expect(tree.queryByTestId(testIdWithKey('RetryLoadPrompts'))).not.toBeNull())
     expect(tree.queryByTestId(testIdWithKey('PromptsLoading'))).toBeNull()
+  })
+
+  it('raises no alert of its own when the verification session has expired', async () => {
+    const { appError } = mockEvidenceError(401, { method: 'get', path: '/v1/verifications/request-id/prompts' })
+    const evidence = { getVerificationRequestPrompts: jest.fn().mockRejectedValue(appError) }
+    jest.mocked(useApi).mockReturnValue({ evidence } as any)
+    jest.mocked(useVideoPrompts).mockImplementation(jest.requireActual('@/bcsc-theme/hooks/useVideoPrompts').default)
+
+    const tree = renderScreen(openRequestState)
+
+    await waitFor(() => expect(tree.queryByTestId(testIdWithKey('RetryLoadPrompts'))).not.toBeNull())
+    expect(evidence.getVerificationRequestPrompts).toHaveBeenCalledWith('request-id')
+    expect(tree.getByTestId(testIdWithKey('StartRecording'))).toBeDisabled()
+    expect(mockVideoPromptsMissingAlert).not.toHaveBeenCalled()
   })
 
   it('offers a retry instead of an endless spinner when the fetch fails', async () => {

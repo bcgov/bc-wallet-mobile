@@ -12,20 +12,8 @@ describe('PairingService', () => {
     }
   })
 
-  it('notifies pending state listener on construction', () => {
+  it('buffers a pairing request when there is no navigation listener', () => {
     const service = new PairingService(logger as any)
-    const pendingStates: boolean[] = []
-
-    service.onPendingStateChange((hasPending) => pendingStates.push(hasPending))
-
-    expect(pendingStates).toEqual([false])
-  })
-
-  it('buffers pairing request and notifies pending state when no navigation listener', () => {
-    const service = new PairingService(logger as any)
-    const pendingStates: boolean[] = []
-
-    service.onPendingStateChange((hasPending) => pendingStates.push(hasPending))
 
     const request: PairingPayload = {
       serviceTitle: 'Test Service',
@@ -36,7 +24,6 @@ describe('PairingService', () => {
     service.handlePairing(request)
 
     expect(service.hasPendingPairing).toBe(true)
-    expect(pendingStates).toEqual([false, true])
   })
 
   it('emits navigation immediately when listener is registered', () => {
@@ -63,9 +50,6 @@ describe('PairingService', () => {
 
   it('consumes and clears pending pairing', () => {
     const service = new PairingService(logger as any)
-    const pendingStates: boolean[] = []
-
-    service.onPendingStateChange((hasPending) => pendingStates.push(hasPending))
 
     const request: PairingPayload = {
       serviceTitle: 'Test Service',
@@ -79,7 +63,6 @@ describe('PairingService', () => {
 
     expect(consumed).toEqual({ serviceTitle: 'Test Service', pairingCode: 'CODE123', source: 'deep-link' })
     expect(service.hasPendingPairing).toBe(false)
-    expect(pendingStates).toEqual([false, true, false])
   })
 
   it('returns null when consuming with no pending pairing', () => {
@@ -92,9 +75,6 @@ describe('PairingService', () => {
   it('processes buffered pairing once navigation is ready', () => {
     const service = new PairingService(logger as any)
     const navEvents: PairingNavigationEvent[] = []
-    const pendingStates: boolean[] = []
-
-    service.onPendingStateChange((hasPending) => pendingStates.push(hasPending))
 
     const request: PairingPayload = {
       serviceTitle: 'Test Service',
@@ -116,26 +96,6 @@ describe('PairingService', () => {
       params: { serviceTitle: 'Test Service', pairingCode: 'CODE123' },
     })
     expect(service.hasPendingPairing).toBe(false)
-    expect(pendingStates).toEqual([false, true, false])
-  })
-
-  it('clears pending state without processing', () => {
-    const service = new PairingService(logger as any)
-    const pendingStates: boolean[] = []
-
-    service.onPendingStateChange((hasPending) => pendingStates.push(hasPending))
-
-    const request: PairingPayload = {
-      serviceTitle: 'Test Service',
-      pairingCode: 'CODE123',
-      source: 'fcm',
-    }
-
-    service.handlePairing(request)
-    service.clearPendingPairing()
-
-    expect(service.hasPendingPairing).toBe(false)
-    expect(pendingStates).toEqual([false, true, false])
   })
 
   it('unsubscribes navigation listener', () => {
@@ -156,25 +116,6 @@ describe('PairingService', () => {
     // Navigation should be buffered since listener was removed
     expect(navEvents).toHaveLength(0)
     expect(service.hasPendingPairing).toBe(true)
-  })
-
-  it('unsubscribes pending state listener', () => {
-    const service = new PairingService(logger as any)
-    const pendingStates: boolean[] = []
-
-    const unsubscribe = service.onPendingStateChange((hasPending) => pendingStates.push(hasPending))
-    unsubscribe()
-
-    const request: PairingPayload = {
-      serviceTitle: 'Test Service',
-      pairingCode: 'CODE123',
-      source: 'deep-link',
-    }
-
-    service.handlePairing(request)
-
-    // Should only have initial state, no update after unsubscribe
-    expect(pendingStates).toEqual([false])
   })
 
   describe('expiry', () => {

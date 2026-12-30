@@ -35,7 +35,7 @@ const NotificationActionCard: React.FC<NotificationActionCardProps> = (props) =>
   const { onPress, requiresServerStatus } = props
   const handlePress = useCallback(() => {
     if (requiresServerStatus && !isServerAvailable) {
-      navigation.navigate(BCSCModals.ServiceOutage, {})
+      navigation.navigate(BCSCModals.ServiceOutage)
       return
     }
     onPress()

@@ -5,8 +5,7 @@ import { getDefaultModalOptions } from '@/bcsc-theme/navigators/stack-utils'
 import { BCSCModals, BCSCScreens, BCSCStacks, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { DEFAULT_HEADER_TITLE_CONTAINER_STYLE, HelpCentreUrl } from '@/constants'
 import { BCState } from '@/store'
-import { TestIds } from '@/test-ids/registry'
-import { testIdWithKey, useDefaultStackOptions, useStore, useTheme } from '@bifold/core'
+import { useDefaultStackOptions, useStore, useTheme } from '@bifold/core'
 import { HeaderBackButtonProps } from '@react-navigation/elements'
 import { StackActions } from '@react-navigation/native'
 import { createStackNavigator } from '@react-navigation/stack'
@@ -23,10 +22,6 @@ import { VerifyRemoveAccountConfirmationScreen } from '../features/account/Remov
 import SessionRecoveryScreen from '../features/auth/SessionRecoveryScreen'
 import { VerifyChangePINScreen } from '../features/auth/VerifyChangePINScreen'
 import { VerifyChangeSecurityScreen } from '../features/auth/VerifyChangeSecurityScreen'
-import { ClockSkew } from '../features/modal/ClockSkew'
-import { InternetDisconnected } from '../features/modal/InternetDisconnected'
-import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
-import { ServiceOutage } from '../features/modal/ServiceOutage'
 import { TermsOfUseUpdated } from '../features/modal/TermsOfUseUpdated'
 import { VerificationSessionExpired } from '../features/modal/VerificationSessionExpired'
 import AccountSetupScreen from '../features/onboarding/AccountSetupScreen'
@@ -79,6 +74,9 @@ import { WebViewScreen } from '../features/webview/WebViewScreen'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
 import { useEvidence } from '../state/evidence/useEvidence'
 import { getResumeStepRoute } from '../utils/resume-step-route'
+import { renderSystemModals } from './system-modals'
+
+const Stack = createStackNavigator<BCSCVerifyStackParams>()
 
 /**
  * Header left for method selection: the settings button, which replaces the back arrow by design, with
@@ -116,7 +114,6 @@ interface VerifyStackProps {
 }
 
 const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: VerifyStackProps) => {
-  const Stack = createStackNavigator<BCSCVerifyStackParams>()
   const theme = useTheme()
   const { t } = useTranslation()
   const defaultStackOptions = useDefaultStackOptions(theme)
@@ -145,7 +142,6 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         headerShadowVisible: false,
         headerTitleContainerStyle: DEFAULT_HEADER_TITLE_CONTAINER_STYLE,
         headerLeft: createHeaderBackButton,
-        headerBackTestID: testIdWithKey(TestIds.common.back),
         headerBackTitleVisible: false,
         header: createStackHeader,
         headerRight: createVerifyHelpMenuButton({ showRestartVerification: true }),
@@ -537,33 +533,7 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
       />
 
       {/* React navigation docs suggest modals at bottom of stack */}
-      <Stack.Screen
-        name={BCSCModals.InternetDisconnected}
-        component={InternetDisconnected}
-        options={{
-          ...getDefaultModalOptions(t('BCSC.Title')),
-          gestureEnabled: false,
-        }}
-      />
-
-      <Stack.Screen
-        name={BCSCModals.MandatoryUpdate}
-        component={MandatoryUpdate}
-        options={{
-          ...getDefaultModalOptions(t('BCSC.Title')),
-          gestureEnabled: false,
-        }}
-      />
-
-      <Stack.Screen
-        name={BCSCModals.ClockSkew}
-        component={ClockSkew}
-        options={{
-          ...getDefaultModalOptions(''),
-          gestureEnabled: false,
-          headerRight: createFloatingHelpMenuButton({ webViewScreen: BCSCScreens.VerifyWebView }),
-        }}
-      />
+      {renderSystemModals(t, BCSCScreens.VerifyWebView)}
 
       <Stack.Screen
         name={BCSCModals.VerificationSessionExpired}
@@ -583,16 +553,6 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
         options={{
           ...getDefaultModalOptions(t('BCSC.Title')),
           gestureEnabled: false,
-        }}
-      />
-
-      <Stack.Screen
-        name={BCSCModals.ServiceOutage}
-        component={ServiceOutage}
-        options={{
-          ...getDefaultModalOptions(t('BCSC.Title')),
-          headerLeft: createHeaderBackButton,
-          headerBackTestID: testIdWithKey(TestIds.common.back),
         }}
       />
     </Stack.Navigator>

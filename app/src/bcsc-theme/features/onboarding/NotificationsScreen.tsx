@@ -1,19 +1,18 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { useNotificationPermissionStatus } from '@/bcsc-theme/features/settings/useNotificationPermissionStatus'
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
 import { BCSCOnboardingStackParams, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { TestIds } from '@/test-ids/registry'
 import PushNotificationImage from '@assets/img/push-notifications-image.svg'
 import {
   Button,
   ButtonType,
-  DispatchAction,
   ScreenWrapper,
   testIdWithKey,
   ThemedText,
   TOKENS,
   useServices,
-  useStore,
   useTheme,
 } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
@@ -28,7 +27,7 @@ interface NotificationsScreenProps {
 
 export const NotificationsScreen = ({ navigation }: NotificationsScreenProps): React.ReactElement => {
   const { t } = useTranslation()
-  const [, dispatch] = useStore()
+  const { updatePushNotifications } = usePushNotifications()
   const { Spacing } = useTheme()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { status, refresh } = useNotificationPermissionStatus()
@@ -84,11 +83,11 @@ export const NotificationsScreen = ({ navigation }: NotificationsScreenProps): R
       if (result !== PushNotifications.NotificationPermissionStatus.GRANTED) {
         setHasPrompted(true)
       }
-      dispatch({ type: DispatchAction.USE_PUSH_NOTIFICATIONS, payload: [result === 'granted'] })
+      updatePushNotifications(result === 'granted')
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       logger.error(`[NotificationsScreen] Failed to request push notification permission: ${message}`)
-      dispatch({ type: DispatchAction.USE_PUSH_NOTIFICATIONS, payload: [false] })
+      updatePushNotifications(false)
     } finally {
       // Not awaited: the OS read must not delay navigation
       void refresh()
@@ -96,12 +95,12 @@ export const NotificationsScreen = ({ navigation }: NotificationsScreenProps): R
   }
 
   const skipPushNotifications = () => {
-    dispatch({ type: DispatchAction.USE_PUSH_NOTIFICATIONS, payload: [false] })
+    updatePushNotifications(false)
   }
 
   // Re-asserted because the preference can lag an OS grant made elsewhere, e.g. in OS Settings
   const continueWithNotifications = () => {
-    dispatch({ type: DispatchAction.USE_PUSH_NOTIFICATIONS, payload: [true] })
+    updatePushNotifications(true)
     navigation.navigate(BCSCScreens.OnboardingSecureApp)
   }
 
