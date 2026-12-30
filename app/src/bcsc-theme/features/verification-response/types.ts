@@ -1,5 +1,3 @@
-import { BCSCScreens } from '../../types/navigators'
-
 /**
  * Type of verification event received from push notification.
  *
@@ -9,13 +7,8 @@ import { BCSCScreens } from '../../types/navigators'
  */
 export type VerificationResponseEventType = 'request_reviewed'
 
-/**
- * Navigation event emitted when verification response navigation should occur
- */
-export type VerificationResponseNavigationEvent = {
-  screen: typeof BCSCScreens.VerificationSuccess
-  /** Type of verification response event that triggered this navigation */
+export type VerificationResponseEvent = {
   eventType: VerificationResponseEventType
 }
 
-export type VerificationResponseNavigationListener = (event: VerificationResponseNavigationEvent) => void
+export type VerificationResponseListener = (event: VerificationResponseEvent) => void

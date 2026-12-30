@@ -1,8 +1,8 @@
+import { readAccount } from '@/bcsc-theme/services/account'
 import * as retryModule from '@/bcsc-theme/utils/retry'
 import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
-import { getAccount } from 'react-native-bcsc-core'
 import { useInitializeAccountStatus } from './useInitializeAccountStatus'
 
 jest.mock('react-native-bcsc-core', () => ({
@@ -108,7 +108,7 @@ describe('useInitializeAccountStatus', () => {
 
     await act(async () => {})
 
-    expect(jest.mocked(retryModule.retryAsync)).toHaveBeenCalledWith(getAccount, {
+    expect(jest.mocked(retryModule.retryAsync)).toHaveBeenCalledWith(readAccount, {
       attempts: 3,
       retryDelayMs: 500,
       retryIfNullish: true,
@@ -244,7 +244,7 @@ describe('useInitializeAccountStatus', () => {
 
       await act(async () => {})
 
-      expect(jest.mocked(retryModule.retryAsync)).toHaveBeenCalledWith(getAccount, {
+      expect(jest.mocked(retryModule.retryAsync)).toHaveBeenCalledWith(readAccount, {
         attempts: 3,
         retryDelayMs: 500,
         retryIfNullish: true,

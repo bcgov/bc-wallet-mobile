@@ -1,6 +1,7 @@
 import { BifoldLogger } from '@bifold/core'
-import { deleteKey, getAccount, getAllKeys, getAllKeysWithPublicInfo, setActiveKeyAlias } from 'react-native-bcsc-core'
+import { deleteKey, getAllKeys, getAllKeysWithPublicInfo, setActiveKeyAlias } from 'react-native-bcsc-core'
 import BCSCApiClient from '../api/client'
+import { readAccount } from '../services/account'
 import { normalizeModulus } from './jwk-modulus'
 import { getNotificationTokens } from './push-notification-tokens'
 import { createRegistrationUpdateBody } from './registration-body'
@@ -285,7 +286,7 @@ export async function reRegisterNewestKey(
   try {
     // account (local read) and notification tokens (Firebase round trip) are independent —
     // fetch concurrently rather than serializing an unrelated native/network wait.
-    const [account, tokens] = await Promise.all([getAccount(), getNotificationTokens(logger)])
+    const [account, tokens] = await Promise.all([readAccount(), getNotificationTokens(logger)])
     const payload = await createRegistrationUpdateBody(clientId, { tokens, nickname: account?.nickname })
 
     const { data } = await apiClient.put<{

@@ -1,3 +1,4 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
 import { ErrorAlertProvider } from '@/contexts/ErrorAlertContext'
 import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
@@ -11,7 +12,6 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import { AxiosError } from 'axios'
 import React from 'react'
 import { Alert, ScrollView, TextInput } from 'react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { BCSCScreens } from '../../../types/navigators'
 import { getResumeStepRoute } from '../../../utils/resume-step-route'
 import EnterEmailScreen from './EnterEmailScreen'
@@ -65,10 +65,7 @@ describe('EnterEmailScreen', () => {
       const tree = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -80,10 +77,7 @@ describe('EnterEmailScreen', () => {
       const { getByText } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -97,10 +91,7 @@ describe('EnterEmailScreen', () => {
       const { getByText } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.NonBCSC } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.NonBCSC } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -112,10 +103,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -127,10 +115,7 @@ describe('EnterEmailScreen', () => {
       const { queryByTestId } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.NonBCSC } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.NonBCSC } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -142,10 +127,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.NonBCSC } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.NonBCSC } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -160,10 +142,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId, getByText } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -182,10 +161,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId, getByText } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -209,10 +185,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId, getByText } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -238,10 +211,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId, getByText, queryByText } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -280,10 +250,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -312,10 +279,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -344,10 +308,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -377,10 +338,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId, getByText } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -406,10 +364,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId, getByText } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -437,7 +392,7 @@ describe('EnterEmailScreen', () => {
       bcsc: { ...initialState.bcsc, accountSetupType: AccountSetupType.AddAccount },
       bcscSecure: {
         ...initialState.bcscSecure,
-        cardProcess: BCSCCardProcess.BCSCPhoto,
+        cardProcess: CardProcess.BCSCPhoto,
         serial: '123456789',
         deviceCode: 'device-code',
       },
@@ -447,10 +402,7 @@ describe('EnterEmailScreen', () => {
       render(
         <BasicAppContext initialStateOverride={onEmailStep}>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -475,10 +427,7 @@ describe('EnterEmailScreen', () => {
       const { getByTestId } = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -551,10 +500,7 @@ describe('EnterEmailScreen', () => {
       const tree = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -576,10 +522,7 @@ describe('EnterEmailScreen', () => {
       const tree = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )
@@ -611,10 +554,7 @@ describe('EnterEmailScreen', () => {
       const tree = render(
         <BasicAppContext>
           <ErrorAlertProvider>
-            <EnterEmailScreen
-              navigation={mockNavigation}
-              route={{ params: { cardProcess: BCSCCardProcess.BCSCPhoto } }}
-            />
+            <EnterEmailScreen navigation={mockNavigation} route={{ params: { cardProcess: CardProcess.BCSCPhoto } }} />
           </ErrorAlertProvider>
         </BasicAppContext>
       )

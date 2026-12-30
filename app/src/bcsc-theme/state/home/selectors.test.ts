@@ -1,9 +1,9 @@
 import { BCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { EXPIRED_JWT, UNEXPIRED_JWT } from '@/bcsc-theme/utils/__fixtures__/jwt'
 import { BCSCReason } from '@/bcsc-theme/utils/id-token'
 import { VerificationRequestStatus } from '@/constants'
 import { BCSCSecureState, BCState, initialBCSCSecureState, initialState } from '@/store'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { HomeNotice, HomeNoticeType } from './home-notice'
 import { selectHomeNotice } from './selectors'
 
@@ -51,7 +51,7 @@ describe('selectHomeNotice', () => {
     it('keeps the Continue card just pressed', () => {
       const state = buildState({
         inVerifyFlow: true,
-        cardProcess: BCSCCardProcess.BCSCPhoto,
+        cardProcess: CardProcess.BCSCPhoto,
         serial: '123456',
       })
 
@@ -65,7 +65,7 @@ describe('selectHomeNotice', () => {
   })
 
   it('shows Continue when the ID step is complete', () => {
-    const state = buildState({ cardProcess: BCSCCardProcess.BCSCPhoto, serial: '123456' })
+    const state = buildState({ cardProcess: CardProcess.BCSCPhoto, serial: '123456' })
 
     expect(select(state).type).toBe(HomeNoticeType.BCSCContinueVerification)
   })

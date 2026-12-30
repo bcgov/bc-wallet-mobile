@@ -3,7 +3,7 @@ import { clearPinAttempts } from '@/bcsc-theme/features/auth/services/pin-lockou
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
-import { getAccount, setAccount, setPIN } from 'react-native-bcsc-core'
+import { canPerformDeviceAuthentication, getAccount, setAccount, setPIN } from 'react-native-bcsc-core'
 import { PINEntryForm } from './PINEntryForm'
 
 jest.mock('react-native-bcsc-core', () => ({
@@ -218,9 +218,14 @@ describe('PINEntryForm', () => {
     })
 
     it('is left as it is when it already exists, so its registration is untouched', async () => {
+      const mockCanPerformDeviceAuthentication = jest.mocked(canPerformDeviceAuthentication)
+      mockCanPerformDeviceAuthentication.mockClear()
+
       await setPinOnce()
 
       expect(mockSetAccount).not.toHaveBeenCalled()
+      // The device-auth check can fail on some devices, so it runs only when there is no account to create
+      expect(mockCanPerformDeviceAuthentication).not.toHaveBeenCalled()
     })
   })
 

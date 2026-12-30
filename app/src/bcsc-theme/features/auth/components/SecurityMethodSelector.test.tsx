@@ -1,19 +1,15 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { bifoldLoggerInstance, testIdWithKey } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
-import {
-  AccountSecurityMethod,
-  canPerformDeviceAuthentication,
-  performDeviceAuthentication,
-} from 'react-native-bcsc-core'
+import { canPerformDeviceAuthentication, performDeviceAuthentication } from 'react-native-bcsc-core'
 import { SecurityMethodSelector } from './SecurityMethodSelector'
 
 jest.mock('react-native-bcsc-core', () => ({
   canPerformDeviceAuthentication: jest.fn(),
   performDeviceAuthentication: jest.fn(),
-  AccountSecurityMethod: jest.requireActual('../../../../../__mocks__/react-native-bcsc-core').AccountSecurityMethod,
 }))
 
 const mockCanPerformDeviceAuthentication = jest.mocked(canPerformDeviceAuthentication)
@@ -169,7 +165,7 @@ describe('SecurityMethodSelector', () => {
     })
 
     it('shows current method indicator when currentMethod is provided', async () => {
-      const tree = renderSubject({ currentMethod: AccountSecurityMethod.PinWithDeviceAuth })
+      const tree = renderSubject({ currentMethod: SecurityMethod.PinWithDeviceAuth })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Settings.AppSecurity.CurrentMethod')).toBeTruthy()
@@ -177,7 +173,7 @@ describe('SecurityMethodSelector', () => {
     })
 
     it('marks the PIN card as the current method', async () => {
-      const tree = renderSubject({ currentMethod: AccountSecurityMethod.PinWithDeviceAuth })
+      const tree = renderSubject({ currentMethod: SecurityMethod.PinWithDeviceAuth })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Settings.AppSecurity.CurrentMethod')).toBeTruthy()
@@ -199,7 +195,7 @@ describe('SecurityMethodSelector', () => {
     })
 
     it('marks the device auth card as the current method', async () => {
-      const tree = renderSubject({ currentMethod: AccountSecurityMethod.DeviceAuth })
+      const tree = renderSubject({ currentMethod: SecurityMethod.DeviceAuth })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Settings.AppSecurity.CurrentMethod')).toBeTruthy()
@@ -223,7 +219,7 @@ describe('SecurityMethodSelector', () => {
 
       const customPrompt = 'Custom authenticate prompt'
       const tree = renderSubject({
-        currentMethod: AccountSecurityMethod.PinWithDeviceAuth,
+        currentMethod: SecurityMethod.PinWithDeviceAuth,
         deviceAuthPrompt: customPrompt,
       })
 
@@ -246,7 +242,7 @@ describe('SecurityMethodSelector', () => {
     })
 
     it('shows device auth not setup message', async () => {
-      const tree = renderSubject({ currentMethod: AccountSecurityMethod.PinNoDeviceAuth })
+      const tree = renderSubject({ currentMethod: SecurityMethod.PinNoDeviceAuth })
 
       await waitFor(() => {
         expect(tree.getByText('BCSC.Settings.AppSecurity.DeviceAuthNotSetup')).toBeTruthy()

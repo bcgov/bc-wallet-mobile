@@ -1,6 +1,6 @@
 import { useBCSCAgentSafe } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { enqueueWalletOp } from '@/bcsc-theme/features/agent/services/agent-service'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
 import { TOKENS, useServices } from '@bifold/core'
 import { AskarModuleConfig, AskarStoreManager } from '@credo-ts/askar'
 import { useCallback, useMemo } from 'react'
@@ -12,7 +12,7 @@ import { useCallback, useMemo } from 'react'
  */
 export const useWalletService = () => {
   const agentContext = useBCSCAgentSafe()
-  const { updateWalletKey } = useSecureActions()
+  const { updateWalletKey } = useAppSecurity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
 
   const agent = agentContext?.agent

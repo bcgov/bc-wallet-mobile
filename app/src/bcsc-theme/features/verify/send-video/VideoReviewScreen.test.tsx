@@ -1,12 +1,15 @@
+import useApi from '@/bcsc-theme/api/hooks/useApi'
 import useVideoPrompts from '@/bcsc-theme/hooks/useVideoPrompts'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { SELFIE_VIDEO_EXPIRY_CHECK_INTERVAL_MS, SELFIE_VIDEO_EXPIRY_MS } from '@/constants'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
+import { initialState } from '@/store'
 import * as readFile from '@/utils/read-file'
 import { bifoldLoggerInstance, Button } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
+import { mockEvidenceError } from '@mocks/helpers/evidence-error'
 import * as ReactNavigationNative from '@react-navigation/native'
 import { useNavigation as useContextNavigation, useFocusEffect } from '@react-navigation/native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
@@ -15,6 +18,7 @@ import { Image } from 'react-native'
 import { Video } from 'react-native-video'
 import VideoReviewScreen from './VideoReviewScreen'
 
+jest.mock('@/bcsc-theme/api/hooks/useApi')
 jest.mock('@/bcsc-theme/hooks/useVideoPrompts')
 
 const mockVideoPromptsMissingAlert = jest.fn()
@@ -26,6 +30,10 @@ jest.mock('@/hooks/useAlerts', () => ({
   }),
 }))
 
+const openRequestState = {
+  bcscSecure: { ...initialState.bcscSecure, verificationRequestId: 'request-id' },
+}
+
 const promptsError = AppError.fromErrorDefinition(ErrorRegistry.VIDEO_PROMPTS_MISSING, { track: false })
 
 describe('VideoReview', () => {
@@ -35,9 +43,9 @@ describe('VideoReview', () => {
   const mockAddListener = jest.fn()
   const route = { params: { videoPath: 'file://test.mp4', videoThumbnailPath: 'file://thumbnail.jpg' } }
 
-  const renderScreen = () =>
+  const renderScreen = (state?: typeof openRequestState) =>
     render(
-      <BasicAppContext>
+      <BasicAppContext initialStateOverride={state}>
         <VideoReviewScreen navigation={mockNavigation as never} route={route as never} />
       </BasicAppContext>
     )
@@ -98,6 +106,23 @@ describe('VideoReview', () => {
 
     await waitFor(() => expect(mockRefreshPrompts).toHaveBeenCalledTimes(1))
     await act(async () => {})
+    expect(mockVideoPromptsMissingAlert).not.toHaveBeenCalled()
+    expect(mockNavigation.goBack).not.toHaveBeenCalled()
+  })
+
+  it('stays put without an alert when a retake finds the verification session expired', async () => {
+    const { appError } = mockEvidenceError(401, { method: 'get', path: '/v1/verifications/request-id/prompts' })
+    const evidence = { getVerificationRequestPrompts: jest.fn().mockRejectedValue(appError) }
+    jest.mocked(useApi).mockReturnValue({ evidence } as any)
+    jest.mocked(useVideoPrompts).mockImplementation(jest.requireActual('@/bcsc-theme/hooks/useVideoPrompts').default)
+
+    const tree = renderScreen(openRequestState)
+
+    fireEvent.press(tree.getByText('BCSC.SendVideo.VideoReview.RetakeVideo'))
+
+    await waitFor(() => expect(evidence.getVerificationRequestPrompts).toHaveBeenCalledWith('request-id'))
+    await act(async () => {})
+    expect(tree.getByText('BCSC.SendVideo.VideoReview.RetakeVideo')).toBeEnabled()
     expect(mockVideoPromptsMissingAlert).not.toHaveBeenCalled()
     expect(mockNavigation.goBack).not.toHaveBeenCalled()
   })

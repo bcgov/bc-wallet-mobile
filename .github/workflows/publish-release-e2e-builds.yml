@@ -38,6 +38,11 @@
 # Android versionCode = build run number, so a version upgraded from must always be
 # an older run than the build under test (Android refuses downgrade installs).
 name: Publish Release E2E Builds
+# A release, not Publish, starts this, so it is named for the tag: version and
+# build for a Publish tag (bcsc-v4.1.1-8677), the version alone for a bare one
+# (bcsc-v4.2.0). A dispatch that attaches under another name shows that too.
+run-name: >-
+  E2E builds for ${{ inputs.release_tag || github.event.release.tag_name }}${{ inputs.asset_name && format(' as {0}', inputs.asset_name) || '' }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
 on:
   # Only the default branch's copy of this file sees release events
@@ -101,7 +106,7 @@ jobs:
 
       - name: Load SauceLabs secrets from 1Password
         id: op_saucelabs
-        uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
           SAUCE_USERNAME: op://bcsc-mobile-app-cd/saucelabs/username

@@ -27,7 +27,8 @@
   "scripts": {
     "lint:app": "cd app && yarn lint",
     "lint:core": "cd packages/bcsc-core && yarn lint",
-    "lint": "yarn lint:app && yarn lint:core",
+    "lint:scripts": "eslint .",
+    "lint": "yarn lint:app && yarn lint:core && yarn lint:scripts",
     "format:app": "cd app && yarn format",
     "format:core": "cd packages/bcsc-core && yarn format",
     "format": "yarn format:app && yarn format:core",
@@ -87,8 +88,18 @@
     "react-native-bcsc-core": "workspace:*"
   },
   "devDependencies": {
+    "@eslint/compat": "^1.3.2",
+    "@eslint/js": "~9.39.5",
+    "eslint": "~9.39.5",
+    "eslint-import-resolver-typescript": "~3.6.3",
+    "eslint-plugin-import": "~2.32.0",
+    "eslint-plugin-promise": "~7.3.0",
+    "eslint-plugin-sonarjs": "~4.2.3",
+    "eslint-plugin-unicorn": "~65.0.1",
+    "globals": "~17.15.0",
     "prettier": "~3.4.2",
-    "prettier-plugin-organize-imports": "^4.3.0"
+    "prettier-plugin-organize-imports": "^4.3.0",
+    "typescript-eslint": "~8.74.0"
   },
   "//": "ffi-napi and ref-napi are unused by React Native and incompatible with Node 24, so we skip building them.",
   "dependenciesMeta": {

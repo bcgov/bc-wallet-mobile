@@ -1,3 +1,4 @@
+import type { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { Mode, VerificationRequestStatus } from '@/constants'
 import {
   reducer as bifoldReducer,
@@ -9,11 +10,12 @@ import {
   ReducerAction,
 } from '@bifold/core'
 import { getInitialEnvironment, IASEnvironment, isProductionBundle } from '@utils/environment'
-import { AccountSecurityMethod, BCSCCardProcess, EvidenceMetadata, PhotoMetadata } from 'react-native-bcsc-core'
+import { EvidenceMetadata, PhotoMetadata } from 'react-native-bcsc-core'
 import Config from 'react-native-config'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import { DeviceVerificationOption } from './bcsc-theme/api/hooks/useAuthorizationApi'
 import { VerificationPrompt, VerificationStatusResponseData } from './bcsc-theme/api/hooks/useEvidenceApi'
+import type { CardProcess } from './bcsc-theme/state/card-info/card-process'
 import type { RateLimitedAction } from './bcsc-theme/state/rate-limit/rate-limit'
 import { BCSCBanner } from './bcsc-theme/types/banners'
 import { ProvinceCode } from './bcsc-theme/utils/address-utils'
@@ -31,9 +33,13 @@ export type RemoteDebuggingState = {
 }
 
 export interface Developer {
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectEnvironment` outside React). */
   environment: IASEnvironment
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectRemoteLoggingSessionId` outside React). */
   remoteDebugging: RemoteDebuggingState
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectProxyEnabled` outside React). */
   enableProxy: boolean
+  /** @deprecated Read and write through `useDeveloperSettings` (`selectAppToAppPersonFlowEnabled` outside React). */
   enableAppToAppPersonFlow: boolean
 }
 
@@ -111,7 +117,9 @@ export interface BCSCState {
   appBuildHistory: AppBuild[]
   // The build last registered with IAS, set after a successful registration PUT
   registeredBuild?: AppBuild
+  /** @deprecated Read through `useAccount` (`selectAccount` outside React) instead. */
   hasAccount: boolean
+  /** @deprecated Read through `useAccount` (`selectAccount` outside React) instead. */
   selectedNickname?: string
   prompts?: VerificationPrompt[]
   videoDuration?: number
@@ -122,12 +130,15 @@ export interface BCSCState {
   photoPath?: string
   videoPath?: string
   videoThumbnailPath?: string
+  /** @deprecated Read and write through `useOnboarding` (`selectOnboarding` outside React). */
   analyticsOptIn: boolean
   accountSetupType?: AccountSetupType
   hasDismissedThirdPartyKeyboardAlert?: boolean
   hasDismissedDeviceAuthInfo?: boolean
   credentialMetadata?: CredentialMetadata
+  /** @deprecated Read and write through `useOnboarding` (`selectOnboarding` outside React). */
   hasSeenOnboardingIntro?: boolean
+  /** @deprecated Read and write through `useOnboarding` (`selectOnboarding` outside React). */
   acceptedTermsOfUseVersion?: string
   installId?: string // Unique identifier for this app install (not a per-report id); preserved across CLEAR_BCSC
   /** ISO timestamp of the last automatic key-rotation attempt (success or failure), used to
@@ -172,7 +183,7 @@ export interface BCSCState {
  *
  * To support rollback and migration from v3, this state mirrors v3 native storage
  * - This state is persisted to native secure storage (not AsyncStorage)
- * - Hydrated on app launch after successful authentication
+ * - Hydrated at unlock
  * - Cleared on account removal / logout
  */
 export interface BCSCSecureState {
@@ -214,11 +225,20 @@ export interface BCSCSecureState {
    * @deprecated Read and write through `useDeviceCodes` (`selectDeviceCodes` outside React) instead.
    */
   deviceCodeExpiresAt?: Date
-  /** Identification process type (e.g., 'IDIM L3 Remote BCSC Photo Identity Verification') */
-  cardProcess?: BCSCCardProcess
-  /** User's birthdate from BC Services Card - used during verification */
+  /**
+   * Identification process type (e.g., 'IDIM L3 Remote BCSC Photo Identity Verification')
+   * @deprecated Read and write through `useCardInfo` (`selectCardInfo` outside React) instead.
+   */
+  cardProcess?: CardProcess
+  /**
+   * User's birthdate from BC Services Card - used during verification
+   * @deprecated Read and write through `useCardInfo` (`selectCardInfo` outside React) instead.
+   */
   birthdate?: Date
-  /** BC Services Card serial number */
+  /**
+   * BC Services Card serial number
+   * @deprecated Read and write through `useCardInfo` (`selectCardInfo` outside React) instead.
+   */
   serial?: string
   /**
    * Whether user's email has been verified
@@ -292,13 +312,17 @@ export interface BCSCSecureState {
    */
   savedServices: string[]
 
-  /** PBKDF2 hash of PIN used for Askar wallet encryption */
+  /**
+   * PBKDF2 hash of PIN used for Askar wallet encryption
+   * @deprecated Read and write through `useAppSecurity` (`selectAppSecurity` outside React) instead.
+   */
   walletKey?: string
   /**
    * How the app unlocks (PIN or device auth), mirrored from the native account record so screens
-   * can read it on their first render. Hydrated at launch; updated when the user switches method.
+   * can read it on their first render. Hydrated at unlock; updated when the user switches method.
+   * @deprecated Read and write through `useAppSecurity` (`selectAppSecurity` outside React) instead.
    */
-  securityMethod?: AccountSecurityMethod
+  securityMethod?: SecurityMethod
 
   /**
    * Set during hydration when a native account record exists but its tokens file is
@@ -839,7 +863,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_SERIAL: {
-      const serial = (action?.payload || []).pop() ?? ''
+      const serial = (action?.payload || []).pop() ?? undefined
       const bcscSecure = { ...state.bcscSecure, serial }
       return { ...state, bcscSecure }
     }
@@ -974,7 +998,10 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_SECURITY_METHOD: {
-      const securityMethod = (action?.payload || []).pop() ?? undefined
+      const securityMethod = readPayloadEntry<SecurityMethod>(action)
+      if (!securityMethod) {
+        return state
+      }
       const bcscSecure = { ...state.bcscSecure, securityMethod }
       return { ...state, bcscSecure }
     }
@@ -1022,7 +1049,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
 
     case BCSCDispatchAction.UPDATE_ANALYTICS_OPT_IN: {
-      const analyticsOptIn = (action?.payload || []).pop() ?? false
+      const analyticsOptIn = readPayloadEntry<boolean>(action) ?? false
       const bcsc = { ...state.bcsc, analyticsOptIn }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
@@ -1046,7 +1073,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return newState
     }
     case BCSCDispatchAction.SEEN_ONBOARDING_INTRO: {
-      const hasSeen = (action?.payload || []).pop() ?? true
+      const hasSeen = readPayloadEntry<boolean>(action) ?? true
       const bcsc = { ...state.bcsc, hasSeenOnboardingIntro: hasSeen }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
@@ -1066,7 +1093,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
 
     case BCSCDispatchAction.UPDATE_ACCEPTED_TERMS_OF_USE_VERSION: {
-      const acceptedTermsOfUseVersion = (action?.payload || []).pop() ?? undefined
+      const acceptedTermsOfUseVersion = readPayloadEntry<string>(action)
       const bcsc = { ...state.bcsc, acceptedTermsOfUseVersion }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)

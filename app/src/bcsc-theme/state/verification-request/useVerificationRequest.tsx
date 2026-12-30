@@ -33,12 +33,8 @@ export const useVerificationRequest = () => {
 
       try {
         await saveAuthorizationRequestFields({ backCheckVerificationId: requestId }, logger)
-      } catch (error) {
-        logger.warn(
-          `[updateVerificationRequest] Failed to persist verification request id: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        )
+      } catch {
+        // The save already logged the failure; swallowing it here keeps the caller's flow going
       }
     },
     [dispatch, logger]
@@ -72,9 +68,9 @@ export const useVerificationRequest = () => {
     (): VerificationRequest & {
       /**
        * Saves the request ID and SHA. The store updates before the first await; the promise resolves once
-       * the ID is saved to native storage, and a failed save is logged without rejecting. The SHA is never
-       * saved. After a failed save the new values stay in memory until the next hydration restores the
-       * saved ones.
+       * the ID is saved to native storage, and a failed save is logged by the save itself, without rejecting.
+       * The SHA is never saved. After a failed save the new values stay in memory until the next hydration
+       * restores the saved ones.
        *
        * @param verificationRequestId - The new request ID, or `undefined` to clear it.
        * @param verificationRequestSha - The new request SHA, or `null` to clear it.

@@ -28,7 +28,7 @@ jest.mock('@/contexts/NavigationContainerContext', () => ({
 }))
 
 // Import after mocks are set up
-import { BCSCAccountContextType, BCSCAccountProvider, useAccount } from './BCSCAccountContext'
+import { BCSCAccountContextType, BCSCAccountProvider, useBCSCAccount } from './BCSCAccountContext'
 
 const mockUserData = (overrides: Record<string, any> = {}) => ({
   user: {
@@ -79,7 +79,7 @@ const renderAccount = (bcscSecure: BCSCSecureState) => {
     </BasicAppContext>
   )
 
-  return renderHook(() => useAccount(), { wrapper })
+  return renderHook(() => useBCSCAccount(), { wrapper })
 }
 
 describe('BCSCAccountContext', () => {
@@ -171,7 +171,7 @@ describe('BCSCAccountContext', () => {
 
       const { result } = renderHook(
         () => {
-          const context = useAccount()
+          const context = useBCSCAccount()
           seen.push(context.isLoadingAccount)
           return context
         },
@@ -384,7 +384,7 @@ describe('BCSCAccountContext', () => {
       )
       const utils = renderHook(
         () => {
-          const context = useAccount()
+          const context = useBCSCAccount()
           rendered.push(context)
           return context
         },

@@ -5,6 +5,7 @@ import { InputWithValidation } from '@/bcsc-theme/components/InputWithValidation
 import useFocusFirstInvalidField from '@/bcsc-theme/hooks/useFocusFirstInvalidField'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { useRateLimitWait } from '@/bcsc-theme/state/rate-limit/useRateLimitWait'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
@@ -32,7 +33,6 @@ import { StackNavigationProp } from '@react-navigation/stack'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from 'react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 const FIELD_ORDER = ['email'] as const
 
@@ -40,7 +40,7 @@ type EnterEmailScreenProps = {
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.EnterEmail>
   route: {
     params: {
-      cardProcess: BCSCCardProcess
+      cardProcess: CardProcess
     }
   }
 }
@@ -63,7 +63,7 @@ const EnterEmailScreen = ({ navigation, route }: EnterEmailScreenProps) => {
   const wait = useRateLimitWait(RateLimitedAction.Email)
   const isWaiting = wait.type === RateLimitWaitType.Waiting
 
-  const isBCSCFlow = cardProcess !== BCSCCardProcess.NonBCSC
+  const isBCSCFlow = cardProcess !== CardProcess.NonBCSC
 
   const handleChangeEmail = (em: string) => {
     setEmail(em)

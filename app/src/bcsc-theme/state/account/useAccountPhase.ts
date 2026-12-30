@@ -1,4 +1,4 @@
-import { useAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
+import { useBCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { BCState } from '@/store'
 import { useStore } from '@bifold/core'
 import { useMemo } from 'react'
@@ -11,7 +11,7 @@ import { selectAccountPhase } from './selectors'
  */
 export const useAccountPhase = (): AccountPhase => {
   const [store] = useStore<BCState>()
-  const { account } = useAccount()
+  const { account } = useBCSCAccount()
 
   return useMemo(() => selectAccountPhase(store, account, new Date()), [store, account])
 }

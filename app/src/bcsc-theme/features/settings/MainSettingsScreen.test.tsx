@@ -72,7 +72,7 @@ describe('MainSettingsScreen', () => {
 
         settingsProps[handler]()
 
-        expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+        expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
       }
     )
 

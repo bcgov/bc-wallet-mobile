@@ -4,14 +4,14 @@ import * as Bifold from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { act, render } from '@testing-library/react-native'
 import React from 'react'
-import { useAccount } from '../contexts/BCSCAccountContext'
+import { useBCSCAccount } from '../contexts/BCSCAccountContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
 import * as PairingModule from '../features/pairing'
 import { PairingNavigationListener, PairingPayload } from '../features/pairing/types'
 import ConnectionLoadingScreen from '../features/qr-core/ConnectionLoadingScreen'
 import { useSystemChecks } from '../hooks/useSystemChecks'
 import { useVerificationState } from '../state/verification/useVerificationState'
-import { BCSCScreens } from '../types/navigators'
+import { BCSCScreens, BCSCStacks } from '../types/navigators'
 import MainStack from './MainStack'
 
 jest.mock('@/bcsc-theme/contexts/BCSCAccountContext')
@@ -25,7 +25,6 @@ const mockOnNavigationRequest = jest.fn((listener: PairingNavigationListener) =>
 })
 const mockConsumePendingPairing = jest.fn((): PairingPayload | null => null)
 const mockProcessPendingPairing = jest.fn()
-const mockLogger = { error: jest.fn() }
 
 const makePairingService = () => ({
   consumePendingPairing: mockConsumePendingPairing,
@@ -40,10 +39,13 @@ jest.mock('@react-navigation/stack', () => {
   Screen.displayName = 'Screen'
   const Navigator = ({ children }: any) => children
   Navigator.displayName = 'Navigator'
+  const Group = ({ children }: any) => children
+  Group.displayName = 'Group'
   return {
     createStackNavigator: () => ({
       Navigator,
       Screen,
+      Group,
     }),
     // Exposed directly (not just via createStackNavigator()) so tests can grab the same
     // instances with jest.requireMock, to assert the navigator is actually mounted.
@@ -107,12 +109,13 @@ jest.mock('../components/NavigationHeaders', () => ({
   createStackHeader: jest.fn(() => null),
 }))
 jest.mock('./stack-utils', () => ({
-  getDefaultModalOptions: jest.fn(() => ({})),
+  getDefaultModalOptions: jest.fn(() => ({ headerShown: true })),
 }))
 jest.mock('./header-options', () => ({
   getMainStackHeaderOptions: jest.fn(() => ({})),
 }))
 jest.mock('./TabStack', () => 'BCSCTabStack')
+jest.mock('./QRCoreStack', () => 'QRCoreStack')
 jest.mock('../../screens/Developer', () => 'Developer')
 jest.mock('../features/account-transfer/transferer/TransferQRDisplayScreen', () => 'TransferQRDisplayScreen')
 jest.mock('../features/account-transfer/transferer/TransferQRInformationScreen', () => 'TransferQRInformationScreen')
@@ -164,7 +167,6 @@ describe('MainStack', () => {
     jest.mocked(Bifold.useTheme).mockReturnValue({ ColorPalette: { brand: { primaryBackground: '#FFFFFF' } } } as any)
     mockOverlayUp.mockReturnValue(false)
     jest.mocked(Bifold.useTour).mockReturnValue({ currentStep: undefined } as any)
-    jest.mocked(Bifold.useServices).mockReturnValue([mockLogger] as any)
     jest.mocked(Bifold.useStore).mockReturnValue([{ bcsc: {} }, jest.fn()] as any)
     jest.mocked(Bifold.testIdWithKey).mockImplementation((key: string) => key)
     jest.mocked(PairingModule.usePairingService).mockReturnValue(makePairingService() as any)
@@ -220,7 +222,7 @@ describe('MainStack', () => {
 
   describe('pairing requests while the account loads', () => {
     it('does not listen for pairing requests while the account loads, so they are buffered', () => {
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: true } as any)
 
       render(<MainStack />)
 
@@ -229,10 +231,10 @@ describe('MainStack', () => {
     })
 
     it('listens, then processes the buffered request, once the account has loaded', () => {
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: true } as any)
       const view = render(<MainStack />)
 
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: false } as any)
       view.rerender(<MainStack />)
 
       expect(mockOnNavigationRequest).toHaveBeenCalledTimes(1)
@@ -244,17 +246,17 @@ describe('MainStack', () => {
     })
 
     it('unsubscribes when the account starts loading again', () => {
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: false } as any)
       const view = render(<MainStack />)
 
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: true } as any)
       view.rerender(<MainStack />)
 
       expect(mockUnsubscribe).toHaveBeenCalled()
     })
 
     afterEach(() => {
-      jest.mocked(useAccount).mockReturnValue({ isLoadingAccount: false } as any)
+      jest.mocked(useBCSCAccount).mockReturnValue({ isLoadingAccount: false } as any)
     })
   })
 
@@ -274,15 +276,6 @@ describe('MainStack', () => {
     render(<MainStack />)
 
     expect(PairingModule.pairingPayloadToServiceLoginParams).toHaveBeenCalledWith(payload)
-  })
-
-  it('logs an error and skips pairingPayloadToServiceLoginParams when pending pairing is missing fields', () => {
-    mockConsumePendingPairing.mockReturnValue({ serviceTitle: null, pairingCode: null } as unknown as PairingPayload)
-
-    render(<MainStack />)
-
-    expect(mockLogger.error).toHaveBeenCalled()
-    expect(PairingModule.pairingPayloadToServiceLoginParams).not.toHaveBeenCalled()
   })
 
   it('does not call pairingPayloadToServiceLoginParams when there is no pending pairing', () => {
@@ -309,6 +302,28 @@ describe('MainStack', () => {
     expect(screenNames).toContain(BCSCScreens.MainSettings)
   })
 
+  // These draw their own header, or none; every other route shows the stack's
+  it('hides the stack header on exactly the routes that do without it', () => {
+    const view = render(<MainStack />)
+    const { screenOptions } = queryNavigators(view)[0].props
+    const resolveOptions = ({ options }: any) => ({
+      ...screenOptions,
+      ...(typeof options === 'function' ? options({ route: { params: {} } }) : options),
+    })
+
+    const hidden = view
+      .UNSAFE_queryAllByType(jest.requireMock('@react-navigation/stack').Screen)
+      .filter(({ props }) => resolveOptions(props).headerShown === false)
+      .map(({ props }) => props.name)
+
+    expect(hidden).toEqual([
+      BCSCStacks.Tab,
+      BCSCScreens.QRCore,
+      Bifold.Stacks.ProofRequestsStack,
+      BCSCScreens.PairingConfirmation,
+    ])
+  })
+
   // Bifold's Connection screen reads the agent as it renders and throws without one
   it('registers ConnectionLoading behind the agent gate', () => {
     const screens = render(<MainStack />).UNSAFE_queryAllByType(jest.requireMock('@react-navigation/stack').Screen)
@@ -324,7 +339,7 @@ describe('MainStack', () => {
   // The root slides this stack in with the global overlay down, so its loading states stay inside its card
   describe('loading inside the card', () => {
     it('replaces the stack with its own loading view while the account is still loading', () => {
-      jest.mocked(useAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
 
       const view = render(<MainStack />)
 
@@ -462,7 +477,7 @@ describe('MainStack', () => {
     })
 
     it('extends the overlay instead of showing its own view while the account loads', () => {
-      jest.mocked(useAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
 
       const view = render(<MainStack />)
 
@@ -519,7 +534,7 @@ describe('MainStack', () => {
   // A verified session's first Home: the root cuts to the stack with the overlay down, and nothing slides
   describe('when the root cut to it', () => {
     it('raises the overlay instead of showing its own view while the account loads', () => {
-      jest.mocked(useAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
+      jest.mocked(useBCSCAccount).mockReturnValueOnce({ isLoadingAccount: true } as any)
 
       const view = render(<MainStack enteredByCut />)
 
@@ -530,7 +545,7 @@ describe('MainStack', () => {
 
     it('keeps the overlay once the route has entered, rather than switching views mid-wait', () => {
       jest
-        .mocked(useAccount)
+        .mocked(useBCSCAccount)
         .mockReturnValueOnce({ isLoadingAccount: true } as any)
         .mockReturnValueOnce({ isLoadingAccount: true } as any)
       const view = render(<MainStack enteredByCut />)

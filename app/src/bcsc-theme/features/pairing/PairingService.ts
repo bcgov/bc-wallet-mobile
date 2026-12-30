@@ -4,7 +4,6 @@ import {
   PairingNavigationEvent,
   PairingNavigationListener,
   PairingPayload,
-  PendingPairingListener,
   isPairingExpired,
   pairingPayloadToServiceLoginParams,
 } from './types'
@@ -15,7 +14,6 @@ import {
  */
 export class PairingService {
   private readonly navigationListeners = new Set<PairingNavigationListener>()
-  private readonly pendingStateListeners = new Set<PendingPairingListener>()
   private pendingPairing: PairingPayload | null = null
 
   constructor(private readonly logger: AbstractBifoldLogger) {}
@@ -23,13 +21,6 @@ export class PairingService {
   public onNavigationRequest(listener: PairingNavigationListener): () => void {
     this.navigationListeners.add(listener)
     return () => this.navigationListeners.delete(listener)
-  }
-
-  public onPendingStateChange(listener: PendingPairingListener): () => void {
-    this.pendingStateListeners.add(listener)
-    // Emit current state immediately upon subscription
-    listener(this.hasPendingPairing)
-    return () => this.pendingStateListeners.delete(listener)
   }
 
   public get hasPendingPairing(): boolean {
@@ -51,7 +42,6 @@ export class PairingService {
 
     const payload = this.pendingPairing
     this.pendingPairing = null
-    this.notifyPendingStateChange()
 
     if (isPairingExpired(payload.expiresAt)) {
       this.logger.info('[PairingService] Dropping expired pending pairing')
@@ -72,11 +62,6 @@ export class PairingService {
       this.logger.info(`[PairingService] Processing pending pairing: ${payload.serviceTitle}`)
       this.emitNavigation(payload)
     }
-  }
-
-  public clearPendingPairing() {
-    this.pendingPairing = null
-    this.notifyPendingStateChange()
   }
 
   /**
@@ -105,7 +90,6 @@ export class PairingService {
     } else {
       this.logger.info(`[PairingService] Buffering pairing request (no listeners)`)
       this.pendingPairing = payload
-      this.notifyPendingStateChange()
     }
   }
 
@@ -115,10 +99,5 @@ export class PairingService {
       params: pairingPayloadToServiceLoginParams(payload),
     }
     this.navigationListeners.forEach((listener) => listener(event))
-  }
-
-  private notifyPendingStateChange() {
-    const hasPending = this.hasPendingPairing
-    this.pendingStateListeners.forEach((listener) => listener(hasPending))
   }
 }

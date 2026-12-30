@@ -41,7 +41,7 @@ If the code under test references types in a file not yet in `Package.swift`, ad
 4. Run with `yarn test:ios` or directly:
    ```sh
    xcodebuild test -scheme BcscCoreTests-Package \
-     -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
+     -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
      -skipPackagePluginValidation
    ```
 

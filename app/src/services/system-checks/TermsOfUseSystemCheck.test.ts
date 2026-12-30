@@ -1,7 +1,7 @@
 import { TermsOfUseResponseData } from '@/bcsc-theme/api/hooks/useConfigApi'
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
+import { SystemCheckNavigation } from '@/services/system-checks/system-checks'
 import { TermsOfUseSystemCheck } from '@/services/system-checks/TermsOfUseSystemCheck'
-import { BCDispatchAction } from '@/store'
 import { MockLogger } from '@bifold/core'
 
 const mockTermsOfUse = (version: unknown): TermsOfUseResponseData =>
@@ -17,13 +17,21 @@ const createMockUtils = () => ({
   logger: new MockLogger(),
 })
 
+const mockUpdateAcceptedVersion = jest.fn()
+
+const createCheck = (
+  getTermsOfUse: () => Promise<TermsOfUseResponseData>,
+  acceptedVersion: string | undefined,
+  navigation: SystemCheckNavigation
+) => new TermsOfUseSystemCheck(getTermsOfUse, acceptedVersion, mockUpdateAcceptedVersion, navigation, createMockUtils())
+
 describe('TermsOfUseSystemCheck', () => {
   describe('runCheck', () => {
     it('should return true when accepted version matches the server version', async () => {
       const mockGetTermsOfUse = jest.fn().mockResolvedValue(mockTermsOfUse('8'))
       const mockNavigation = { navigate: jest.fn() } as any
 
-      const termsOfUseCheck = new TermsOfUseSystemCheck(mockGetTermsOfUse, '8', mockNavigation, createMockUtils())
+      const termsOfUseCheck = createCheck(mockGetTermsOfUse, '8', mockNavigation)
 
       const result = await termsOfUseCheck.runCheck()
 
@@ -35,7 +43,7 @@ describe('TermsOfUseSystemCheck', () => {
       const mockGetTermsOfUse = jest.fn().mockResolvedValue(mockTermsOfUse('9'))
       const mockNavigation = { navigate: jest.fn() } as any
 
-      const termsOfUseCheck = new TermsOfUseSystemCheck(mockGetTermsOfUse, '8', mockNavigation, createMockUtils())
+      const termsOfUseCheck = createCheck(mockGetTermsOfUse, '8', mockNavigation)
 
       const result = await termsOfUseCheck.runCheck()
 
@@ -46,7 +54,7 @@ describe('TermsOfUseSystemCheck', () => {
       const mockGetTermsOfUse = jest.fn().mockResolvedValue(mockTermsOfUse('8'))
       const mockNavigation = { navigate: jest.fn() } as any
 
-      const termsOfUseCheck = new TermsOfUseSystemCheck(mockGetTermsOfUse, undefined, mockNavigation, createMockUtils())
+      const termsOfUseCheck = createCheck(mockGetTermsOfUse, undefined, mockNavigation)
 
       const result = await termsOfUseCheck.runCheck()
 
@@ -57,7 +65,7 @@ describe('TermsOfUseSystemCheck', () => {
       const mockGetTermsOfUse = jest.fn().mockRejectedValue(new Error('Network error'))
       const mockNavigation = { navigate: jest.fn() } as any
 
-      const termsOfUseCheck = new TermsOfUseSystemCheck(mockGetTermsOfUse, '8', mockNavigation, createMockUtils())
+      const termsOfUseCheck = createCheck(mockGetTermsOfUse, '8', mockNavigation)
 
       const result = await termsOfUseCheck.runCheck()
 
@@ -68,7 +76,7 @@ describe('TermsOfUseSystemCheck', () => {
       const mockGetTermsOfUse = jest.fn().mockResolvedValue(mockTermsOfUse(8))
       const mockNavigation = { navigate: jest.fn() } as any
 
-      const termsOfUseCheck = new TermsOfUseSystemCheck(mockGetTermsOfUse, '8', mockNavigation, createMockUtils())
+      const termsOfUseCheck = createCheck(mockGetTermsOfUse, '8', mockNavigation)
 
       const result = await termsOfUseCheck.runCheck()
 
@@ -80,14 +88,13 @@ describe('TermsOfUseSystemCheck', () => {
     it('should navigate to the blocking terms of use modal', () => {
       const mockGetTermsOfUse = jest.fn()
       const mockNavigation = { navigate: jest.fn() } as any
-      const mockUtils = createMockUtils()
 
-      const termsOfUseCheck = new TermsOfUseSystemCheck(mockGetTermsOfUse, '8', mockNavigation, mockUtils)
+      const termsOfUseCheck = createCheck(mockGetTermsOfUse, '8', mockNavigation)
 
       termsOfUseCheck.onFail()
 
       expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.TermsOfUseUpdated)
-      expect(mockUtils.dispatch).not.toHaveBeenCalled()
+      expect(mockUpdateAcceptedVersion).not.toHaveBeenCalled()
     })
   })
 
@@ -95,43 +102,37 @@ describe('TermsOfUseSystemCheck', () => {
     it('should seed the accepted version when none was recorded', async () => {
       const mockGetTermsOfUse = jest.fn().mockResolvedValue(mockTermsOfUse(8))
       const mockNavigation = { navigate: jest.fn() } as any
-      const mockUtils = createMockUtils()
 
-      const termsOfUseCheck = new TermsOfUseSystemCheck(mockGetTermsOfUse, undefined, mockNavigation, mockUtils)
+      const termsOfUseCheck = createCheck(mockGetTermsOfUse, undefined, mockNavigation)
 
       await termsOfUseCheck.runCheck()
       termsOfUseCheck.onSuccess()
 
-      expect(mockUtils.dispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.UPDATE_ACCEPTED_TERMS_OF_USE_VERSION,
-        payload: ['8'],
-      })
+      expect(mockUpdateAcceptedVersion).toHaveBeenCalledWith('8')
     })
 
-    it('should not dispatch when an accepted version was already recorded', async () => {
+    it('should not seed a version when one was already recorded', async () => {
       const mockGetTermsOfUse = jest.fn().mockResolvedValue(mockTermsOfUse('8'))
       const mockNavigation = { navigate: jest.fn() } as any
-      const mockUtils = createMockUtils()
 
-      const termsOfUseCheck = new TermsOfUseSystemCheck(mockGetTermsOfUse, '8', mockNavigation, mockUtils)
+      const termsOfUseCheck = createCheck(mockGetTermsOfUse, '8', mockNavigation)
 
       await termsOfUseCheck.runCheck()
       termsOfUseCheck.onSuccess()
 
-      expect(mockUtils.dispatch).not.toHaveBeenCalled()
+      expect(mockUpdateAcceptedVersion).not.toHaveBeenCalled()
     })
 
-    it('should not dispatch when the terms of use fetch failed', async () => {
+    it('should not seed a version when the terms of use fetch failed', async () => {
       const mockGetTermsOfUse = jest.fn().mockRejectedValue(new Error('Network error'))
       const mockNavigation = { navigate: jest.fn() } as any
-      const mockUtils = createMockUtils()
 
-      const termsOfUseCheck = new TermsOfUseSystemCheck(mockGetTermsOfUse, undefined, mockNavigation, mockUtils)
+      const termsOfUseCheck = createCheck(mockGetTermsOfUse, undefined, mockNavigation)
 
       await termsOfUseCheck.runCheck()
       termsOfUseCheck.onSuccess()
 
-      expect(mockUtils.dispatch).not.toHaveBeenCalled()
+      expect(mockUpdateAcceptedVersion).not.toHaveBeenCalled()
     })
   })
 })

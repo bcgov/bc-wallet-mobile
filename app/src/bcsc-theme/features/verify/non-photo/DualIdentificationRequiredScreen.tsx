@@ -1,4 +1,5 @@
 import { BulletedInstructionsScreen } from '@/bcsc-theme/components/BulletedInstructionsScreen'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { ACCOUNT_SERVICES_URL, HelpCentreUrl } from '@/constants'
 import { TestIds } from '@/test-ids/registry'
@@ -6,7 +7,6 @@ import { openLink } from '@/utils/links'
 import { testIdWithKey } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useTranslation } from 'react-i18next'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 type DualIdentificationRequiredScreenProps = {
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.DualIdentificationRequired>
@@ -55,7 +55,7 @@ const DualIdentificationRequiredScreen: React.FC<DualIdentificationRequiredScree
       primaryAction={{
         label: t('Global.Continue'),
         onPress: () => {
-          navigation.navigate(BCSCScreens.EvidenceTypeList, { cardProcess: BCSCCardProcess.NonBCSC })
+          navigation.navigate(BCSCScreens.EvidenceTypeList, { cardProcess: CardProcess.NonBCSC })
         },
       }}
     />

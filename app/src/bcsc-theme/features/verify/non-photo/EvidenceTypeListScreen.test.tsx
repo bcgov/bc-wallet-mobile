@@ -1,4 +1,5 @@
 import useDataLoader from '@/bcsc-theme/hooks/useDataLoader'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useServices } from '@bifold/core'
@@ -8,7 +9,7 @@ import * as Navigation from '@react-navigation/native'
 import { RouteProp } from '@react-navigation/native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
-import { BCSCCardProcess, EvidenceMetadata, EvidenceType } from 'react-native-bcsc-core'
+import { EvidenceMetadata, EvidenceType } from 'react-native-bcsc-core'
 import EvidenceTypeListScreen from './EvidenceTypeListScreen'
 
 jest.mock('@/bcsc-theme/api/hooks/useApi')
@@ -57,7 +58,7 @@ const makeEvidenceType = (overrides: Partial<EvidenceType> = {}): EvidenceType =
   ...overrides,
 })
 
-const mockMetadata = (evidenceTypes: EvidenceType[], process = BCSCCardProcess.None as string) => ({
+const mockMetadata = (evidenceTypes: EvidenceType[], process = CardProcess.None as string) => ({
   processes: [{ process, evidence_types: evidenceTypes }],
 })
 
@@ -82,7 +83,7 @@ describe('EvidenceTypeList', () => {
       <BasicAppContext>
         <EvidenceTypeListScreen
           navigation={mockNavigation as never}
-          route={{ params: { cardProcess: BCSCCardProcess.None } } as EvidenceTypeListRoute}
+          route={{ params: { cardProcess: CardProcess.None } } as EvidenceTypeListRoute}
         />
       </BasicAppContext>
     )
@@ -95,9 +96,7 @@ describe('EvidenceTypeList', () => {
       <BasicAppContext>
         <EvidenceTypeListScreen
           navigation={mockNavigation as never}
-          route={
-            { params: { cardProcess: BCSCCardProcess.BCSCNonPhoto, photoFilter: 'photo' } } as EvidenceTypeListRoute
-          }
+          route={{ params: { cardProcess: CardProcess.BCSCNonPhoto, photoFilter: 'photo' } } as EvidenceTypeListRoute}
         />
       </BasicAppContext>
     )
@@ -111,16 +110,14 @@ describe('EvidenceTypeList', () => {
       <BasicAppContext>
         <EvidenceTypeListScreen
           navigation={mockNavigation as never}
-          route={
-            { params: { cardProcess: BCSCCardProcess.BCSCNonPhoto, photoFilter: 'photo' } } as EvidenceTypeListRoute
-          }
+          route={{ params: { cardProcess: CardProcess.BCSCNonPhoto, photoFilter: 'photo' } } as EvidenceTypeListRoute}
         />
       </BasicAppContext>
     )
 
     fireEvent.press(getByTestId('com.ariesbifold:id/EvidenceTypeListOtherOptions'))
     expect(mockNavigation.replace).toHaveBeenCalledWith('BCSCEvidenceTypeList', {
-      cardProcess: BCSCCardProcess.BCSCNonPhoto,
+      cardProcess: CardProcess.BCSCNonPhoto,
       photoFilter: 'nonPhoto',
     })
   })
@@ -131,7 +128,7 @@ describe('EvidenceTypeList', () => {
         <EvidenceTypeListScreen
           navigation={mockNavigation as never}
           route={
-            { params: { cardProcess: BCSCCardProcess.BCSCNonPhoto, photoFilter: 'nonPhoto' } } as EvidenceTypeListRoute
+            { params: { cardProcess: CardProcess.BCSCNonPhoto, photoFilter: 'nonPhoto' } } as EvidenceTypeListRoute
           }
         />
       </BasicAppContext>
@@ -145,7 +142,7 @@ describe('EvidenceTypeList', () => {
       const firstCard = makeEvidenceType({ collection_order: 'FIRST', evidence_type_label: 'First Card' })
       const secondCard = makeEvidenceType({ collection_order: 'SECOND', evidence_type_label: 'Second Card' })
       const bothCard = makeEvidenceType({ collection_order: 'BOTH', evidence_type_label: 'Both Card' })
-      const process = BCSCCardProcess.None as string
+      const process = CardProcess.None as string
 
       mockUseDataLoader.mockReturnValue({
         data: mockMetadata([firstCard, secondCard, bothCard], process),
@@ -157,7 +154,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.None } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: CardProcess.None } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -183,7 +180,7 @@ describe('EvidenceTypeList', () => {
         collection_order: 'BOTH',
         evidence_type_label: 'Both Card',
       })
-      const process = BCSCCardProcess.None as string
+      const process = CardProcess.None as string
 
       const existingEvidence: EvidenceMetadata = {
         evidenceType: makeEvidenceType({ evidence_type: 'Some Other Card', evidence_type_label: 'Some Other Card' }),
@@ -202,7 +199,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.None } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: CardProcess.None } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -223,7 +220,7 @@ describe('EvidenceTypeList', () => {
         collection_order: 'SECOND',
         evidence_type_label: 'Passport',
       })
-      const process = BCSCCardProcess.None as string
+      const process = CardProcess.None as string
 
       const existingEvidence: EvidenceMetadata = {
         evidenceType: makeEvidenceType({
@@ -245,7 +242,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.None } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: CardProcess.None } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -265,7 +262,7 @@ describe('EvidenceTypeList', () => {
         collection_order: 'SECOND',
         evidence_type_label: 'Birth Certificate',
       })
-      const process = BCSCCardProcess.NonBCSC as string
+      const process = CardProcess.NonBCSC as string
 
       // Incomplete entry — no metadata photos, no documentNumber.
       const incompleteEvidence: EvidenceMetadata = {
@@ -287,7 +284,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.NonBCSC } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: CardProcess.NonBCSC } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -320,7 +317,7 @@ describe('EvidenceTypeList', () => {
         collection_order: 'FIRST',
         has_photo: false,
       })
-      const process = BCSCCardProcess.BCSCNonPhoto as string
+      const process = CardProcess.BCSCNonPhoto as string
 
       const completedBirthCertificate: EvidenceMetadata = {
         evidenceType: birthCertificate,
@@ -339,9 +336,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={
-              { params: { cardProcess: BCSCCardProcess.BCSCNonPhoto, photoFilter: 'photo' } } as EvidenceTypeListRoute
-            }
+            route={{ params: { cardProcess: CardProcess.BCSCNonPhoto, photoFilter: 'photo' } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -383,7 +378,7 @@ describe('EvidenceTypeList', () => {
 
       mockEvidence({ additionalEvidence: [completedFirstId] })
       mockUseDataLoader.mockReturnValue({
-        data: mockMetadata([nonPhotoFirstId, photoSecondId, nonPhotoSecondId], BCSCCardProcess.NonBCSC as string),
+        data: mockMetadata([nonPhotoFirstId, photoSecondId, nonPhotoSecondId], CardProcess.NonBCSC as string),
         load: jest.fn(),
         isLoading: false,
       })
@@ -392,7 +387,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.NonBCSC } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: CardProcess.NonBCSC } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -434,7 +429,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.None } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: CardProcess.None } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -468,7 +463,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.NonBCSC } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: CardProcess.NonBCSC } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -497,7 +492,7 @@ describe('EvidenceTypeList', () => {
     const renderList = (addEvidenceType: jest.Mock) => {
       mockEvidence({ addEvidenceType })
       mockUseDataLoader.mockReturnValue({
-        data: mockMetadata([cardA, cardB], BCSCCardProcess.None as string),
+        data: mockMetadata([cardA, cardB], CardProcess.None as string),
         load: jest.fn(),
         isLoading: false,
       })
@@ -506,7 +501,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.None } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: CardProcess.None } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -546,7 +541,7 @@ describe('EvidenceTypeList', () => {
       const addEvidenceType = jest.fn().mockResolvedValue(undefined)
       mockEvidence({ addEvidenceType })
       mockUseDataLoader.mockReturnValue({
-        data: mockMetadata([cardA], BCSCCardProcess.BCSCNonPhoto as string),
+        data: mockMetadata([cardA], CardProcess.BCSCNonPhoto as string),
         load: jest.fn(),
         isLoading: false,
       })
@@ -555,9 +550,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={
-              { params: { cardProcess: BCSCCardProcess.BCSCNonPhoto, photoFilter: 'photo' } } as EvidenceTypeListRoute
-            }
+            route={{ params: { cardProcess: CardProcess.BCSCNonPhoto, photoFilter: 'photo' } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )
@@ -607,7 +600,7 @@ describe('EvidenceTypeList', () => {
       const addEvidenceType = jest.fn().mockRejectedValue(new Error('native write failed'))
       mockEvidence({ addEvidenceType })
       mockUseDataLoader.mockReturnValue({
-        data: mockMetadata([card], BCSCCardProcess.None as string),
+        data: mockMetadata([card], CardProcess.None as string),
         load: jest.fn(),
         isLoading: false,
       })
@@ -616,7 +609,7 @@ describe('EvidenceTypeList', () => {
         <BasicAppContext>
           <EvidenceTypeListScreen
             navigation={mockNavigation as never}
-            route={{ params: { cardProcess: BCSCCardProcess.None } } as EvidenceTypeListRoute}
+            route={{ params: { cardProcess: CardProcess.None } } as EvidenceTypeListRoute}
           />
         </BasicAppContext>
       )

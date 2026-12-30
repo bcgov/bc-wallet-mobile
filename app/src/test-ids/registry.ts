@@ -31,7 +31,7 @@ export const TESTID_PREFIX = 'com.ariesbifold:id/'
 export const TestIds = {
   /** Truly global controls that render identically across screens. */
   common: {
-    /** Stack header back button (`headerBackTestID` in every stack's screenOptions). */
+    /** Stack header back button. `HeaderBackButton` uses it unless given another. */
     back: 'Back',
     /** Floating help menu button (headerRight on the onboarding/verify stacks). */
     help: 'HelpMenu',

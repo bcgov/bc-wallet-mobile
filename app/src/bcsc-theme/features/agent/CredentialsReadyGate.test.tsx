@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import * as ReactNavigationNative from '@react-navigation/native'
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import React from 'react'
@@ -26,7 +25,7 @@ jest.mock('react-i18next', () => ({
 jest.mock('@bifold/core', () => {
   // Jest forbids referencing out-of-scope identifiers in a mock factory, so
   // re-require React here instead of relying on the top-level import.
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     Button: ({ title, onPress, testID }: any) =>
@@ -39,7 +38,7 @@ jest.mock('@bifold/core', () => {
 })
 
 jest.mock('@/bcsc-theme/components/CredentialListSkeleton', () => {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   const Skeleton = (props: any) => {
     ReactInFactory.useEffect(() => {

@@ -1,6 +1,5 @@
-import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { VerificationResponseService } from './VerificationResponseService'
-import { VerificationResponseNavigationEvent } from './types'
+import { VerificationResponseEvent } from './types'
 
 describe('VerificationResponseService', () => {
   let logger: { info: jest.Mock; debug: jest.Mock; warn: jest.Mock }
@@ -14,7 +13,7 @@ describe('VerificationResponseService', () => {
   })
 
   describe('handleRequestReviewed (send-video)', () => {
-    it('buffers request_reviewed when no navigation listener', () => {
+    it('buffers request_reviewed when nothing listens', () => {
       const service = new VerificationResponseService(logger as any)
 
       const result = service.handleRequestReviewed()
@@ -23,20 +22,17 @@ describe('VerificationResponseService', () => {
       expect(service.hasPendingApproval).toBe(true)
     })
 
-    it('emits navigation immediately when listener is registered', () => {
+    it('emits at once when a listener is registered', () => {
       const service = new VerificationResponseService(logger as any)
-      const navEvents: VerificationResponseNavigationEvent[] = []
+      const events: VerificationResponseEvent[] = []
 
-      service.onNavigationRequest((event) => navEvents.push(event))
+      service.onVerificationResponse((event) => events.push(event))
 
       const result = service.handleRequestReviewed()
 
       expect(result).toBe(true) // Emitted immediately
-      expect(navEvents).toHaveLength(1)
-      expect(navEvents[0]).toMatchObject({
-        screen: BCSCScreens.VerificationSuccess,
-        eventType: 'request_reviewed',
-      })
+      expect(events).toHaveLength(1)
+      expect(events[0]).toEqual({ eventType: 'request_reviewed' })
       expect(service.hasPendingApproval).toBe(false)
     })
   })
@@ -46,35 +42,35 @@ describe('VerificationResponseService', () => {
       // The buffer is deliberately a single slot, not a queue: a second notification arriving
       // with no listener overwrites the first rather than queueing behind it.
       const service = new VerificationResponseService(logger as any)
-      const navEvents: VerificationResponseNavigationEvent[] = []
+      const events: VerificationResponseEvent[] = []
 
       service.handleRequestReviewed()
       service.handleRequestReviewed()
 
-      service.onNavigationRequest((event) => navEvents.push(event))
+      service.onVerificationResponse((event) => events.push(event))
 
       expect(service.processPendingApproval()).toBe('request_reviewed')
-      expect(navEvents).toHaveLength(1)
+      expect(events).toHaveLength(1)
       expect(service.processPendingApproval()).toBeNull()
-      expect(navEvents).toHaveLength(1)
+      expect(events).toHaveLength(1)
     })
 
-    it('processes buffered request_reviewed once navigation is ready', () => {
+    it('processes a buffered request_reviewed once a listener is registered', () => {
       const service = new VerificationResponseService(logger as any)
-      const navEvents: VerificationResponseNavigationEvent[] = []
+      const events: VerificationResponseEvent[] = []
 
       service.handleRequestReviewed()
       expect(service.hasPendingApproval).toBe(true)
 
-      // Now register navigation listener
-      service.onNavigationRequest((event) => navEvents.push(event))
+      // Now register a listener
+      service.onVerificationResponse((event) => events.push(event))
 
       // Process the pending approval
       const result = service.processPendingApproval()
 
       expect(result).toBe('request_reviewed')
-      expect(navEvents).toHaveLength(1)
-      expect(navEvents[0]).toMatchObject({
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({
         eventType: 'request_reviewed',
       })
     })
@@ -88,47 +84,32 @@ describe('VerificationResponseService', () => {
     })
   })
 
-  it('unsubscribes navigation listener', () => {
+  it('unsubscribes a listener', () => {
     const service = new VerificationResponseService(logger as any)
-    const navEvents: VerificationResponseNavigationEvent[] = []
+    const events: VerificationResponseEvent[] = []
 
-    const unsubscribe = service.onNavigationRequest((event) => navEvents.push(event))
+    const unsubscribe = service.onVerificationResponse((event) => events.push(event))
     unsubscribe()
 
     service.handleRequestReviewed()
 
-    // Navigation should be buffered since listener was removed
-    expect(navEvents).toHaveLength(0)
+    // Buffered, since the listener was removed
+    expect(events).toHaveLength(0)
     expect(service.hasPendingApproval).toBe(true)
   })
 
-  it('fans out to every registered navigation listener', () => {
+  it('fans out to every registered listener', () => {
     const service = new VerificationResponseService(logger as any)
-    const firstEvents: VerificationResponseNavigationEvent[] = []
-    const secondEvents: VerificationResponseNavigationEvent[] = []
+    const firstEvents: VerificationResponseEvent[] = []
+    const secondEvents: VerificationResponseEvent[] = []
 
-    service.onNavigationRequest((event) => firstEvents.push(event))
-    service.onNavigationRequest((event) => secondEvents.push(event))
+    service.onVerificationResponse((event) => firstEvents.push(event))
+    service.onVerificationResponse((event) => secondEvents.push(event))
 
     service.handleRequestReviewed()
 
     expect(firstEvents).toHaveLength(1)
     expect(secondEvents).toHaveLength(1)
     expect(firstEvents[0]).toEqual(secondEvents[0])
-  })
-
-  it('emitNavigation can be called directly with event type', () => {
-    const service = new VerificationResponseService(logger as any)
-    const navEvents: VerificationResponseNavigationEvent[] = []
-
-    service.onNavigationRequest((event) => navEvents.push(event))
-
-    service.emitNavigation('request_reviewed')
-
-    expect(navEvents).toHaveLength(1)
-    expect(navEvents[0]).toMatchObject({
-      screen: BCSCScreens.VerificationSuccess,
-      eventType: 'request_reviewed',
-    })
   })
 })

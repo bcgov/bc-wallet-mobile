@@ -1,6 +1,6 @@
 import { NotificationBannerContainer } from '@/bcsc-theme/components/NotificationBannerContainer'
 import TabScreenWrapper from '@/bcsc-theme/components/TabScreenWrapper'
-import { useAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
+import { useBCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { useFloatingScanButtonClearance } from '@/bcsc-theme/features/scan'
 import { BannersScope } from '@/bcsc-theme/hooks/useBanners'
 import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
@@ -38,7 +38,7 @@ const useManageDevicesNavigation = (navigation: HomeProps['navigation']) => {
 const Home: React.FC<HomeProps> = ({ navigation }) => {
   const { t } = useTranslation()
   const { Spacing } = useTheme()
-  const { account } = useAccount()
+  const { account } = useBCSCAccount()
   const { isActivelyVerified } = useCardStatus()
   const handleManageDevices = useManageDevicesNavigation(navigation)
   const scanButtonClearance = useFloatingScanButtonClearance()

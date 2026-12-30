@@ -12,8 +12,6 @@ const { common } = TestIds
 
 export const DeveloperScreen = defineScreen({
   self: bcsc(dev.toggleDeveloper),
-  // Resolves in the Onboarding/Verify/Main stacks, which set `headerBackTestID`. AuthStack does NOT
-  // (its back button renders testID `String(undefined)`) — leave `AuthDeveloper` by relaunching.
   back: bcsc(common.back),
   links: {
     /** Opens the IAS environment modal. Switching environments invalidates the session's account. */
