@@ -8,7 +8,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { BasicAppContext } from '__mocks__/helpers/app'
 import { setToken } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
-import useTokenApi, { TokenResponse } from './useTokens'
+import useTokenApi, { TokenResponse } from './useTokenApi'
 import { withAccount } from './withAccountGuard'
 
 // Prettier automatically adds a ; at the start of some lines, which causes eslint no-extra-semi to complain

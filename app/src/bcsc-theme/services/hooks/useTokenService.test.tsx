@@ -1,4 +1,4 @@
-import * as useTokenApiModule from '@/bcsc-theme/api/hooks/useTokens'
+import * as useTokenApiModule from '@/bcsc-theme/api/hooks/useTokenApi'
 import { AppEventCode } from '@/events/appEventCode'
 import * as useAlertsModule from '@/hooks/useAlerts'
 import { mockAppError } from '@mocks/helpers/error'

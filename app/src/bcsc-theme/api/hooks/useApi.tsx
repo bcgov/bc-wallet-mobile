@@ -7,7 +7,7 @@ import useEvidenceApi from './useEvidenceApi'
 import useMetadataApi from './useMetadataApi'
 import usePairingApi from './usePairingApi'
 import useRegistrationApi from './useRegistrationApi'
-import useTokenApi from './useTokens'
+import useTokenApi from './useTokenApi'
 import useUserApi from './useUserApi'
 import useVideoCallApi from './useVideoCallApi'
 

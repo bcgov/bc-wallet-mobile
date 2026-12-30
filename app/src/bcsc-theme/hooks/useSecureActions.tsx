@@ -36,7 +36,7 @@ import {
   TokenType,
 } from 'react-native-bcsc-core'
 import { DeviceVerificationOption } from '../api/hooks/useAuthorizationApi'
-import { TokenResponse } from '../api/hooks/useTokens'
+import { TokenResponse } from '../api/hooks/useTokenApi'
 import {
   clearDeviceRegistration,
   DeviceRegistration,
@@ -162,6 +162,9 @@ export const useSecureActions = () => {
 
   /**
    * Update the refresh and access tokens in state and persist them to native storage
+   *
+   * @deprecated Use `updateTokens` from `useTokens` instead.
+   * Removed once every caller has moved to the hook.
    */
   const updateTokens = useCallback(
     async (tokens: { refreshToken?: string; accessToken?: string }) => {
@@ -190,6 +193,9 @@ export const useSecureActions = () => {
    *
    * The save goes first and its failure is thrown: the previous registration is then still in place, and
    * the state still holds its token.
+   *
+   * @deprecated Use `saveRegistration` from `useTokens` instead.
+   * Removed once every caller has moved to the hook.
    */
   const saveRegistration = useCallback(
     async (registration: DeviceRegistration) => {
@@ -213,6 +219,9 @@ export const useSecureActions = () => {
    *
    * The clear goes first and its failure is thrown, so the state never says the device has no
    * registration while storage still holds one.
+   *
+   * @deprecated Use `clearRegistration` from `useTokens` instead.
+   * Removed once every caller has moved to the hook.
    */
   const clearRegistration = useCallback(async () => {
     await removeCarriedOverClientId()

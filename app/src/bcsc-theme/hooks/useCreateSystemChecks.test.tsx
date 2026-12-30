@@ -60,7 +60,7 @@ jest.mock('@/bcsc-theme/utils/key-rotation', () => ({
   rotateSigningKey: (...args: unknown[]) => mockRotateSigningKey(...args),
 }))
 
-jest.mock('@/bcsc-theme/api/hooks/useTokens', () => () => mockUseTokenApi())
+jest.mock('@/bcsc-theme/api/hooks/useTokenApi', () => () => mockUseTokenApi())
 jest.mock('../api/hooks/useConfigApi', () => () => mockUseConfigApi())
 jest.mock('../api/hooks/useEvidenceApi', () => () => mockUseEvidenceApi())
 jest.mock('../api/hooks/useRegistrationApi', () => () => mockUseRegistrationApi())
