@@ -236,6 +236,43 @@ describe('ServerStatusProvider', () => {
     expect(mockGetServerStatus).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ['succeeds', true],
+    ['fails', false],
+  ])(
+    'is not checked when a first fetch abandoned in the background %s, only once the next settles',
+    async (_name, succeeds) => {
+      let appStateCallback: (state: AppStateStatus) => void = () => undefined
+      jest.spyOn(AppState, 'addEventListener').mockImplementation((_, callback) => {
+        appStateCallback = callback as (state: AppStateStatus) => void
+        return { remove: jest.fn() } as any
+      })
+      let settleAbandonedFetch: () => void = () => undefined
+      let resolveFetchOnReturn: (status: object) => void = () => undefined
+      mockGetServerStatus
+        .mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            settleAbandonedFetch = () => (succeeds ? resolve({ status: 'ok' }) : reject(new Error('network')))
+          })
+        )
+        .mockReturnValueOnce(new Promise((resolve) => (resolveFetchOnReturn = resolve)))
+
+      const { result } = renderProvider()
+      act(() => {
+        appStateCallback('background')
+        appStateCallback('active')
+      })
+      expect(mockGetServerStatus).toHaveBeenCalledTimes(2)
+
+      await act(async () => settleAbandonedFetch())
+      expect(result.current.hasChecked).toBe(false)
+      expect(result.current.isChecking).toBe(true)
+
+      await act(async () => resolveFetchOnReturn({ status: 'ok' }))
+      expect(result.current.hasChecked).toBe(true)
+    }
+  )
+
   it('does not fetch on foreground return before the client is ready', () => {
     mockUseBCSCApiClientState.mockReturnValue({ client: null, isClientReady: false } as never)
     const addEventListenerSpy = jest.spyOn(AppState, 'addEventListener')

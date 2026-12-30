@@ -146,6 +146,14 @@ export const JWK_CACHE_TTL_MS = 60 * 60 * 1000
 export const BCSC_API_TIMEOUT_MS = 90 * 1000
 
 /**
+ * Ceiling on how long startup waits for the first server status to learn whether an update is required.
+ * Counted once from launch, so a refetch on returning to the app does not extend it. It caps this wait only:
+ * startup still needs the API client, whose config request can take longer. Matches the main stack's ceiling;
+ * a required update learned of later still cuts in.
+ */
+export const UPDATE_CHECK_STARTUP_MAX_WAIT_MS = SYSTEM_CHECK_LOADING_GATE_MAX_WAIT_MS
+
+/**
  * Timeout for evidence binary uploads: 10 minutes, gives plenty of time for large uploads
  * over slow networks to finish work without hanging on a pending screen forever
  */

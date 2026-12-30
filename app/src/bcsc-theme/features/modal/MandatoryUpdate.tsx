@@ -1,22 +1,12 @@
-import { getBCSCAppStoreUrl } from '@/utils/links'
-import { TOKENS, useServices } from '@bifold/core'
+import { getBCSCAppStoreUrl, openLink } from '@/utils/links'
 import { useTranslation } from 'react-i18next'
-import { Linking, Platform } from 'react-native'
+import { Platform } from 'react-native'
 import { SystemModal } from './components/SystemModal'
 
 export const MandatoryUpdate = (): React.ReactElement => {
   const { t } = useTranslation()
-  const [logger] = useServices([TOKENS.UTIL_LOGGER])
 
   const platformStore = Platform.OS === 'ios' ? 'App Store' : 'Google Play'
-
-  const handleGoToStore = () => {
-    try {
-      void Linking.openURL(getBCSCAppStoreUrl())
-    } catch (error) {
-      logger.error('MandatoryUpdate: Failed to open app store link.', error as Error)
-    }
-  }
 
   return (
     <SystemModal
@@ -27,7 +17,7 @@ export const MandatoryUpdate = (): React.ReactElement => {
         t('BCSC.Modals.MandatoryUpdate.ContentB', { platformStore }),
       ]}
       buttonText={t('BCSC.Modals.MandatoryUpdate.UpdateButton', { platformStore })}
-      onButtonPress={handleGoToStore}
+      onButtonPress={() => openLink(getBCSCAppStoreUrl())}
     />
   )
 }

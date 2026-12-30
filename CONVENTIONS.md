@@ -662,9 +662,10 @@ from the route being left and the one being entered:
   the server status, which refreshes each time the app becomes active, so it can cut off anything, an ongoing
   verification call included (the call screen ends the call as it unmounts). A failed refresh keeps the block; only
   an answer from the server lifts it. On a BCSC build, startup holds `loading` until the first status answer or
-  failure, so a required update is known before a session starts rather than tearing down one still setting up.
-  A failed first fetch lets startup carry on, and the minimum is not persisted, so a relaunch offline is not
-  blocked. A minimum raised later cuts in at once rather than waiting for a safe point: it is rare, it almost
+  failure, for at most `UPDATE_CHECK_STARTUP_MAX_WAIT_MS` from launch, so a required update is usually known before
+  a session starts rather than tearing down one still setting up. On a slow launch the answer can come after the
+  first screen has shown, and the update cuts in then. A failed first fetch lets startup carry on, and the minimum
+  is not persisted, so a relaunch offline is not blocked. A minimum raised later cuts in at once rather than waiting for a safe point: it is rare, it almost
   always lands just after the app becomes active, and the server no longer supports the build. Auto-lock keeps running behind the screen while the app is unlocked.
 - A change hidden by the global loading overlay: no animation. The device-auth callers of
   `handleSuccessfulAuth` release their overlay in the same continuation as the dispatch, and the overlay

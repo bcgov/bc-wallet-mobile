@@ -1,4 +1,5 @@
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { UPDATE_CHECK_STARTUP_MAX_WAIT_MS } from '@/constants'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { ErrorRegistry } from '@/errors'
 import { BCDispatchAction, BCState } from '@/store'
@@ -132,6 +133,26 @@ const useVerificationRouting = (appReady: boolean) => {
 }
 
 /**
+ * Whether startup is still waiting on the first server status to learn if an update is required. Gives up
+ * {@link UPDATE_CHECK_STARTUP_MAX_WAIT_MS} after launch; a status that arrives later still brings up the
+ * update screen.
+ */
+const useAwaitingUpdateCheck = (checksForUpdate: boolean, serverStatusChecked: boolean): boolean => {
+  const [waitedTooLong, setWaitedTooLong] = useState(false)
+  const isWaiting = checksForUpdate && !serverStatusChecked && !waitedTooLong
+
+  useEffect(() => {
+    if (!isWaiting) {
+      return
+    }
+    const timeoutId = setTimeout(() => setWaitedTooLong(true), UPDATE_CHECK_STARTUP_MAX_WAIT_MS)
+    return () => clearTimeout(timeoutId)
+  }, [isWaiting])
+
+  return isWaiting
+}
+
+/**
  * The screen options of the root's one registered route. A route change is decided once, in the render
  * that registers the new route, from the route it replaces. The options then settle on
  * {@link IDLE_ROOT_TRANSITION} once the route has entered, so a later change can pop it with an animation.
@@ -243,9 +264,10 @@ export const useRootStackViewModel = (): RootStackViewModel => {
 
   // A BCSC build waits for the first status, so a required update is known before a session starts: switching
   // to Update afterwards would tear down a session still setting up. A failed fetch counts as checked, so an
-  // offline launch carries on (after the request's own timeout). Later refreshes never re-enter Loading: a
-  // minimum raised mid-session cuts in at once, as a required update is a hard stop
-  const awaitingStatus = awaitingStatusForResume || (checksForUpdate && !serverStatusChecked)
+  // offline launch carries on, and the wait is capped. Later refreshes never re-enter Loading: a minimum
+  // raised mid-session cuts in at once, as a required update is a hard stop
+  const isAwaitingUpdateCheck = useAwaitingUpdateCheck(checksForUpdate, serverStatusChecked)
+  const awaitingStatus = awaitingStatusForResume || isAwaitingUpdateCheck
 
   const phase = useRootPhase({ appReady, awaitingStatus, updateRequired, showVerifyStack })
   const transition = useRootTransition(
