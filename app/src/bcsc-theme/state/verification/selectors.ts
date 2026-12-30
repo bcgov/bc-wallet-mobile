@@ -1,6 +1,7 @@
 import { BCState } from '@/store'
 import { selectBCSCCredential } from '../bcsc-credential/selectors'
 import { selectDeviceCodes } from '../device-codes/selectors'
+import { selectTokens } from '../tokens/selectors'
 import { selectVerificationRequest } from '../verification-request/selectors'
 import { isCardInactive } from './card-inactive'
 import { getVerificationRequestCheck, VerificationRequestCheck } from './verification-request-check'
@@ -8,7 +9,8 @@ import { getVerificationState, VerificationState } from './verification-state'
 
 /** Reads the verification rule's inputs from the store. */
 export const selectVerificationState = (state: BCState): VerificationState => {
-  const { inVerifyFlow, refreshToken } = state.bcscSecure
+  const { inVerifyFlow } = state.bcscSecure
+  const { refreshToken } = selectTokens(state)
   const { hasCredentialRecord, credentialDeactivated, credentialMetadata } = selectBCSCCredential(state)
   const cardInactive = isCardInactive({
     recordDeactivated: credentialDeactivated,

@@ -1,11 +1,11 @@
 import DevConfirmationGate from '@/bcsc-theme/components/DevConfirmationGate'
 import { ListButton, ListButtonGroup, ListButtonProps } from '@/bcsc-theme/components/ListButton'
 import { mediatorLabel } from '@/bcsc-theme/features/agent/services/mediator-service'
-import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { useTokens } from '@/bcsc-theme/state/tokens/useTokens'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { Switch } from '@/components/Switch'
 import { BCThemeNames, Mode } from '@/constants'
@@ -33,7 +33,6 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import React, { ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DeviceEventEmitter, StyleProp, StyleSheet, View, ViewStyle } from 'react-native'
-import { deleteToken, TokenType } from 'react-native-bcsc-core'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import Icon from 'react-native-vector-icons/MaterialIcons'
 import ErrorAlertTest from './ErrorAlertTest'
@@ -192,7 +191,7 @@ const Developer: React.FC = () => {
     updateAcceptedTermsOfUseVersion,
   } = useOnboarding()
   const { developerModeEnabled, updateDeveloperMode } = usePreferences()
-  const { client: apiClient } = useBCSCApiClientState()
+  const { clearTokens } = useTokens()
   const { ColorPalette, Spacing, setTheme, themeName } = useTheme()
   const [logger] = useServices([TOKENS.UTIL_LOGGER]) as [RemoteLogger]
   const [credentialProvisioningMonitor] = useServices([TOKENS.UTIL_CREDENTIAL_PROVISIONING_MONITOR])
@@ -395,12 +394,9 @@ const Developer: React.FC = () => {
   }
 
   const deleteTokens = async () => {
-    // Deletes the refresh and access tokens from native keychain storage and clears the in-memory cache
     // Testing getTokenWithDiagnostics() will show correct error message
-    // The registration access token stays: it is only ever removed together with its client ID
     try {
-      await Promise.all([deleteToken(TokenType.Refresh), deleteToken(TokenType.Access)])
-      apiClient?.clearTokens()
+      await clearTokens()
       logger.info('Developer: Deleted the refresh and access tokens from native storage and cleared in-memory cache')
       setTokensDeleted(true)
     } catch (error) {

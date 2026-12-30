@@ -25,7 +25,7 @@ export const mockUseNavigation = jest.fn()
 export const mockUseNavigationContainer = jest.fn()
 export const mockGetBundleId = jest.fn()
 export const mockUseServerStatus = jest.fn()
-export const mockUseSecureActions = jest.fn()
+export const mockSaveRegistration = jest.fn()
 export const mockRotateSigningKey = jest.fn()
 
 // --------------------
@@ -43,10 +43,11 @@ jest.mock('@/bcsc-theme/hooks/useBCSCApiClient', () => ({
   useBCSCApiClientState: () => mockUseBCSCApiClientState(),
 }))
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: () => mockUseSecureActions(),
-}))
+// The tokens come from the mocked store; only the registration write is replaced
+jest.mock('@/bcsc-theme/state/tokens/useTokens', () => {
+  const { selectTokens } = jest.requireActual('@/bcsc-theme/state/tokens/selectors')
+  return { useTokens: () => ({ ...selectTokens(mockUseStore()[0]), saveRegistration: mockSaveRegistration }) }
+})
 jest.mock('@/bcsc-theme/state/bcsc-credential/useBCSCCredential', () => {
   const credential = { credentialMetadata: undefined, replaceCredentialMetadataIfUnchanged: jest.fn() }
   return { useBCSCCredential: () => credential }
@@ -236,7 +237,6 @@ describe('useGetSystemChecks', () => {
       serverStatus: null,
       refresh: jest.fn().mockResolvedValue({ serverStatus: null }),
     })
-    mockUseSecureActions.mockReturnValue({ saveRegistration: jest.fn() })
     mockUseRegistrationService.mockImplementation(
       jest.requireActual('../services/hooks/useRegistrationService').useRegistrationService
     )
@@ -1138,12 +1138,10 @@ describe('useGetSystemChecks', () => {
       // above to just record its constructor args) — this drives the captured `rotate` closure
       // directly, the way the real class's onFail would.
       describe('rotate (the closure passed to KeyRotationSystemCheck)', () => {
-        const mockSaveRegistration = jest.fn()
         const issuer = 'https://idsit.gov.bc.ca/device/'
         const storedAccount = { clientID: 'client-abc', issuer } as any
 
         beforeEach(() => {
-          mockUseSecureActions.mockReturnValue({ saveRegistration: mockSaveRegistration })
           mockRotateSigningKey.mockResolvedValue({ status: 'rotated', confirmed: true })
         })
 

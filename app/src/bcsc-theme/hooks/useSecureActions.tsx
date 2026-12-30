@@ -1,6 +1,7 @@
 import { readAccount } from '@/bcsc-theme/services/account'
 import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { saveEvidence } from '@/bcsc-theme/services/evidence'
+import { deleteSessionTokens } from '@/bcsc-theme/services/token-storage'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { toSecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
@@ -19,7 +20,6 @@ import {
   deleteCredential,
   deleteEvidence,
   deleteSavedServices,
-  deleteToken,
   EvidenceMetadata,
   getAccountFlags,
   getAuthorizationRequest,
@@ -172,13 +172,6 @@ export const useSecureActions = () => {
         dispatch({
           type: BCDispatchAction.UPDATE_SECURE_REFRESH_TOKEN,
           payload: [tokens.refreshToken],
-        })
-      }
-
-      if (tokens.accessToken !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_ACCESS_TOKEN,
-          payload: [tokens.accessToken],
         })
       }
 
@@ -389,28 +382,18 @@ export const useSecureActions = () => {
       const account = await readAccount()
 
       // Load the rest from native storage in parallel
-      const [
-        registration,
-        authRequest,
-        refreshTokenObj,
-        accessTokenObj,
-        accountFlags,
-        evidenceData,
-        credential,
-        nativeSavedServices,
-      ] = await Promise.all([
-        readStoredDeviceRegistration(account),
-        getAuthorizationRequest(),
-        getToken(TokenType.Refresh),
-        getToken(TokenType.Access),
-        getAccountFlags(),
-        getEvidence(),
-        getCredential(),
-        getSavedServices(),
-      ])
+      const [registration, authRequest, refreshTokenObj, accountFlags, evidenceData, credential, nativeSavedServices] =
+        await Promise.all([
+          readStoredDeviceRegistration(account),
+          getAuthorizationRequest(),
+          getToken(TokenType.Refresh),
+          getAccountFlags(),
+          getEvidence(),
+          getCredential(),
+          getSavedServices(),
+        ])
 
       const refreshToken = refreshTokenObj?.token
-      const accessToken = accessTokenObj?.token
 
       let { issuer, clientId: clientID, registrationAccessToken } = registration
       // The token storage holds. One the server rotates during this unlock differs from it until it is saved.
@@ -631,14 +614,13 @@ export const useSecureActions = () => {
       const effectiveTokens = {
         refreshToken: freshTokens?.refresh_token ?? refreshToken,
         registrationAccessToken,
-        accessToken: freshTokens?.access_token ?? accessToken,
       }
 
       // A keychain write failure here used to abort an already-successful unlock and surface as
       // "Device Authentication Failed" (#4645). The tokens are in memory either way, and the next
       // unlock refreshes from the stored token again, so log and continue.
       try {
-        await updateTokens({ refreshToken: effectiveTokens.refreshToken, accessToken: effectiveTokens.accessToken })
+        await updateTokens({ refreshToken: effectiveTokens.refreshToken, accessToken: freshTokens?.access_token })
       } catch (error) {
         logger.error('[hydrateSecureState] Failed to persist tokens; continuing with in-memory tokens', error as Error)
       }
@@ -823,8 +805,7 @@ export const useSecureActions = () => {
         deleteEvidence(),
         deleteSavedServices(),
         deleteCredential(),
-        deleteToken(TokenType.Refresh),
-        deleteToken(TokenType.Access),
+        deleteSessionTokens(),
       ])
       // After the other tokens: iOS stores them under the client ID this clears. Best effort, so a failed
       // clear cannot stop a factory reset: removing the account next takes the registration with it.

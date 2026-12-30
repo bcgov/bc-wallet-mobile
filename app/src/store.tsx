@@ -203,12 +203,16 @@ export interface BCSCSecureState {
   /** The user is in the verify flow this session */
   inVerifyFlow: boolean
 
-  /** OAuth refresh token for API authentication */
+  /**
+   * OAuth refresh token for API authentication
+   * @deprecated Read and write through `useTokens` (`selectTokens` outside React) instead.
+   */
   refreshToken?: string
-  /** Registration access token for DCR updates */
+  /**
+   * Registration access token for DCR updates
+   * @deprecated Read and write through `useTokens` (`selectTokens` outside React) instead.
+   */
   registrationAccessToken?: string
-  /** Access token (largely unused from storage or state) */
-  accessToken?: string
 
   /**
    * Device code from authorization server
@@ -402,7 +406,6 @@ enum BCSCDispatchAction {
   UPDATE_SECURE_RESIDENTIAL_ADDRESS_DRAFT = 'bcsc/updateSecureResidentialAddressDraft',
   UPDATE_SECURE_REFRESH_TOKEN = 'bcsc/updateSecureRefreshToken',
   UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN = 'bcsc/updateSecureRegistrationAccessToken',
-  UPDATE_SECURE_ACCESS_TOKEN = 'bcsc/updateSecureAccessToken',
   UPDATE_SECURE_IS_EMAIL_VERIFIED = 'bcsc/updateSecureIsEmailVerified',
   UPDATE_SECURE_USER_SKIPPED_EMAIL_VERIFICATION = 'bcsc/updateSecureUserSkippedEmailVerification',
   UPDATE_SECURE_EMAIL_ADDRESS = 'bcsc/updateSecureEmailAddress',
@@ -909,18 +912,13 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_REFRESH_TOKEN: {
-      const refreshToken = (action?.payload || []).pop() ?? undefined
+      const refreshToken = readPayloadEntry<string>(action)
       const bcscSecure = { ...state.bcscSecure, refreshToken }
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN: {
-      const registrationAccessToken = (action?.payload || []).pop() ?? undefined
+      const registrationAccessToken = readPayloadEntry<string>(action)
       const bcscSecure = { ...state.bcscSecure, registrationAccessToken }
-      return { ...state, bcscSecure }
-    }
-    case BCSCDispatchAction.UPDATE_SECURE_ACCESS_TOKEN: {
-      const accessToken = (action?.payload || []).pop() ?? undefined
-      const bcscSecure = { ...state.bcscSecure, accessToken }
       return { ...state, bcscSecure }
     }
     case BCSCDispatchAction.UPDATE_SECURE_IS_EMAIL_VERIFIED: {

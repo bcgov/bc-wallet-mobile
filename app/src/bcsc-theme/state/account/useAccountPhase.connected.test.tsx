@@ -167,7 +167,7 @@ describe('card expiry notices, from the account provider to Home', () => {
       const later = new Date(START.getTime() + 2 * HOUR_MS)
       jest.setSystemTime(later)
       act(() => {
-        result.current.dispatch({ type: BCDispatchAction.UPDATE_SECURE_ACCESS_TOKEN, payload: ['unrelated'] })
+        result.current.dispatch({ type: BCDispatchAction.UPDATE_SECURE_USER_CODE, payload: ['unrelated'] })
       })
 
       expect(result.current.cardStatus.isExpired).toBe(true)

@@ -1,15 +1,13 @@
 import useRegistrationApi from '@/bcsc-theme/api/hooks/useRegistrationApi'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { readAccount } from '@/bcsc-theme/services/account'
 import { readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
+import { useTokens } from '@/bcsc-theme/state/tokens/useTokens'
 import { AppError, isAppError } from '@/errors/appError'
 import { ensureAppError } from '@/errors/errorHandler'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import { AppEventCode } from '@/events/appEventCode'
 import { AppAlerts, useAlerts } from '@/hooks/useAlerts'
-import { BCState } from '@/store'
-import { useStore } from '@bifold/core'
 import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native'
 import { useCallback, useMemo } from 'react'
 
@@ -43,14 +41,13 @@ export const useRegistrationService = () => {
   const { client, isClientReady } = useBCSCApiClientState()
   const registrationApi = useRegistrationApi(client, isClientReady)
   const navigation = useNavigation<NavigationProp<ParamListBase>>()
-  const [store] = useStore<BCState>()
-  const { clearRegistration } = useSecureActions()
+  const { registrationAccessToken, clearRegistration } = useTokens()
   const alerts = useAlerts(navigation)
   /**
    * Whether app state holds the registration access token, so `ensureRegistered` has nothing to wait for.
    * A hint for screens only: `ensureRegistered` itself asks the stored account.
    */
-  const isRegistered = Boolean(store.bcscSecure.registrationAccessToken)
+  const isRegistered = Boolean(registrationAccessToken)
 
   /** @returns whether a mapped registration alert was shown */
   const emitRegistrationAlert = useCallback(
@@ -141,9 +138,9 @@ export const useRegistrationService = () => {
    * Deletes the current IAS client registration and creates a fresh one. The account keeps its
    * security method and nickname.
    *
-   * The old registration is cleared from the device before the new one is created. If the new
-   * registration then fails, the account has no registration (rather than a client ID the server has
-   * deleted) and `ensureRegistered` registers it again.
+   * The old registration and its tokens are cleared from the device before the new one is created. If
+   * the new registration then fails, the account has no registration (rather than a client ID the server
+   * has deleted) and `ensureRegistered` registers it again.
    *
    * @throws AppError `ACCOUNT_NOT_FOUND` when there is no native account to hold the registration
    */

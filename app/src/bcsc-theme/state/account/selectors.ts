@@ -1,5 +1,6 @@
 import { BCSCAccount } from '@/bcsc-theme/contexts/BCSCAccountContext'
 import { BCState } from '@/store'
+import { selectTokens } from '../tokens/selectors'
 import { selectVerificationState } from '../verification/selectors'
 import { AccountPhase, getAccountPhase } from './account-phase'
 import { isRefreshTokenExpired } from './refresh-token'
@@ -33,7 +34,7 @@ export const selectAccountPhase = (state: BCState, account: BCSCAccount | null, 
     {
       isVerified,
       cardInactive: isCardInactive,
-      credentialExpired: isRefreshTokenExpired(state.bcscSecure.refreshToken, now),
+      credentialExpired: isRefreshTokenExpired(selectTokens(state).refreshToken, now),
       cardExpiresAt: account?.account_expiration_date,
     },
     now

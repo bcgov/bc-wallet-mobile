@@ -605,8 +605,8 @@ The device registration is the client ID, the issuer and the registration access
 and the three are saved together and cleared together.
 
 - `device-registration.ts` (`bcsc-theme/services/`) is the only code that reads, saves and clears the
-  registration. Hooks reach it through `saveRegistration` and `clearRegistration` in `useSecureActions`, which
-  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and direct
+  registration. Hooks reach it through `saveRegistration` and `clearRegistration` in `useTokens`, which also
+  keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and direct
   `getToken`, `getTokenWithDiagnostics`, `setToken` or `deleteToken` calls that pass `TokenType.Registration`,
   everywhere else in `app/src`, apart from `*.test.ts` and `*.test.tsx` files.
 - A registration the server returns (create, update, or a rotated token) is saved with one native call. It
@@ -620,8 +620,9 @@ and the three are saved together and cleared together.
   registers it again, instead of holding a client ID the server has deleted. The clear also removes the copy
   of the client ID that an Android authorization request carried over from v3 can hold, because unlock fills
   a missing client ID in from it.
-- Delete the access and refresh tokens before clearing the registration: iOS stores every token under the
-  client ID.
+- The access and refresh tokens go with the registration they were issued to. `clearRegistration` in
+  `useTokens` deletes them first, because iOS stores every token under the client ID. Account removal clears
+  through the services, so it keeps that order itself.
 - The storage did not move. The client ID and issuer are on the native account record and the token is in the
   keychain (iOS) or the encrypted tokens file (Android), so an upgrade reads what the previous release wrote.
 - Unlock still fills in a missing client ID from the token and, on Android, repairs a client ID the server

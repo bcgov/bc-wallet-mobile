@@ -107,6 +107,18 @@ describe('useTokens', () => {
     expect(result.current.registrationAccessToken).toBeUndefined()
   })
 
+  it('has no tokens at all once a registration is cleared, as they were issued to it', async () => {
+    const { result, client } = renderWithTokens()
+
+    await act(async () => {
+      await result.current.clearRegistration()
+    })
+
+    expect(result.current.registrationAccessToken).toBeUndefined()
+    expect(result.current.refreshToken).toBeUndefined()
+    expect(client?.tokens).toBeUndefined()
+  })
+
   it('saves and clears the tokens before the API client exists', async () => {
     const { result } = renderWithTokens({}, null)
 
@@ -167,7 +179,21 @@ describe('useTokens', () => {
     expect(result.current.registrationAccessToken).toBe('registration-1')
   })
 
-  // Pins what unlock reads back from native storage; goes when the tokens move into the store
+  it('keeps the registration when its tokens cannot be deleted', async () => {
+    jest.mocked(deleteToken).mockRejectedValueOnce(tokenDeleteError)
+    const { result } = renderWithTokens()
+
+    await act(async () => {
+      await expect(result.current.clearRegistration()).rejects.toMatchObject({
+        appEvent: AppEventCode.TOKEN_DELETE_FAILED,
+      })
+    })
+
+    expect(result.current.registrationAccessToken).toBe('registration-1')
+  })
+
+  // Pins the native save, and goes when the tokens move into the store. Unlock reads back everything but the
+  // access token, which nothing reads
   describe('native save', () => {
     it('saves the refresh and access tokens', async () => {
       const { result } = renderWithTokens()
@@ -191,6 +217,18 @@ describe('useTokens', () => {
       expect(deleteToken).toHaveBeenCalledTimes(2)
       expect(deleteToken).toHaveBeenCalledWith(TokenType.Refresh)
       expect(deleteToken).toHaveBeenCalledWith(TokenType.Access)
+    })
+
+    it('deletes the tokens before it clears the registration, as iOS stores them under its client ID', async () => {
+      const { result } = renderWithTokens()
+
+      await act(async () => {
+        await result.current.clearRegistration()
+      })
+
+      expect(deleteToken).toHaveBeenCalledTimes(2)
+      const lastTokenDelete = Math.max(...jest.mocked(deleteToken).mock.invocationCallOrder)
+      expect(lastTokenDelete).toBeLessThan(jest.mocked(clearRegistration).mock.invocationCallOrder[0])
     })
   })
 })

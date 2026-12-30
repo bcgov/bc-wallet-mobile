@@ -18,18 +18,17 @@ import { selectTokens } from './selectors'
  * refresh the client makes on its own changes only that copy. Locking the app empties the store but leaves
  * that copy on purpose: a status push that arrives while the app is locked refreshes it.
  *
- * Clear the tokens before the registration: iOS stores every token under the client ID that
- * `clearRegistration` removes.
+ * `clearRegistration` clears the tokens too, as they were issued to that registration. If they cannot be
+ * deleted, the registration stays.
  *
  * @returns The saved tokens, each undefined when none is saved; `updateTokens` to save the ones IAS returned;
- *   `clearTokens` to delete the refresh and access tokens, which keeps the registration; and
- *   `saveRegistration` and `clearRegistration`, which save and clear the registration access token together
- *   with its client ID.
+ *   `clearTokens` to delete the refresh and access tokens, which keeps the registration; `saveRegistration` to
+ *   save the registration access token together with its client ID; and `clearRegistration` to clear them all.
  */
 export const useTokens = () => {
   const [store, dispatch] = useStore<BCState>()
   const { client } = useBCSCApiClientState()
-  const { updateTokens: saveTokens, saveRegistration, clearRegistration } = useSecureActions()
+  const { updateTokens: saveTokens, saveRegistration, clearRegistration: clearStoredRegistration } = useSecureActions()
   const { refreshToken, registrationAccessToken } = selectTokens(store)
 
   const updateTokens = useCallback(
@@ -49,6 +48,12 @@ export const useTokens = () => {
     dispatch({ type: BCDispatchAction.UPDATE_SECURE_REFRESH_TOKEN, payload: [] })
     client?.clearTokens()
   }, [client, dispatch])
+
+  const clearRegistration = useCallback(async () => {
+    // First, as iOS stores the tokens under the client ID cleared next
+    await clearTokens()
+    await clearStoredRegistration()
+  }, [clearTokens, clearStoredRegistration])
 
   return useMemo(
     () => ({ refreshToken, registrationAccessToken, updateTokens, clearTokens, saveRegistration, clearRegistration }),

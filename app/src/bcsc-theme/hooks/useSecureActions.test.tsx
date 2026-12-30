@@ -607,6 +607,7 @@ describe('useSecureActions', () => {
       expect(reRegisterNewestKey).not.toHaveBeenCalled()
       expect(mockGetTokensForRefreshToken).toHaveBeenCalledTimes(2)
       expect(setToken).toHaveBeenCalledWith(TokenType.Refresh, 'new-refresh')
+      expect(setToken).toHaveBeenCalledWith(TokenType.Access, 'new-access')
       // The rotated token is saved with the client ID it belongs to, never as a token on its own
       expect(setRegistration).toHaveBeenCalledTimes(1)
       expect(setRegistration).toHaveBeenCalledWith('client-1', 'https://idsit.gov.bc.ca', 'rotated-token')
@@ -1532,7 +1533,6 @@ describe('useSecureActions', () => {
       expect(hydrate).toBeDefined()
       expect(hydrate![0].payload[0]).toMatchObject({
         refreshToken: 'fresh-refresh',
-        accessToken: 'fresh-access',
       })
     })
   })

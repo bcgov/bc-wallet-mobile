@@ -10,6 +10,7 @@ import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCre
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
+import { useTokens } from '@/bcsc-theme/state/tokens/useTokens'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { selectVerificationRequestCheck, selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import {
@@ -47,7 +48,6 @@ import { readStoredDeviceRegistration, StoredDeviceRegistration } from '../servi
 import { useEvidenceService } from '../services/hooks/useEvidenceService'
 import { useRegistrationService } from '../services/hooks/useRegistrationService'
 import { useTokenService } from '../services/hooks/useTokenService'
-import useSecureActions from './useSecureActions'
 import { SystemCheckScope } from './useSystemChecks'
 
 const updateRegistration = ({
@@ -71,7 +71,7 @@ const rotateKey = async ({
 }: {
   client: BCSCApiClient
   logger: BifoldLogger
-  saveRegistration: ReturnType<typeof useSecureActions>['saveRegistration']
+  saveRegistration: ReturnType<typeof useTokens>['saveRegistration']
   fallbackRegistrationAccessToken?: string
 }): Promise<KeyRotationResult> => {
   // Read fresh, not the store fallback: UpdateDeviceRegistrationSystemCheck's onFail may have rotated it this pass.
@@ -183,7 +183,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const tokenApi = useTokenApi(client as BCSCApiClient)
   const tokenService = useTokenService()
   const registrationService = useRegistrationService()
-  const { saveRegistration } = useSecureActions()
+  const { refreshToken, registrationAccessToken, saveRegistration } = useTokens()
   const { recordVerificationRequestStatus } = useVerificationRequest()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const navigation = useNavigation()
@@ -266,17 +266,17 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     const getIdToken = () => tokenService.getCachedIdTokenMetadata({ refreshCache: false })
 
     const systemChecks: SystemCheckStrategy[] = []
-    const refreshTokenExpired = isRefreshTokenExpired(store.bcscSecure.refreshToken, new Date())
+    const refreshTokenExpired = isRefreshTokenExpired(refreshToken, new Date())
 
     // EventReasonAlerts needs the cached id token of any device with a usable refresh token, verified or
     // not; hydration never fetches one when the stored refresh token is expired, so it'd misfire (#4654).
-    const shouldRunIdTokenChecks = !!store.bcscSecure.refreshToken && !refreshTokenExpired
+    const shouldRunIdTokenChecks = !!refreshToken && !refreshTokenExpired
     // Needs the user's chosen nickname: without one (e.g. during initial onboarding) the check fails with
     // "No client name found for registration update" on every launch until setup completes.
-    const shouldUpdateRegistration = isBCSCBundle && !!store.bcscSecure.registrationAccessToken && !!nickname
+    const shouldUpdateRegistration = isBCSCBundle && !!registrationAccessToken && !!nickname
     // Key rotation (#3876): gated like the registration update but deliberately skips selectedNickname
     // (rotation doesn't need one).
-    const shouldRotateKey = isBCSCBundle && !!store.bcscSecure.registrationAccessToken && isVerified
+    const shouldRotateKey = isBCSCBundle && !!registrationAccessToken && isVerified
 
     if (shouldRunIdTokenChecks) {
       systemChecks.push(
@@ -309,7 +309,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
               return Promise.reject(new Error('Missing deviceCode or userCode for verification token exchange'))
             }
             // Token exists, nothing to check
-            if (store.bcscSecure.refreshToken) {
+            if (refreshToken) {
               return Promise.resolve(undefined)
             }
             return tokenApi.checkDeviceCodeStatus(deviceCode, userCode)
@@ -324,7 +324,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
         new PendingVerificationRecoverySystemCheck(
           () => {
             // Token exists, nothing to check
-            if (store.bcscSecure.refreshToken) {
+            if (refreshToken) {
               return Promise.resolve(true)
             }
             return tokenService.checkVerificationStatus(deviceCode, userCode)
@@ -377,7 +377,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
               client: client as BCSCApiClient,
               logger,
               saveRegistration,
-              fallbackRegistrationAccessToken: store.bcscSecure.registrationAccessToken,
+              fallbackRegistrationAccessToken: registrationAccessToken,
             }),
           utils
         )
@@ -389,7 +389,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     isVerified,
     requestCheck,
     deviceCodes,
-    store.bcscSecure,
+    refreshToken,
+    registrationAccessToken,
     acceptedTermsOfUseVersion,
     updateAcceptedTermsOfUseVersion,
     nickname,

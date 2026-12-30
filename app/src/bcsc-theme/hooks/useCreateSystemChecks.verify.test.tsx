@@ -25,7 +25,7 @@ const mockUseEvidenceService = jest.fn()
 const mockUseNavigation = jest.fn()
 const mockUseNavigationContainer = jest.fn()
 const mockUseServerStatus = jest.fn()
-const mockUseSecureActions = jest.fn()
+const mockSaveRegistration = jest.fn()
 
 jest.mock('@bifold/core', () => ({
   useStore: () => mockUseStore(),
@@ -35,10 +35,11 @@ jest.mock('@bifold/core', () => ({
 jest.mock('@/bcsc-theme/hooks/useBCSCApiClient', () => ({
   useBCSCApiClientState: () => mockUseBCSCApiClientState(),
 }))
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: () => mockUseSecureActions(),
-}))
+// The tokens come from the mocked store; only the registration write is replaced
+jest.mock('@/bcsc-theme/state/tokens/useTokens', () => {
+  const { selectTokens } = jest.requireActual('@/bcsc-theme/state/tokens/selectors')
+  return { useTokens: () => ({ ...selectTokens(mockUseStore()[0]), saveRegistration: mockSaveRegistration }) }
+})
 jest.mock('@/bcsc-theme/state/bcsc-credential/useBCSCCredential', () => {
   const credential = { credentialMetadata: undefined, replaceCredentialMetadataIfUnchanged: jest.fn() }
   return { useBCSCCredential: () => credential }
@@ -117,7 +118,6 @@ const runVerifyScope = async (bcscSecure: Record<string, unknown>) => {
   mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
   mockUseNavigationContainer.mockReturnValue({ isNavigationReady: true })
   mockUseServerStatus.mockReturnValue({ serverStatus: null, refresh: jest.fn() })
-  mockUseSecureActions.mockReturnValue({ saveRegistration: jest.fn() })
 
   const { result, rerender } = renderHook(() => useCreateSystemChecks())
   updateSecureState = (next) => {

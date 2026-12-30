@@ -4,12 +4,12 @@ import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useNavigation } from '@react-navigation/core'
 import { NavigationProp, ParamListBase } from '@react-navigation/native'
 import { useCallback } from 'react'
-import { deleteToken, TokenType } from 'react-native-bcsc-core'
 import { withAccount } from '../api/hooks/withAccountGuard'
 import { DeviceRegistration, readDeviceRegistration } from '../services/device-registration'
 import { useRegistrationService } from '../services/hooks/useRegistrationService'
 import { useAppSecurity } from '../state/app-security/useAppSecurity'
 import { useBCSCCredential } from '../state/bcsc-credential/useBCSCCredential'
+import { useTokens } from '../state/tokens/useTokens'
 import { useSecureActions } from './useSecureActions'
 import { discardInFlightVerificationRequests } from './useVideoPrompts'
 
@@ -24,8 +24,9 @@ import { discardInFlightVerificationRequests } from './useVideoPrompts'
  *      (new account vs. transfer), so the verify flow restarts at the setup question. This happens
  *      before the native deletes, so if one fails the surviving record is read back at the next unlock
  *   2. Deletes the existing IAS registration
- *   3. Deletes all verification data and the access and refresh tokens from native storage
- *   4. Clears the old registration from the device (client ID and registration access token together)
+ *   3. Deletes all verification data from native storage
+ *   4. Clears the old registration from the device (client ID and registration access token together), with
+ *      the access and refresh tokens issued to it
  *   5. Clears the saved account details, which describe the registration just deleted
  *   6. Creates a new IAS registration, saving its client ID and token together
  *
@@ -50,7 +51,8 @@ export const useVerificationReset = () => {
   const [, dispatch] = useStore<BCState>()
   const { walletKey, securityMethod } = useAppSecurity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { clearSecureState, clearRegistration, deleteVerificationData } = useSecureActions()
+  const { clearSecureState, deleteVerificationData } = useSecureActions()
+  const { clearRegistration } = useTokens()
   const { clearCredentialMetadata } = useBCSCCredential()
   const navigation = useNavigation<NavigationProp<ParamListBase>>()
   const { factoryResetAlert } = useAlerts(navigation)
@@ -111,10 +113,8 @@ export const useVerificationReset = () => {
 
           await deleteRegistration(registration)
 
-          // Delete verification data from native storage (credential, auth request, account flags, additional evidence, tokens)
+          // Delete verification data from native storage (credential, auth request, account flags, additional evidence)
           await deleteVerificationData()
-          await Promise.all([deleteToken(TokenType.Access), deleteToken(TokenType.Refresh)])
-          // After the other tokens: iOS stores them under the client ID this clears
           await clearRegistration()
           logger.info('[useVerificationReset] Verification data, tokens and registration deleted from native storage')
 
