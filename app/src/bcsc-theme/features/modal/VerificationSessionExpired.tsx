@@ -13,11 +13,10 @@ type VerificationSessionExpiredProps = StackScreenProps<BCSCVerifyStackParams, B
 /**
  * Blocking modal shown when the verification session (device_code) has expired.
  *
- * Reached from the VERIFY-scope system check and the evidence-401 error policy (see issue #4050).
- * Tapping the button performs a full factory reset so the user restarts verification from a clean
- * state; clearing state re-routes RootStack to the OnboardingStack — which does not register this
- * route, so the modal dismisses. If the reset fails, surface the factory-reset alert so the user
- * isn't stranded on a dead screen.
+ * Reached from the VERIFY-scope system check and from a 401 on an evidence request. Tapping the button
+ * performs a full factory reset so the user restarts verification from a clean state: the reset removes
+ * the account, the root leaves the verify phase, and this modal goes with the verify stack. If the reset
+ * fails, surface the factory-reset alert so the user isn't stranded on a dead screen.
  *
  * @returns The VerificationSessionExpired component.
  */

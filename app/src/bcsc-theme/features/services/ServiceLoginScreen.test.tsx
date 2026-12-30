@@ -53,10 +53,8 @@ const createMockPairingService = () =>
     hasPendingPairing: false,
     consumePendingPairing: jest.fn(),
     onNavigationRequest: jest.fn(() => () => {}),
-    onPendingStateChange: jest.fn(() => () => {}),
     handlePairing: jest.fn(),
     processPendingPairing: jest.fn(),
-    clearPendingPairing: jest.fn(),
     getPendingPairing: jest.fn(),
   }) as unknown as PairingService
 
@@ -793,22 +791,6 @@ describe('ServiceLogin', () => {
       )
     }
 
-    it('consumes pending pairing when hasPendingPairing is true', () => {
-      const mockConsumePendingPairing = jest.fn()
-      const mockPairingService = {
-        ...createMockPairingService(),
-        hasPendingPairing: true,
-        consumePendingPairing: mockConsumePendingPairing,
-      } as unknown as PairingService
-
-      const { getByTestId } = renderWithDefaultState(mockPairingService)
-
-      fireEvent.press(getByTestId('com.ariesbifold:id/ServiceLoginCancel'))
-
-      expect(mockConsumePendingPairing).toHaveBeenCalled()
-      expect(mockNavigation.goBack).not.toHaveBeenCalled()
-    })
-
     it('goes back when navigation can go back', () => {
       mockNavigation.canGoBack.mockReturnValue(true)
 
@@ -819,7 +801,7 @@ describe('ServiceLogin', () => {
       expect(mockNavigation.goBack).toHaveBeenCalled()
     })
 
-    it('navigates to home tab when no pending pairing and no back stack', () => {
+    it('navigates to the home tab when nothing is beneath it', () => {
       mockNavigation.canGoBack.mockReturnValue(false)
 
       const { getByTestId } = renderWithDefaultState(createMockPairingService())

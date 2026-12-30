@@ -1,5 +1,3 @@
-import { TestIds } from '@/test-ids/registry'
-import { testIdWithKey } from '@bifold/core'
 import { createHeaderBackButton } from '../components/HeaderBackButton'
 import { createStackHeader } from '../components/NavigationHeaders'
 import { getMainStackHeaderOptions } from './header-options'
@@ -13,7 +11,6 @@ describe('getMainStackHeaderOptions', () => {
       headerLeft: createHeaderBackButton,
       headerShadowVisible: false,
       headerBackTitleVisible: false,
-      headerBackTestID: testIdWithKey(TestIds.common.back),
     })
     expect(options.headerRight).toEqual(expect.any(Function))
   })

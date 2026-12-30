@@ -7,9 +7,9 @@ import { useCallback } from 'react'
  * home screen, *preserving* their verification progress so they can resume later — unlike
  * {@link useRestartVerification}, which wipes progress.
  *
- * Leaving the verify flow makes the RootStack render the MainStack instead of the VerifyStack (see
- * RootStack `showVerifyStack`). No verification data is cleared, so the user can pick up where they
- * left off via the home screen's "continue verification" notification (which re-enters the flow).
+ * Leaving the verify flow moves the root from the verify phase to main (see `getRootPhase`). No
+ * verification data is cleared, so the user can pick up where they left off via the home screen's
+ * "continue verification" notification (which re-enters the flow).
  *
  * Only a deferred verifier (or developer mode) is offered this exit; see
  * {@link useVerificationExitPolicy} for who gets which way out.

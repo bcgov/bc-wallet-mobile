@@ -686,6 +686,15 @@ navigation action, is two sources of truth that can disagree, across unlock, loc
 fallback. The declarative switch had the slide available all along; it only needed the animation turned
 back on and told which way each change goes.
 
+**Why each phase is its own stack**, and not a `Group` on one navigator or an Expo Router route group: a phase
+stack is a lifetime as well as a route table. Its hooks, its loading gate and its choice of first screen start
+when the phase is entered and end when it is left, and a `Group` can hold none of them. On one navigator, a route
+that two phases share would also stay open across the change between them, because React Navigation keeps every
+open route whose name is still registered: a no-internet modal open at a lock would be left with nothing beneath
+it. A `Group` is for sharing registrations between stacks, as `renderSystemModals` does. Expo Router brings its
+own navigation core, while Bifold's screens import React Navigation 6, and it needs Expo, which the app removed.
+Look at it again if Bifold moves off React Navigation 6.
+
 ## Safe areas: chrome in view on its first frame reads the hook
 
 A native `SafeAreaView` learns its inset after it mounts: the view reports the inset to the renderer as a

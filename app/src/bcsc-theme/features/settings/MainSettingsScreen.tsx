@@ -24,7 +24,7 @@ export const MainSettingsScreen: React.FC<MainSettingsScreenProps> = ({ navigati
   // ServiceOutage screen instead of running `proceed`.
   const guardServer = (proceed: () => void) => () => {
     if (!isServerAvailable) {
-      navigation.navigate(BCSCModals.ServiceOutage, {})
+      navigation.navigate(BCSCModals.ServiceOutage)
       return
     }
     proceed()

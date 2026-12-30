@@ -108,9 +108,8 @@ const useVerificationRouting = (appReady: boolean) => {
     !verifyPromptAnswered && ((verificationSkipped === undefined && needsVerification) || resumeBlockedByOutage)
 
   // Render the verify journey when the prompt is due, OR whenever verification is actively in
-  // progress. Combining both into a single VerifyStack render keeps it mounted across the prompt →
-  // in-progress transition, so VerifyPrompt → AccountSetup animates as an in-stack slide instead of
-  // a RootStack swap.
+  // progress. Combining both keeps the phase on verify from the prompt to in progress, so the next
+  // step slides in within one verify stack.
   const showVerifyStack = showVerifyPrompt || pendingVerificationResume || (!isVerified && isVerificationInProgress)
 
   // Answering the prompt settles the startup resume too: Skip on the outage fallback is the user's way to
