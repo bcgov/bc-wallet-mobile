@@ -1,4 +1,4 @@
-import BCSCApiClient from '@/bcsc-theme/api/client'
+import BCSCApiClient, { CLOCK_CHECK_MAX_WAIT_MS } from '@/bcsc-theme/api/client'
 import { loadPersistedJwk, persistJwk } from '@/bcsc-theme/api/jwk-cache'
 import { createRefreshTokenRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
 import { BCSC_API_TIMEOUT_MS, JWK_CACHE_TTL_MS } from '@/constants'
@@ -1928,6 +1928,38 @@ describe('BCSC Client', () => {
 
         await expect(postToken(client)).resolves.toMatchObject({ status: 200 })
         expect(adapter).toHaveBeenCalledTimes(1)
+      })
+
+      it('sends the token request once a slow check reaches the cap, and still takes its reading', async () => {
+        jest.useFakeTimers({ doNotFake: ['Date'] })
+        try {
+          const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+          const adapter = jest.fn(resolveOk)
+          client.client.defaults.adapter = adapter
+          let answer = () => {}
+          client.setClockCheck(
+            () =>
+              new Promise<void>((resolve) => {
+                answer = () => {
+                  client.recordServerTime(new Date(DEVICE_NOW - 60 * MINUTE_MS))
+                  resolve()
+                }
+              })
+          )
+
+          const request = postToken(client)
+          await jest.advanceTimersByTimeAsync(CLOCK_CHECK_MAX_WAIT_MS - 1)
+          expect(adapter).not.toHaveBeenCalled()
+
+          await jest.advanceTimersByTimeAsync(1)
+          await expect(request).resolves.toMatchObject({ status: 200 })
+          expect(adapter).toHaveBeenCalledTimes(1)
+
+          answer()
+          expect(client.isClockSkewed).toBe(true)
+        } finally {
+          jest.useRealTimers()
+        }
       })
 
       it('does not run the check when there is a reading', async () => {
