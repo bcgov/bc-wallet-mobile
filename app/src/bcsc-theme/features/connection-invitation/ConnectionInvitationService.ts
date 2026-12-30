@@ -1,6 +1,6 @@
 import { AbstractBifoldLogger } from '@bifold/core'
 
-import { ConnectionInvitationListener, ConnectionInvitationPayload, PendingConnectionInvitationListener } from './types'
+import { ConnectionInvitationListener, ConnectionInvitationPayload } from './types'
 
 /**
  * Buffers out-of-band connection invitations that arrive before the agent is
@@ -15,7 +15,6 @@ import { ConnectionInvitationListener, ConnectionInvitationPayload, PendingConne
  */
 export class ConnectionInvitationService {
   private readonly listeners = new Set<ConnectionInvitationListener>()
-  private readonly pendingStateListeners = new Set<PendingConnectionInvitationListener>()
   private pending: ConnectionInvitationPayload | null = null
 
   constructor(private readonly logger: AbstractBifoldLogger) {}
@@ -31,7 +30,6 @@ export class ConnectionInvitationService {
     if (this.pending) {
       const payload = this.pending
       this.pending = null
-      this.notifyPendingStateChange()
       listener(payload)
     }
 
@@ -40,27 +38,9 @@ export class ConnectionInvitationService {
     }
   }
 
-  /**
-   * Subscribe to pending-state changes (useful for UI indicators). Emits the
-   * current state immediately on subscription.
-   */
-  public onPendingStateChange(listener: PendingConnectionInvitationListener): () => void {
-    this.pendingStateListeners.add(listener)
-    listener(this.hasPending)
-    return () => {
-      this.pendingStateListeners.delete(listener)
-    }
-  }
-
   /** Whether an invitation is buffered waiting for a consumer. */
   public get hasPending(): boolean {
     return this.pending !== null
-  }
-
-  /** Clear any pending invitation without processing it. */
-  public clearPending(): void {
-    this.pending = null
-    this.notifyPendingStateChange()
   }
 
   /**
@@ -80,16 +60,10 @@ export class ConnectionInvitationService {
     } else {
       this.logger.info('[ConnectionInvitationService] Buffering invitation (no listeners)')
       this.pending = payload
-      this.notifyPendingStateChange()
     }
   }
 
   private emit(payload: ConnectionInvitationPayload): void {
     this.listeners.forEach((listener) => listener(payload))
-  }
-
-  private notifyPendingStateChange(): void {
-    const hasPending = this.hasPending
-    this.pendingStateListeners.forEach((listener) => listener(hasPending))
   }
 }

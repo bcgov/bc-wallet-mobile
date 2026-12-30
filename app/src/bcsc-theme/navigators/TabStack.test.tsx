@@ -216,7 +216,7 @@ describe('BCSCTabStack', () => {
       act(() => getListeners(BCSCScreens.Services).tabPress(event))
 
       expect(event.preventDefault).toHaveBeenCalled()
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
     })
 
     it('redirects on Services focus, not just tab press', () => {
@@ -224,7 +224,7 @@ describe('BCSCTabStack', () => {
 
       act(() => getListeners(BCSCScreens.Services).focus())
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
     })
 
     it('redirects to the outage screen even for an unverified account', () => {
@@ -236,7 +236,7 @@ describe('BCSCTabStack', () => {
 
       act(() => getListeners(BCSCScreens.Services).tabPress(event))
 
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
       expect(mockNavigation.navigate).not.toHaveBeenCalledWith(BCSCScreens.ReverifyAccount, expect.anything())
     })
 

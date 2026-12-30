@@ -7,7 +7,6 @@ import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
 import { CardProcess, toCardProcess, toNativeCardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
-import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction, BCSCSecureState, BCState, NonBCSCUserMetadata } from '@/store'
 import { throwNativeBcscError } from '@bcsc-theme/utils/native-error-map'
 import { BifoldLogger, TOKENS, useServices, useStore } from '@bifold/core'
@@ -57,6 +56,7 @@ import {
 } from '../utils/registration-token'
 import { stripDisallowedNameCharacters } from '../utils/validation'
 import { useBCSCApiClientState } from './useBCSCApiClient'
+import { useVerificationReminders } from './useVerificationReminders'
 
 /**
  * Hook to manage secure state and actions for sensitive data.
@@ -97,6 +97,7 @@ export const useSecureActions = () => {
   const { updateDidAuthenticate, updateWalletKey } = useAppSecurity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client: apiClient, isClientReady } = useBCSCApiClientState()
+  const { cancelVerificationReminders } = useVerificationReminders()
   const { verificationStarted } = useVerificationProgress()
 
   // Persistence layer: direct native storage operations, not for external use
@@ -825,13 +826,13 @@ export const useSecureActions = () => {
         logger.warn('Registration not cleared; continuing, as removing the account removes it')
       }
       // doesn't throw
-      await cancelVerificationReminders(logger)
+      await cancelVerificationReminders()
       logger.info('Secure data deleted from native storage')
     } catch (error) {
       logger.error('Failed to delete secure data:', error as Error)
       throwNativeBcscError(error)
     }
-  }, [logger])
+  }, [logger, cancelVerificationReminders])
 
   /**
    *  Deletes all verification artifacts from native storage but preserves tokens.
@@ -841,13 +842,13 @@ export const useSecureActions = () => {
     try {
       await Promise.all([deleteAuthorizationRequest(), deleteAccountFlags(), deleteEvidence(), deleteCredential()])
       // doesn't throw
-      await cancelVerificationReminders(logger)
+      await cancelVerificationReminders()
       logger.info('Verification data deleted from native storage')
     } catch (error) {
       logger.error('Failed to delete verification data:', error as Error)
       throwNativeBcscError(error)
     }
-  }, [logger])
+  }, [logger, cancelVerificationReminders])
 
   /**
    * Deletes card info (birthdate and serial) from native storage, then from secure state. Other

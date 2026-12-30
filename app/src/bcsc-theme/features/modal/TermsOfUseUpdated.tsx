@@ -1,12 +1,16 @@
 import { TermsOfUseResponseData } from '@/bcsc-theme/api/hooks/useConfigApi'
 import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
-import { BCSCMainStackParams, BCSCModals, BCSCScreens, BCSCStacks } from '@/bcsc-theme/types/navigators'
+import { BCSCMainStackParams, BCSCModals, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { StackScreenProps } from '@react-navigation/stack'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TermsOfUseContent } from '../onboarding/TermsOfUseContent'
 
-type TermsOfUseUpdatedProps = StackScreenProps<BCSCMainStackParams, BCSCModals.TermsOfUseUpdated>
+// Registered in the main and verify stacks, so it may only navigate where both can. A union has only the
+// routes they share; an intersection would allow one that a single stack registers
+type TermsOfUseUpdatedParams = Pick<BCSCMainStackParams | BCSCVerifyStackParams, BCSCModals.TermsOfUseUpdated>
+
+type TermsOfUseUpdatedProps = StackScreenProps<TermsOfUseUpdatedParams, BCSCModals.TermsOfUseUpdated>
 
 /**
  * Blocking modal displayed when the server's Terms of Use version differs from the
@@ -24,14 +28,8 @@ export const TermsOfUseUpdated = ({ navigation }: TermsOfUseUpdatedProps): React
     (termsOfUse: TermsOfUseResponseData) => {
       updateAcceptedTermsOfUseVersion(String(termsOfUse.version))
 
-      // Dismiss deterministically: return to the previous route if there is one,
-      // otherwise fall back to the tab stack so the user is never stranded.
-      if (navigation.canGoBack()) {
-        navigation.goBack()
-        return
-      }
-
-      navigation.navigate(BCSCStacks.Tab, { screen: BCSCScreens.Home })
+      // The system check opens this over a screen of its stack, so there is always one to return to
+      navigation.goBack()
     },
     [updateAcceptedTermsOfUseVersion, navigation]
   )

@@ -32,6 +32,8 @@ import Services from '../features/services/Services'
 import { useCardStatus } from '../hooks/useCardStatus'
 import { BCSCMainStackParams, BCSCModals, BCSCScreens, BCSCStacks, BCSCTabStackParams } from '../types/navigators'
 
+const Tab = createBottomTabNavigator<BCSCTabStackParams>()
+
 const ScopedCredentialStack: React.FC = () => (
   <CredentialsReadyGate testID={testIdWithKey(TestIds.main.wallet.loading)}>
     <OpenIDCredentialRecordProvider>
@@ -176,7 +178,6 @@ const createAnimatedTabBar = (onActiveTabChange: (routeName: string) => void) =>
 }
 
 const BCSCTabStack: React.FC = () => {
-  const Tab = createBottomTabNavigator<BCSCTabStackParams>()
   const theme = useTheme()
   const notifications = useNotifications()
   const { customNotifications } = useCustomNotifications()
@@ -205,7 +206,7 @@ const BCSCTabStack: React.FC = () => {
 
     if (!isServerAvailable) {
       logger.debug('[BCSCTabStack] Server unavailable, redirecting to ServiceOutage screen')
-      navigation.navigate(BCSCModals.ServiceOutage, {})
+      navigation.navigate(BCSCModals.ServiceOutage)
     } else if (isExpired) {
       logger.debug('[BCSCTabStack] User is expired, redirecting to Expired screen')
       navigation.navigate(BCSCScreens.ReverifyAccount, { isExpired })

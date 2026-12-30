@@ -1,5 +1,4 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
-import { BCSCScreens, BCSCStacks } from '@/bcsc-theme/types/navigators'
 import { BCLocalStorageKeys } from '@/store'
 import { PersistentStorage } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
@@ -60,7 +59,6 @@ describe('TermsOfUseUpdated', () => {
 
   it('persists the accepted terms version and goes back when accept is pressed', async () => {
     const storageSpy = jest.spyOn(PersistentStorage, 'storeValueForKey').mockResolvedValue()
-    mockNavigation.canGoBack.mockReturnValue(true)
 
     await renderAndAccept()
 
@@ -72,17 +70,5 @@ describe('TermsOfUseUpdated', () => {
       BCLocalStorageKeys.BCSC,
       expect.objectContaining({ acceptedTermsOfUseVersion: '9' })
     )
-  })
-
-  it('falls back to the tab stack when there is no screen to go back to', async () => {
-    mockNavigation.canGoBack.mockReturnValue(false)
-
-    await renderAndAccept()
-
-    await waitFor(() => {
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCStacks.Tab, { screen: BCSCScreens.Home })
-    })
-
-    expect(mockNavigation.goBack).not.toHaveBeenCalled()
   })
 })

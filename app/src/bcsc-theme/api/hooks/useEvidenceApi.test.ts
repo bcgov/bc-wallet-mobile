@@ -55,11 +55,18 @@ describe('useEvidenceApi - verification deadline reconciliation', () => {
 
   const renderApi = () => renderHook(() => useEvidenceApi(apiClient)).result
 
+  const expectRemindersCancelledOnce = () => {
+    expect(cancelVerificationReminders).toHaveBeenCalledTimes(1)
+    expect(cancelVerificationReminders).toHaveBeenCalledWith(mockLogger)
+  }
+
   beforeEach(() => {
     jest.clearAllMocks()
     mockUpdateDeviceCodes.mockResolvedValue(undefined)
     ;(getAccount as jest.Mock).mockResolvedValue({ clientID: 'client-id', issuer: 'issuer' })
     jest.mocked(Bifold.useStore).mockReturnValue([mockStore as Bifold.State, mockDispatch])
+    // The same logger the API client holds, as in the app
+    jest.mocked(Bifold.useServices).mockReturnValue([mockLogger as unknown as Bifold.BifoldLogger])
   })
 
   it('cancels reminders when status is verified and does not touch the deadline', async () => {
@@ -70,7 +77,7 @@ describe('useEvidenceApi - verification deadline reconciliation', () => {
       await result.current.getVerificationRequestStatus('v1')
     })
 
-    expect(cancelVerificationReminders).toHaveBeenCalledWith(mockLogger)
+    expectRemindersCancelledOnce()
     expect(mockUpdateDeviceCodes).not.toHaveBeenCalled()
   })
 
@@ -82,7 +89,7 @@ describe('useEvidenceApi - verification deadline reconciliation', () => {
       await result.current.getVerificationRequestStatus('v1')
     })
 
-    expect(cancelVerificationReminders).toHaveBeenCalledWith(mockLogger)
+    expectRemindersCancelledOnce()
     expect(mockUpdateDeviceCodes).not.toHaveBeenCalled()
   })
 
@@ -184,7 +191,7 @@ describe('useEvidenceApi - verification deadline reconciliation', () => {
       await result.current.sendVerificationRequest('v1', submitPayload)
     })
 
-    expect(cancelVerificationReminders).toHaveBeenCalledWith(mockLogger)
+    expectRemindersCancelledOnce()
     expect(mockUpdateDeviceCodes).not.toHaveBeenCalled()
   })
 

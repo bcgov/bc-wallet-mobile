@@ -1,8 +1,8 @@
+import { useVerificationReminders } from '@/bcsc-theme/hooks/useVerificationReminders'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import type { MediaFormat, MediaKind } from '@/bcsc-theme/utils/media-format'
 import { sniffMediaFormat } from '@/bcsc-theme/utils/media-format'
 import { EVIDENCE_UPLOAD_TIMEOUT_MS, VerificationRequestStatus, VIDEO_MP4_MIME_TYPE } from '@/constants'
-import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { useCallback, useMemo } from 'react'
 import type { BarcodePayload } from 'react-native-bcsc-core'
 import { createPreVerificationJWT, EvidenceType } from 'react-native-bcsc-core'
@@ -84,6 +84,7 @@ export interface EvidenceMetadataPayload {
 
 const useEvidenceApi = (apiClient: BCSCApiClient) => {
   const { deviceCode, deviceCodeExpiresAt, updateDeviceCodes } = useDeviceCodes()
+  const { cancelVerificationReminders } = useVerificationReminders()
 
   /**
    * A terminal `status` means the session is over, so any pending "verify by ..." reminders are
@@ -98,10 +99,10 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return false
       }
       // doesn't throw
-      await cancelVerificationReminders(apiClient?.logger)
+      await cancelVerificationReminders()
       return true
     },
-    [apiClient?.logger]
+    [cancelVerificationReminders]
   )
 
   /**

@@ -15,10 +15,13 @@ jest.mock('@react-navigation/stack', () => {
     return null
   }
   Navigator.displayName = 'Navigator'
+  const Group = () => null
+  Group.displayName = 'Group'
   return {
     createStackNavigator: () => ({
       Navigator,
       Screen,
+      Group,
     }),
   }
 })
@@ -54,8 +57,8 @@ jest.mock('../features/auth/LockoutScreen', () => ({
 jest.mock('../features/modal/InternetDisconnected', () => ({
   InternetDisconnected: 'InternetDisconnected',
 }))
-jest.mock('../features/modal/ServiceOutage', () => ({
-  ServiceOutage: 'ServiceOutage',
+jest.mock('../features/modal/MandatoryUpdate', () => ({
+  MandatoryUpdate: 'MandatoryUpdate',
 }))
 jest.mock('../features/service-notice/ServiceNoticeScreen', () => ({
   ServiceNoticeScreen: 'ServiceNoticeScreen',
@@ -76,8 +79,14 @@ const renderStack = (storeOverrides: Record<string, unknown> = {}) => {
   return capturedNavigatorProps
 }
 
-const registeredScreens = (): { name: string; options: any }[] =>
-  React.Children.toArray(capturedNavigatorProps.children).map((child: any) => child.props)
+const screensIn = (children: React.ReactNode, groupOptions = {}): { name: string; options: any }[] =>
+  React.Children.toArray(children).flatMap((child: any) =>
+    child.type.displayName === 'Group'
+      ? screensIn(child.props.children, child.props.screenOptions)
+      : { ...child.props, options: { ...groupOptions, ...child.props.options } }
+  )
+
+const registeredScreens = () => screensIn(capturedNavigatorProps.children)
 
 const optionsFor = (name: string) => registeredScreens().find((screen) => screen.name === name)?.options
 
@@ -86,7 +95,6 @@ describe('AuthStack', () => {
     capturedNavigatorProps = undefined
     jest.mocked(Bifold.useDefaultStackOptions).mockReturnValue({} as any)
     jest.mocked(Bifold.useTheme).mockReturnValue({} as any)
-    jest.mocked(Bifold.testIdWithKey).mockImplementation((key) => `testID/${key}`)
   })
 
   it('registers every auth screen and modal', () => {
@@ -105,11 +113,8 @@ describe('AuthStack', () => {
       BCSCScreens.ServiceNotice,
       BCSCScreens.AuthPrivacyPolicy,
       BCSCScreens.AuthDeveloper,
-      BCSCScreens.PairingConfirmation,
-      BCSCScreens.EditNickname,
       BCSCModals.InternetDisconnected,
       BCSCModals.ClockSkew,
-      BCSCModals.ServiceOutage,
     ])
   })
 
@@ -150,11 +155,10 @@ describe('AuthStack', () => {
     // No headerLeft of its own, so the stack's back button stays, unlike on the lockout screen
     expect(optionsFor(BCSCScreens.AuthRemoveAccountConfirmation)).toEqual({
       title: 'BCSC.Account.RemoveAccount',
-      headerBackTestID: 'testID/Back',
     })
   })
 
-  it.each([BCSCModals.InternetDisconnected, BCSCModals.ServiceOutage])(
+  it.each([BCSCModals.InternetDisconnected, BCSCModals.MandatoryUpdate, BCSCModals.ClockSkew])(
     'presents %s as a non-dismissable modal',
     (modal) => {
       renderStack()

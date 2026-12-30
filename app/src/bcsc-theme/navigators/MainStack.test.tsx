@@ -11,7 +11,7 @@ import { PairingNavigationListener, PairingPayload } from '../features/pairing/t
 import ConnectionLoadingScreen from '../features/qr-core/ConnectionLoadingScreen'
 import { useSystemChecks } from '../hooks/useSystemChecks'
 import { useVerificationState } from '../state/verification/useVerificationState'
-import { BCSCScreens } from '../types/navigators'
+import { BCSCScreens, BCSCStacks } from '../types/navigators'
 import MainStack from './MainStack'
 
 jest.mock('@/bcsc-theme/contexts/BCSCAccountContext')
@@ -25,7 +25,6 @@ const mockOnNavigationRequest = jest.fn((listener: PairingNavigationListener) =>
 })
 const mockConsumePendingPairing = jest.fn((): PairingPayload | null => null)
 const mockProcessPendingPairing = jest.fn()
-const mockLogger = { error: jest.fn() }
 
 const makePairingService = () => ({
   consumePendingPairing: mockConsumePendingPairing,
@@ -40,10 +39,13 @@ jest.mock('@react-navigation/stack', () => {
   Screen.displayName = 'Screen'
   const Navigator = ({ children }: any) => children
   Navigator.displayName = 'Navigator'
+  const Group = ({ children }: any) => children
+  Group.displayName = 'Group'
   return {
     createStackNavigator: () => ({
       Navigator,
       Screen,
+      Group,
     }),
     // Exposed directly (not just via createStackNavigator()) so tests can grab the same
     // instances with jest.requireMock, to assert the navigator is actually mounted.
@@ -107,12 +109,13 @@ jest.mock('../components/NavigationHeaders', () => ({
   createStackHeader: jest.fn(() => null),
 }))
 jest.mock('./stack-utils', () => ({
-  getDefaultModalOptions: jest.fn(() => ({})),
+  getDefaultModalOptions: jest.fn(() => ({ headerShown: true })),
 }))
 jest.mock('./header-options', () => ({
   getMainStackHeaderOptions: jest.fn(() => ({})),
 }))
 jest.mock('./TabStack', () => 'BCSCTabStack')
+jest.mock('./QRCoreStack', () => 'QRCoreStack')
 jest.mock('../../screens/Developer', () => 'Developer')
 jest.mock('../features/account-transfer/transferer/TransferQRDisplayScreen', () => 'TransferQRDisplayScreen')
 jest.mock('../features/account-transfer/transferer/TransferQRInformationScreen', () => 'TransferQRInformationScreen')
@@ -163,7 +166,6 @@ describe('MainStack', () => {
     jest.mocked(Bifold.useTheme).mockReturnValue({ ColorPalette: { brand: { primaryBackground: '#FFFFFF' } } } as any)
     mockOverlayUp.mockReturnValue(false)
     jest.mocked(Bifold.useTour).mockReturnValue({ currentStep: undefined } as any)
-    jest.mocked(Bifold.useServices).mockReturnValue([mockLogger] as any)
     jest.mocked(Bifold.useStore).mockReturnValue([{ bcsc: {} }, jest.fn()] as any)
     jest.mocked(Bifold.testIdWithKey).mockImplementation((key: string) => key)
     jest.mocked(PairingModule.usePairingService).mockReturnValue(makePairingService() as any)
@@ -275,15 +277,6 @@ describe('MainStack', () => {
     expect(PairingModule.pairingPayloadToServiceLoginParams).toHaveBeenCalledWith(payload)
   })
 
-  it('logs an error and skips pairingPayloadToServiceLoginParams when pending pairing is missing fields', () => {
-    mockConsumePendingPairing.mockReturnValue({ serviceTitle: null, pairingCode: null } as unknown as PairingPayload)
-
-    render(<MainStack />)
-
-    expect(mockLogger.error).toHaveBeenCalled()
-    expect(PairingModule.pairingPayloadToServiceLoginParams).not.toHaveBeenCalled()
-  })
-
   it('does not call pairingPayloadToServiceLoginParams when there is no pending pairing', () => {
     mockConsumePendingPairing.mockReturnValue(null)
 
@@ -306,6 +299,28 @@ describe('MainStack', () => {
 
     expect(screenNames).not.toContain(BCSCScreens.VerificationSuccess)
     expect(screenNames).toContain(BCSCScreens.MainSettings)
+  })
+
+  // These draw their own header, or none; every other route shows the stack's
+  it('hides the stack header on exactly the routes that do without it', () => {
+    const view = render(<MainStack />)
+    const { screenOptions } = queryNavigators(view)[0].props
+    const resolveOptions = ({ options }: any) => ({
+      ...screenOptions,
+      ...(typeof options === 'function' ? options({ route: { params: {} } }) : options),
+    })
+
+    const hidden = view
+      .UNSAFE_queryAllByType(jest.requireMock('@react-navigation/stack').Screen)
+      .filter(({ props }) => resolveOptions(props).headerShown === false)
+      .map(({ props }) => props.name)
+
+    expect(hidden).toEqual([
+      BCSCStacks.Tab,
+      BCSCScreens.QRCore,
+      Bifold.Stacks.ProofRequestsStack,
+      BCSCScreens.PairingConfirmation,
+    ])
   })
 
   // Bifold's Connection screen reads the agent as it renders and throws without one

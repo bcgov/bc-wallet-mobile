@@ -1,4 +1,5 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useVerificationReminders } from '@/bcsc-theme/hooks/useVerificationReminders'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useTokenService } from '@/bcsc-theme/services/hooks/useTokenService'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
@@ -8,7 +9,6 @@ import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useV
 import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { getShortDisplayName } from '@/bcsc-theme/utils/account-utils'
-import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { TOKENS, useServices } from '@bifold/core'
 import { useCallback, useState } from 'react'
 
@@ -23,6 +23,7 @@ const useVerificationResponseViewModel = () => {
   const { updateVerificationStarted, updateVerificationSkipped } = useVerificationProgress()
   const { clearUserMetadata } = useNonBCSCIdentity()
   const { clearVerificationRequestStatus } = useVerificationRequest()
+  const { cancelVerificationReminders } = useVerificationReminders()
   const [isSettingUpAccount, setIsSettingUpAccount] = useState(false)
 
   const handleUpdateRegistration = useCallback(
@@ -55,7 +56,7 @@ const useVerificationResponseViewModel = () => {
       // Nothing is left to resume on launch, and the user is no longer a first-time verifier
       updateVerificationStarted(false)
       updateVerificationSkipped(true)
-      await cancelVerificationReminders(logger)
+      await cancelVerificationReminders()
       await clearAuthorizationRequest()
 
       clearVerificationRequestStatus()
@@ -80,6 +81,7 @@ const useVerificationResponseViewModel = () => {
     updateNickname,
     clearVerificationRequestStatus,
     updateVerificationVideoSubmittedAt,
+    cancelVerificationReminders,
   ])
   return {
     isSettingUpAccount,

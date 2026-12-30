@@ -10,4 +10,3 @@ export type ConnectionInvitationPayload = {
 }
 
 export type ConnectionInvitationListener = (payload: ConnectionInvitationPayload) => void
-export type PendingConnectionInvitationListener = (hasPending: boolean) => void

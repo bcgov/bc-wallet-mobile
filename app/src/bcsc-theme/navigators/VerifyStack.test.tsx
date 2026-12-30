@@ -18,8 +18,10 @@ jest.mock('@react-navigation/stack', () => {
   Screen.displayName = 'Screen'
   const Navigator = ({ children }: any) => children
   Navigator.displayName = 'Navigator'
+  const Group = ({ children }: any) => children
+  Group.displayName = 'Group'
   return {
-    createStackNavigator: () => ({ Navigator, Screen }),
+    createStackNavigator: () => ({ Navigator, Screen, Group }),
     Navigator,
     Screen,
   }

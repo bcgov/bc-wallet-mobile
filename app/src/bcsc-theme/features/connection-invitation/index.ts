@@ -3,9 +3,5 @@ export {
   ConnectionInvitationServiceProvider,
   useConnectionInvitationService,
 } from './ConnectionInvitationServiceContext'
-export type {
-  ConnectionInvitationListener,
-  ConnectionInvitationPayload,
-  PendingConnectionInvitationListener,
-} from './types'
+export type { ConnectionInvitationListener, ConnectionInvitationPayload } from './types'
 export { useConnectionInvitationDeepLink } from './useConnectionInvitationDeepLink'

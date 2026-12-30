@@ -172,13 +172,9 @@ export const useFactoryReset = () => {
         // Only once the account is removed: a reset that fails part-way keeps the lock.
         await clearPinAttempts(logger)
 
-        // Reset BCSC state to initial state. CLEAR_BCSC (which flips hasAccount to
-        // false) must dispatch BEFORE clearSecureState (which resets bcscSecure,
-        // including inVerifyFlow) — RootStack short-circuits to
-        // OnboardingStack on `hasAccount === false` before it ever derives
-        // showVerifyStack, so ordering it first prevents the transient MainStack
-        // mount that let Bifold's provider tree fire storage reads against the
-        // wallet store this reset just deleted.
+        // CLEAR_BCSC (hasAccount → false) must dispatch BEFORE clearSecureState (inVerifyFlow → false):
+        // getRootPhase looks for an account first. In the other order the main stack could mount in
+        // between and read from the wallet store this reset just deleted.
         logger.info('FactoryReset: Clearing secure and plain BCSC state...')
         dispatch({ type: BCDispatchAction.CLEAR_BCSC, payload: bcscState ? [bcscState] : undefined })
         clearSecureState()

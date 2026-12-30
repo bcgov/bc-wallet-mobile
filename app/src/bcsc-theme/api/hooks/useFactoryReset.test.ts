@@ -360,9 +360,8 @@ describe('useFactoryReset', () => {
       expect(result.success).toBe(true)
     })
 
-    // hasAccount (CLEAR_BCSC) must flip false before bcscSecure clears, so RootStack
-    // short-circuits to OnboardingStack before it ever derives showVerifyStack —
-    // this is what prevents the transient MainStack mount described in #4336.
+    // hasAccount (CLEAR_BCSC) must flip false before bcscSecure clears: a missing account decides the
+    // root's phase first, so the main stack never mounts over the wallet store just deleted.
     expect(callOrder).toStrictEqual(['CLEAR_BCSC', 'clearSecureState', 'DID_AUTHENTICATE'])
   })
 
