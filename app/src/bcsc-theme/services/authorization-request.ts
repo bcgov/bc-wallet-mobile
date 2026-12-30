@@ -29,7 +29,7 @@ export const saveAuthorizationRequestFields = async (
 
 /**
  * Removes fields from the authorization request record in native secure storage, keeping the other fields.
- * With no record saved there is nothing to remove, so nothing is saved.
+ * When the record holds none of them, or there is no record, nothing is saved.
  *
  * @param fields - The fields to remove.
  * @param logger - Logs the outcome.
@@ -42,7 +42,8 @@ export const removeAuthorizationRequestFields = async (
 ): Promise<void> => {
   try {
     const existingData = await getAuthorizationRequest()
-    if (!existingData) {
+    // iOS returns null for a field that is not saved; Android leaves it out
+    if (!existingData || fields.every((field) => existingData[field] == null)) {
       return
     }
 

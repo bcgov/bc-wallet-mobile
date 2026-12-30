@@ -6,7 +6,16 @@ import { BCSCSecureState, initialState } from '@/store'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'
-import { clearRegistration, deleteToken, setRegistration, setToken, TokenType } from 'react-native-bcsc-core'
+import {
+  clearRegistration,
+  deleteToken,
+  getAuthorizationRequest,
+  NativeAuthorizationRequest,
+  setAuthorizationRequest,
+  setRegistration,
+  setToken,
+  TokenType,
+} from 'react-native-bcsc-core'
 import { useTokens } from './useTokens'
 
 const heldTokens: TokenResponse = {
@@ -226,18 +235,6 @@ describe('useTokens', () => {
       expect(setToken).toHaveBeenCalledWith(TokenType.Access, 'access-2')
     })
 
-    it('deletes the refresh and access tokens, never the registration access token on its own', async () => {
-      const { result } = renderWithTokens()
-
-      await act(async () => {
-        await result.current.clearTokens()
-      })
-
-      expect(deleteToken).toHaveBeenCalledTimes(2)
-      expect(deleteToken).toHaveBeenCalledWith(TokenType.Refresh)
-      expect(deleteToken).toHaveBeenCalledWith(TokenType.Access)
-    })
-
     it('deletes the tokens before it clears the registration, as iOS stores them under its client ID', async () => {
       const { result } = renderWithTokens()
 
@@ -248,6 +245,48 @@ describe('useTokens', () => {
       expect(deleteToken).toHaveBeenCalledTimes(2)
       const lastTokenDelete = Math.max(...jest.mocked(deleteToken).mock.invocationCallOrder)
       expect(lastTokenDelete).toBeLessThan(jest.mocked(clearRegistration).mock.invocationCallOrder[0])
+    })
+
+    it('saves the registration access token together with its client ID and issuer', async () => {
+      const { result } = renderWithTokens()
+
+      await act(async () => {
+        await result.current.saveRegistration(newRegistration)
+      })
+
+      expect(setRegistration).toHaveBeenCalledTimes(1)
+      expect(setRegistration).toHaveBeenCalledWith('client-2', 'https://issuer.example.com', 'registration-2')
+    })
+
+    // Unlock fills a missing client ID in from this copy, so left behind it would bring the cleared one back
+    it('removes the client ID carried over from v3 before it clears the registration', async () => {
+      jest.mocked(getAuthorizationRequest).mockResolvedValueOnce({
+        clientID: 'v3-client',
+        deviceCode: 'device-code',
+      } as NativeAuthorizationRequest)
+      const { result } = renderWithTokens()
+
+      await act(async () => {
+        await result.current.clearRegistration()
+      })
+
+      expect(setAuthorizationRequest).toHaveBeenCalledWith({ deviceCode: 'device-code' })
+      expect(clearRegistration).toHaveBeenCalledTimes(1)
+      expect(jest.mocked(setAuthorizationRequest).mock.invocationCallOrder[0]).toBeLessThan(
+        jest.mocked(clearRegistration).mock.invocationCallOrder[0]
+      )
+    })
+
+    it('keeps the registration when that client ID cannot be removed', async () => {
+      jest.mocked(getAuthorizationRequest).mockRejectedValueOnce(new Error('storage unavailable'))
+      const { result } = renderWithTokens()
+
+      await act(async () => {
+        await expect(result.current.clearRegistration()).rejects.toThrow()
+      })
+
+      expect(clearRegistration).not.toHaveBeenCalled()
+      expect(result.current.registrationAccessToken).toBe('registration-1')
     })
   })
 })

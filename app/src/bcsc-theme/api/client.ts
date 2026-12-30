@@ -12,7 +12,7 @@ import { getUserAgentString } from '@utils/user-agent'
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import merge from 'lodash.merge'
 import { AppState, DeviceEventEmitter } from 'react-native'
-import { getTokenWithDiagnostics, TokenType } from 'react-native-bcsc-core'
+import { readRefreshTokenWithDiagnostic } from '../services/token-storage'
 import {
   formatAxiosErrorForLogger as formatIASAxiosErrorForLogger,
   formatIasAxiosResponseError,
@@ -526,10 +526,9 @@ class BCSCApiClient {
       return this.tokens
     }
 
-    const { token: refreshToken, diagnostic } = await getTokenWithDiagnostics(TokenType.Refresh).catch((error) =>
+    const { refreshToken: storedRefreshToken, diagnostic } = await readRefreshTokenWithDiagnostic().catch((error) =>
       throwNativeBcscError(error)
     )
-    const storedRefreshToken = refreshToken?.token
     if (!storedRefreshToken) {
       this.logger.error(
         `[BCSCApiClient] Token cache empty and no refresh token in secure storage (appState=${AppState.currentState} nativeDiagnostic=${diagnostic ?? 'none'})`

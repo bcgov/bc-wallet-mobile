@@ -80,10 +80,25 @@ describe('removeAuthorizationRequestFields', () => {
     expect(mockSetAuthorizationRequest).toHaveBeenCalledWith({ csn: 'S12345678' })
   })
 
-  it('saves nothing when no record exists', async () => {
-    mockGetAuthorizationRequest.mockResolvedValue(null)
+  it('removes the fields that are saved when others are not', async () => {
+    mockGetAuthorizationRequest.mockResolvedValue({
+      deviceCode: 'device-code',
+      csn: 'S12345678',
+    } as NativeAuthorizationRequest)
 
-    await removeAuthorizationRequestFields(['deviceCode'], logger)
+    await removeAuthorizationRequestFields(['deviceCode', 'userCode', 'expiry'], logger)
+
+    expect(mockSetAuthorizationRequest).toHaveBeenCalledWith({ csn: 'S12345678' })
+  })
+
+  it.each([
+    ['no record exists', null],
+    ['the record has none of the fields, as on Android', { csn: 'S12345678' }],
+    ['the fields are null, as on iOS', { csn: 'S12345678', deviceCode: null, userCode: null }],
+  ])('saves nothing when %s', async (_label, record) => {
+    mockGetAuthorizationRequest.mockResolvedValue(record as NativeAuthorizationRequest | null)
+
+    await removeAuthorizationRequestFields(['deviceCode', 'userCode'], logger)
 
     expect(mockSetAuthorizationRequest).not.toHaveBeenCalled()
   })
