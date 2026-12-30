@@ -193,7 +193,6 @@ export type BCSCQRCoreTabParams = {
 /** The modals that `renderSystemModals` registers in every phase stack. */
 export type BCSCSystemModalParams = {
   [BCSCModals.InternetDisconnected]: undefined
-  [BCSCModals.MandatoryUpdate]: undefined
   [BCSCModals.ClockSkew]: undefined
 }
 
@@ -340,7 +339,7 @@ export type BCSCMainStackParams = BCSCSystemModalParams & {
   [BCSCScreens.MainCancelledReview]: { agentReason?: string }
   [BCSCScreens.MainVerifyPrompt]: undefined
 
-  [BCSCModals.ServiceOutage]: undefined // is this going to cause problems? this used to be params before
+  [BCSCModals.ServiceOutage]: undefined
   [BCSCModals.DeviceInvalidated]: { invalidationReason: BCSCReason }
   [BCSCModals.TermsOfUseUpdated]: undefined
 }

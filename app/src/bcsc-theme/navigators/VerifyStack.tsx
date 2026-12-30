@@ -533,24 +533,6 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
       />
 
       {/* React navigation docs suggest modals at bottom of stack */}
-      <Stack.Screen
-        name={BCSCModals.InternetDisconnected}
-        component={InternetDisconnected}
-        options={{
-          ...getDefaultModalOptions(t('BCSC.Title')),
-          gestureEnabled: false,
-        }}
-      />
-
-      <Stack.Screen
-        name={BCSCModals.ClockSkew}
-        component={ClockSkew}
-        options={{
-          ...getDefaultModalOptions(''),
-          gestureEnabled: false,
-          headerRight: createFloatingHelpMenuButton({ webViewScreen: BCSCScreens.VerifyWebView }),
-        }}
-      />
       {renderSystemModals(t, BCSCScreens.VerifyWebView)}
 
       <Stack.Screen
