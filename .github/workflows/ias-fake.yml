@@ -1,0 +1,159 @@
+name: IAS Fake
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - '.github/workflows/ias-fake.yml'
+      - 'e2e/ias-fake/**'
+      # What the fake shares with e2e
+      - 'e2e/eslint-type-aware.mjs'
+      - 'e2e/src/api/ias-test-api.yaml'
+      - 'e2e/src/constants.ts'
+      - 'eslint-sonar.mjs'
+      # Where the app declares the response types the drift guard reads
+      - 'app/src/bcsc-theme/api/**'
+      - 'app/src/bcsc-theme/utils/**'
+      - 'packages/bcsc-core/src/**'
+  pull_request:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: e2e/ias-fake
+
+jobs:
+  quality:
+    name: IAS Fake Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/workflows/actions/setup-node
+
+      # The fake is its own Yarn project, so it installs from its own lockfile into its own cache.
+      - name: Cache Yarn cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: e2e/ias-fake/.yarn/cache
+          key: ${{ runner.os }}-yarn-ias-fake-${{ hashFiles('e2e/ias-fake/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-ias-fake-
+
+      - run: yarn install --immutable --mode=skip-build
+      - run: yarn typecheck
+      - run: yarn lint
+      - run: yarn format
+      - run: yarn build
+      # Fails when an app response type changed and the fake's snapshot of it did not.
+      - run: yarn drift:check
+      - run: yarn test
+      - run: yarn test:e2e
+
+  docker:
+    name: IAS Fake Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The port can answer with an empty reply, a reset or a hang for a moment after each start,
+      # so each try is bounded and only curl exiting 0 with exactly 200 counts as healthy.
+      - name: Define the health probe
+        run: |
+          probe="$RUNNER_TEMP/wait-for-health.sh"
+          cat >"$probe" <<'SCRIPT'
+          #!/usr/bin/env bash
+          for _ in $(seq 1 30); do
+            code=$(curl -s --connect-timeout 2 --max-time 2 -o /dev/null -w '%{http_code}' "$BASE_URL/__fake/health") && [[ "$code" == 200 ]] && exit 0
+            sleep 1
+          done
+          echo "$BASE_URL/__fake/health never answered 200" >&2
+          exit 1
+          SCRIPT
+          chmod +x "$probe"
+          echo "WAIT_FOR_HEALTH=$probe" >> "$GITHUB_ENV"
+
+      - name: Build image
+        run: docker build --build-arg GIT_SHA="$GITHUB_SHA" -t ias-fake:ci .
+
+      - name: Start the container
+        run: docker run -d --name ias-fake --read-only -p 3000:3000 ias-fake:ci
+
+      - name: Wait for health
+        run: '$WAIT_FOR_HEALTH'
+
+      - name: Version reports the commit SHA
+        run: test "$(curl -fsS "$BASE_URL/__fake/version" | jq -r .sha)" = "$GITHUB_SHA"
+
+      - name: Runs as non-root
+        run: |
+          uid=$(docker exec ias-fake id -u)
+          [[ "$uid" =~ ^[1-9][0-9]*$ ]]
+
+      - name: Issuer generation follows the caller's host
+        run: |
+          test "$(curl -fsS "$BASE_URL/device/.well-known/openid-configuration" | jq -r .issuer)" = "$BASE_URL/device/"
+          test "$(curl -fsS -H 'Host: 10.0.2.2:3000' "$BASE_URL/device/.well-known/openid-configuration" | jq -r .issuer)" = "http://10.0.2.2:3000/device/"
+
+      - name: A restart resets state
+        run: |
+          registered=$(curl -fsS -X POST "$(curl -fsS "$BASE_URL/device/.well-known/openid-configuration" | jq -r .registration_endpoint)" \
+            -H 'Content-Type: application/json' \
+            -d '{"jwks":{"keys":[{"kty":"RSA","kid":"ci","n":"AQAB","e":"AQAB"}]}}')
+          client_uri=$(jq -r .registration_client_uri <<<"$registered")
+          token=$(jq -r .registration_access_token <<<"$registered")
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$client_uri")" = 200
+
+          curl -fsS -o /dev/null -X PUT "$BASE_URL/__fake/scenarios" -H 'Content-Type: application/json' \
+            -d '{"route":"discovery","global":true,"fault":{"status":503},"lifetime":"sticky"}'
+          curl -fsS "$BASE_URL/__fake/scenarios" | jq -e '.scenarios | length == 1'
+
+          docker restart ias-fake
+          "$WAIT_FOR_HEALTH"
+
+          curl -fsS "$BASE_URL/__fake/scenarios" | jq -e '.scenarios == []'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$client_uri")" = 401
+
+      - name: Stops cleanly on SIGTERM
+        run: |
+          docker stop ias-fake
+          test "$(docker inspect -f '{{.State.ExitCode}}' ias-fake)" = 0
+
+      - name: Stops cleanly on SIGINT
+        run: |
+          docker start ias-fake
+          "$WAIT_FOR_HEALTH"
+          docker kill --signal=INT ias-fake
+          code=$(timeout 10 docker wait ias-fake)
+          test "$code" = 0
+
+      - name: Compose builds and starts the service
+        run: |
+          GIT_SHA="$GITHUB_SHA" docker compose up -d --build --wait
+          test "$(curl -fsS "$BASE_URL/__fake/version" | jq -r .sha)" = "$GITHUB_SHA"
+          test "$(curl -fsS "$BASE_URL/device/.well-known/openid-configuration" | jq -r .issuer)" = "$BASE_URL/device/"
+          test "$(curl -fsS -H 'Host: 10.0.2.2:3000' "$BASE_URL/device/.well-known/openid-configuration" | jq -r .issuer)" = "http://10.0.2.2:3000/device/"
+
+      - name: Container logs
+        if: failure()
+        run: |
+          docker logs ias-fake || true
+          docker compose logs || true
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker rm -f ias-fake || true
+          docker compose down -v || true

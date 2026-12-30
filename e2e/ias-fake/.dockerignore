@@ -1,0 +1,9 @@
+**/node_modules
+dist
+coverage
+.yarn
+.env
+.env.*
+Dockerfile
+docker-compose*.yml
+.dockerignore

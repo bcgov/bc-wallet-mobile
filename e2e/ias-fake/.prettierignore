@@ -1,0 +1,6 @@
+dist
+coverage
+node_modules
+.yarn
+yarn.lock
+src/app/scenarios/assets/control-page.style.ts

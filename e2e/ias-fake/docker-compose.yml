@@ -1,0 +1,13 @@
+services:
+  ias-fake:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    image: ias-fake:local
+    read_only: true
+    ports:
+      - '${IAS_FAKE_PORT:-3000}:3000'
+    environment:
+      # Leave unset so advertised URLs follow each caller's Host (localhost, 10.0.2.2, LAN IP).
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
