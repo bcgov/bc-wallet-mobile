@@ -3,7 +3,8 @@ import { getIdTokenMetadata } from '@/bcsc-theme/utils/id-token'
 import { createDeviceCodeRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
 import { AppError, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
-import { act, renderHook } from '@testing-library/react-native'
+import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
+import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { BasicAppContext } from '__mocks__/helpers/app'
 import { setToken } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
@@ -24,6 +25,11 @@ jest.mock('react-native-bcsc-core', () => ({
 
 jest.mock('@/bcsc-theme/utils/token-request-bodies', () => ({
   createDeviceCodeRequestBody: jest.fn(),
+}))
+
+jest.mock('@/services/notifications/verificationReminders', () => ({
+  cancelVerificationReminders: jest.fn(),
+  scheduleVerificationReminders: jest.fn(),
 }))
 
 jest.mock('./withAccountGuard', () => ({
@@ -209,6 +215,75 @@ describe('useTokenApi', () => {
         '[checkDeviceCodeStatus] Failed to update tokens',
         expect.anything()
       )
+    })
+  })
+
+  describe('"verify by" reminders', () => {
+    beforeEach(() => {
+      ;(withAccount as jest.Mock).mockImplementation(async (callback) =>
+        callback({ clientID: 'mock_client_id', issuer: 'mock_issuer' })
+      )
+      jest.mocked(createDeviceCodeRequestBody).mockResolvedValue('mock-body')
+      mockApiClient.post.mockResolvedValue(mockAxiosResponse)
+      jest.mocked(setToken).mockResolvedValue(true)
+    })
+
+    const renderExchange = () => {
+      const { result } = renderHook(() => useTokenApi(mockApiClient), { wrapper: BasicAppContext })
+      return () => result.current.checkDeviceCodeStatus('test_device_code', 'test_confirmation')
+    }
+
+    it('cancels them once after the tokens are saved, and only then resolves', async () => {
+      let finishCancel: () => void = () => {}
+      jest.mocked(cancelVerificationReminders).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishCancel = resolve
+        })
+      )
+      let settled = false
+
+      const exchange = renderExchange()().then(() => {
+        settled = true
+      })
+      await waitFor(() => expect(cancelVerificationReminders).toHaveBeenCalled())
+      await act(async () => {})
+
+      expect(settled).toBe(false)
+      expect(jest.mocked(setToken).mock.invocationCallOrder.at(-1)).toBeLessThan(
+        jest.mocked(cancelVerificationReminders).mock.invocationCallOrder[0]
+      )
+
+      await act(async () => {
+        finishCancel()
+        await exchange
+      })
+
+      expect(settled).toBe(true)
+      expect(cancelVerificationReminders).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps them when the tokens cannot be saved', async () => {
+      jest.mocked(setToken).mockRejectedValue(new Error('storage unavailable'))
+
+      const exchangeDeviceCode = renderExchange()
+
+      await act(async () => {
+        await expect(exchangeDeviceCode()).rejects.toThrow()
+      })
+
+      expect(cancelVerificationReminders).not.toHaveBeenCalled()
+    })
+
+    it('keeps them when the token request fails', async () => {
+      mockApiClient.post.mockRejectedValue(new Error('request failed'))
+
+      const exchangeDeviceCode = renderExchange()
+
+      await act(async () => {
+        await expect(exchangeDeviceCode()).rejects.toThrow('request failed')
+      })
+
+      expect(cancelVerificationReminders).not.toHaveBeenCalled()
     })
   })
 

@@ -1,12 +1,11 @@
+import { useVerificationReminders } from '@/bcsc-theme/hooks/useVerificationReminders'
 import {
   removeAuthorizationRequestFields,
   saveAuthorizationRequestFields,
 } from '@/bcsc-theme/services/authorization-request'
-import { scheduleVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction, BCState } from '@/store'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 import type { NativeAuthorizationRequest } from 'react-native-bcsc-core'
 import { DeviceCodes, selectDeviceCodes } from './selectors'
 
@@ -23,7 +22,7 @@ import { DeviceCodes, selectDeviceCodes } from './selectors'
 export const useDeviceCodes = () => {
   const [store, dispatch] = useStore<BCState>()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { t } = useTranslation()
+  const { scheduleVerificationReminders } = useVerificationReminders()
   const { deviceCode, userCode, deviceCodeExpiresAt } = selectDeviceCodes(store)
 
   const updateDeviceCodes = useCallback(
@@ -59,23 +58,11 @@ export const useDeviceCodes = () => {
       // agent-cancel, reset) — not here and not on lock/logout, so reminders survive the user closing
       // the app mid-verification.
       if (codes.deviceCodeExpiresAt) {
-        const formattedDate = codes.deviceCodeExpiresAt.toLocaleString(t('BCSC.LocaleStringFormat'), {
-          month: 'long',
-          day: 'numeric',
-          year: 'numeric',
-        })
-        // doesn't throw
-        void scheduleVerificationReminders(
-          codes.deviceCodeExpiresAt,
-          {
-            title: t('BCSC.VerificationReminder.Title'),
-            body: t('BCSC.VerificationReminder.Body', { date: formattedDate }),
-          },
-          logger
-        )
+        // never rejects
+        void scheduleVerificationReminders(codes.deviceCodeExpiresAt)
       }
     },
-    [dispatch, logger, t]
+    [dispatch, logger, scheduleVerificationReminders]
   )
 
   // Used when the user abandons a flow that issued a device code (e.g. backing out of a device transfer), so a
