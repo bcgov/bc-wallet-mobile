@@ -90,6 +90,16 @@ describe('useTokens', () => {
     expect(client?.tokens).toEqual(newTokens)
   })
 
+  it('keeps the refresh token when a response has none, as native storage does', async () => {
+    const { result } = renderWithTokens()
+
+    await act(async () => {
+      await result.current.updateTokens({ ...newTokens, refresh_token: undefined } as unknown as TokenResponse)
+    })
+
+    expect(result.current.refreshToken).toBe('refresh-1')
+  })
+
   it('has no tokens but the registration access token once they are cleared', async () => {
     const { result, client } = renderWithTokens()
 

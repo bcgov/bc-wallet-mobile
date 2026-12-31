@@ -42,7 +42,10 @@ export const useTokens = () => {
       if (client) {
         client.tokens = tokens
       }
-      dispatch({ type: BCDispatchAction.UPDATE_SECURE_REFRESH_TOKEN, payload: [tokens.refresh_token] })
+      // When a response has none, native storage keeps the saved one, and so must the store
+      if (tokens.refresh_token) {
+        dispatch({ type: BCDispatchAction.UPDATE_SECURE_REFRESH_TOKEN, payload: [tokens.refresh_token] })
+      }
       await saveSessionTokens({ refreshToken: tokens.refresh_token, accessToken: tokens.access_token }, logger)
     },
     [client, dispatch, logger]
