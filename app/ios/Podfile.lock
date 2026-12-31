@@ -1879,7 +1879,7 @@ PODS:
     - ReactNativeDependencies
     - SDWebImage (~> 5.21.0)
     - Yoga
-  - react-native-splash-screen (3.3.0):
+  - react-native-splash-screen (3.3.4):
     - React-Core
   - react-native-tcp-socket (6.0.6):
     - CocoaAsyncSocket
@@ -3392,7 +3392,7 @@ SPEC CHECKSUMS:
   react-native-orientation-locker: ee8bb2177365ca74f51dc1e11218fe544634d523
   react-native-safe-area-context: 6b4966397ada0f7dd481e4486a2ef936834861a1
   react-native-screenguard: 6be60c4564e883f1a5a4c348fec4000f020df5c4
-  react-native-splash-screen: 95994222cc95c236bd3cdc59fe45ed5f27969594
+  react-native-splash-screen: ccf335c4d13237b0ab9aa1eb12ff98137e03bd99
   react-native-tcp-socket: ae8abcfebc071216302a09d9ed1e375d4e877484
   react-native-video: db3a70efc9fa0c00f5499d7798283bf0585cbd37
   react-native-volume-manager: ad4a45ef90515220687198c350f6649ca529bcd2
