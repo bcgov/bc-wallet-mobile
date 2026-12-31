@@ -2,9 +2,11 @@ import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { ServiceOutage } from '@/bcsc-theme/features/modal/ServiceOutage'
 import { useLeaveVerification } from '@/bcsc-theme/hooks/useLeaveVerification'
+import { useRestartVerificationAction } from '@/bcsc-theme/hooks/useRestartVerification'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useServerStatusGate } from '@/bcsc-theme/hooks/useServerStatusGate'
 import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
+import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { TestIds } from '@/test-ids/registry'
 import AccountVerificationCta from '@assets/img/account-verification-cta.svg'
 import {
@@ -14,6 +16,7 @@ import {
   testIdWithKey,
   ThemedText,
   useAnimatedComponents,
+  usePreventDoublePress,
   useTheme,
 } from '@bifold/core'
 import React, { useCallback } from 'react'
@@ -37,7 +40,8 @@ interface VerifyPromptScreenProps {
   onAnswered?: () => void
   /**
    * Fired right after "Continue". Set by VerifyStack, where continuing keeps the phase on verify, so
-   * this is what moves the user on: it slides the next step in over the prompt.
+   * this is what moves the user on: it slides the next step in over the prompt. Not fired when
+   * verification starts over, which opens a new verify stack.
    */
   onContinue?: () => void
 }
@@ -53,29 +57,48 @@ export const VerifyPromptScreen: React.FC<VerifyPromptScreenProps> = ({
   const { ButtonLoading } = useAnimatedComponents()
   const { updateVerificationSkipped } = useVerificationProgress()
   const { continueVerificationProcess } = useSecureActions()
+  const { needsFreshStart } = useVerificationState()
+  const restartVerification = useRestartVerificationAction()
   const leaveVerification = useLeaveVerification()
+  const { preventDoublePress } = usePreventDoublePress({ trackPressing: false })
   // Startup seeds server status; the ServiceOutage screen's "Check again" force-refreshes it, so
   // no on-focus re-check is needed here. A slow first status call holds back neither the prompt nor Skip,
   // only Continue; an outage replaces the prompt when the answer comes.
   const { isAvailable } = useServerStatus()
 
-  const handleVerifyNow = useCallback(() => {
+  const handleVerifyNow = useCallback(async () => {
     onAnswered?.()
     // Only a copy that offers Skip is answering the prompt. The main-app copy is entered from Home, so
     // it leaves the answer given after onboarding as it was
     if (showSkip) {
       updateVerificationSkipped(false)
     }
+    // A registration cancelled or expired before setup finished starts over, as it does from Home's Start
+    // card: kept, it sends every card scan back to the setup question. Awaited, so a second press is
+    // ignored until it is done
+    if (needsFreshStart) {
+      await restartVerification()
+      return
+    }
     // Entering verification sets it in progress, which keeps VerifyStack mounted, so onContinue can
     // navigate within it for a normal slide transition.
     continueVerificationProcess()
     onContinue?.()
-  }, [continueVerificationProcess, onAnswered, onContinue, showSkip, updateVerificationSkipped])
+  }, [
+    continueVerificationProcess,
+    needsFreshStart,
+    onAnswered,
+    onContinue,
+    restartVerification,
+    showSkip,
+    updateVerificationSkipped,
+  ])
 
-  // An outage needs no handling here: it replaces the prompt below
+  // An outage needs no handling here: it replaces the prompt below. Guarded here, as the gate does not hand
+  // the action's promise back to the button
   const { isWaiting, runWhenKnown } = useServerStatusGate((isServerAvailable) => {
     if (isServerAvailable) {
-      handleVerifyNow()
+      void preventDoublePress(handleVerifyNow)()
     }
   })
 
