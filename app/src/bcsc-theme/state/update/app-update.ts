@@ -18,7 +18,7 @@ interface AppUpdateFacts {
 /**
  * Determines which kind of app update applies, in order:
  *   1. `Unknown` when the minimum build or the supported versions are missing (fails closed, nothing is shown).
- *   2. `Mandatory` when the app build is below the minimum build (handled by the MandatoryUpdate modal).
+ *   2. `Mandatory` when the app build is below the minimum build (the root's update phase).
  *   3. `Optional` when a supported version is newer than the app version.
  *   4. `None` otherwise.
  *

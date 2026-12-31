@@ -23,7 +23,7 @@ describe('StartVerificationNotification', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseServerStatus.mockReturnValue({ isAvailable: true })
+    mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: true })
     storeSpy = jest.spyOn(PersistentStorage, 'storeValueForKey').mockResolvedValue()
   })
 

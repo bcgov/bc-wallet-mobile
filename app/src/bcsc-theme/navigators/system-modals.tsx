@@ -4,7 +4,6 @@ import React from 'react'
 import { createFloatingHelpMenuButton, FloatingHelpMenuButtonOptions } from '../components/FloatingHelpMenuHeaderButton'
 import { ClockSkew } from '../features/modal/ClockSkew'
 import { InternetDisconnected } from '../features/modal/InternetDisconnected'
-import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import { BCSCModals, BCSCSystemModalParams } from '../types/navigators'
 import { getDefaultModalOptions } from './stack-utils'
 
@@ -26,7 +25,6 @@ export const renderSystemModals = (
 ): React.ReactElement => (
   <Stack.Group screenOptions={{ ...getDefaultModalOptions(t('BCSC.Title')), gestureEnabled: false }}>
     <Stack.Screen name={BCSCModals.InternetDisconnected} component={InternetDisconnected} />
-    <Stack.Screen name={BCSCModals.MandatoryUpdate} component={MandatoryUpdate} />
     <Stack.Screen
       name={BCSCModals.ClockSkew}
       component={ClockSkew}

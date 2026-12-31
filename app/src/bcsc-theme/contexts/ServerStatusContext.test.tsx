@@ -158,6 +158,43 @@ describe('ServerStatusProvider', () => {
     expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('failed to fetch'), error)
   })
 
+  describe('a failed refresh', () => {
+    // The device-info mock reports build 142
+    const refreshAfter = async (first: object, ...next: (object | Error)[]) => {
+      mockGetServerStatus.mockResolvedValueOnce(first)
+      const { result } = renderProvider()
+      await waitFor(() => expect(result.current.hasChecked).toBe(true))
+
+      for (const status of next) {
+        if (status instanceof Error) {
+          mockGetServerStatus.mockRejectedValueOnce(status)
+        } else {
+          mockGetServerStatus.mockResolvedValueOnce(status)
+        }
+        await act(async () => {
+          await result.current.refresh({ force: true })
+        })
+      }
+
+      return result.current.serverStatus
+    }
+    const unsupported = { status: 'ok', minVersion: '143' }
+    const supported = { status: 'ok', minVersion: '142' }
+    const offline = new Error('network')
+
+    it('keeps a required update, so going offline does not lift the block', async () => {
+      expect(await refreshAfter(unsupported, offline, offline)).toEqual(unsupported)
+    })
+
+    it('lets the next answer from the server lift it', async () => {
+      expect(await refreshAfter(unsupported, offline, supported)).toEqual(supported)
+    })
+
+    it('clears a status that held nothing back', async () => {
+      expect(await refreshAfter(supported, offline)).toBeNull()
+    })
+  })
+
   it('refresh() returns the cached value without hitting the network', async () => {
     const { result } = renderProvider()
     await waitFor(() => expect(result.current.hasChecked).toBe(true))
@@ -198,6 +235,43 @@ describe('ServerStatusProvider', () => {
 
     expect(mockGetServerStatus).toHaveBeenCalledTimes(2)
   })
+
+  it.each([
+    ['succeeds', true],
+    ['fails', false],
+  ])(
+    'is not checked when a first fetch abandoned in the background %s, only once the next settles',
+    async (_name, succeeds) => {
+      let appStateCallback: (state: AppStateStatus) => void = () => undefined
+      jest.spyOn(AppState, 'addEventListener').mockImplementation((_, callback) => {
+        appStateCallback = callback as (state: AppStateStatus) => void
+        return { remove: jest.fn() } as any
+      })
+      let settleAbandonedFetch: () => void = () => undefined
+      let resolveFetchOnReturn: (status: object) => void = () => undefined
+      mockGetServerStatus
+        .mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            settleAbandonedFetch = () => (succeeds ? resolve({ status: 'ok' }) : reject(new Error('network')))
+          })
+        )
+        .mockReturnValueOnce(new Promise((resolve) => (resolveFetchOnReturn = resolve)))
+
+      const { result } = renderProvider()
+      act(() => {
+        appStateCallback('background')
+        appStateCallback('active')
+      })
+      expect(mockGetServerStatus).toHaveBeenCalledTimes(2)
+
+      await act(async () => settleAbandonedFetch())
+      expect(result.current.hasChecked).toBe(false)
+      expect(result.current.isChecking).toBe(true)
+
+      await act(async () => resolveFetchOnReturn({ status: 'ok' }))
+      expect(result.current.hasChecked).toBe(true)
+    }
+  )
 
   it('does not fetch on foreground return before the client is ready', () => {
     mockUseBCSCApiClientState.mockReturnValue({ client: null, isClientReady: false } as never)

@@ -39,6 +39,9 @@ const JWK_FETCH_RETRY_DELAY_MS = 500
 // Per-attempt timeout for the JWKS fetch. Timeouts are retried, so we keep this shorter than the normal 90s timeout
 const JWK_FETCH_TIMEOUT_MS = 15 * 1000
 
+// Longest a token request waits for the clock check, so a slow status call can't hold up unlock
+export const CLOCK_CHECK_MAX_WAIT_MS = 2 * 1000
+
 // The retryable JWKS failure shapes (see isTransientRequestError): 0 for a network error or timeout (no HTTP
 // response — see the response interceptor's `error.response?.status ?? 0`), and the full 5xx range.
 // Passed as suppressStatusCodeLogs on the JWKS request so the interceptor's own log line + analytics
@@ -430,9 +433,10 @@ class BCSCApiClient {
 
   /** Throws for a token request while the device clock is off, taking a reading first when there is none. */
   private async refuseWhileClockSkewed(config: InternalAxiosRequestConfig): Promise<void> {
-    // Startup, or back from the background: the request waits for the check; a failed check lets it go
+    // Startup, or back from the background: the request waits for the check; a failed or slow check lets it
+    // go, and IAS rejects the assertion if the clock is off
     if (this.clockSkewMs === null) {
-      await this.clockCheck?.().catch(() => undefined)
+      await this.waitForClockCheck()
     }
 
     if (!this.isClockSkewed) {
@@ -447,6 +451,27 @@ class BCSCApiClient {
       AppEventCode.CLOCK_SKEW_ERROR,
       { ...config, data: undefined }
     )
+  }
+
+  /** Runs the clock check, for at most {@link CLOCK_CHECK_MAX_WAIT_MS}. A slower one still records its reading. */
+  private async waitForClockCheck(): Promise<void> {
+    if (!this.clockCheck) {
+      return
+    }
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<void>((resolve) => {
+      timeoutId = setTimeout(() => {
+        this.logger.warn('[BCSCApiClient] Clock check is slow; sending the token request without a reading')
+        resolve()
+      }, CLOCK_CHECK_MAX_WAIT_MS)
+    })
+
+    try {
+      await Promise.race([this.clockCheck().catch(() => undefined), timedOut])
+    } finally {
+      clearTimeout(timeoutId)
+    }
   }
 
   private fetchTokens(refreshToken: string): Promise<TokenResponse> {

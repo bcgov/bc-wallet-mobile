@@ -7,9 +7,11 @@
 // the contents of the phase stacks and the session providers are stand-ins.
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { BCSCApiClientContext, BCSCApiClientContextType } from '@/bcsc-theme/contexts/BCSCApiClientContext'
+import { useBCSCAgent } from '@/bcsc-theme/features/agent/BCSCAgentProvider'
 import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { ErrorBoundary } from '@/errors/components/ErrorBoundary'
 import { BCDispatchAction, BCState, initialBCSCSecureState, initialState } from '@/store'
+import * as environment from '@/utils/environment'
 import { DispatchAction, MockLogger, ReducerAction, useStore } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { NavigationContainer, useNavigation } from '@react-navigation/native'
@@ -17,6 +19,7 @@ import { createStackNavigator } from '@react-navigation/stack'
 import { act, render } from '@testing-library/react-native'
 import React, { PropsWithChildren, useEffect, useState } from 'react'
 import { Text } from 'react-native'
+import { MandatoryUpdate } from '../features/modal/MandatoryUpdate'
 import BCSCRootStack from './RootStack'
 
 // The shared mocks replace React Navigation with stubs; the cut is the real navigator's behaviour
@@ -34,19 +37,39 @@ jest.mock('../contexts/BCSCLoadingContext', () => {
     useLoadingScreen: () => ({ isLoading: false }),
   }
 })
-jest.mock('../contexts/ServerStatusContext', () => ({
-  useServerStatus: () => ({ isAvailable: true, hasChecked: true }),
-}))
+// Re-renders only its consumers when the status changes, as the real provider does
+let mockServerStatus: object = { isAvailable: true, hasChecked: true }
+const mockServerStatusListeners = new Set<() => void>()
+jest.mock('../contexts/ServerStatusContext', () => {
+  const { useSyncExternalStore } = jest.requireActual('react')
+  const subscribe = (listener: () => void) => {
+    mockServerStatusListeners.add(listener)
+    return () => mockServerStatusListeners.delete(listener)
+  }
+  return { useServerStatus: () => useSyncExternalStore(subscribe, () => mockServerStatus) }
+})
 jest.mock('../features/fcm', () => ({ useFcmService: jest.fn(), useProcessPendingChallenges: jest.fn() }))
 jest.mock('../hooks/useSystemChecks', () => ({ useSystemChecks: jest.fn(), SystemCheckScope: { STARTUP: 'startup' } }))
 jest.mock('../hooks/useSystemModalsOnPhaseStack', () => ({ useSystemModalsOnPhaseStack: jest.fn() }))
 jest.mock('../contexts/BCSCActivityContext', () => ({
   BCSCActivityProvider: ({ children }: PropsWithChildren) => children,
 }))
-jest.mock('../features/agent/BCSCAgentProvider', () => ({
-  __esModule: true,
-  default: ({ children }: PropsWithChildren) => children,
-}))
+// Like the real one, it exposes nothing outside a session, and the hook throws without it
+jest.mock('../features/agent/BCSCAgentProvider', () => {
+  const { createContext, useContext } = jest.requireActual('react')
+  const MockAgentContext = createContext(false)
+  return {
+    __esModule: true,
+    default: ({ enabled, children }: PropsWithChildren<{ enabled: boolean }>) => (
+      <MockAgentContext.Provider value={enabled}>{children}</MockAgentContext.Provider>
+    ),
+    useBCSCAgent: () => {
+      if (!useContext(MockAgentContext)) {
+        throw new Error('no agent')
+      }
+    },
+  }
+})
 jest.mock('../contexts/BCSCAccountContext', () => ({
   BCSCAccountProvider: ({ children }: PropsWithChildren) => children,
   useAccount: () => ({ account: null }),
@@ -110,6 +133,15 @@ const Probe: React.FC = () => {
   return <Text testID="probe">probe</Text>
 }
 
+// A screen that needs the session's agent, which a required update takes away and the store does not show
+let agentProbeRenders = 0
+const AgentProbe: React.FC = () => {
+  agentProbeRenders += 1
+  useBCSCAgent()
+
+  return <Text testID="agent-probe">agent probe</Text>
+}
+
 const TopScreen: React.FC = () => <Text testID="top-screen">top</Text>
 
 const Probes = createStackNavigator()
@@ -125,6 +157,10 @@ const droppedClient: BCSCApiClientContextType = { client: null, isClientReady: f
 
 let dispatchToStore: React.Dispatch<ReducerAction<BCDispatchAction | DispatchAction>>
 let setClient: (value: BCSCApiClientContextType) => void
+const setServerStatus = (status: object) => {
+  mockServerStatus = status
+  mockServerStatusListeners.forEach((listener) => listener())
+}
 
 const Harness: React.FC<{ outsideRoot?: React.ReactNode }> = ({ outsideRoot }) => {
   const [, dispatch] = useStore<BCState>()
@@ -185,6 +221,8 @@ describe('BCSCRootStack, when the phase changes under a mounted screen', () => {
     promptRenders.length = 0
     apiProbeRenders = 0
     pushTopScreen = false
+    agentProbeRenders = 0
+    mockServerStatus = { isAvailable: true, hasChecked: true }
   })
 
   afterEach(() => {
@@ -259,6 +297,42 @@ describe('BCSCRootStack, when the phase changes under a mounted screen', () => {
       expect(apiProbeRenders).toBe(rendersBefore)
       expect(screen.queryByTestId('probe')).toBeNull()
       expect(screen.queryByTestId('root-loading')).toBeTruthy()
+    })
+  })
+
+  describe('a minimum build raised mid-session', () => {
+    // The device-info mock reports build 142. A new object each time, as each refresh brings one
+    const unsupported = () => ({ isAvailable: true, hasChecked: true, serverStatus: { minVersion: '143' } })
+    let isBCSCBundleSpy: jest.SpyInstance
+
+    beforeEach(() => {
+      isBCSCBundleSpy = jest.spyOn(environment, 'isBCServicesCardBundle').mockReturnValue(true)
+      mockVerifyStack = AgentProbe
+    })
+
+    afterEach(() => {
+      isBCSCBundleSpy.mockRestore()
+    })
+
+    it('unmounts the screen without rendering it again, and shows one update screen however often it refreshes', () => {
+      const { screen, errorScreen } = renderApp()
+      expect(screen.queryByTestId('agent-probe')).toBeTruthy()
+      const rendersBefore = agentProbeRenders
+
+      act(() => setServerStatus(unsupported()))
+
+      expect(errorScreen()).toBe('nothing')
+      expect(agentProbeRenders).toBe(rendersBefore)
+      expect(screen.queryByTestId('agent-probe')).toBeNull()
+      expect(screen.UNSAFE_queryAllByType(MandatoryUpdate)).toHaveLength(1)
+
+      act(() => setServerStatus(unsupported()))
+      act(() => {
+        jest.runOnlyPendingTimers()
+      })
+
+      expect(errorScreen()).toBe('nothing')
+      expect(screen.UNSAFE_queryAllByType(MandatoryUpdate)).toHaveLength(1)
     })
   })
 

@@ -24,11 +24,12 @@ export const IDLE_ROOT_TRANSITION: RootTransition = { animationEnabled: true }
 
 const NO_ANIMATION: RootTransition = { animationEnabled: false }
 
-// These phases are entered by a lock, a factory reset or a removed account. The agent provider is
-// disabled in the same commit and the store is cleared under the outgoing stack, so a lingering stack
-// could call into a context that is gone (useBCSCAgent throws into the error boundary). It unmounts at once.
+// These phases are entered by a lock, a factory reset, a removed account or a required update. The agent
+// provider is disabled in the same commit and the store may be cleared under the outgoing stack, so a lingering
+// stack could call into a context that is gone (useBCSCAgent throws into the error boundary). It unmounts at once.
 const PHASES_ENTERED_WITHOUT_ANIMATION: ReadonlySet<RootPhase> = new Set([
   RootPhase.Loading,
+  RootPhase.Update,
   RootPhase.Auth,
   RootPhase.Onboarding,
 ])

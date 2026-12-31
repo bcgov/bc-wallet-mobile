@@ -14,7 +14,6 @@ jest.mock('../components/FloatingHelpMenuHeaderButton', () => ({
   createFloatingHelpMenuButton: jest.fn(() => () => null),
 }))
 jest.mock('../features/modal/InternetDisconnected', () => ({ InternetDisconnected: () => null }))
-jest.mock('../features/modal/MandatoryUpdate', () => ({ MandatoryUpdate: () => null }))
 jest.mock('../features/modal/ClockSkew', () => ({ ClockSkew: () => null }))
 
 type PhaseParams = BCSCSystemModalParams & { First: undefined }
@@ -41,7 +40,6 @@ const openModal = (modal: keyof BCSCSystemModalParams) => {
 describe('renderSystemModals', () => {
   it.each([
     [BCSCModals.InternetDisconnected, 'BCSC.Title'],
-    [BCSCModals.MandatoryUpdate, 'BCSC.Title'],
     [BCSCModals.ClockSkew, ''],
   ] as const)('registers %s as a modal that no swipe dismisses', (modal, title) => {
     const navigation = openModal(modal)
@@ -57,7 +55,6 @@ describe('renderSystemModals', () => {
 
   it("keeps the phase stack's own help menu, except on the clock modal, whose menu opens the stack's web view", () => {
     expect(openModal(BCSCModals.InternetDisconnected).getCurrentOptions()).toMatchObject({ headerRight: stackHelpMenu })
-    expect(openModal(BCSCModals.MandatoryUpdate).getCurrentOptions()).toMatchObject({ headerRight: stackHelpMenu })
     expect(openModal(BCSCModals.ClockSkew).getCurrentOptions()).not.toMatchObject({ headerRight: stackHelpMenu })
     expect(createFloatingHelpMenuButton).toHaveBeenLastCalledWith({ webViewScreen: BCSCScreens.AuthWebView })
   })

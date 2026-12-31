@@ -1,15 +1,24 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
-import { WaitingScreenContent } from '@/bcsc-theme/components/WaitingScreenContent'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { ServiceOutage } from '@/bcsc-theme/features/modal/ServiceOutage'
 import { useLeaveVerification } from '@/bcsc-theme/hooks/useLeaveVerification'
 import { useRestartVerificationAction } from '@/bcsc-theme/hooks/useRestartVerification'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useServerStatusGate } from '@/bcsc-theme/hooks/useServerStatusGate'
 import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { TestIds } from '@/test-ids/registry'
 import AccountVerificationCta from '@assets/img/account-verification-cta.svg'
-import { Button, ButtonType, ScreenWrapper, testIdWithKey, ThemedText, useTheme } from '@bifold/core'
+import {
+  Button,
+  ButtonType,
+  ScreenWrapper,
+  testIdWithKey,
+  ThemedText,
+  useAnimatedComponents,
+  usePreventDoublePress,
+  useTheme,
+} from '@bifold/core'
 import React, { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
@@ -45,14 +54,17 @@ export const VerifyPromptScreen: React.FC<VerifyPromptScreenProps> = ({
 }) => {
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
+  const { ButtonLoading } = useAnimatedComponents()
   const { updateVerificationSkipped } = useVerificationProgress()
   const { continueVerificationProcess } = useSecureActions()
   const { needsFreshStart } = useVerificationState()
   const restartVerification = useRestartVerificationAction()
   const leaveVerification = useLeaveVerification()
+  const { preventDoublePress } = usePreventDoublePress({ trackPressing: false })
   // Startup seeds server status; the ServiceOutage screen's "Check again" force-refreshes it, so
-  // no on-focus re-check is needed here.
-  const { isAvailable, isChecking, serverStatus } = useServerStatus()
+  // no on-focus re-check is needed here. A slow first status call holds back neither the prompt nor Skip,
+  // only Continue; an outage replaces the prompt when the answer comes.
+  const { isAvailable } = useServerStatus()
 
   const handleVerifyNow = useCallback(async () => {
     onAnswered?.()
@@ -62,8 +74,8 @@ export const VerifyPromptScreen: React.FC<VerifyPromptScreenProps> = ({
       updateVerificationSkipped(false)
     }
     // A registration cancelled or expired before setup finished starts over, as it does from Home's Start
-    // card: kept, it sends every card scan back to the setup question. Awaited, so the button ignores a
-    // second press until it is done
+    // card: kept, it sends every card scan back to the setup question. Awaited, so a second press is
+    // ignored until it is done
     if (needsFreshStart) {
       await restartVerification()
       return
@@ -82,6 +94,14 @@ export const VerifyPromptScreen: React.FC<VerifyPromptScreenProps> = ({
     updateVerificationSkipped,
   ])
 
+  // An outage needs no handling here: it replaces the prompt below. Guarded here, as the gate does not hand
+  // the action's promise back to the button
+  const { isWaiting, runWhenKnown } = useServerStatusGate((isServerAvailable) => {
+    if (isServerAvailable) {
+      void preventDoublePress(handleVerifyNow)()
+    }
+  })
+
   const handleLater = useCallback(() => {
     onAnswered?.()
     updateVerificationSkipped(true)
@@ -90,10 +110,6 @@ export const VerifyPromptScreen: React.FC<VerifyPromptScreenProps> = ({
     // fresh prompt, where nothing is in progress yet). Progress is kept for the Home card
     leaveVerification()
   }, [leaveVerification, onAnswered, updateVerificationSkipped])
-
-  if (serverStatus === null && isChecking) {
-    return <WaitingScreenContent message={t('BCSC.Loading.DefaultMessage')} />
-  }
 
   // Rendered inline rather than navigated to: on a fresh launch this screen mounts in the same
   // commit as VerifyStack, and a navigate from a mount effect is dropped by the navigator's init.
@@ -106,10 +122,13 @@ export const VerifyPromptScreen: React.FC<VerifyPromptScreenProps> = ({
       <Button
         buttonType={ButtonType.Primary}
         title={t('Global.Continue')}
-        onPress={handleVerifyNow}
+        onPress={runWhenKnown}
+        disabled={isWaiting}
         accessibilityLabel={t('Global.Continue')}
         testID={testIdWithKey(TestIds.onboarding.verifyPrompt.continue)}
-      />
+      >
+        {isWaiting && <ButtonLoading />}
+      </Button>
       {showSkip && (
         <Button
           buttonType={ButtonType.Secondary}

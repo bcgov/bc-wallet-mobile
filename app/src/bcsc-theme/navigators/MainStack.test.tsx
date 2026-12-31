@@ -5,7 +5,6 @@ import { useNavigation } from '@react-navigation/native'
 import { act, render } from '@testing-library/react-native'
 import React from 'react'
 import { useBCSCAccount } from '../contexts/BCSCAccountContext'
-import { useServerStatus } from '../contexts/ServerStatusContext'
 import * as PairingModule from '../features/pairing'
 import { PairingNavigationListener, PairingPayload } from '../features/pairing/types'
 import ConnectionLoadingScreen from '../features/qr-core/ConnectionLoadingScreen'
@@ -77,9 +76,6 @@ jest.mock('../hooks/useSystemChecks', () => ({
   SystemCheckScope: { MAIN_STACK: 'MAIN_STACK' },
   useSystemChecks: jest.fn(() => ({ hasSettled: true, decidesHomeCard: true })),
 }))
-jest.mock('../contexts/ServerStatusContext', () => ({
-  useServerStatus: jest.fn(() => ({ hasChecked: true })),
-}))
 jest.mock('../state/verification/useVerificationState', () => ({
   useVerificationState: jest.fn(() => ({ isVerified: true })),
 }))
@@ -140,7 +136,6 @@ jest.mock('../features/auth/MainChangeSecurityScreen', () => ({
 }))
 jest.mock('../features/modal/DeviceInvalidated', () => ({ DeviceInvalidated: 'DeviceInvalidated' }))
 jest.mock('../features/modal/InternetDisconnected', () => ({ InternetDisconnected: 'InternetDisconnected' }))
-jest.mock('../features/modal/MandatoryUpdate', () => ({ MandatoryUpdate: 'MandatoryUpdate' }))
 jest.mock('../features/modal/ServiceOutage', () => ({ ServiceOutage: 'ServiceOutage' }))
 jest.mock('../features/pairing/ManualPairing', () => 'ManualPairingCode')
 jest.mock('../features/pairing/PairingConfirmation', () => 'PairingConfirmation')
@@ -172,7 +167,6 @@ describe('MainStack', () => {
     jest.mocked(PairingModule.usePairingService).mockReturnValue(makePairingService() as any)
     jest.mocked(PairingModule.pairingPayloadToServiceLoginParams).mockReturnValue({ pairingCode: 'code' } as any)
     jest.mocked(useSystemChecks).mockReturnValue({ hasSettled: true, decidesHomeCard: true })
-    jest.mocked(useServerStatus).mockReturnValue({ hasChecked: true } as any)
     jest.mocked(useVerificationState).mockReturnValue({ isVerified: true } as any)
   })
 
@@ -421,39 +415,6 @@ describe('MainStack', () => {
     it('releases its loading view when the system checks never settle', () => {
       jest.useFakeTimers()
       jest.mocked(useSystemChecks).mockReturnValue({ hasSettled: false, decidesHomeCard: true })
-
-      try {
-        const view = render(<MainStack />)
-        expect(queryStackLoadingViews(view)).toHaveLength(1)
-
-        act(() => {
-          jest.advanceTimersByTime(SYSTEM_CHECK_LOADING_GATE_MAX_WAIT_MS)
-        })
-
-        expect(queryStackLoadingViews(view)).toHaveLength(0)
-      } finally {
-        jest.useRealTimers()
-      }
-    })
-
-    // Screens under this stack (Services tab, ServiceLogin, pairing, settings) gate solely on
-    // isAvailable, which fails open (true) until the first check completes — so this stack must not
-    // render underneath until that initial fetch has resolved, or a real outage could go unnoticed.
-    it('holds its loading view over the stack while the initial server-status check is still pending', () => {
-      jest.mocked(useServerStatus).mockReturnValue({ hasChecked: false } as any)
-
-      expect(queryStackLoadingViews(render(<MainStack />))).toHaveLength(1)
-    })
-
-    it('drops its loading view once the initial server-status check has resolved', () => {
-      jest.mocked(useServerStatus).mockReturnValue({ hasChecked: true } as any)
-
-      expect(queryStackLoadingViews(render(<MainStack />))).toHaveLength(0)
-    })
-
-    it('releases its loading view when the server-status check never settles', () => {
-      jest.useFakeTimers()
-      jest.mocked(useServerStatus).mockReturnValue({ hasChecked: false } as any)
 
       try {
         const view = render(<MainStack />)

@@ -239,6 +239,7 @@ const Developer: React.FC = () => {
     }
   }, [logger])
 
+  // TODO (al): Remove this check, and the options it hides, once BC Wallet is decommissioned
   const BCSCMode = store.mode === Mode.BCSC
   // In BCSC mode the environment switch is the only IAS option, and it is hidden on the production bundle
   const showIASSection = !BCSCMode || !isProductionBundle()

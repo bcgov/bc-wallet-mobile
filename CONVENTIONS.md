@@ -544,8 +544,10 @@ as it was.
 The `Date` header of the status call is the clock check. `ServerStatusProvider` records it on the API client
 at startup and on every return to the foreground. A failed check drops the reading; going to the background
 drops it too, along with any status fetch still in flight. A token request with no reading runs the check
-first, and goes ahead only if the check fails. While the device clock is five minutes or more off, the client
-refuses token requests before sending them, since each carries an assertion stamped by that clock. An IAS 401
+first, and goes ahead if the check fails or takes longer than `CLOCK_CHECK_MAX_WAIT_MS`, so a slow status call
+cannot hold up unlock. The 401 below then catches a clock that is off. While the device clock is five minutes or
+more off, the client refuses token requests before sending them, since each carries an assertion stamped by that
+clock. An IAS 401
 rejecting an assertion for its time stamp (`Assertion Token was issued in the future` or `… is expired`) maps
 to `CLOCK_SKEW_ERROR` as well. Both show the clock alert through the global alert policy, and unlock never runs
 key recovery for them.
@@ -646,8 +648,8 @@ although the same account would have been usable again as soon as the lock ended
 
 ## Root phase transitions: a declarative switch that slides
 
-`BCSCRootStack` registers exactly one route, the current phase's (`loading | onboarding | auth | recovery |
-verify | main`), decided by `getRootPhase` (`state/root/root-phase.ts`) from the store and the routing
+`BCSCRootStack` registers exactly one route, the current phase's (`loading | update | onboarding | auth |
+recovery | verify | main`), decided by `getRootPhase` (`state/root/root-phase.ts`) from the store and the routing
 facts the root's ViewModel holds. `useRootStackViewModel` (`navigators/useRootStackViewModel.ts`) reads it
 through `useRootPhase` and owns the startup effects, the once-per-session verification routing and the
 transition decided for each change; the navigator holds the route table and the session
@@ -659,6 +661,17 @@ from the route being left and the one being entered:
 - Into `loading`, `auth` or `onboarding` (a lock, a removed account, a factory reset): no animation. The agent
   provider is disabled in the same commit and the store is cleared under the outgoing stack, so it must
   unmount at once rather than linger for a slide.
+- Into `update` (the server's minimum build is above this one): no animation, for the same reason. It is read from
+  the server status, which refreshes each time the app becomes active, so it can cut off anything, an ongoing
+  verification call included (the call screen ends the call as it unmounts). A failed refresh keeps the block; only
+  an answer from the server lifts it. Startup does not wait for the first status just to check the minimum: the
+  current phase can open first, and a later unsupported result cuts to `update` as soon as it arrives. A failed
+  first fetch lets startup carry on, and the minimum is not persisted, so a relaunch offline is not blocked. A user
+  resuming verification still waits for the first status to determine whether to resume or show the outage fallback.
+  Home and the verify prompt do not wait for the status either, so until it arrives the server counts as available
+  and an outage shows late. Entering verification needs IAS, so the buttons that start it wait for the first status
+  through `useServerStatusGate`, spinning in place. A minimum raised later cuts in at once rather than waiting for a safe point: it is rare, it almost
+  always lands just after the app becomes active, and the server no longer supports the build. Auto-lock keeps running behind the screen while the app is unlocked.
 - A change hidden by the global loading overlay: no animation. The device-auth callers of
   `handleSuccessfulAuth` release their overlay in the same continuation as the dispatch, and the overlay
   provider applies that release one commit late (see "Waiting screens"), so the change is decided beneath
