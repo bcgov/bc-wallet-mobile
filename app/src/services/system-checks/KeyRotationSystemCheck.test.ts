@@ -79,6 +79,24 @@ describe('KeyRotationSystemCheck', () => {
       expect(mockedGetAllKeys).toHaveBeenCalled()
     })
 
+    it.each([
+      { when: 'one millisecond short of 7 days ago', elapsedMs: 7 * 24 * 60 * 60 * 1000 - 1, skips: true },
+      { when: 'exactly 7 days ago', elapsedMs: 7 * 24 * 60 * 60 * 1000, skips: false },
+    ])('for an overdue key last attempted $when, skips: $skips', async ({ elapsedMs, skips }) => {
+      Object.defineProperty(Platform, 'OS', { get: () => 'android' })
+      mockedGetAllKeys.mockResolvedValue([{ id: 'rsa1', created: NOW - 400 * 24 * 60 * 60 * 1000 } as any])
+      const lastAttempt = new Date(NOW - elapsedMs).toISOString()
+      const check = new KeyRotationSystemCheck(
+        () => false,
+        lastAttempt,
+        jest.fn(),
+        recordKeyRotationAttempt,
+        makeUtils()
+      )
+
+      expect(await check.runCheck()).toBe(skips)
+    })
+
     it('passes (skips) when getAllKeys throws', async () => {
       const utils = makeUtils()
       const rotate = jest.fn()
