@@ -1,12 +1,10 @@
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationReminders } from '@/bcsc-theme/hooks/useVerificationReminders'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import type { MediaFormat, MediaKind } from '@/bcsc-theme/utils/media-format'
 import { sniffMediaFormat } from '@/bcsc-theme/utils/media-format'
-import { withSigningKeyRecovery } from '@/bcsc-theme/utils/signing-key-recovery'
 import { EVIDENCE_UPLOAD_TIMEOUT_MS, VerificationRequestStatus, VIDEO_MP4_MIME_TYPE } from '@/constants'
 import { useCallback, useMemo } from 'react'
-import type { BarcodePayload, RegisteredNativeAccount } from 'react-native-bcsc-core'
+import type { BarcodePayload } from 'react-native-bcsc-core'
 import { createPreVerificationJWT, EvidenceType } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
 import { withAccount } from './withAccountGuard'
@@ -85,7 +83,6 @@ export interface EvidenceMetadataPayload {
 }
 
 const useEvidenceApi = (apiClient: BCSCApiClient) => {
-  const { saveRegistration } = useSecureActions()
   const { deviceCode, deviceCodeExpiresAt, updateDeviceCodes } = useDeviceCodes()
   const { cancelVerificationReminders } = useVerificationReminders()
 
@@ -160,17 +157,6 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
     return deviceCode
   }, [deviceCode])
 
-  /** Signs the pre-verification JWT, replacing the signing key once when the device has lost it. */
-  const _createPreVerificationJWT = useCallback(
-    (account: RegisteredNativeAccount) =>
-      withSigningKeyRecovery(() => createPreVerificationJWT(_getDeviceCode(), account.clientID), {
-        apiClient,
-        account,
-        saveRegistration,
-      }),
-    [_getDeviceCode, apiClient, saveRegistration]
-  )
-
   const getEvidenceMetadata = useCallback(async (): Promise<EvidenceMetadataResponseData> => {
     const { data } = await apiClient.get<EvidenceMetadataResponseData>(`${apiClient.endpoints.evidence}/metadata`, {
       // Evidence endpoints do not require a full access token
@@ -182,7 +168,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
   // This needs ot be called for the process to start
   const createVerificationRequest = useCallback(async (): Promise<VerificationResponseData> => {
     return withAccount(async (account) => {
-      const token = await _createPreVerificationJWT(account)
+      const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
       const { data } = await apiClient.post<VerificationResponseData>(
         `${apiClient.endpoints.evidence}/v1/verifications`,
         null,
@@ -196,12 +182,12 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
       )
       return data
     })
-  }, [_createPreVerificationJWT, apiClient])
+  }, [_getDeviceCode, apiClient])
 
   const uploadPhotoEvidenceMetadata = useCallback(
     async (payload: VerificationPhotoUploadPayload, mediaFormat?: MediaFormat): Promise<UploadEvidenceResponseData> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const { data } = await apiClient.post<UploadEvidenceResponseData>(
           `${apiClient.endpoints.evidence}/v1/photos`,
           payload,
@@ -221,12 +207,12 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient]
+    [_getDeviceCode, apiClient]
   )
   const uploadVideoEvidenceMetadata = useCallback(
     async (payload: VerificationVideoUploadPayload, mediaFormat?: MediaFormat): Promise<UploadEvidenceResponseData> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const { data } = await apiClient.post<UploadEvidenceResponseData>(
           `${apiClient.endpoints.evidence}/v1/videos`,
           payload,
@@ -246,7 +232,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient]
+    [_getDeviceCode, apiClient]
   )
 
   /**
@@ -261,7 +247,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
       payload: SendVerificationPayload
     ): Promise<VerificationSubmitResponseData> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const { data } = await apiClient.put<VerificationSubmitResponseData>(
           `${apiClient.endpoints.evidence}/v1/verifications/${verificationRequestId}`,
           payload,
@@ -281,13 +267,13 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient, applyExpiryExtension, cancelRemindersOnTerminalStatus]
+    [_getDeviceCode, apiClient, applyExpiryExtension, cancelRemindersOnTerminalStatus]
   )
 
   const getVerificationRequestPrompts = useCallback(
     async (verificationRequestId: string): Promise<VerificationResponseData> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const { data } = await apiClient.get<VerificationResponseData>(
           `${apiClient.endpoints.evidence}/v1/verifications/${verificationRequestId}/prompts`,
           {
@@ -302,7 +288,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient]
+    [_getDeviceCode, apiClient]
   )
 
   /**
@@ -313,7 +299,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
   const getVerificationRequestStatus = useCallback(
     async (verificationRequestId: string): Promise<VerificationStatusResponseData> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const { data } = await apiClient.get<VerificationStatusResponseData>(
           `${apiClient.endpoints.evidence}/v1/verifications/${verificationRequestId}`,
           {
@@ -329,7 +315,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient, cancelRemindersOnTerminalStatus]
+    [_getDeviceCode, apiClient, cancelRemindersOnTerminalStatus]
   )
 
   // This is only valid once sendVerificationRequest has been called
@@ -338,7 +324,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
   const cancelVerificationRequest = useCallback(
     async (verificationRequestId: string): Promise<any> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const { data } = await apiClient.delete<any>(
           `${apiClient.endpoints.evidence}/v1/verifications/${verificationRequestId}`,
           {
@@ -355,13 +341,13 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient]
+    [_getDeviceCode, apiClient]
   )
 
   const createEmailVerification = useCallback(
     async (email: string): Promise<any> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const { data } = await apiClient.post<any>(
           `${apiClient.endpoints.evidence}/v1/emails`,
           { email_address: email },
@@ -375,13 +361,13 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient]
+    [_getDeviceCode, apiClient]
   )
 
   const sendEmailVerificationCode = useCallback(
     async (code: string, emailAddressId: string): Promise<void> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const { data } = await apiClient.put<void>(
           `${apiClient.endpoints.evidence}/v1/emails/${emailAddressId}`,
           {
@@ -397,13 +383,13 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient]
+    [_getDeviceCode, apiClient]
   )
 
   const uploadPhotoEvidenceBinary = useCallback(
     async (url: string, binaryData: Buffer, mediaKind: Extract<MediaKind, 'image' | 'document'>): Promise<any> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const mediaFormat = sniffMediaFormat(binaryData)
         const { data } = await apiClient.put<any>(url, binaryData, {
           headers: {
@@ -423,13 +409,13 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient]
+    [_getDeviceCode, apiClient]
   )
 
   const uploadVideoEvidenceBinary = useCallback(
     async (url: string, binaryData: Buffer): Promise<any> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const mediaFormat = sniffMediaFormat(binaryData)
         const { data } = await apiClient.put<any>(url, binaryData, {
           headers: {
@@ -449,13 +435,13 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient]
+    [_getDeviceCode, apiClient]
   )
 
   const sendEvidenceMetadata = useCallback(
     async (payload: EvidenceMetadataPayload): Promise<UploadEvidenceResponseData[]> => {
       return withAccount(async (account) => {
-        const token = await _createPreVerificationJWT(account)
+        const token = await createPreVerificationJWT(_getDeviceCode(), account.clientID)
         const { data } = await apiClient.post<UploadEvidenceResponseData[]>(
           `${apiClient.endpoints.evidence}/v1/documents`,
           payload,
@@ -475,7 +461,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return data
       })
     },
-    [_createPreVerificationJWT, apiClient]
+    [_getDeviceCode, apiClient]
   )
 
   return useMemo(

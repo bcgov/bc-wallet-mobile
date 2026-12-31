@@ -1208,7 +1208,7 @@ describe('useGetSystemChecks', () => {
           const check = await findKeyRotationCheck()
           const result = await check.rotate()
 
-          expect(result).toEqual({ status: 'failed', confirmed: false, newKeyRemains: false })
+          expect(result).toEqual({ status: 'failed', confirmed: false })
           expect(mockRotateSigningKey).not.toHaveBeenCalled()
         })
 
@@ -1220,7 +1220,7 @@ describe('useGetSystemChecks', () => {
           const check = await findKeyRotationCheck()
           const result = await check.rotate()
 
-          expect(result).toEqual({ status: 'failed', confirmed: false, newKeyRemains: false })
+          expect(result).toEqual({ status: 'failed', confirmed: false })
           expect(mockRotateSigningKey).not.toHaveBeenCalled()
         })
 
@@ -1232,7 +1232,7 @@ describe('useGetSystemChecks', () => {
           const check = await findKeyRotationCheck()
           const result = await check.rotate()
 
-          expect(result).toEqual({ status: 'failed', confirmed: false, newKeyRemains: false })
+          expect(result).toEqual({ status: 'failed', confirmed: false })
           expect(mockRotateSigningKey).not.toHaveBeenCalled()
         })
 
