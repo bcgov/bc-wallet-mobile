@@ -1,6 +1,4 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
-import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRegistrationService } from '@/bcsc-theme/services/hooks/useRegistrationService'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
@@ -23,8 +21,9 @@ const mockUpdateTokens = jest.fn()
 const mockUpdateEmail = jest.fn()
 const mockUpdateDeviceCodes = jest.fn()
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions')
-const mockUseSecureActions = jest.mocked(useSecureActions)
+jest.mock('@/bcsc-theme/state/tokens/useTokens', () => ({
+  useTokens: () => ({ updateTokens: mockUpdateTokens }),
+}))
 
 // The real hook reads the codes from the seeded store; only its write is replaced
 jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {
@@ -37,9 +36,6 @@ const mockUseAccountFlags = jest.mocked(useAccountFlags)
 
 jest.mock('@/bcsc-theme/services/hooks/useRegistrationService')
 const mockEnsureRegistered = jest.fn()
-
-jest.mock('@/bcsc-theme/hooks/useBCSCApiClient')
-const mockUseBCSCApiClient = jest.mocked(useBCSCApiClient)
 
 jest.mock('@bifold/core', () => {
   const actual = jest.requireActual('@bifold/core')
@@ -93,7 +89,6 @@ describe('extractTransferToken', () => {
 describe('useAccountTransferQRCodeStrategy', () => {
   const onSuccess = jest.fn()
   const onAlreadyVerified = jest.fn()
-  let mockApiClient: { tokens: unknown }
 
   const setup = (alreadyVerifiedHandler?: () => void) =>
     renderHook(() => useAccountTransferQRCodeStrategy(onSuccess, alreadyVerifiedHandler)).result.current
@@ -101,7 +96,6 @@ describe('useAccountTransferQRCodeStrategy', () => {
   beforeEach(() => {
     jest.clearAllMocks()
 
-    mockApiClient = { tokens: null }
     mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
     mockVerifyAttestation.mockResolvedValue({ success: true })
     mockDeviceToken.mockResolvedValue({
@@ -115,12 +109,7 @@ describe('useAccountTransferQRCodeStrategy', () => {
       token: { deviceToken: mockDeviceToken },
     } as any)
 
-    mockUseSecureActions.mockReturnValue({
-      updateTokens: mockUpdateTokens,
-    } as any)
     mockUseAccountFlags.mockReturnValue({ updateEmail: mockUpdateEmail } as any)
-
-    mockUseBCSCApiClient.mockReturnValue(mockApiClient as any)
 
     jest
       .mocked(useRegistrationService)
@@ -263,7 +252,6 @@ describe('useAccountTransferQRCodeStrategy', () => {
       expect(mockVerifyAttestation).not.toHaveBeenCalled()
       expect(mockDeviceToken).not.toHaveBeenCalled()
       expect(mockUpdateTokens).not.toHaveBeenCalled()
-      expect(mockApiClient.tokens).toBeNull()
     })
 
     it('still rejects a transfer QR with no token before checking verification', async () => {
@@ -299,13 +287,9 @@ describe('useAccountTransferQRCodeStrategy', () => {
         device_code: mockDeviceAuth.device_code,
         client_assertion: 'mock-jwt',
       })
-      expect(mockApiClient.tokens).toEqual({
+      expect(mockUpdateTokens).toHaveBeenCalledWith({
         access_token: 'mock-access-token',
         refresh_token: 'mock-refresh-token',
-      })
-      expect(mockUpdateTokens).toHaveBeenCalledWith({
-        refreshToken: 'mock-refresh-token',
-        accessToken: 'mock-access-token',
       })
       expect(onSuccess).toHaveBeenCalledTimes(1)
     })

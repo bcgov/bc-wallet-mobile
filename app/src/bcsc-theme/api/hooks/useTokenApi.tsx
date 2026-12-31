@@ -1,5 +1,5 @@
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useVerificationReminders } from '@/bcsc-theme/hooks/useVerificationReminders'
+import { useTokens } from '@/bcsc-theme/state/tokens/useTokens'
 import { getIdTokenMetadata } from '@/bcsc-theme/utils/id-token'
 import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
 import { createDeviceCodeRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
@@ -28,7 +28,7 @@ export interface TokenResponse {
 export type TokenApi = ReturnType<typeof useTokenApi>
 
 const useTokenApi = (apiClient: BCSCApiClient) => {
-  const { updateTokens } = useSecureActions()
+  const { updateTokens } = useTokens()
   const { cancelVerificationReminders } = useVerificationReminders()
   const deviceToken = useCallback(
     async (payload: DeviceTokenPayload) => {
@@ -68,10 +68,9 @@ const useTokenApi = (apiClient: BCSCApiClient) => {
         })
 
         try {
-          apiClient.tokens = data
-          await updateTokens({ refreshToken: data.refresh_token, accessToken: data.access_token })
+          await updateTokens(data)
         } catch (error) {
-          // updateTokens → persistTokens already maps native rejections to a distinct AppError; re-throw as-is.
+          // updateTokens already maps native rejections to a distinct AppError; re-throw as-is.
           apiClient.logger.error(`[checkDeviceCodeStatus] Failed to update tokens`, error as Error)
           throw error
         }
@@ -79,7 +78,7 @@ const useTokenApi = (apiClient: BCSCApiClient) => {
         // doesn't throw
         await cancelVerificationReminders()
 
-        return apiClient.tokens!
+        return data
       })
     },
     [apiClient, updateTokens, cancelVerificationReminders]

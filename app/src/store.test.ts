@@ -938,6 +938,31 @@ describe('reducer', () => {
       expect(mockedStoreValueForKey).toHaveBeenLastCalledWith(BCLocalStorageKeys.BCSC, result.bcsc)
     })
   })
+
+  describe('a token IAS issued', () => {
+    const issued = [
+      { name: 'UPDATE_SECURE_REFRESH_TOKEN', field: 'refreshToken' },
+      { name: 'UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN', field: 'registrationAccessToken' },
+    ] as const
+
+    // React reduces an action again when it retries a render after an error
+    it.each(issued)('$name keeps its token when the same action is reduced twice', ({ name, field }) => {
+      const action = { type: BCDispatchAction[name], payload: ['new-token'] }
+
+      reducer(initialState, action)
+      const result = reducer(initialState, action)
+
+      expect(result.bcscSecure[field]).toBe('new-token')
+    })
+
+    it.each(issued)('$name removes the token when it carries none', ({ name, field }) => {
+      const saved = { ...initialState, bcscSecure: { ...initialState.bcscSecure, [field]: 'saved-token' } }
+
+      const result = reducer(saved, { type: BCDispatchAction[name], payload: [] })
+
+      expect(result.bcscSecure[field]).toBeUndefined()
+    })
+  })
 })
 
 describe('REMOVE_AVAILABLE_MEDIATOR', () => {

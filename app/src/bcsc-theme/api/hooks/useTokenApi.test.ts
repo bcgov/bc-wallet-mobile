@@ -1,4 +1,5 @@
 import { VerifyAttestationPayload } from '@/bcsc-theme/api/hooks/useDeviceAttestationApi'
+import { BCSCApiClientContext } from '@/bcsc-theme/contexts/BCSCApiClientContext'
 import { getIdTokenMetadata } from '@/bcsc-theme/utils/id-token'
 import { createDeviceCodeRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
 import { AppError, ErrorRegistry } from '@/errors'
@@ -6,6 +7,7 @@ import { AppEventCode } from '@/events/appEventCode'
 import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { BasicAppContext } from '__mocks__/helpers/app'
+import { createElement, PropsWithChildren } from 'react'
 import { setToken } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
 import useTokenApi, { TokenResponse } from './useTokenApi'
@@ -138,8 +140,20 @@ describe('useTokenApi', () => {
       })
 
       mockApiClient.post.mockResolvedValue(mockAxiosResponse)
+      mockApiClient.tokens = undefined
 
-      const { result } = renderHook(() => useTokenApi(mockApiClient), { wrapper: BasicAppContext })
+      const { result } = renderHook(() => useTokenApi(mockApiClient), {
+        wrapper: ({ children }: PropsWithChildren) =>
+          createElement(
+            BasicAppContext,
+            null,
+            createElement(
+              BCSCApiClientContext.Provider,
+              { value: { client: mockApiClient, isClientReady: true, error: null } },
+              children
+            )
+          ),
+      })
       let response: TokenResponse | undefined
       await act(async () => {
         response = await result.current.checkDeviceCodeStatus('test_device_code', 'test_confirmation')

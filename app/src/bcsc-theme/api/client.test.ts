@@ -446,6 +446,61 @@ describe('BCSC Client', () => {
       expect(client.tokens).toBeUndefined()
       expect(client.tokensPromise).toBeNull()
     })
+
+    describe('while a refresh is running', () => {
+      const lateTokens = { access_token: 'late-access', refresh_token: 'late-refresh' }
+      const newTokens = { access_token: 'new-access', refresh_token: 'new-refresh' }
+
+      // Holds every refresh open: finishRefresh[n] ends the nth one started
+      const setupHeldRefreshes = () => {
+        const client = new BCSCApiClient('https://example.com', createMockLogger() as any)
+        client.tokens = { access_token: 'expired-access', refresh_token: 'refresh' } as any
+        jest.mocked(getAccount).mockResolvedValue({ issuer: 'iss', clientID: 'cid' } as NativeAccount)
+        const inOneHour = Math.floor(Date.now() / 1000) + 3600
+        jest.mocked(jwtDecode).mockImplementation((token) => ({ exp: token === 'expired-access' ? 0 : inOneHour }))
+
+        const finishRefresh: ((tokens: typeof newTokens) => void)[] = []
+        const fetchTokens = jest
+          .spyOn(BCSCApiClient.prototype as any, 'fetchTokens')
+          .mockImplementation(() => new Promise((resolve) => finishRefresh.push(resolve)))
+
+        return { client, fetchTokens, finishRefresh }
+      }
+
+      it.each([
+        ['a status push', (client: BCSCApiClient) => client.getTokensForRefreshToken('refresh')],
+        ['an expired access token', (client: BCSCApiClient) => client.getAccessToken()],
+        ['a rejected access token', (client: BCSCApiClient) => client.getAccessToken({ forceRefresh: true })],
+      ])('does not keep the tokens of a refresh started by %s', async (_, startRefresh) => {
+        const { client, finishRefresh } = setupHeldRefreshes()
+
+        const refresh = startRefresh(client)
+        // A macrotask, so the ones that read the account first have started their refresh
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        client.clearTokens()
+        finishRefresh[0](lateTokens)
+        await refresh
+
+        expect(client.tokens).toBeUndefined()
+      })
+
+      it('keeps the refresh started since, which later callers still join once the older one finishes', async () => {
+        const { client, fetchTokens, finishRefresh } = setupHeldRefreshes()
+
+        const olderRefresh = client.getTokensForRefreshToken('refresh')
+        client.clearTokens()
+        const newerRefresh = client.getTokensForRefreshToken('new-refresh')
+        finishRefresh[0](lateTokens)
+        await olderRefresh
+
+        const joinedRefresh = client.getTokensForRefreshToken('new-refresh')
+        expect(fetchTokens).toHaveBeenCalledTimes(2)
+
+        finishRefresh[1](newTokens)
+        await Promise.all([newerRefresh, joinedRefresh])
+        expect(client.tokens).toBe(newTokens)
+      })
+    })
   })
 
   describe('setErrorHandler', () => {

@@ -39,11 +39,8 @@ jest.mock('@bifold/core', () => ({
   TOKENS: { UTIL_LOGGER: 'UTIL_LOGGER' },
 }))
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: () => ({
-    saveRegistration: mockSaveRegistration,
-  }),
+jest.mock('@/bcsc-theme/state/tokens/useTokens', () => ({
+  useTokens: () => ({ saveRegistration: mockSaveRegistration }),
 }))
 
 jest.mock('@/bcsc-theme/utils/push-notification-tokens', () => ({

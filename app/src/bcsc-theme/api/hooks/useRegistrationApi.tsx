@@ -1,7 +1,7 @@
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { readAccount } from '@/bcsc-theme/services/account'
 import { DeviceRegistration, readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
 import { useAccount } from '@/bcsc-theme/state/account/useAccount'
+import { useTokens } from '@/bcsc-theme/state/tokens/useTokens'
 import { getAttestationErrorLogContext } from '@/bcsc-theme/utils/attestation'
 import { confirmModulusRegistered } from '@/bcsc-theme/utils/jwk-modulus'
 import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
@@ -88,7 +88,7 @@ function confirmRegisteredKey(sentN: string, data: RegistrationResponseData, log
 // so its params are adjusted to account for an api client that may not be ready yet
 const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: boolean = true) => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const { saveRegistration } = useSecureActions()
+  const { saveRegistration } = useTokens()
   const { persistNickname } = useAccount()
   /**
    * Retrieves platform-specific attestation for device verification.

@@ -1,12 +1,11 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
-import { useBCSCApiClient } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { readAccount } from '@/bcsc-theme/services/account'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
 import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
+import { useTokens } from '@/bcsc-theme/state/tokens/useTokens'
 import { selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
 import { BCSC_EMAIL_NOT_PROVIDED } from '@/constants'
 import { isHandledAppError } from '@/errors/appError'
@@ -43,8 +42,7 @@ export const useAccountTransferQRCodeStrategy = (
   const { t } = useTranslation()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { deviceAttestation, authorization, token } = useApi()
-  const apiClient = useBCSCApiClient()
-  const { updateTokens } = useSecureActions()
+  const { updateTokens } = useTokens()
   const { deviceCode: savedDeviceCode, updateDeviceCodes } = useDeviceCodes()
   const { updateEmail } = useAccountFlags()
   const [store] = useStore<BCState>()
@@ -138,12 +136,10 @@ export const useAccountTransferQRCodeStrategy = (
         client_assertion: newDeviceJWT,
       })
 
-      apiClient.tokens = deviceToken
-
       updateStep('updateTokens')
-      await updateTokens({ refreshToken: deviceToken.refresh_token, accessToken: deviceToken.access_token })
+      await updateTokens(deviceToken)
     },
-    [deviceAttestation, token, apiClient, updateTokens]
+    [deviceAttestation, token, updateTokens]
   )
 
   const matches = useCallback((uri: string): boolean => {

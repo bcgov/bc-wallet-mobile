@@ -3,7 +3,7 @@ import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
 import { useNavigation } from '@react-navigation/core'
 import { act, renderHook } from '@testing-library/react-native'
-import { deleteToken, getAccount, TokenType } from 'react-native-bcsc-core'
+import { getAccount } from 'react-native-bcsc-core'
 import { readDeviceRegistration } from '../services/device-registration'
 import * as useRegistrationServiceModule from '../services/hooks/useRegistrationService'
 import * as useSecureActionsModule from './useSecureActions'
@@ -29,6 +29,9 @@ jest.mock('./useSecureActions', () => {
   const useSecureActions = jest.fn()
   return { __esModule: true, useSecureActions, default: useSecureActions }
 })
+jest.mock('../state/tokens/useTokens', () => ({
+  useTokens: () => ({ clearRegistration: mockClearRegistration }),
+}))
 jest.mock('./useVideoPrompts', () => ({
   discardInFlightVerificationRequests: jest.fn(),
 }))
@@ -89,7 +92,6 @@ describe('useVerificationReset', () => {
     } as any)
     jest.mocked(useSecureActionsModule.useSecureActions).mockReturnValue({
       clearSecureState: mockClearSecureState,
-      clearRegistration: mockClearRegistration,
       deleteVerificationData: mockDeleteVerificationData,
     } as any)
     jest.mocked(useRegistrationServiceModule.useRegistrationService).mockReturnValue({
@@ -98,7 +100,6 @@ describe('useVerificationReset', () => {
     } as any)
     jest.mocked(getAccount).mockResolvedValue(account as any)
     jest.mocked(readDeviceRegistration).mockResolvedValue(storedRegistration)
-    jest.mocked(deleteToken).mockResolvedValue(true)
   })
 
   it('account is renewed successfully', async () => {
@@ -122,10 +123,6 @@ describe('useVerificationReset', () => {
     expect(readDeviceRegistration).toHaveBeenCalledWith(account)
     expect(mockDeleteRegistration).toHaveBeenCalledWith('registration-token', 'client-id')
     expect(mockDeleteVerificationData).toHaveBeenCalledTimes(1)
-    // The registration token is never deleted on its own: it goes with its client ID
-    expect(deleteToken).toHaveBeenCalledTimes(2)
-    expect(deleteToken).toHaveBeenNthCalledWith(1, TokenType.Access)
-    expect(deleteToken).toHaveBeenNthCalledWith(2, TokenType.Refresh)
     expect(mockClearRegistration).toHaveBeenCalledTimes(1)
     expect(mockCreateRegistration).toHaveBeenCalledWith()
     expect(mockFactoryResetAlert).not.toHaveBeenCalled()
@@ -167,7 +164,6 @@ describe('useVerificationReset', () => {
     expect(mockDispatch).toHaveBeenCalledWith(clearCredentialMetadata)
     const clearOrder = dispatchOrder(clearCredentialMetadata)
     expect(clearOrder).toBeGreaterThan(mockDeleteVerificationData.mock.invocationCallOrder[0])
-    expect(clearOrder).toBeGreaterThan(Math.max(...jest.mocked(deleteToken).mock.invocationCallOrder))
     expect(clearOrder).toBeGreaterThan(mockClearRegistration.mock.invocationCallOrder[0])
     expect(clearOrder).toBeLessThan(mockCreateRegistration.mock.invocationCallOrder[0])
   })
@@ -184,8 +180,8 @@ describe('useVerificationReset', () => {
     expect(mockDispatch).not.toHaveBeenCalledWith(clearCredentialMetadata)
   })
 
-  it('keeps the saved account details when a token delete fails', async () => {
-    jest.mocked(deleteToken).mockRejectedValueOnce(new Error('token delete failed'))
+  it('keeps the saved account details when the registration or its tokens cannot be cleared', async () => {
+    mockClearRegistration.mockRejectedValueOnce(new Error('token delete failed'))
 
     const { result } = renderHook(() => useVerificationReset())
 
@@ -239,18 +235,15 @@ describe('useVerificationReset', () => {
     expect(mockFactoryResetAlert).toHaveBeenCalledTimes(1)
   })
 
-  it('clears the old registration after the other tokens and before the new one is created', async () => {
+  it('clears the old registration after deleting it on the server and before the new one is created', async () => {
     const { result } = renderHook(() => useVerificationReset())
 
     await act(async () => {
       await result.current()
     })
 
-    // iOS stores the access and refresh tokens under the client ID the clear removes
-    const lastTokenDelete = Math.max(...jest.mocked(deleteToken).mock.invocationCallOrder)
     const cleared = mockClearRegistration.mock.invocationCallOrder[0]
     expect(mockDeleteRegistration.mock.invocationCallOrder[0]).toBeLessThan(cleared)
-    expect(lastTokenDelete).toBeLessThan(cleared)
     expect(cleared).toBeLessThan(mockCreateRegistration.mock.invocationCallOrder[0])
   })
 
