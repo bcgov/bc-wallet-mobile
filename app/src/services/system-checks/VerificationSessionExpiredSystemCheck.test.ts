@@ -6,7 +6,6 @@ import { MockLogger } from '@bifold/core'
 import { AxiosError } from 'axios'
 
 const makeUtils = () => ({
-  dispatch: jest.fn(),
   translation: jest.fn() as any,
   logger: new MockLogger(),
 })

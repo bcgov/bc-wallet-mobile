@@ -4,7 +4,6 @@ import { runSystemChecks, SystemCheckUtils } from '@/services/system-checks/syst
 import { mockAppError } from '@mocks/helpers/error'
 
 const makeUtils = (): SystemCheckUtils => ({
-  dispatch: jest.fn(),
   translation: jest.fn() as any,
   logger: { warn: jest.fn(), error: jest.fn() } as any,
 })
@@ -153,7 +152,6 @@ describe('VerificationRequestStatusSystemCheck', () => {
 
       expect(record).toHaveBeenCalledTimes(1)
       expect(record).toHaveBeenCalledWith(status, message)
-      expect(utils.dispatch).not.toHaveBeenCalled()
     })
 
     it('leaves the stored status untouched after an unrecognised status', async () => {
@@ -170,7 +168,6 @@ describe('VerificationRequestStatusSystemCheck', () => {
       check.onFail()
 
       expect(record).not.toHaveBeenCalled()
-      expect(utils.dispatch).not.toHaveBeenCalled()
     })
   })
 
@@ -190,7 +187,6 @@ describe('VerificationRequestStatusSystemCheck', () => {
 
       expect(record).toHaveBeenCalledTimes(1)
       expect(record).toHaveBeenCalledWith('verified')
-      expect(utils.dispatch).not.toHaveBeenCalled()
     })
 
     it('records verified when the exchange confirmed an unrecognised status', async () => {
@@ -207,7 +203,6 @@ describe('VerificationRequestStatusSystemCheck', () => {
 
       expect(record).toHaveBeenCalledTimes(1)
       expect(record).toHaveBeenCalledWith('verified')
-      expect(utils.dispatch).not.toHaveBeenCalled()
     })
   })
 })

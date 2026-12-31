@@ -11,7 +11,6 @@ import { getAllKeys } from 'react-native-bcsc-core'
 const mockedGetAllKeys = getAllKeys as jest.MockedFunction<typeof getAllKeys>
 
 const makeUtils = () => ({
-  dispatch: jest.fn(),
   translation: jest.fn() as any,
   logger: new MockLogger(),
 })

@@ -39,7 +39,6 @@ describe('EventReasonAlertsSystemCheck', () => {
     replaceCredentialMetadataIfUnchanged = jest.fn()
 
     mockUtils = {
-      dispatch: jest.fn(),
       translation: jest.fn((key: string) => key) as any,
       logger: {
         error: jest.fn(),

@@ -12,7 +12,6 @@ const mockTermsOfUse = (version: unknown): TermsOfUseResponseData =>
   }) as TermsOfUseResponseData
 
 const createMockUtils = () => ({
-  dispatch: jest.fn(),
   translation: jest.fn() as any,
   logger: new MockLogger(),
 })

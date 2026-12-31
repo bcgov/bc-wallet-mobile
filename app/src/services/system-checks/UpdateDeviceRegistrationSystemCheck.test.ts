@@ -19,7 +19,6 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
   describe('runCheck', () => {
     it('should return true when the registered build matches the running build', async () => {
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }
@@ -42,7 +41,6 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
 
     it('should return false when the registered build has a different version', async () => {
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }
@@ -65,7 +63,6 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
 
     it('should return false when the registered build has a different build number', async () => {
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }
@@ -88,7 +85,6 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
 
     it('should return false when there is no registered build (v3→v4 upgrade)', async () => {
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }
@@ -112,7 +108,6 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
   describe('onFail', () => {
     it('should update registration and record the registered build', async () => {
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }
@@ -132,7 +127,6 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
     })
     it('should log an error if update registration fails', async () => {
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }
@@ -155,7 +149,6 @@ describe('UpdateDeviceRegistrationSystemCheck', () => {
     })
     it('should fold AppError fullMessage into the log message so it reaches problem reports', async () => {
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }

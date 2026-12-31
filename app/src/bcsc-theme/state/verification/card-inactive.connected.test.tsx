@@ -159,13 +159,13 @@ const dispatchOn = (device: Device, type: BCDispatchAction, payload: unknown[]) 
 
 /** The real account-change check, built from the device's saved details as they are now. */
 const buildAccountChangeCheck = (device: Device, token: IdToken, navigate = jest.fn()) => {
-  const { credential, dispatch } = device.current
+  const { credential } = device.current
   const check = new EventReasonAlertsSystemCheck(
     async () => token,
     jest.fn(),
     credential.credentialMetadata,
     credential.replaceCredentialMetadataIfUnchanged,
-    { dispatch, translation: ((key: string) => key) as never, logger: logger as never },
+    { translation: ((key: string) => key) as never, logger: logger as never },
     { navigate } as never
   )
 

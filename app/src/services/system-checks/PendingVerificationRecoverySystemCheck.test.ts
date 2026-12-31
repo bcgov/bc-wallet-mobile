@@ -2,7 +2,6 @@ import { PendingVerificationRecoverySystemCheck } from '@/services/system-checks
 import { SystemCheckUtils } from '@/services/system-checks/system-checks'
 
 const makeUtils = (): SystemCheckUtils => ({
-  dispatch: jest.fn(),
   translation: jest.fn() as any,
   logger: { error: jest.fn() } as any,
 })
@@ -41,7 +40,6 @@ describe('PendingVerificationRecoverySystemCheck', () => {
 
       expect(record).toHaveBeenCalledTimes(1)
       expect(record).toHaveBeenCalledWith('verified')
-      expect(utils.dispatch).not.toHaveBeenCalled()
     })
   })
 
@@ -54,7 +52,6 @@ describe('PendingVerificationRecoverySystemCheck', () => {
       check.onFail()
 
       expect(record).not.toHaveBeenCalled()
-      expect(utils.dispatch).not.toHaveBeenCalled()
     })
   })
 })

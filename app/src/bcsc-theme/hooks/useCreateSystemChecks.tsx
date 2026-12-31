@@ -170,7 +170,7 @@ const getMainStackSessionKey = (isVerified: boolean, requestCheck: VerificationR
  */
 export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { t } = useTranslation()
-  const [store, dispatch] = useStore<BCState>()
+  const [store] = useStore<BCState>()
   const { nickname } = useAccount()
   const { environment } = useDeveloperSettings()
   const { analyticsOptIn, acceptedTermsOfUseVersion, updateAcceptedTermsOfUseVersion } = useOnboarding()
@@ -194,7 +194,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { emitAlert } = useErrorAlert()
   const { serverStatus: cachedServerStatus, refresh: refreshServerStatus } = useServerStatus()
   const credentialMetadataRef = useRef(credentialMetadata)
-  const utils = useMemo(() => ({ dispatch, translation: t, logger }), [dispatch, logger, t])
+  const utils = useMemo(() => ({ translation: t, logger }), [logger, t])
   const registeredThisLaunchRef = useRef(false)
 
   const defaultReadiness = isNavigationReady && client && isClientReady
