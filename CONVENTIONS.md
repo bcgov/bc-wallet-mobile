@@ -627,6 +627,11 @@ and the three are saved together and cleared together.
 - Unlock still fills in a missing client ID from the token and, on Android, repairs a client ID the server
   rejects (#4874). Both write through the owner. They also finish a save that was cut short: Android writes
   two files, so an app killed between them leaves the new token with the old client ID.
+- An iPhone restored from a backup gets the account file back but not the keychain, so its account names a
+  registration whose signing key and token are gone. Nothing can be signed and no new key can be registered.
+  `useRegistrationLost` checks for this once per launch, and the root then shows the reset screen. Only a confirmed
+  miss counts: a keychain that cannot be read is not a loss. Android needs no check, because its account file is
+  encrypted with a keystore key and cannot outlive the keys.
 
 **Why:** six callers saved the client ID on the account, separately from its token. When the two stopped
 matching, the server rejected the device with error 2210 on every launch and it could not recover (#4868).
@@ -640,9 +645,8 @@ through it. Register the screen in the stack that offers the control, under that
 (`<Stack>RemoveAccountConfirmation`).
 
 A reset the app itself requires skips the confirmation, because the account is already unusable and there is
-nothing left to keep: device authentication turned off, a session that cannot be recovered, an invalidated
-device, an expired setup, a setup missing from the phone (no signing key and no registration to register a new
-one with, as after a move to a new phone).
+nothing left to keep: device authentication turned off, a session that cannot be recovered, a registration lost
+from the phone, an invalidated device, an expired setup.
 
 **Why:** Remove account is the PIN lockout screen's only button and it removed the account on the first tap,
 although the same account would have been usable again as soon as the lock ended.
@@ -673,6 +677,10 @@ from the route being left and the one being entered:
   and an outage shows late. Entering verification needs IAS, so the buttons that start it wait for the first status
   through `useServerStatusGate`, spinning in place. A minimum raised later cuts in at once rather than waiting for a safe point: it is rare, it almost
   always lands just after the app becomes active, and the server no longer supports the build. Auto-lock keeps running behind the screen while the app is unlocked.
+- Into `recovery`: push, or no animation straight from startup. It is due when the session's tokens could not be read
+  at unlock, or when the phone lost its registration (see "Device registration"). A lost registration goes ahead of
+  the lock, because the PIN is lost with it and a PIN user could never unlock to reach the reset. Startup does not
+  wait for that check, so a late answer can replace the lock screen.
 - A change hidden by the global loading overlay: no animation. The device-auth callers of
   `handleSuccessfulAuth` release their overlay in the same continuation as the dispatch, and the overlay
   provider applies that release one commit late (see "Waiting screens"), so the change is decided beneath

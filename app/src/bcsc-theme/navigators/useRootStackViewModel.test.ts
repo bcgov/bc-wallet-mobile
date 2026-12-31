@@ -15,6 +15,7 @@ const mockIsClientReady = jest.fn()
 const mockEmitErrorModal = jest.fn()
 const mockIsLoading = jest.fn()
 const mockUseServerStatus = jest.fn()
+const mockUseRegistrationLost = jest.fn()
 
 jest.mock('@bifold/core')
 jest.mock('@/contexts/ErrorAlertContext', () => ({
@@ -27,6 +28,9 @@ jest.mock('../api/hooks/useThirdPartyKeyboardWarning', () => ({
 }))
 jest.mock('../hooks/useBCSCApiClient', () => ({
   useBCSCApiClientState: () => ({ isClientReady: mockIsClientReady() }),
+}))
+jest.mock('../hooks/useRegistrationLost', () => ({
+  useRegistrationLost: () => mockUseRegistrationLost(),
 }))
 jest.mock('../features/fcm', () => ({
   useProcessPendingChallenges: jest.fn(),
@@ -110,6 +114,7 @@ describe('useRootStackViewModel', () => {
     mockIsClientReady.mockReturnValue(true)
     mockIsLoading.mockReturnValue(false)
     mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: true })
+    mockUseRegistrationLost.mockReturnValue(false)
     jest.mocked(Bifold.useServices).mockReturnValue([jest.fn()])
     jest.mocked(useInitializeAccountStatusModule.useInitializeAccountStatus).mockReturnValue({
       initializingAccount: false,
@@ -340,6 +345,66 @@ describe('useRootStackViewModel', () => {
       const { result } = renderViewModel()
 
       expect(result.current.phase).toBe(RootPhase.Main)
+    })
+  })
+
+  describe('a lost registration', () => {
+    const LOCKED = { bcsc: { hasAccount: true }, authentication: { didAuthenticate: false } }
+    // Restored phones look like this once unlocked: the started verification would resume
+    const WOULD_RESUME = {
+      bcsc: { hasAccount: true, verificationSkipped: false, verificationStarted: true },
+      authentication: { didAuthenticate: true },
+      bcscSecure: { hasCredentialRecord: false },
+    }
+
+    it.each<[string, Record<string, any>]>([
+      ['the lock screen', LOCKED],
+      ['a verification that would resume', WOULD_RESUME],
+      ['Home', { ...WOULD_RESUME, bcscSecure: { hasCredentialRecord: true } }],
+    ])('shows recovery in place of %s, outside any session', (_name, overrides) => {
+      const dispatch = jest.fn()
+      useStoreWith(mockStore(overrides), dispatch)
+      mockUseRegistrationLost.mockReturnValue(true)
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Recovery)
+      expect(result.current.registrationLost).toBe(true)
+      expect(result.current.inSession).toBe(false)
+      // There is no verification left to resume
+      expect(dispatch).not.toHaveBeenCalled()
+    })
+
+    it('does not wait for the server status, which only a resume needs', () => {
+      useStoreWith(mockStore(WOULD_RESUME))
+      mockUseRegistrationLost.mockReturnValue(true)
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false })
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Recovery)
+    })
+
+    it('replaces the lock screen when the answer arrives after startup', () => {
+      useStoreWith(mockStore(LOCKED))
+      const { rerender } = renderViewModel()
+
+      mockUseRegistrationLost.mockReturnValue(true)
+      rerender({})
+
+      expect(registeredRoutes()).toEqual(['auth', 'recovery'])
+      expect(swapTransitions()).toEqual([PUSH])
+    })
+
+    it('gives way to onboarding as soon as the reset removes the account', () => {
+      useStoreWith(mockStore(LOCKED))
+      mockUseRegistrationLost.mockReturnValue(true)
+      const { result, rerender } = renderViewModel()
+
+      useStoreWith(mockStore({ bcsc: { hasAccount: false } }))
+      rerender({})
+
+      expect(result.current.phase).toBe(RootPhase.Onboarding)
     })
   })
 

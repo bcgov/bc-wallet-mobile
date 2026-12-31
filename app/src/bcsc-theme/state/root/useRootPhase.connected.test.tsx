@@ -9,14 +9,15 @@ import { useRootPhase } from './useRootPhase'
 describe('useRootPhase with the real store', () => {
   it('re-derives when the store or the routing facts change', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => <BasicAppContext>{children}</BasicAppContext>
+    const noFacts = { showVerifyStack: false, registrationLost: false, updateRequired: false }
     const { result, rerender } = renderHook(
-      ({ showVerifyStack, updateRequired }: { showVerifyStack: boolean; updateRequired: boolean }) => {
+      (facts: typeof noFacts) => {
         const [, dispatch] = useStore<BCState>()
-        const phase = useRootPhase({ appReady: true, awaitingStatus: false, updateRequired, showVerifyStack })
+        const phase = useRootPhase({ appReady: true, awaitingStatus: false, ...facts })
 
         return { dispatch, phase }
       },
-      { wrapper, initialProps: { showVerifyStack: false, updateRequired: false } }
+      { wrapper, initialProps: noFacts }
     )
     expect(result.current.phase).toBe(RootPhase.Onboarding)
 
@@ -27,11 +28,15 @@ describe('useRootPhase with the real store', () => {
 
     expect(result.current.phase).toBe(RootPhase.Main)
 
-    rerender({ showVerifyStack: true, updateRequired: false })
+    rerender({ ...noFacts, showVerifyStack: true })
 
     expect(result.current.phase).toBe(RootPhase.Verify)
 
-    rerender({ showVerifyStack: true, updateRequired: true })
+    rerender({ ...noFacts, showVerifyStack: true, registrationLost: true })
+
+    expect(result.current.phase).toBe(RootPhase.Recovery)
+
+    rerender({ showVerifyStack: true, registrationLost: true, updateRequired: true })
 
     expect(result.current.phase).toBe(RootPhase.Update)
   })

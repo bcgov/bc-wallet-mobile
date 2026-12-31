@@ -2,7 +2,7 @@ import * as Bifold from '@bifold/core'
 import { render } from '@testing-library/react-native'
 import React from 'react'
 import { TermsOfUseUpdated } from '../features/modal/TermsOfUseUpdated'
-import { BCSCModals } from '../types/navigators'
+import { BCSCModals, BCSCScreens } from '../types/navigators'
 import VerifyStack from './VerifyStack'
 
 // Partial: screen modules build themes from the real exports when imported
@@ -29,6 +29,11 @@ jest.mock('@react-navigation/stack', () => {
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
+// A menu that carries its options, so a test can read which rows a screen asks for
+jest.mock('../components/FloatingHelpMenuHeaderButton', () => ({
+  ...jest.requireActual('../components/FloatingHelpMenuHeaderButton'),
+  createVerifyHelpMenuButton: (options: object) => Object.assign(() => null, { menuOptions: options }),
+}))
 jest.mock('./stack-utils', () => ({
   getDefaultModalOptions: jest.fn(() => ({})),
 }))
@@ -54,10 +59,34 @@ describe('VerifyStack', () => {
     jest.mocked(Bifold.useStore).mockReturnValue([{ bcsc: {}, bcscSecure: {} }, jest.fn()] as any)
   })
 
-  const findScreen = (name: string) =>
-    render(<VerifyStack />)
+  const findScreen = (name: string, props: React.ComponentProps<typeof VerifyStack> = {}) =>
+    render(<VerifyStack {...props} />)
       .UNSAFE_queryAllByType(jest.requireMock('@react-navigation/stack').Screen)
       .find((screen) => screen.props.name === name)
+
+  it.each<[string, React.ComponentProps<typeof VerifyStack>, string]>([
+    ["the user's resume step", {}, 'IdentitySelection'],
+    ['the verify prompt when it is due', { showVerifyPrompt: true }, BCSCScreens.VerifyPrompt],
+    ['session recovery when the registration is lost', { registrationLost: true }, BCSCScreens.SessionRecovery],
+  ])('opens on %s', (_name, props, firstScreen) => {
+    const { Navigator } = jest.requireMock('@react-navigation/stack')
+
+    const navigator = render(<VerifyStack {...props} />).UNSAFE_getByType(Navigator)
+
+    expect(navigator.props.initialRouteName).toBe(firstScreen)
+  })
+
+  it('offers neither Back to home nor Restart verification when the registration is lost', () => {
+    const screen = findScreen(BCSCScreens.SessionRecovery, { registrationLost: true })
+
+    expect(screen?.props.options.headerRight.menuOptions).toEqual({ showBackToHome: false })
+  })
+
+  it("leaves session recovery on the stack's own menu otherwise", () => {
+    const screen = findScreen(BCSCScreens.SessionRecovery)
+
+    expect(screen?.props.options).not.toHaveProperty('headerRight')
+  })
 
   it("registers the Terms of Use prompt, which the main stack's check can raise after the user left Home to verify", () => {
     const screen = findScreen(BCSCModals.TermsOfUseUpdated)

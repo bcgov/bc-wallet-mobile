@@ -18,7 +18,8 @@ import { useTranslation } from 'react-i18next'
 import { useLoadingScreen } from '../../contexts/BCSCLoadingContext'
 
 /**
- * Shown when an account exists but both its registration and refresh tokens are unrecoverable
+ * Shown when an account can't be used with what the phone still holds: its session tokens can't be read, or its
+ * registration is lost. In the second case the app may still be locked.
  */
 export const SessionRecoveryScreen = (): React.ReactElement => {
   const { t } = useTranslation()

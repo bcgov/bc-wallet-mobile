@@ -2,10 +2,12 @@ import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
 import type { BifoldLogger } from '@bifold/core'
+import { Platform } from 'react-native'
 import type { NativeAccount } from 'react-native-bcsc-core'
 /* eslint-disable no-restricted-imports -- the one caller: the registration is saved and cleared here only */
 import {
   clearRegistration,
+  getAllKeys,
   getToken,
   getTokenWithDiagnostics,
   setRegistration,
@@ -90,34 +92,44 @@ export const readDeviceRegistration = async (account?: NativeAccount | null): Pr
 }
 
 /**
- * Reads the registration as {@link readDeviceRegistration} does, except that a token iOS could not read rejects
- * rather than reading as none. iOS resolves a failed keychain read without a token, as it does a missing token, and
- * says which in the read's diagnostic: the keychain status first, or a note that the item could not be decoded.
- * Android gives no diagnostic. Read this way when a missing registration leads to something that cannot be undone,
- * such as setting the app up again.
+ * Whether this iPhone lost the registration its account names: no signing key and no registration token, as after
+ * a restore from a backup, which carries the account file but not the keychain. The app must then be set up again.
  *
- * @param account - The account the caller has already read
- * @returns Null only when the reads succeeded and the device holds no complete registration
- * @throws The native rejection when the token cannot be read, or an Error with the diagnostic when iOS could not
- *   read it
+ * Always false on Android: the account file is encrypted with a keystore key, so it cannot outlive the keys, and a
+ * keystore that cannot be read looks empty there.
+ *
+ * @throws When the account, the keys or the token cannot be read, which is not a loss
  */
-export const readDeviceRegistrationStrict = async (account: NativeAccount): Promise<DeviceRegistration | null> => {
+export const readRegistrationLost = async (): Promise<boolean> => {
+  if (Platform.OS !== 'ios') {
+    return false
+  }
+
+  const account = await readAccount()
+
+  if (!account?.clientID) {
+    return false
+  }
+
+  const signingKeys = await getAllKeys()
+
+  if (signingKeys.length > 0) {
+    return false
+  }
+
   // eslint-disable-next-line no-restricted-syntax -- the one reader of the registration access token
   const { token, diagnostic } = await getTokenWithDiagnostics(TokenType.Registration)
 
-  if (!token && diagnostic !== undefined && Number.parseInt(diagnostic, 10) !== KEYCHAIN_ITEM_NOT_FOUND) {
+  if (token) {
+    return false
+  }
+
+  // iOS also resolves a read that failed without a token. The diagnostic starts with the keychain status
+  if (Number.parseInt(diagnostic ?? '', 10) !== KEYCHAIN_ITEM_NOT_FOUND) {
     throw new Error(`The registration access token could not be read (nativeDiagnostic=${diagnostic})`)
   }
 
-  const clientId = account.clientID
-  const issuer = account.issuer
-  const registrationAccessToken = token?.token
-
-  if (!clientId || !issuer || !registrationAccessToken) {
-    return null
-  }
-
-  return { clientId, issuer, registrationAccessToken }
+  return true
 }
 
 /**

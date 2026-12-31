@@ -73,7 +73,7 @@ import VideoTooLongScreen from '../features/verify/send-video/VideoTooLongScreen
 import { WebViewScreen } from '../features/webview/WebViewScreen'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
 import { useEvidence } from '../state/evidence/useEvidence'
-import { getResumeStepRoute } from '../utils/resume-step-route'
+import { getResumeStepRoute, ResumeStepRoute } from '../utils/resume-step-route'
 import { renderSystemModals } from './system-modals'
 
 const Stack = createStackNavigator<BCSCVerifyStackParams>()
@@ -104,6 +104,11 @@ const createVerifySettingsHeaderLeft = () => {
   return VerifySettingsHeaderLeft
 }
 
+const SESSION_RECOVERY_ROUTE: ResumeStepRoute = { name: BCSCScreens.SessionRecovery }
+
+// No "Back to home" or "Restart verification": without a registration there is no Home and nothing to restart
+const RegistrationLostHelpMenuButton = createVerifyHelpMenuButton({ showBackToHome: false })
+
 interface VerifyStackProps {
   /**
    * Opens the stack on the one-time verify prompt rather than the user's resume step. Set by
@@ -111,15 +116,21 @@ interface VerifyStackProps {
    */
   showVerifyPrompt?: boolean
   onVerifyPromptAnswered?: () => void
+  /** Opens the stack on session recovery. A prop, because the app can still be locked and the store empty */
+  registrationLost?: boolean
 }
 
-const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: VerifyStackProps) => {
+const VerifyStack = ({
+  showVerifyPrompt = false,
+  onVerifyPromptAnswered,
+  registrationLost = false,
+}: VerifyStackProps) => {
   const theme = useTheme()
   const { t } = useTranslation()
   const defaultStackOptions = useDefaultStackOptions(theme)
   const [store] = useStore<BCState>()
   const { clearAdditionalEvidence } = useEvidence()
-  const resumeRoute = getResumeStepRoute(store)
+  const resumeRoute = registrationLost ? SESSION_RECOVERY_ROUTE : getResumeStepRoute(store)
   // Opening on the prompt (rather than swapping stacks to reach it) lets prompt → setup question
   // animate as an in-stack slide. Everyone else resumes at the step they left off on.
   const initialRouteName = showVerifyPrompt ? BCSCScreens.VerifyPrompt : resumeRoute.name
@@ -191,7 +202,11 @@ const VerifyStack = ({ showVerifyPrompt = false, onVerifyPromptAnswered }: Verif
       <Stack.Screen
         name={BCSCScreens.SessionRecovery}
         component={SessionRecoveryScreen}
-        options={{ headerLeft: () => null, gestureEnabled: false }}
+        options={{
+          headerLeft: () => null,
+          gestureEnabled: false,
+          ...(registrationLost && { headerRight: RegistrationLostHelpMenuButton }),
+        }}
       />
       <Stack.Screen name={BCSCScreens.VerifyPrivacyPolicy} component={VerifyPrivacyPolicyScreen} />
       <Stack.Screen
