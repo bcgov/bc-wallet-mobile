@@ -3,8 +3,7 @@ import { BCSCEventTypes } from '@/events/eventTypes'
 import { EventReasonAlertsSystemCheck } from '@/services/system-checks/EventReasonAlertsSystemCheck'
 import { InternetStatusSystemCheck } from '@/services/system-checks/InternetStatusSystemCheck'
 import { runSystemChecks } from '@/services/system-checks/system-checks'
-import { BCState } from '@/store'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import NetInfo from '@react-native-community/netinfo'
 import { useNavigation } from '@react-navigation/native'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -41,7 +40,6 @@ export enum SystemCheckScope {
  */
 export const useSystemChecks = (scope: SystemCheckScope): { hasSettled: boolean; decidesHomeCard: boolean } => {
   const { t } = useTranslation()
-  const [, dispatch] = useStore<BCState>()
   const { client, isClientReady } = useBCSCApiClientState()
   const tokenService = useTokenService()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
@@ -52,7 +50,7 @@ export const useSystemChecks = (scope: SystemCheckScope): { hasSettled: boolean;
   const credentialMetadataRef = useRef(credentialMetadata)
   const { emitAlert } = useErrorAlert()
 
-  const utils = useMemo(() => ({ dispatch, translation: t, logger }), [dispatch, t, logger])
+  const utils = useMemo(() => ({ translation: t, logger }), [t, logger])
 
   useEffect(() => {
     credentialMetadataRef.current = credentialMetadata

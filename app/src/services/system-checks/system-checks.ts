@@ -1,8 +1,7 @@
 import { BCSCModals, BCSCScreens } from '@/bcsc-theme/types/navigators'
-import { BifoldLogger, ReducerAction } from '@bifold/core'
+import { BifoldLogger } from '@bifold/core'
 import { NavigationAction, NavigationState } from '@react-navigation/native'
 import { TFunction } from 'i18next'
-import { Dispatch } from 'react'
 
 export type SystemCheckStrategy = {
   runCheck: () => Promise<boolean> | boolean
@@ -12,7 +11,6 @@ export type SystemCheckStrategy = {
 
 // Common utilities used across system checks
 export interface SystemCheckUtils {
-  dispatch: Dispatch<ReducerAction<any>>
   translation: TFunction
   logger: BifoldLogger
 }

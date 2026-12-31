@@ -7,7 +7,6 @@ const createUtils = () => {
   const info = jest.spyOn(logger, 'info')
 
   return {
-    dispatch: jest.fn(),
     translation: jest.fn().mockReturnValue('Update available') as any,
     logger,
     info,
@@ -27,7 +26,6 @@ describe('UpdateAppSystemCheck', () => {
         supportedVersions: [],
       }
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }
@@ -48,7 +46,6 @@ describe('UpdateAppSystemCheck', () => {
         supportedVersions: [],
       }
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }
@@ -69,7 +66,6 @@ describe('UpdateAppSystemCheck', () => {
         supportedVersions: [],
       }
       const mockUtils = {
-        dispatch: jest.fn(),
         translation: jest.fn() as any,
         logger: new MockLogger(),
       }
@@ -110,7 +106,7 @@ describe('UpdateAppSystemCheck', () => {
     })
   })
   describe('onFail', () => {
-    it('logs the mandatory update result and dispatches nothing', () => {
+    it('logs the mandatory update result', () => {
       mockInstalled('4.0.2', '99')
       const mockUtils = createUtils()
 
@@ -120,7 +116,6 @@ describe('UpdateAppSystemCheck', () => {
         appBuild: 99,
         minVersion: '100',
       })
-      expect(mockUtils.dispatch).not.toHaveBeenCalled()
     })
   })
 })

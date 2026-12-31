@@ -5,7 +5,6 @@ import {
   keyCreatedAtMs,
   KeyRotationResult,
 } from '@/bcsc-theme/utils/key-rotation'
-import { BCDispatchAction } from '@/store'
 import { getAllKeys } from 'react-native-bcsc-core'
 import { SystemCheckStrategy, SystemCheckUtils } from './system-checks'
 
@@ -23,6 +22,7 @@ export class KeyRotationSystemCheck implements SystemCheckStrategy {
   private readonly deferForPendingRegistrationUpdate: () => boolean
   private readonly lastRotationAttemptAt: string | undefined
   private readonly rotate: RotateFunction
+  private readonly recordKeyRotationAttempt: () => void
   private readonly utils: SystemCheckUtils
 
   /**
@@ -35,11 +35,13 @@ export class KeyRotationSystemCheck implements SystemCheckStrategy {
     deferForPendingRegistrationUpdate: () => boolean,
     lastRotationAttemptAt: string | undefined,
     rotate: RotateFunction,
+    recordKeyRotationAttempt: () => void,
     utils: SystemCheckUtils
   ) {
     this.deferForPendingRegistrationUpdate = deferForPendingRegistrationUpdate
     this.lastRotationAttemptAt = lastRotationAttemptAt
     this.rotate = rotate
+    this.recordKeyRotationAttempt = recordKeyRotationAttempt
     this.utils = utils
   }
 
@@ -129,12 +131,9 @@ export class KeyRotationSystemCheck implements SystemCheckStrategy {
       return
     }
 
-    // Dispatched before rotate() so the attempt stamp is queued first — best-effort ordering, not
+    // Recorded before rotate() so the attempt stamp is queued first — best-effort ordering, not
     // a durable write barrier.
-    this.utils.dispatch({
-      type: BCDispatchAction.KEY_ROTATION_ATTEMPTED,
-      payload: [new Date().toISOString()],
-    })
+    this.recordKeyRotationAttempt()
 
     try {
       const result = await this.rotate()

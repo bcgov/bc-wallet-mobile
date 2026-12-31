@@ -2,7 +2,7 @@ import { InternetStatusSystemCheck } from '@/services/system-checks/InternetStat
 import { ServerClockSkewSystemCheck } from '@/services/system-checks/ServerClockSkewSystemCheck'
 import { runSystemChecks, SystemCheckStrategy } from '@/services/system-checks/system-checks'
 import { canShowSystemModal } from '@/services/system-checks/system-modal'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import NetInfo from '@react-native-community/netinfo'
 import { useNavigation } from '@react-navigation/native'
 import { useEffect, useMemo, useRef } from 'react'
@@ -19,13 +19,12 @@ import { useBCSCApiClientState } from './useBCSCApiClient'
  */
 export const useSystemModalsOnPhaseStack = (): void => {
   const { t } = useTranslation()
-  const [, dispatch] = useStore()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { client } = useBCSCApiClientState()
   const navigation = useNavigation()
   const checkedRouteKeyRef = useRef<string | undefined>(undefined)
 
-  const utils = useMemo(() => ({ dispatch, translation: t, logger }), [dispatch, t, logger])
+  const utils = useMemo(() => ({ translation: t, logger }), [t, logger])
 
   useEffect(() => {
     return navigation.addListener('state', async () => {

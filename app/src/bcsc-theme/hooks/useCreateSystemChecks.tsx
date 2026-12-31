@@ -9,6 +9,7 @@ import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useKeyRotation } from '@/bcsc-theme/state/key-rotation/useKeyRotation'
 import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { useTokens } from '@/bcsc-theme/state/tokens/useTokens'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
@@ -169,12 +170,13 @@ const getMainStackSessionKey = (isVerified: boolean, requestCheck: VerificationR
  */
 export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { t } = useTranslation()
-  const [store, dispatch] = useStore<BCState>()
+  const [store] = useStore<BCState>()
   const { nickname } = useAccount()
   const { environment } = useDeveloperSettings()
   const { analyticsOptIn, acceptedTermsOfUseVersion, updateAcceptedTermsOfUseVersion } = useOnboarding()
   const deviceCodes = useDeviceCodes()
   const { installId, registeredBuild, updateInstallId, registerCurrentBuild } = useAppInstall()
+  const { lastKeyRotationAttemptAt, recordKeyRotationAttempt } = useKeyRotation()
   const { credentialMetadata, replaceCredentialMetadataIfUnchanged } = useBCSCCredential()
   const { client, isClientReady } = useBCSCApiClientState()
   const configApi = useConfigApi(client as BCSCApiClient)
@@ -192,7 +194,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { emitAlert } = useErrorAlert()
   const { serverStatus: cachedServerStatus, refresh: refreshServerStatus } = useServerStatus()
   const credentialMetadataRef = useRef(credentialMetadata)
-  const utils = useMemo(() => ({ dispatch, translation: t, logger }), [dispatch, logger, t])
+  const utils = useMemo(() => ({ translation: t, logger }), [logger, t])
   const registeredThisLaunchRef = useRef(false)
 
   const defaultReadiness = isNavigationReady && client && isClientReady
@@ -371,7 +373,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
       systemChecks.push(
         new KeyRotationSystemCheck(
           () => registeredThisLaunchRef.current,
-          store.bcsc.lastKeyRotationAttemptAt,
+          lastKeyRotationAttemptAt,
           () =>
             rotateKey({
               client: client as BCSCApiClient,
@@ -379,6 +381,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
               saveRegistration,
               fallbackRegistrationAccessToken: registrationAccessToken,
             }),
+          recordKeyRotationAttempt,
           utils
         )
       )
@@ -396,7 +399,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     nickname,
     registeredBuild,
     registerCurrentBuild,
-    store.bcsc.lastKeyRotationAttemptAt,
+    lastKeyRotationAttemptAt,
+    recordKeyRotationAttempt,
     navigation,
     utils,
     isBCSCBundle,
