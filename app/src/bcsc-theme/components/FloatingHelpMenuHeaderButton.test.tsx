@@ -1,4 +1,4 @@
-import { FEEDBACK_URL, HelpCentreUrl } from '@/constants'
+import { FEEDBACK_URL } from '@/constants'
 import { BCState, initialState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { openLink } from '@/utils/links'
@@ -166,7 +166,7 @@ describe('createStandaloneHelpMenuButton', () => {
   }
 
   it.each([
-    ['BCSC.HelpMenu.LearnMore', HelpCentreUrl.HOME],
+    ['BCSC.HelpMenu.LearnMore', 'https://id.gov.bc.ca/static/help/topics.html'],
     ['BCSC.HelpMenu.GiveFeedback', FEEDBACK_URL],
   ])('opens %s in the browser and closes the menu', (row, url) => {
     openMenu()

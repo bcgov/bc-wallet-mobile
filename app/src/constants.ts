@@ -70,6 +70,8 @@ export const ACCESSIBILITY_URL =
 export const BC_LOGIN_PRIVACY_URL = 'https://id.gov.bc.ca/static/privacy.html?fromapp=1'
 export const SECURE_APP_LEARN_MORE_URL = 'https://id.gov.bc.ca/static/help/secure_app.html?fromapp=1'
 export const CONTACT_US_HELP_URL = 'https://id.gov.bc.ca/static/help/contact-us.html'
+// HelpCentreUrl.HOME for the device browser: without fromapp=1, the site keeps its header, menu and footer
+export const HELP_CENTRE_BROWSER_URL = 'https://id.gov.bc.ca/static/help/topics.html'
 export const GET_BCSC_CARD_URL =
   'https://www2.gov.bc.ca/gov/content/governments/government-id/bc-services-card/your-card/get-a-card'
 export const ANALYTICS_URL =

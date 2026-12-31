@@ -1,4 +1,4 @@
-import { FEEDBACK_URL, HelpCentreUrl } from '@/constants'
+import { FEEDBACK_URL, HELP_CENTRE_BROWSER_URL, HelpCentreUrl } from '@/constants'
 import { TestIds } from '@/test-ids/registry'
 import { a11yLabel } from '@/utils/accessibility'
 import { openLink } from '@/utils/links'
@@ -262,7 +262,11 @@ export const createStandaloneHelpMenuButton = () => {
     return (
       <>
         <FloatingHelpMenuButton ref={floatingHelpMenuRef} icon={DEFAULT_HELP_ICON}>
-          <BrowserLinkListButton label={t('BCSC.HelpMenu.LearnMore')} url={HelpCentreUrl.HOME} onClose={closeMenu} />
+          <BrowserLinkListButton
+            label={t('BCSC.HelpMenu.LearnMore')}
+            url={HELP_CENTRE_BROWSER_URL}
+            onClose={closeMenu}
+          />
           <GiveFeedbackListButton onClose={closeMenu} />
           <ReportProblemListButton onPress={reportProblem.open} />
         </FloatingHelpMenuButton>
