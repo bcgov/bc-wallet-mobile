@@ -39,6 +39,15 @@ const appSecurityOwnerImports = {
   message: 'Read and save the security method through the useAppSecurity hook.',
 }
 
+// Tokens: reading, saving or deleting the refresh and access tokens goes through services/token-storage only, so a
+// storage change touches that module. Hooks reach it through `useTokens`, which keeps every other copy in step.
+const tokenOwnerImports = {
+  group: ['react-native-bcsc-core'],
+  importNames: ['getToken', 'getTokenWithDiagnostics', 'setToken', 'deleteToken'],
+  message:
+    'Read, save and clear the tokens through the useTokens hook, or services/token-storage where no hook can run.',
+}
+
 const sonarPlugins = {
   sonarjs,
   unicorn,
@@ -249,7 +258,7 @@ export default [
       ],
       'no-restricted-imports': [
         'error',
-        { patterns: [registrationOwnerImports, accountOwnerImports, appSecurityOwnerImports] },
+        { patterns: [registrationOwnerImports, accountOwnerImports, appSecurityOwnerImports, tokenOwnerImports] },
       ],
     },
   },
@@ -267,6 +276,7 @@ export default [
             registrationOwnerImports,
             accountOwnerImports,
             appSecurityOwnerImports,
+            tokenOwnerImports,
             // PIN lockout (#4423): wrong PINs are counted in TypeScript, so a PIN checked anywhere but
             // the lockout service is a guess that never counts towards a lock.
             {

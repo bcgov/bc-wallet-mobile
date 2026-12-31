@@ -1,7 +1,7 @@
 import { readAccount } from '@/bcsc-theme/services/account'
 import { saveAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
 import { saveEvidence } from '@/bcsc-theme/services/evidence'
-import { deleteSessionTokens } from '@/bcsc-theme/services/token-storage'
+import { deleteSessionTokens, readRefreshToken, saveSessionTokens } from '@/bcsc-theme/services/token-storage'
 import { isRefreshTokenExpired } from '@/bcsc-theme/state/account/refresh-token'
 import { toSecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
 import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
@@ -26,20 +26,16 @@ import {
   getCredential,
   getEvidence,
   getSavedServices,
-  getToken,
   NativeAuthorizationRequest,
   NativeSavedService,
   setAuthorizationRequest,
   setCredential,
   setSavedServices,
-  setToken,
-  TokenType,
 } from 'react-native-bcsc-core'
 import { DeviceVerificationOption } from '../api/hooks/useAuthorizationApi'
 import { TokenResponse } from '../api/hooks/useTokenApi'
 import {
   clearDeviceRegistration,
-  DeviceRegistration,
   fillInDeviceRegistration,
   readStoredDeviceRegistration,
   saveDeviceRegistration,
@@ -70,17 +66,10 @@ import { useVerificationReminders } from './useVerificationReminders'
  * Usage:
  * ```tsx
  * const {
- *   updateTokens,
  *   hydrateSecureState,
  *   clearSecureState,
  *   deleteSecureData
  * } = useSecureActions()
- *
- * // Save tokens received from API
- * await updateTokens({ refreshToken: 'abc123' })
- *
- * // Save the registration the server returned
- * await saveRegistration({ clientId, issuer, registrationAccessToken })
  *
  * // After successful authentication:
  * await hydrateSecureState()
@@ -100,128 +89,10 @@ export const useSecureActions = () => {
   const { cancelVerificationReminders } = useVerificationReminders()
   const { verificationStarted } = useVerificationProgress()
 
-  // Persistence layer: direct native storage operations, not for external use
-  /**
-   * Persists tokens to native secure storage. The registration access token is not one of them: it is
-   * saved with its client ID (see saveRegistration).
-   *
-   * @param refreshToken - OAuth refresh token
-   * @param accessToken - OAuth access token (not used much from storage in v3, for
-   * most use cases access token doesn't live long enough to need persistence)
-   */
-  const persistTokens = useCallback(
-    async (refreshToken?: string, accessToken?: string) => {
-      try {
-        const promises: Promise<boolean | TokenResponse>[] = []
-
-        if (refreshToken) {
-          logger.info(`Persisting refresh token`)
-          promises.push(setToken(TokenType.Refresh, refreshToken))
-        }
-
-        if (accessToken) {
-          logger.info(`Persisting access token`)
-          promises.push(setToken(TokenType.Access, accessToken))
-        }
-
-        await Promise.all(promises)
-        logger.info(`Tokens persisted to native storage successfully`)
-      } catch (error) {
-        logger.error('Failed to persist tokens:', error as Error)
-        throwNativeBcscError(error)
-      }
-    },
-    [logger]
-  )
-
   const persistAuthorizationRequest = useCallback(
     (data: Partial<NativeAuthorizationRequest>) => saveAuthorizationRequestFields(data, logger),
     [logger]
   )
-
-  /**
-   * Removes the copy of the client ID that an authorization request carried over from v3 can hold (Android
-   * only: an iOS request has none). The rest of the request, such as a verification in progress, is kept.
-   */
-  const removeCarriedOverClientId = useCallback(async () => {
-    try {
-      const existingData = await getAuthorizationRequest()
-      if (!existingData?.clientID) {
-        return
-      }
-
-      const remainingData = { ...existingData }
-      delete remainingData.clientID
-      await setAuthorizationRequest(remainingData)
-      logger.info('Client ID carried over from v3 removed from the authorization request')
-    } catch (error) {
-      logger.error('Failed to remove the client ID carried over from v3:', error as Error)
-      throwNativeBcscError(error)
-    }
-  }, [logger])
-
-  /**
-   * Update the refresh and access tokens in state and persist them to native storage
-   *
-   * @deprecated Use `updateTokens` from `useTokens` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const updateTokens = useCallback(
-    async (tokens: { refreshToken?: string; accessToken?: string }) => {
-      if (tokens.refreshToken !== undefined) {
-        dispatch({
-          type: BCDispatchAction.UPDATE_SECURE_REFRESH_TOKEN,
-          payload: [tokens.refreshToken],
-        })
-      }
-
-      await persistTokens(tokens.refreshToken, tokens.accessToken)
-    },
-    [dispatch, persistTokens]
-  )
-
-  /**
-   * Save the device registration (client ID, issuer and registration access token) in one step, then
-   * keep the token in state.
-   *
-   * The save goes first and its failure is thrown: the previous registration is then still in place, and
-   * the state still holds its token.
-   *
-   * @deprecated Use `saveRegistration` from `useTokens` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const saveRegistration = useCallback(
-    async (registration: DeviceRegistration) => {
-      await saveDeviceRegistration(registration, logger)
-
-      dispatch({
-        type: BCDispatchAction.UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN,
-        payload: [registration.registrationAccessToken],
-      })
-    },
-    [dispatch, logger]
-  )
-
-  /**
-   * Clear the device registration (client ID and registration access token), then drop the token from
-   * state. Delete the access and refresh tokens first (see clearDeviceRegistration).
-   *
-   * A copy of the client ID that an authorization request carried over from v3 can hold is removed first.
-   * Unlock fills a missing client ID in from it (hydrateSecureState), so it would bring back a client ID the
-   * server may have deleted, and ensureRegistered would then not register again.
-   *
-   * The clear goes first and its failure is thrown, so the state never says the device has no
-   * registration while storage still holds one.
-   *
-   * @deprecated Use `clearRegistration` from `useTokens` instead.
-   * Removed once every caller has moved to the hook.
-   */
-  const clearRegistration = useCallback(async () => {
-    await removeCarriedOverClientId()
-    await clearDeviceRegistration(logger)
-
-    dispatch({ type: BCDispatchAction.UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN, payload: [] })
-  }, [dispatch, logger, removeCarriedOverClientId])
 
   /**
    * Update user info in state and persist to native storage
@@ -382,18 +253,16 @@ export const useSecureActions = () => {
       const account = await readAccount()
 
       // Load the rest from native storage in parallel
-      const [registration, authRequest, refreshTokenObj, accountFlags, evidenceData, credential, nativeSavedServices] =
+      const [registration, authRequest, refreshToken, accountFlags, evidenceData, credential, nativeSavedServices] =
         await Promise.all([
           readStoredDeviceRegistration(account),
           getAuthorizationRequest(),
-          getToken(TokenType.Refresh),
+          readRefreshToken(),
           getAccountFlags(),
           getEvidence(),
           getCredential(),
           getSavedServices(),
         ])
-
-      const refreshToken = refreshTokenObj?.token
 
       let { issuer, clientId: clientID, registrationAccessToken } = registration
       // The token storage holds. One the server rotates during this unlock differs from it until it is saved.
@@ -460,7 +329,7 @@ export const useSecureActions = () => {
         }
 
         try {
-          await saveRegistration({ clientId: clientID, issuer, registrationAccessToken })
+          await saveDeviceRegistration({ clientId: clientID, issuer, registrationAccessToken }, logger)
           savedRegistrationAccessToken = registrationAccessToken
           return true
         } catch {
@@ -502,7 +371,7 @@ export const useSecureActions = () => {
 
         try {
           // One save: the confirmed client ID together with its token, rotated or not
-          await saveRegistration({ clientId: tokenClientID, issuer, registrationAccessToken })
+          await saveDeviceRegistration({ clientId: tokenClientID, issuer, registrationAccessToken }, logger)
           clientID = tokenClientID
           savedRegistrationAccessToken = registrationAccessToken
         } catch {
@@ -620,7 +489,10 @@ export const useSecureActions = () => {
       // "Device Authentication Failed" (#4645). The tokens are in memory either way, and the next
       // unlock refreshes from the stored token again, so log and continue.
       try {
-        await updateTokens({ refreshToken: effectiveTokens.refreshToken, accessToken: freshTokens?.access_token })
+        await saveSessionTokens(
+          { refreshToken: effectiveTokens.refreshToken, accessToken: freshTokens?.access_token },
+          logger
+        )
       } catch (error) {
         logger.error('[hydrateSecureState] Failed to persist tokens; continuing with in-memory tokens', error as Error)
       }
@@ -765,7 +637,7 @@ export const useSecureActions = () => {
       // mapped downstream (e.g. token persistence) passes through the mapper unchanged.
       throwNativeBcscError(error)
     }
-  }, [logger, apiClient, isClientReady, updateTokens, saveRegistration, dispatch, verificationStarted])
+  }, [logger, apiClient, isClientReady, dispatch, verificationStarted])
 
   /**
    * Clears secure state from store (does not delete from native storage).
@@ -892,9 +764,6 @@ export const useSecureActions = () => {
   )
 
   return {
-    updateTokens,
-    saveRegistration,
-    clearRegistration,
     updateUserInfo,
     clearAuthorizationRequest,
     updateCardProcess,

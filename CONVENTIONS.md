@@ -620,6 +620,8 @@ and the three are saved together and cleared together.
   registers it again, instead of holding a client ID the server has deleted. The clear also removes the copy
   of the client ID that an Android authorization request carried over from v3 can hold, because unlock fills
   a missing client ID in from it.
+- `token-storage.ts` (`bcsc-theme/services/`) is the only code that reads, saves and deletes the access and
+  refresh tokens. ESLint blocks the native token functions outside it and `device-registration.ts`.
 - The access and refresh tokens go with the registration they were issued to. `clearRegistration` in
   `useTokens` deletes them first, because iOS stores every token under the client ID. Account removal clears
   through the services, so it keeps that order itself.

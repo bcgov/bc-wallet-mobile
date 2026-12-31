@@ -1,9 +1,14 @@
 import type { TokenResponse } from '@/bcsc-theme/api/hooks/useTokenApi'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
-import { deleteSessionTokens } from '@/bcsc-theme/services/token-storage'
+import { removeAuthorizationRequestFields } from '@/bcsc-theme/services/authorization-request'
+import {
+  clearDeviceRegistration,
+  DeviceRegistration,
+  saveDeviceRegistration,
+} from '@/bcsc-theme/services/device-registration'
+import { deleteSessionTokens, saveSessionTokens } from '@/bcsc-theme/services/token-storage'
 import { BCDispatchAction, BCState } from '@/store'
-import { useStore } from '@bifold/core'
+import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
 import { selectTokens } from './selectors'
 
@@ -28,7 +33,7 @@ import { selectTokens } from './selectors'
 export const useTokens = () => {
   const [store, dispatch] = useStore<BCState>()
   const { client } = useBCSCApiClientState()
-  const { updateTokens: saveTokens, saveRegistration, clearRegistration: clearStoredRegistration } = useSecureActions()
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { refreshToken, registrationAccessToken } = selectTokens(store)
 
   const updateTokens = useCallback(
@@ -37,9 +42,13 @@ export const useTokens = () => {
       if (client) {
         client.tokens = tokens
       }
-      await saveTokens({ refreshToken: tokens.refresh_token, accessToken: tokens.access_token })
+      // When a response has none, native storage keeps the saved one, and so must the store
+      if (tokens.refresh_token) {
+        dispatch({ type: BCDispatchAction.UPDATE_SECURE_REFRESH_TOKEN, payload: [tokens.refresh_token] })
+      }
+      await saveSessionTokens({ refreshToken: tokens.refresh_token, accessToken: tokens.access_token }, logger)
     },
-    [client, saveTokens]
+    [client, dispatch, logger]
   )
 
   // Storage first: unlock reads the tokens back from there, so a failed delete must not show as cleared
@@ -49,11 +58,27 @@ export const useTokens = () => {
     client?.clearTokens()
   }, [client, dispatch])
 
+  // Storage first: when the save fails, the previous registration is in place and its token is still returned
+  const saveRegistration = useCallback(
+    async (registration: DeviceRegistration) => {
+      await saveDeviceRegistration(registration, logger)
+      dispatch({
+        type: BCDispatchAction.UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN,
+        payload: [registration.registrationAccessToken],
+      })
+    },
+    [dispatch, logger]
+  )
+
   const clearRegistration = useCallback(async () => {
-    // First, as iOS stores the tokens under the client ID cleared next
+    // First, as iOS stores the tokens under the client ID cleared below
     await clearTokens()
-    await clearStoredRegistration()
-  }, [clearTokens, clearStoredRegistration])
+    // The copy an Android request carried over from v3 can hold: unlock fills a missing client ID in from it,
+    // which would bring back one the server has deleted
+    await removeAuthorizationRequestFields(['clientID'], logger)
+    await clearDeviceRegistration(logger)
+    dispatch({ type: BCDispatchAction.UPDATE_SECURE_REGISTRATION_ACCESS_TOKEN, payload: [] })
+  }, [clearTokens, dispatch, logger])
 
   return useMemo(
     () => ({ refreshToken, registrationAccessToken, updateTokens, clearTokens, saveRegistration, clearRegistration }),
