@@ -1209,43 +1209,16 @@ export async function submitEmailCode(code: string): Promise<void> {
 /**
  * Tap "Send a new code" and return the code from the message that arrives AFTER it.
  *
- * The new message IS the assertion: the resend's only other feedback is a 1.5s toast, and it mints a
- * fresh `email_address_id`, retiring the code already in the inbox.
+ * The screen's own confirmation comes first, so a resend the server refused fails here and not as an
+ * inbox that stays empty. A resend mints a fresh `email_address_id`, retiring the code already sent.
  */
 export async function resendEmailCode(token: string): Promise<string> {
   // Wait for the first code before resending — a baseline taken from a still-empty inbox would let the
   // wait below return that first, now-retired message.
   const alreadyReceived = await getLatestMailId(token)
-  await tapResendCodeLink()
+  await EmailConfirmationScreen.link('resendCode')
+  await EmailConfirmationScreen.waitFor('codeResent', Timeouts.SCREEN_TRANSITION)
   return getEmailConfirmationCode(token, { afterMailId: alreadyReceived })
-}
-
-/**
- * Tap "Send a new code". Its testID sits on a `ThemedText` nested inside another, which RN flattens into
- * the parent paragraph — so the accessibility label is tried too, and the failure names that cause
- * rather than reporting a missing element.
- */
-async function tapResendCodeLink(): Promise<void> {
-  if (await EmailConfirmationScreen.isVisible('resendCode')) {
-    await EmailConfirmationScreen.link('resendCode')
-    return
-  }
-
-  const label = 'Send a new code' // BCSC.EmailConfirmation.SendNewCode
-  const selector = driver.isIOS
-    ? `-ios predicate string:label == "${label}" OR name == "${label}"`
-    : `android=new UiSelector().description("${label}")`
-  const link = $(selector)
-  if (await link.isDisplayed().catch(() => false)) {
-    await link.click()
-    return
-  }
-
-  throw new Error(
-    'EmailConfirmation\'s "Send a new code" link is not addressable by testID or accessibility label: ' +
-      'it is a Text nested inside another Text, which RN flattens into the paragraph. Covering the resend ' +
-      'branch would need the link moved onto a real pressable in the app.'
-  )
 }
 
 /**

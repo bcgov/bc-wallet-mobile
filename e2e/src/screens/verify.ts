@@ -437,13 +437,14 @@ export const EmailConfirmationScreen = defineScreen({
     code: bcsc(v.emailConfirmation.codeInput),
   },
   links: {
-    // Sits on a nested ThemedText that iOS flattens — flows/verify.ts falls back to the label.
+    // Swapped for `codeResent` after a resend, and for the rate-limit message while the server limits email.
     resendCode: bcsc(v.emailConfirmation.resendCode),
   },
   elements: {
-    // Rendered only while the code is rejected; its text separates "not six digits" (client-side) from
-    // "does not match" (the 404, which also raises an alert).
+    // Rendered only while there is an error; its text separates "does not match" (the 404) from a check or
+    // a resend that failed.
     codeError: bcsc(v.emailConfirmation.codeError),
+    codeResent: bcsc(v.emailConfirmation.codeResent), // "New code sent…", until a submitted code is rejected
   },
 })
 

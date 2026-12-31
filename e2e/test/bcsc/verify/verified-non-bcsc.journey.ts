@@ -17,7 +17,6 @@ import {
   submitEmailCode,
   submitEvidenceIdCollection,
 } from '../../../src/flows/verify.js'
-import { tapAlertButton } from '../../../src/helpers/alerts.js'
 import { HomeScreen, SettingsScreen } from '../../../src/screens/main.js'
 import {
   EmailConfirmationScreen,
@@ -40,10 +39,8 @@ const UNDER_AGE_ERROR = 'You must be 12 years or older to set up a mobile card'
 
 /** Six digits, so the server (not the client-side length rule) is what rejects it. */
 const WRONG_EMAIL_CODE = '000000'
-/** `BCSC.EmailConfirmation.CodeDoesNotMatch` — shown inline AND in an alert on the 404. */
-const CODE_DOES_NOT_MATCH = 'The code you entered does not match. Try again.'
-/** The 404 alert's only action (`Global.OK`). */
-const EMAIL_ALERT_OK = 'OK'
+/** `BCSC.EmailConfirmation.CodeDoesNotMatch` — the inline error on the 404. */
+const CODE_DOES_NOT_MATCH = 'The code you entered does not match. Ensure the most recent code is used.'
 
 /**
  * Verified journey: non-BCSC card — the heaviest path. The user has no BC Services Card, so instead of
@@ -118,6 +115,7 @@ describe('Verified journey: non-bcsc card', () => {
 
   it('fills the residential address', async () => {
     await fillResidentialAddress()
+    await EnterEmailScreen.expectVisible(Timeouts.SCREEN_TRANSITION)
   })
 
   it('resumes onto the email step after leaving verification', async () => {
@@ -130,10 +128,9 @@ describe('Verified journey: non-bcsc card', () => {
   it('rejects a wrong email code, then verifies with a resent one', async () => {
     const token = await startEmailVerification()
 
-    // Six digits, so this is the SERVER's 404 rather than the client-side length rule: it renders the
-    // message inline and raises an alert carrying the same copy.
+    // Six digits, so this is the SERVER's 404 rather than the client-side length rule. The screen empties
+    // the field and shows the message under it.
     await submitEmailCode(WRONG_EMAIL_CODE)
-    await tapAlertButton(EMAIL_ALERT_OK)
     await EmailConfirmationScreen.waitFor('codeError', Timeouts.SCREEN_TRANSITION)
     assert.equal(await EmailConfirmationScreen.read('codeError'), CODE_DOES_NOT_MATCH)
 
