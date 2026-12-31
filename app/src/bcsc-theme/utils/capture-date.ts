@@ -6,7 +6,7 @@
  * independent of #4338. `withPlausibleCaptureDate` (and `derivePlausibleCaptureDateSeconds`
  * underneath it) is permanent — it does NOT come out with #4373. Its three call sites have mixed
  * scoping: `useEvidenceUpload.tsx`'s `processAdditionalEvidence` guard is genuinely
- * migration-scoped (guards `additionalEvidenceData`, sourced from native secure storage, which
+ * migration-scoped (guards the IDs from `useEvidence`, sourced from native secure storage, which
  * can hold pre-#4338-fix data) and is #4373's removal target; `useEvidenceUpload.tsx`'s
  * `uploadSelfiePhoto` and `useEvidenceUploadModel.tsx`'s send-video guard are permanent AC3
  * boundary checks on `bcsc.photoMetadata`, which is never persisted, so #4373 does not touch

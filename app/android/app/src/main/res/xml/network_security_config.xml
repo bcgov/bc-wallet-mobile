@@ -9,13 +9,18 @@
         <domain includeSubdomains="true">idsit.gov.bc.ca</domain>
         <domain includeSubdomains="true">iddev.gov.bc.ca</domain>
         <domain includeSubdomains="true">idqa.gov.bc.ca</domain>
+        <domain includeSubdomains="true">idpreprod.gov.bc.ca</domain>
+        <domain includeSubdomains="true">iddev2.gov.bc.ca</domain>
         <trust-anchors>
-            <!-- Root CA for SSL/TLS RSA certificates, required for compatibility with older Android versions -->
-            <certificates src="@raw/ssl_tls_rsa_root_ca_2022"/>
-            <!-- Entrust Root Certificate R2, used for specific government services -->
-            <certificates src="@raw/entrust_r2"/>
+            <certificates src="@raw/sslcom_tls_rsa_root_ca_2022"/>
+            <certificates src="@raw/sslcom_ev_root_ca_rsa_r2"/>
             <!-- Entrust Root Certificate G2, required for compatibility with modern Entrust services -->
             <certificates src="@raw/entrust_g2"/>
+            <!-- SwissSign RSA TLS Root CA 2022 - 1 is in no Android system store, and Android does not fetch
+                 missing intermediates. The self-signed and Gold G2 cross-signed forms share one key, so
+                 either ends the chain; both are bundled by decision on #5243. -->
+            <certificates src="@raw/swisssign_rsa_tls_root_ca_2022_1"/>
+            <certificates src="@raw/swisssign_rsa_tls_root_ca_2022_1_cross_gold_g2"/>
             <!-- System certificates, included to trust default Android system CAs -->
             <certificates src="system"/>
             <!-- User certificates, included to allow user-installed CAs -->

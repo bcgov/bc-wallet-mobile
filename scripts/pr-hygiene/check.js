@@ -1,6 +1,6 @@
 // Fails a PR that asks for review without a linked issue or with its template
 // sections left empty.
-const linkedIssues = require('./linked-issues.js')
+const { linkedIssues, stripComments } = require('./linked-issues.js')
 
 const SECTIONS = ['What changed', 'What should the reviewer focus on', 'How to test']
 const MIN = 15
@@ -41,7 +41,8 @@ const checkPrHygiene = async ({ github, context, core }) => {
 
   const problems = []
 
-  const linked = await linkedIssues({ github, context, core })
+  const { tracked, untracked } = await linkedIssues({ github, context, core })
+  const linked = [...tracked, ...untracked]
   if (linked.length === 0) {
     problems.push(
       'No linked issue. Put `Closes #1234` on the first line, or link one in the Development sidebar. ' +
@@ -49,18 +50,11 @@ const checkPrHygiene = async ({ github, context, core }) => {
     )
   }
 
-  // Guidance lives in HTML comments, so strip them before measuring. Repeat until
-  // stable so nested fragments can't reassemble a comment; an unclosed `<!--`
-  // hides the rest of the body on GitHub, so it counts as empty here too.
-  let body = pr.body ?? ''
-  for (let previous; previous !== body; ) {
-    previous = body
-    body = body.replace(/<!--[\s\S]*?(?:-->|$)/g, '')
-  }
+  const body = stripComments(pr.body ?? '')
 
   for (const heading of SECTIONS) {
     const re = new RegExp(String.raw`^#{1,6}\s*${heading}\s*$([\s\S]*?)(?=^#{1,6}\s|$(?![\s\S]))`, 'im')
-    const match = body.match(re)
+    const match = re.exec(body)
     if (!match) {
       problems.push(`Missing section: **${heading}**`)
     } else if (match[1].trim().length < MIN) {

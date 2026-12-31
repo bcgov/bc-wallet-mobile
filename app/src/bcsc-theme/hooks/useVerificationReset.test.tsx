@@ -17,16 +17,6 @@ jest.mock('@react-navigation/core', () => ({
 jest.mock('@/hooks/useAlerts', () => ({
   useAlerts: jest.fn(),
 }))
-jest.mock('react-native-bcsc-core', () => ({
-  deleteToken: jest.fn(),
-  getAccount: jest.fn(),
-  isAccountRegistered: jest.fn((account?: { clientID?: string } | null) => Boolean(account?.clientID)),
-  TokenType: {
-    Refresh: 'Refresh',
-    Access: 'Access',
-    Registration: 'Registration',
-  },
-}))
 jest.mock('../services/hooks/useRegistrationService', () => ({
   useRegistrationService: jest.fn(),
 }))
@@ -34,9 +24,11 @@ jest.mock('../services/hooks/useRegistrationService', () => ({
 jest.mock('../services/device-registration', () => ({
   readDeviceRegistration: jest.fn(),
 }))
-jest.mock('./useSecureActions', () => ({
-  useSecureActions: jest.fn(),
-}))
+// The default export is what useCardInfo (reached through useBCSCCredential) takes
+jest.mock('./useSecureActions', () => {
+  const useSecureActions = jest.fn()
+  return { __esModule: true, useSecureActions, default: useSecureActions }
+})
 jest.mock('./useVideoPrompts', () => ({
   discardInFlightVerificationRequests: jest.fn(),
 }))
@@ -78,6 +70,8 @@ describe('useVerificationReset', () => {
 
     jest.mocked(Bifold.useStore).mockReturnValue([
       {
+        bcsc: {},
+        authentication: { didAuthenticate: true },
         bcscSecure: {
           walletKey: 'wallet-key',
           securityMethod: 'device_authentication',

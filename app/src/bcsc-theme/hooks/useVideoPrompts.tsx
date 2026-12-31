@@ -1,10 +1,10 @@
 import useApi from '@/bcsc-theme/api/hooks/useApi'
 import { VerificationResponseData } from '@/bcsc-theme/api/hooks/useEvidenceApi'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
-import { AppError, isAppError, isAxiosAppError } from '@/errors/appError'
+import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
+import { AppError, isAppError, isAxiosAppError, isHandledAppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
-import { BCDispatchAction, BCState } from '@/store'
-import { TOKENS, useServices, useStore } from '@bifold/core'
+import { TOKENS, useServices } from '@bifold/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
@@ -47,12 +47,20 @@ export const discardInFlightVerificationRequests = (): void => {
 /** IAS returns 500 for a verification id it has already deleted server-side. */
 const DELETED_VERIFICATION_REQUEST_STATUS = 500
 
+const SESSION_EXPIRED_STATUS = 401
+
+// On these evidence calls a handled 401 means `verificationSessionExpiredErrorPolicy` ran,
+// though not necessarily that its screen opened.
+const isSessionExpired = (error: unknown): boolean =>
+  isHandledAppError(error) && isAxiosAppError(error, SESSION_EXPIRED_STATUS)
+
 /** `recreate` is the create that replaces an id the server rejected with a 500. */
 type PromptsRequest = 'create' | 'refresh' | 'recreate'
 
 /**
  * On failure, `error` is the 2412 to report, carrying the real cause so reports name it. `discarded`:
- * a reset landed mid-request, nothing was saved, and the caller must do nothing, not even alert.
+ * a reset landed mid-request or the session expired screen is taking over, and the caller must do
+ * nothing, not even alert.
  */
 export type PromptsResult =
   | { ready: true; discarded?: never }
@@ -104,12 +112,11 @@ const describePrompts = (prompts: unknown): string => {
 }
 
 const useVideoPrompts = () => {
-  const [store, dispatch] = useStore<BCState>()
+  const { updateVideoPrompts } = useVerificationMedia()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { evidence } = useApi()
-  const { updateVerificationRequest } = useSecureActions()
+  const { verificationRequestId, updateVerificationRequest } = useVerificationRequest()
   const [isRefreshingPrompts, setIsRefreshingPrompts] = useState(false)
-  const { verificationRequestId } = store.bcscSecure
 
   // Read through a ref so `refreshPrompts` keeps a stable identity: callers drive it from focus effects,
   // and an identity that changed when the id landed would re-arm the effect and fetch a second time.
@@ -148,18 +155,18 @@ const useVideoPrompts = () => {
       }
 
       if (!usable) {
-        // The previous prompts stay in the store deliberately. TakeVideoScreen hard-throws on an empty
-        // set and is still mounted underneath on the retake paths, so clearing here would crash the
-        // screen the caller is about to send the user back to. Callers block the attempt instead.
+        // The previous prompts stay in the store deliberately. TakeVideoScreen is still mounted underneath
+        // on the retake paths, and takes an empty set as its cue to report the problem and step back, on
+        // top of the report made here. Callers block the attempt instead.
         logger.error('[useVideoPrompts] Server returned no usable prompt set')
         const cause = new Error(`Server returned no usable prompts (prompts was ${describePrompts(prompts)})`)
         return { ready: false, error: promptsMissingError(cause, request) }
       }
 
-      dispatch({ type: BCDispatchAction.UPDATE_VIDEO_PROMPTS, payload: [prompts] })
+      updateVideoPrompts(prompts)
       return { ready: true }
     },
-    [dispatch, logger, updateVerificationRequest]
+    [logger, updateVerificationRequest, updateVideoPrompts]
   )
 
   const _refresh = useCallback(async (): Promise<PromptsResult> => {
@@ -200,6 +207,13 @@ const useVideoPrompts = () => {
         return DISCARDED
       }
 
+      if (isSessionExpired(error)) {
+        logger.info('[useVideoPrompts] Verification session expired; leaving it to the session expired screen', {
+          request,
+        })
+        return DISCARDED
+      }
+
       logger.error('[useVideoPrompts] Failed to refresh verification prompts', error as Error)
       return { ready: false, error: promptsMissingError(error, request) }
     }
@@ -211,7 +225,8 @@ const useVideoPrompts = () => {
    * @returns Whether a usable prompt set is now in the store. When not ready the
    * caller must not start a recording — the previous prompts are still cached and would replay a stale
    * challenge — and should report the returned error, unless the result is `discarded`: then the
-   * verification was reset mid-request and the caller does nothing.
+   * verification was reset mid-request or the session expired screen is taking over, and the caller
+   * stops and shows nothing.
    */
   const refreshPrompts = useCallback(async (): Promise<PromptsResult> => {
     const refresh = joinOrStartRefresh(_refresh)

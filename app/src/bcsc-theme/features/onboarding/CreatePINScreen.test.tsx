@@ -13,11 +13,7 @@ jest.mock('react-native-bcsc-core', () => ({
   getAccount: jest.fn().mockResolvedValue(null),
   setAccount: jest.fn().mockResolvedValue(undefined),
   setPIN: jest.fn(),
-  AccountSecurityMethod: {
-    PinNoDeviceAuth: 'app_pin_no_device_authn',
-    PinWithDeviceAuth: 'app_pin_has_device_authn',
-    DeviceAuth: 'device_authentication',
-  },
+  AccountSecurityMethod: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').AccountSecurityMethod,
 }))
 
 jest.mock('@/bcsc-theme/hooks/useBCSCApiClient', () => ({

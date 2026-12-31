@@ -4,7 +4,7 @@ import {
   PairingNavigationEvent,
   PairingNavigationListener,
   PairingPayload,
-  PendingPairingListener,
+  isPairingExpired,
   pairingPayloadToServiceLoginParams,
 } from './types'
 
@@ -14,7 +14,6 @@ import {
  */
 export class PairingService {
   private readonly navigationListeners = new Set<PairingNavigationListener>()
-  private readonly pendingStateListeners = new Set<PendingPairingListener>()
   private pendingPairing: PairingPayload | null = null
 
   constructor(private readonly logger: AbstractBifoldLogger) {}
@@ -22,13 +21,6 @@ export class PairingService {
   public onNavigationRequest(listener: PairingNavigationListener): () => void {
     this.navigationListeners.add(listener)
     return () => this.navigationListeners.delete(listener)
-  }
-
-  public onPendingStateChange(listener: PendingPairingListener): () => void {
-    this.pendingStateListeners.add(listener)
-    // Emit current state immediately upon subscription
-    listener(this.hasPendingPairing)
-    return () => this.pendingStateListeners.delete(listener)
   }
 
   public get hasPendingPairing(): boolean {
@@ -41,7 +33,7 @@ export class PairingService {
 
   /**
    * Consume and return the pending pairing payload.
-   * After calling this, hasPendingPairing will return false.
+   * After calling this, hasPendingPairing will return false. Returns null if the payload has expired.
    */
   public consumePendingPairing(): PairingPayload | null {
     if (!this.pendingPairing) {
@@ -50,7 +42,12 @@ export class PairingService {
 
     const payload = this.pendingPairing
     this.pendingPairing = null
-    this.notifyPendingStateChange()
+
+    if (isPairingExpired(payload.expiresAt)) {
+      this.logger.info('[PairingService] Dropping expired pending pairing')
+      return null
+    }
+
     return payload
   }
 
@@ -59,18 +56,12 @@ export class PairingService {
    * Used when the app becomes ready to handle navigation.
    */
   public processPendingPairing() {
-    if (this.pendingPairing) {
-      this.logger.info(`[PairingService] Processing pending pairing: ${this.pendingPairing.serviceTitle}`)
-      const payload = this.pendingPairing
-      this.pendingPairing = null
-      this.notifyPendingStateChange()
+    const payload = this.consumePendingPairing()
+
+    if (payload) {
+      this.logger.info(`[PairingService] Processing pending pairing: ${payload.serviceTitle}`)
       this.emitNavigation(payload)
     }
-  }
-
-  public clearPendingPairing() {
-    this.pendingPairing = null
-    this.notifyPendingStateChange()
   }
 
   /**
@@ -88,13 +79,17 @@ export class PairingService {
 
     this.logger.info(`[PairingService] Pairing request from ${source}: ${serviceTitle}`)
 
+    if (isPairingExpired(payload.expiresAt)) {
+      this.logger.info(`[PairingService] Dropping expired pairing request from ${source}`)
+      return
+    }
+
     if (this.navigationListeners.size > 0) {
       this.logger.info(`[PairingService] Emitting navigation to ${BCSCScreens.ServiceLogin}`)
       this.emitNavigation(payload)
     } else {
       this.logger.info(`[PairingService] Buffering pairing request (no listeners)`)
       this.pendingPairing = payload
-      this.notifyPendingStateChange()
     }
   }
 
@@ -104,10 +99,5 @@ export class PairingService {
       params: pairingPayloadToServiceLoginParams(payload),
     }
     this.navigationListeners.forEach((listener) => listener(event))
-  }
-
-  private notifyPendingStateChange() {
-    const hasPending = this.hasPendingPairing
-    this.pendingStateListeners.forEach((listener) => listener(hasPending))
   }
 }

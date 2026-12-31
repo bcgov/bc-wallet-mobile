@@ -12,7 +12,7 @@ type UploadingScreenProps = {
 }
 
 const UploadingScreen = ({ navigation }: UploadingScreenProps) => {
-  const { handleSend, handleCancel, uploadMessage, progressPercent } = useEvidenceUploadModel(navigation)
+  const { handleSend, handleCancel, canRetry, uploadMessage, progressPercent } = useEvidenceUploadModel(navigation)
   const { t } = useTranslation()
 
   useEffect(() => {
@@ -22,12 +22,25 @@ const UploadingScreen = ({ navigation }: UploadingScreenProps) => {
 
   return (
     <CancellableWaitingScreen
-      message={t('BCSC.SendVideo.UploadProgress.UploadingInformation')}
+      message={
+        canRetry
+          ? t('BCSC.SendVideo.UploadProgress.UploadInterrupted')
+          : t('BCSC.SendVideo.UploadProgress.UploadingInformation')
+      }
       statusMessage={uploadMessage}
       progressPercent={progressPercent}
       testIDKey={TestIds.verify.evidenceUploading.screen}
       onCancel={handleCancel}
       cancelTestID={testIdWithKey(TestIds.verify.evidenceUploading.cancelUpload)}
+      retry={
+        canRetry
+          ? {
+              title: t('BCSC.SendVideo.UploadProgress.TryAgain'),
+              testID: testIdWithKey(TestIds.verify.evidenceUploading.retryUpload),
+              onPress: handleSend,
+            }
+          : undefined
+      }
     />
   )
 }

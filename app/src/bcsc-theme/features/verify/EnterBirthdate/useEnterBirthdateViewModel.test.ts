@@ -1,13 +1,17 @@
 import { useEnterBirthdateViewModel } from '@/bcsc-theme/features/verify/EnterBirthdate/useEnterBirthdateViewModel'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
-import { useSecureActions } from '@/bcsc-theme/hooks/useSecureActions'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { selectCardInfo } from '@/bcsc-theme/state/card-info/selectors'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { AccountSetupType } from '@/store'
 import * as Bifold from '@bifold/core'
 import { CommonActions } from '@react-navigation/native'
 import { renderHook, waitFor } from '@testing-library/react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 const mockAuthorizeDevice = jest.fn().mockResolvedValue(null)
 
@@ -20,14 +24,24 @@ const mockAttemptWithRecovery = jest.fn((thunk: () => Promise<unknown>) => thunk
 jest.mock('@/bcsc-theme/hooks/useDeviceAuthorizationRecovery')
 jest.mocked(useDeviceAuthorizationRecovery).mockReturnValue(mockAttemptWithRecovery as any)
 
-// Mock secure actions
-const mockUpdateUserInfo = jest.fn()
+// Mock card info
+const mockUpdateSerialAndBirthdate = jest.fn()
+const mockUpdateEmail = jest.fn()
 const mockUpdateDeviceCodes = jest.fn()
 const mockUpdateCardProcess = jest.fn()
 const mockUpdateVerificationOptions = jest.fn()
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions')
-const mockUseSecureActions = jest.mocked(useSecureActions)
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo')
+const mockUseCardInfo = jest.mocked(useCardInfo)
+
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes')
+const mockUseDeviceCodes = jest.mocked(useDeviceCodes)
+
+jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags')
+const mockUseAccountFlags = jest.mocked(useAccountFlags)
+
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest')
+const mockUseVerificationRequest = jest.mocked(useVerificationRequest)
 
 jest.mock('@bifold/core', () => {
   const actual = jest.requireActual('@bifold/core')
@@ -71,12 +85,17 @@ describe('EnterBirthdateViewModel', () => {
       authorizeDevice: mockAuthorizeDevice,
     } as any)
 
-    mockUseSecureActions.mockReturnValue({
-      updateUserInfo: mockUpdateUserInfo,
-      updateDeviceCodes: mockUpdateDeviceCodes,
+    mockUseCardInfo.mockReturnValue({
+      ...selectCardInfo(mockStore),
+      updateSerialAndBirthdate: mockUpdateSerialAndBirthdate,
       updateCardProcess: mockUpdateCardProcess,
+    } as any)
+
+    mockUseVerificationRequest.mockReturnValue({
       updateVerificationOptions: mockUpdateVerificationOptions,
     } as any)
+    mockUseDeviceCodes.mockReturnValue({ updateDeviceCodes: mockUpdateDeviceCodes } as any)
+    mockUseAccountFlags.mockReturnValue({ updateEmail: mockUpdateEmail } as any)
 
     // Setup mocks
     const bifoldMock = jest.mocked(Bifold)
@@ -88,6 +107,13 @@ describe('EnterBirthdateViewModel', () => {
     jest.clearAllMocks()
   })
 
+  it('returns the saved serial and birthdate for the screen to show', () => {
+    const { result } = renderHook(() => useEnterBirthdateViewModel(mockNavigation))
+
+    expect(result.current.serial).toBe(mockSerial)
+    expect(result.current.initialDate).toEqual(mockBirthdate)
+  })
+
   describe('authorizeDevice', () => {
     it('should navigate to the verification-method-selection step for a photo BCSC with a verified email', async () => {
       const mockDeviceAuth = {
@@ -96,7 +122,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -108,12 +134,11 @@ describe('EnterBirthdateViewModel', () => {
       const expectedExpiresAt = new Date(Date.now() + mockDeviceAuth.expires_in * 1000)
 
       await waitFor(() => {
-        // Verify updateUserInfo was called for birthdate
-        expect(mockUpdateUserInfo).toHaveBeenCalledWith({ birthdate: mockBirthdate })
+        // Verify updateSerialAndBirthdate was called for birthdate
+        expect(mockUpdateSerialAndBirthdate).toHaveBeenCalledWith({ birthdate: mockBirthdate })
 
-        // Verify updateUserInfo was called for email
-        expect(mockUpdateUserInfo).toHaveBeenCalledWith({
-          email: mockDeviceAuth.verified_email,
+        expect(mockUpdateEmail).toHaveBeenCalledWith({
+          emailAddress: mockDeviceAuth.verified_email,
           isEmailVerified: true,
         })
 
@@ -150,7 +175,7 @@ describe('EnterBirthdateViewModel', () => {
         user_code: 'ABCD1234',
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       })
 
       const { result } = renderHook(() => useEnterBirthdateViewModel(mockNavigation))
@@ -169,7 +194,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: undefined,
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -179,8 +204,8 @@ describe('EnterBirthdateViewModel', () => {
       await result.current.authorizeDevice(mockSerial, mockBirthdate)
 
       await waitFor(() => {
-        expect(mockUpdateUserInfo).toHaveBeenCalledWith({
-          email: undefined,
+        expect(mockUpdateEmail).toHaveBeenCalledWith({
+          emailAddress: undefined,
           isEmailVerified: false,
         })
       })
@@ -195,7 +220,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'video_call back_check counter self',
-        process: BCSCCardProcess.NonBCSC,
+        process: CardProcess.NonBCSC,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -216,7 +241,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'self',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -239,7 +264,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 7200, // 2 hours
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -267,14 +292,14 @@ describe('EnterBirthdateViewModel', () => {
   })
 
   describe('authorizeDevice - call order', () => {
-    it('should call updateUserInfo with birthdate before calling authorizeDevice API', async () => {
+    it('should call updateSerialAndBirthdate with birthdate before calling authorizeDevice API', async () => {
       const mockDeviceAuth = {
         device_code: 'test-device-code',
         user_code: 'ABCD1234',
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -284,8 +309,8 @@ describe('EnterBirthdateViewModel', () => {
       await result.current.authorizeDevice(mockSerial, mockBirthdate)
 
       await waitFor(() => {
-        // updateUserInfo should be called first with birthdate
-        expect(mockUpdateUserInfo.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
+        // updateSerialAndBirthdate should be called first with birthdate
+        expect(mockUpdateSerialAndBirthdate.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
         expect(mockAuthorizeDevice).toHaveBeenCalledWith(mockSerial, mockBirthdate, expect.anything())
       })
     })
@@ -297,7 +322,7 @@ describe('EnterBirthdateViewModel', () => {
         verified_email: 'test@example.com',
         expires_in: 3600,
         verification_options: 'video_call',
-        process: BCSCCardProcess.BCSCPhoto,
+        process: CardProcess.BCSCPhoto,
       }
 
       mockAuthorizeDevice.mockResolvedValue(mockDeviceAuth)
@@ -308,11 +333,13 @@ describe('EnterBirthdateViewModel', () => {
 
       await waitFor(() => {
         // Verify call order
-        expect(mockUpdateUserInfo).toHaveBeenCalledTimes(2)
-        expect(mockUpdateUserInfo.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
-        expect(mockUpdateUserInfo.mock.calls[1]).toEqual([
-          { email: mockDeviceAuth.verified_email, isEmailVerified: true },
-        ])
+        expect(mockUpdateSerialAndBirthdate).toHaveBeenCalledTimes(1)
+        expect(mockUpdateSerialAndBirthdate.mock.calls[0]).toEqual([{ birthdate: mockBirthdate }])
+        expect(mockUpdateEmail).toHaveBeenCalledTimes(1)
+        expect(mockUpdateEmail).toHaveBeenCalledWith({
+          emailAddress: mockDeviceAuth.verified_email,
+          isEmailVerified: true,
+        })
         expect(mockUpdateDeviceCodes).toHaveBeenCalledTimes(1)
         expect(mockUpdateCardProcess).toHaveBeenCalledTimes(1)
         expect(mockUpdateVerificationOptions).toHaveBeenCalledTimes(1)
@@ -329,8 +356,8 @@ describe('EnterBirthdateViewModel', () => {
 
       await expect(result.current.authorizeDevice(mockSerial, mockBirthdate)).rejects.toThrow('Authorization failed')
 
-      // Verify updateUserInfo was still called before error
-      expect(mockUpdateUserInfo).toHaveBeenCalledWith({ birthdate: mockBirthdate })
+      // Verify updateSerialAndBirthdate was still called before error
+      expect(mockUpdateSerialAndBirthdate).toHaveBeenCalledWith({ birthdate: mockBirthdate })
     })
   })
 })

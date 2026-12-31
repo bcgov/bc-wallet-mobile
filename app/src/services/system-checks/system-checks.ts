@@ -1,6 +1,6 @@
 import { BCSCModals, BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { BifoldLogger, ReducerAction } from '@bifold/core'
-import { NavigationState } from '@react-navigation/native'
+import { NavigationAction, NavigationState } from '@react-navigation/native'
 import { TFunction } from 'i18next'
 import { Dispatch } from 'react'
 
@@ -30,6 +30,7 @@ export type SystemCheckNavigation = {
   canGoBack: () => boolean
   goBack: () => void
   getState: () => NavigationState | undefined
+  dispatch: (action: NavigationAction) => void
 }
 
 /** Coerce an unknown thrown value into an Error for logging. */

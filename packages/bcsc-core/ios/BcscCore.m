@@ -52,9 +52,6 @@ RCT_EXTERN_METHOD(removeAccount : (RCTPromiseResolveBlock)resolve reject : (RCTP
 
 RCT_EXTERN_METHOD(clearAllKeychainData : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(getRefreshTokenRequestBody : (NSString *)issuer clientID : (NSString *)clientID refreshToken : (
-    NSString *)refreshToken resolve : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
-
 RCT_EXTERN_METHOD(signPairingCode : (NSString *)code issuer : (NSString *)issuer clientID : (NSString *)
                       clientID fcmDeviceToken : (NSString *)fcmDeviceToken deviceToken : (NSString *_Nullable)
                           deviceToken challengeSource : (NSString *)challengeSource resolve : (RCTPromiseResolveBlock)
@@ -63,10 +60,6 @@ RCT_EXTERN_METHOD(signPairingCode : (NSString *)code issuer : (NSString *)issuer
 RCT_EXTERN_METHOD(getDynamicClientRegistrationBody : (NSString *)fcmDeviceToken deviceToken : (NSString *_Nullable)
                       deviceToken attestation : (NSString *_Nullable)attestation nickname : (NSString *_Nullable)
                           nickname resolve : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
-
-RCT_EXTERN_METHOD(getDeviceCodeRequestBody : (NSString *)deviceCode clientID : (NSString *)clientID issuer : (
-    NSString *)issuer confirmationCode : (NSString *)confirmationCode resolve : (RCTPromiseResolveBlock)
-                      resolve reject : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(decodePayload : (NSString *)jweString key : (NSDictionary *_Nullable)
                       key resolve : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
@@ -101,6 +94,8 @@ RCT_EXTERN_METHOD(createSignedJWT : (NSDictionary *)claims resolve : (RCTPromise
                       resolve reject : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(getDeviceInfo : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
+
+RCT_EXTERN_METHOD(getRegistrationKey : (RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
 
 RCT_EXTERN_METHOD(signJWT : (NSString *)payload resolve : (RCTPromiseResolveBlock)
                       resolve reject : (RCTPromiseRejectBlock)reject)

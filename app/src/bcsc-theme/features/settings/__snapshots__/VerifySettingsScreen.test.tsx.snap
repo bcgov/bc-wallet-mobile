@@ -361,6 +361,7 @@ exports[`VerifySettings renders correctly when authenticated 1`] = `
                     </View>
                   </View>
                   <View
+                    accessibilityLabel="Settings.AutoLockTimeAccessibilityLabel"
                     accessibilityRole="button"
                     accessibilityState={
                       {
@@ -456,7 +457,7 @@ exports[`VerifySettings renders correctly when authenticated 1`] = `
                             ]
                           }
                         >
-                          5 min
+                          AutoLockTimes.Preview
                         </Text>
                       </View>
                     </View>

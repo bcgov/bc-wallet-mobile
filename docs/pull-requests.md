@@ -52,11 +52,69 @@ whole body, in language a PO or PM understands.
 Don't restate the issue's acceptance criteria or pad a section to look thorough.
 "Copy change, quick skim is fine" is a complete answer.
 
+## Before you mark it ready
+
+We want more rigour before a PR leaves draft. Front-load the work: find the
+problems yourself, while they're cheap to fix. By the time a reviewer opens it,
+they should be struggling to find any material issues with the PR.
+
+If you're still making changes, it isn't ready for review. Drafts are still
+great for early feedback: tag someone and say what you want eyes on.
+
+While it's in draft:
+
+- **Open it early.** CI finds problems while they're small, and the team can
+  see what's in flight. Copilot doesn't review drafts on its own: request it
+  from **Reviewers** if you have access.
+- **Run ideas by the team.** If you're unsure of the approach, ask on the draft
+  before building it out.
+- **Split it early.** If the diff is getting big, break it into a stack now,
+  not after review starts.
+- **Keep up with `main`.** A PR with conflicts runs no CI, so a stale draft can
+  look fine when it isn't.
+
+Keep it in draft until:
+
+- **You've reviewed your own diff.** Read it as a reviewer would, then run an
+  AI review for material issues (prompt below).
+- **All CI is green.** Stacked PRs don't get the Code Quality workflow until
+  they target `main`, so run `yarn build` then `yarn check` locally, plus the
+  `e2e` checks or native tests (`yarn test:ios`, `yarn test:android` in
+  `packages/bcsc-core`) if you changed those.
+- **Sonar findings are addressed**, and Copilot's if you requested it. Fix each
+  one or reply with why not, then mark Copilot's conversations resolved. For a
+  Sonar issue you won't fix, **Accept** it in SonarQube or leave a comment
+  saying why. `yarn lint` (and `yarn lint` in `e2e`) runs Sonar's rules, so
+  most show up there first. Where the rule is wrong, add
+  `// eslint-disable-next-line <rule> -- why` and Accept it in Sonar too, since
+  neither side reads the other's suppressions.
+- **You've run it.** On a device or simulator, through the flow you changed,
+  including the unhappy path (offline, cancel, back, error).
+
+<details>
+<summary>Self-review prompt</summary>
+
+```text
+Run git fetch, then review my current branch against origin/main (git diff
+origin/main...HEAD, or the parent branch if this PR is stacked, plus uncommitted
+changes) for material issues only: bugs, security, data loss, broken user flows
+or contracts. No style or nits. For each finding, give the file:line, a concrete
+failure scenario, whether this diff introduced it or it already exists on main,
+and how likely and how severe it is (common path vs edge case, and what breaks).
+Verify each one against the code before reporting it. If nothing material
+survives verification, say so.
+```
+
+</details>
+
+Once it's ready, Copilot reviews it. Address its findings the same way before
+you ask for a human review.
+
 ## What the check looks at
 
 | Rule | Passes when |
 |---|---|
-| Linked issue | `closingIssuesReferences` is non-empty — `Closes #` or a Development-panel link |
+| Linked issue | `closingIssuesReferences` is non-empty — `Closes #` or a Development-panel link — or the body has a closing keyword (`Closes #1234` or the issue URL) outside code and HTML comments |
 | Sections filled | Each of the three has 15+ characters, ignoring HTML comments |
 
 Skipped entirely for: drafts, the merge queue, bot authors, `dependencies`,

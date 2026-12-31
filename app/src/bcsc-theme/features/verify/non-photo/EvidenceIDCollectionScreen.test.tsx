@@ -1,3 +1,4 @@
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { getResumeStepRoute } from '@/bcsc-theme/utils/resume-step-route'
 import { initialBCSCSecureState } from '@/store'
@@ -6,7 +7,6 @@ import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render } from '@testing-library/react-native'
 import React from 'react'
 import { ScrollView, TextInput, View } from 'react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 import { KeyboardEvents } from 'react-native-keyboard-controller'
 import EvidenceIDCollectionScreen from './EvidenceIDCollectionScreen'
 
@@ -25,20 +25,29 @@ jest.mock('react-native-keyboard-controller', () => {
   }
 })
 
-const mockRemoveEvidenceByType = jest.fn().mockResolvedValue(undefined)
 const mockUpdateEvidenceDocumentNumber = jest.fn().mockResolvedValue(undefined)
-const mockUpdateUserInfo = jest.fn().mockResolvedValue(undefined)
+const mockUpdateSerialAndBirthdate = jest.fn().mockResolvedValue(undefined)
 const mockUpdateUserMetadata = jest.fn().mockResolvedValue(undefined)
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
-    removeEvidenceByType: mockRemoveEvidenceByType,
-    updateEvidenceDocumentNumber: mockUpdateEvidenceDocumentNumber,
-    updateUserInfo: mockUpdateUserInfo,
-    updateUserMetadata: mockUpdateUserMetadata,
-  })),
-}))
+// The real hook reads the card details from the seeded store; only its write is replaced
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/card-info/useCardInfo')
+  return {
+    useCardInfo: () => ({ ...actual.useCardInfo(), updateSerialAndBirthdate: mockUpdateSerialAndBirthdate }),
+  }
+})
+
+// Real reads from the seeded store; only the saves are replaced
+jest.mock('@/bcsc-theme/state/evidence/useEvidence', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/evidence/useEvidence')
+  return {
+    useEvidence: () => ({ ...actual.useEvidence(), updateEvidenceDocumentNumber: mockUpdateEvidenceDocumentNumber }),
+  }
+})
+jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity')
+  return { useNonBCSCIdentity: () => ({ ...actual.useNonBCSCIdentity(), updateUserMetadata: mockUpdateUserMetadata }) }
+})
 
 const mockEvidenceType = {
   evidence_type: 'passport',
@@ -93,7 +102,7 @@ describe('EvidenceIDCollection', () => {
     const tree = render(
       <BasicAppContext
         initialStateOverride={{
-          bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+          bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
         }}
       >
         <EvidenceIDCollectionScreen
@@ -116,7 +125,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
           },
         }}
@@ -141,7 +150,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
           },
         }}
@@ -164,7 +173,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             // Two evidence entries → this is the second ID, so no further ID is needed after it.
             additionalEvidenceData: [
               { evidenceType: { ...mockEvidenceType, evidence_type: 'first_id' }, metadata: [] },
@@ -182,6 +191,38 @@ describe('EvidenceIDCollection', () => {
 
     expect(tree.getByText('Global.Continue')).toBeTruthy()
     expect(tree.queryByText('BCSC.EvidenceIDCollection.TakeSecondIdPhoto')).toBeNull()
+  })
+
+  it('saves the birthdate from the first ID of a non-BCSC flow', async () => {
+    const tree = render(
+      <BasicAppContext
+        initialStateOverride={{
+          bcscSecure: {
+            ...initialBCSCSecureState,
+            cardProcess: CardProcess.NonBCSC,
+            additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
+          },
+        }}
+      >
+        <EvidenceIDCollectionScreen
+          navigation={mockNavigation as never}
+          route={{ params: { cardType: mockEvidenceType } } as never}
+        />
+      </BasicAppContext>
+    )
+    const enter = (field: string, text: string) =>
+      fireEvent(tree.getByTestId(`com.ariesbifold:id/${field}-input`), 'change', { nativeEvent: { text } })
+
+    enter('documentNumber', '123456789')
+    enter('lastName', 'Smith')
+    enter('firstName', 'Jane')
+    fireEvent.changeText(tree.getByTestId('com.ariesbifold:id/birthDate-input'), '19900101')
+
+    await act(async () => {
+      fireEvent.press(tree.getByTestId('com.ariesbifold:id/EvidenceIDCollectionContinue'))
+    })
+
+    expect(mockUpdateSerialAndBirthdate).toHaveBeenCalledWith({ birthdate: new Date(1990, 0, 1) })
   })
 
   describe('focus and scroll on invalid submit', () => {
@@ -211,7 +252,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -245,7 +286,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -280,7 +321,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -319,7 +360,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -354,7 +395,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -383,7 +424,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -421,7 +462,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -462,7 +503,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -491,7 +532,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -526,7 +567,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -566,7 +607,7 @@ describe('EvidenceIDCollection', () => {
       const tree = render(
         <BasicAppContext
           initialStateOverride={{
-            bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+            bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
           }}
         >
           <EvidenceIDCollectionScreen
@@ -590,7 +631,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
             },
           }}
@@ -621,7 +662,7 @@ describe('EvidenceIDCollection', () => {
           initialStateOverride={{
             bcscSecure: {
               ...initialBCSCSecureState,
-              cardProcess: BCSCCardProcess.NonBCSC,
+              cardProcess: CardProcess.NonBCSC,
               additionalEvidenceData: [
                 { evidenceType: { ...mockEvidenceType, evidence_type: 'first_id' }, metadata: [] },
                 { evidenceType: mockEvidenceType, metadata: [] },
@@ -649,13 +690,13 @@ describe('EvidenceIDCollection', () => {
     // list). The just-completed data-entry screen should sit beneath it so back returns here.
     jest.mocked(getResumeStepRoute).mockReturnValue({
       name: BCSCScreens.EvidenceTypeList,
-      params: { cardProcess: BCSCCardProcess.NonBCSC },
+      params: { cardProcess: CardProcess.NonBCSC },
     })
 
     const tree = render(
       <BasicAppContext
         initialStateOverride={{
-          bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+          bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
         }}
       >
         <EvidenceIDCollectionScreen
@@ -687,7 +728,7 @@ describe('EvidenceIDCollection', () => {
     const tree = render(
       <BasicAppContext
         initialStateOverride={{
-          bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+          bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
         }}
       >
         <EvidenceIDCollectionScreen
@@ -720,7 +761,7 @@ describe('EvidenceIDCollection', () => {
         initialStateOverride={{
           bcscSecure: {
             ...initialBCSCSecureState,
-            cardProcess: BCSCCardProcess.NonBCSC,
+            cardProcess: CardProcess.NonBCSC,
             additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
           },
         }}
@@ -746,10 +787,78 @@ describe('EvidenceIDCollection', () => {
       fireEvent.press(tree.getByTestId('com.ariesbifold:id/EvidenceIDCollectionContinue'))
     })
 
-    expect(mockUpdateUserMetadata).toHaveBeenCalledWith(
-      expect.objectContaining({ name: { first: 'JANE', middle: 'ALEX', last: "O'BRIEN-SMITH" } })
-    )
+    expect(mockUpdateUserMetadata).toHaveBeenCalledWith({
+      name: { first: 'JANE', middle: 'ALEX', last: "O'BRIEN-SMITH" },
+    })
     expect(mockUpdateEvidenceDocumentNumber).toHaveBeenCalledWith(mockEvidenceType, '123456789')
+  })
+
+  it('pre-fills the name saved earlier, such as one read from a licence barcode', () => {
+    const tree = render(
+      <BasicAppContext
+        initialStateOverride={{
+          bcscSecure: {
+            ...initialBCSCSecureState,
+            cardProcess: CardProcess.NonBCSC,
+            additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
+            userMetadata: { name: { first: 'JANE', middle: 'ALEX', last: 'DOE' } },
+          },
+        }}
+      >
+        <EvidenceIDCollectionScreen
+          navigation={mockNavigation as never}
+          route={{ params: { cardType: mockEvidenceType } } as never}
+        />
+      </BasicAppContext>
+    )
+
+    expect(tree.getByTestId('com.ariesbifold:id/firstName-input').props.value).toBe('JANE')
+    expect(tree.getByTestId('com.ariesbifold:id/middleNames-input').props.value).toBe('ALEX')
+    expect(tree.getByTestId('com.ariesbifold:id/lastName-input').props.value).toBe('DOE')
+  })
+
+  it('saves the name without touching the address, so one read from a licence barcode is kept', async () => {
+    const tree = render(
+      <BasicAppContext
+        initialStateOverride={{
+          bcscSecure: {
+            ...initialBCSCSecureState,
+            cardProcess: CardProcess.NonBCSC,
+            additionalEvidenceData: [{ evidenceType: mockEvidenceType, metadata: [] }],
+            userMetadata: {
+              address: {
+                streetAddress: '123 Main St',
+                city: 'Victoria',
+                province: 'BC',
+                postalCode: 'V8W 1A1',
+                country: 'CA',
+              },
+            },
+          },
+        }}
+      >
+        <EvidenceIDCollectionScreen
+          navigation={mockNavigation as never}
+          route={{ params: { cardType: mockEvidenceType } } as never}
+        />
+      </BasicAppContext>
+    )
+
+    const enter = (field: string, text: string) =>
+      fireEvent(tree.getByTestId(`com.ariesbifold:id/${field}-input`), 'change', { nativeEvent: { text } })
+
+    enter('documentNumber', '123456789')
+    enter('firstName', 'Jane')
+    enter('lastName', 'Doe')
+    fireEvent.changeText(tree.getByTestId('com.ariesbifold:id/birthDate-input'), '19900101')
+
+    await act(async () => {
+      fireEvent.press(tree.getByTestId('com.ariesbifold:id/EvidenceIDCollectionContinue'))
+    })
+
+    expect(mockUpdateUserMetadata).toHaveBeenCalledWith({ name: { first: 'JANE', middle: '', last: 'DOE' } })
+    // An address given as undefined would clear it: toHaveBeenCalledWith can't tell that from leaving it out
+    expect(mockUpdateUserMetadata.mock.calls[0][0]).not.toHaveProperty('address')
   })
 
   it('applies the document mask to the normalized number, not the raw input', async () => {
@@ -758,7 +867,7 @@ describe('EvidenceIDCollection', () => {
     const tree = render(
       <BasicAppContext
         initialStateOverride={{
-          bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto },
+          bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto },
         }}
       >
         <EvidenceIDCollectionScreen

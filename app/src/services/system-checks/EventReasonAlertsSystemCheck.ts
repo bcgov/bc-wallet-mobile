@@ -3,8 +3,11 @@ import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { BCSCEvent, BCSCReason, IdToken } from '@/bcsc-theme/utils/id-token'
 import { AlertOptions } from '@/contexts/ErrorAlertContext'
 import { AppEventCode } from '@/events/appEventCode'
-import { BCDispatchAction, CredentialMetadata } from '@/store'
+import { CredentialMetadata } from '@/store'
 import { SystemCheckNavigation, SystemCheckStrategy, SystemCheckUtils } from './system-checks'
+
+/** `replaceCredentialMetadataIfUnchanged` from `useBCSCCredential`. */
+type ReplaceCredentialMetadataIfUnchanged = (expected: CredentialMetadata | undefined, next: CredentialMetadata) => void
 
 /**
  * Checks token metadata and renders a modal or alert
@@ -28,6 +31,7 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
   private readonly getIdToken: () => Promise<IdToken>
   private readonly emitAlert: (title: string, body: string, options?: AlertOptions) => void
   private readonly credentialMetadata: CredentialMetadata | undefined
+  private readonly replaceCredentialMetadataIfUnchanged: ReplaceCredentialMetadataIfUnchanged
   private readonly utils: SystemCheckUtils
   private event: BCSCEvent | undefined
   private reason: BCSCReason | undefined
@@ -37,6 +41,7 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
     getIdToken: () => Promise<IdToken>,
     emitAlert: (title: string, body: string, options?: AlertOptions) => void,
     metadata: CredentialMetadata | undefined,
+    replaceCredentialMetadataIfUnchanged: ReplaceCredentialMetadataIfUnchanged,
     utils: SystemCheckUtils,
     navigation: SystemCheckNavigation
   ) {
@@ -44,6 +49,7 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
     this.emitAlert = emitAlert
     this.utils = utils
     this.credentialMetadata = metadata
+    this.replaceCredentialMetadataIfUnchanged = replaceCredentialMetadataIfUnchanged
     this.navigation = navigation
   }
 
@@ -96,10 +102,9 @@ export class EventReasonAlertsSystemCheck implements SystemCheckStrategy {
   // The batch resolves after its slowest check, so a reset or a newer check can change the saved details
   // first; the save then applies only if they are still the ones this check compared against
   private saveIfUnchanged() {
-    this.utils.dispatch({
-      type: BCDispatchAction.REPLACE_CREDENTIAL_METADATA_IF_UNCHANGED,
-      payload: [this.credentialMetadata, this.tokenMetadata],
-    })
+    if (this.tokenMetadata) {
+      this.replaceCredentialMetadataIfUnchanged(this.credentialMetadata, this.tokenMetadata)
+    }
   }
 
   alertBuilder(eventCode: AppEventCode) {

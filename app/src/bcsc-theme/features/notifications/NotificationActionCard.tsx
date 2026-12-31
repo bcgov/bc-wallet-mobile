@@ -1,11 +1,11 @@
-import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
+import { useServerStatusGate } from '@/bcsc-theme/hooks/useServerStatusGate'
 import { BCSCMainStackParams, BCSCModals } from '@/bcsc-theme/types/navigators'
 import { ICON_CIRCLE_SIZE } from '@/constants'
 import { TestIds } from '@/test-ids/registry'
-import { Button, ButtonType, testIdWithKey, ThemedText, useTheme } from '@bifold/core'
+import { Button, ButtonType, testIdWithKey, ThemedText, useAnimatedComponents, useTheme } from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
-import React, { useCallback } from 'react'
+import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import { DismissButton, NotificationIcon } from './NotificationCard'
 
@@ -20,26 +20,27 @@ interface NotificationActionCardProps {
   hideIconCircle?: boolean
   /**
    * When set, tapping the button while IAS is down opens the ServiceOutage screen instead of running
-   * `onPress` — for cards whose action starts an IAS-dependent flow (verification).
+   * `onPress` — for cards whose action starts an IAS-dependent flow (verification). A tap before the first
+   * status has arrived waits for it on the button.
    */
   requiresServerStatus?: boolean
 }
 
 const NotificationActionCard: React.FC<NotificationActionCardProps> = (props) => {
   const { ColorPalette, Spacing } = useTheme()
-  const { isAvailable: isServerAvailable } = useServerStatus()
+  const { ButtonLoading } = useAnimatedComponents()
   const navigation = useNavigation<StackNavigationProp<BCSCMainStackParams>>()
   const iconColor = props.iconColor ?? ColorPalette.grayscale.white
   const iconName = props.icon ?? 'information'
 
   const { onPress, requiresServerStatus } = props
-  const handlePress = useCallback(() => {
-    if (requiresServerStatus && !isServerAvailable) {
-      navigation.navigate(BCSCModals.ServiceOutage, {})
+  const { isWaiting, runWhenKnown } = useServerStatusGate((isServerAvailable) => {
+    if (!isServerAvailable) {
+      navigation.navigate(BCSCModals.ServiceOutage)
       return
     }
     onPress()
-  }, [requiresServerStatus, isServerAvailable, navigation, onPress])
+  })
 
   const styles = StyleSheet.create({
     container: {
@@ -93,8 +94,11 @@ const NotificationActionCard: React.FC<NotificationActionCardProps> = (props) =>
             accessibilityLabel={props.buttonTitle}
             testID={testIdWithKey(TestIds.main.notification.view)}
             buttonType={ButtonType.Primary}
-            onPress={handlePress}
-          />
+            onPress={requiresServerStatus ? runWhenKnown : onPress}
+            disabled={isWaiting}
+          >
+            {isWaiting && <ButtonLoading />}
+          </Button>
         </View>
       </View>
     </View>

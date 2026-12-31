@@ -17,6 +17,7 @@ export const mockUseServices = jest.fn()
 export const mockUseBCSCApiClientState = jest.fn()
 export const mockUseTokenApi = jest.fn()
 export const mockUseConfigApi = jest.fn()
+export const mockUseEvidenceApi = jest.fn()
 export const mockUseRegistrationApi = jest.fn()
 export const mockUseRegistrationService = jest.fn()
 export const mockUseEvidenceService = jest.fn()
@@ -46,6 +47,14 @@ jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: () => mockUseSecureActions(),
 }))
+jest.mock('@/bcsc-theme/state/bcsc-credential/useBCSCCredential', () => {
+  const credential = { credentialMetadata: undefined, replaceCredentialMetadataIfUnchanged: jest.fn() }
+  return { useBCSCCredential: () => credential }
+})
+
+jest.mock('@/bcsc-theme/state/developer-settings/useDeveloperSettings', () => ({
+  useDeveloperSettings: () => ({ environment: mockUseStore()[0].developer.environment }),
+}))
 
 jest.mock('@/bcsc-theme/utils/key-rotation', () => ({
   rotateSigningKey: (...args: unknown[]) => mockRotateSigningKey(...args),
@@ -53,6 +62,7 @@ jest.mock('@/bcsc-theme/utils/key-rotation', () => ({
 
 jest.mock('@/bcsc-theme/api/hooks/useTokens', () => () => mockUseTokenApi())
 jest.mock('../api/hooks/useConfigApi', () => () => mockUseConfigApi())
+jest.mock('../api/hooks/useEvidenceApi', () => () => mockUseEvidenceApi())
 jest.mock('../api/hooks/useRegistrationApi', () => () => mockUseRegistrationApi())
 jest.mock('../services/hooks/useRegistrationService', () => ({
   useRegistrationService: () => mockUseRegistrationService(),
@@ -76,7 +86,12 @@ jest.mock('@/contexts/NavigationContainerContext', () => ({
 // System checks
 // --------------------
 jest.mock('@/services/system-checks/AnalyticsSystemCheck', () => ({
-  AnalyticsSystemCheck: class AnalyticsSystemCheck {},
+  AnalyticsSystemCheck: class AnalyticsSystemCheck {
+    args: unknown[]
+    constructor(...args: unknown[]) {
+      this.args = args
+    }
+  },
 }))
 
 jest.mock('@/bcsc-theme/contexts/ServerStatusContext', () => ({
@@ -89,14 +104,15 @@ jest.mock('@/services/system-checks/UpdateAppSystemCheck', () => ({
 
 jest.mock('@/services/system-checks/UpdateDeviceRegistrationSystemCheck', () => ({
   UpdateDeviceRegistrationSystemCheck: class UpdateDeviceRegistrationSystemCheck {
-    runningBuild: unknown
+    args: [unknown, () => Promise<unknown>, () => void, unknown]
+    registeredBuild: unknown
     updateRegistration: () => Promise<unknown>
+    registerCurrentBuild: () => void
     utils: unknown
 
-    constructor(runningBuild: unknown, updateRegistration: () => Promise<unknown>, utils: unknown) {
-      this.runningBuild = runningBuild
-      this.updateRegistration = updateRegistration
-      this.utils = utils
+    constructor(...args: [unknown, () => Promise<unknown>, () => void, unknown]) {
+      this.args = args
+      ;[this.registeredBuild, this.updateRegistration, this.registerCurrentBuild, this.utils] = args
     }
   },
 }))
@@ -135,27 +151,45 @@ jest.mock('@/services/system-checks/ServerClockSkewSystemCheck', () => ({
 }))
 
 jest.mock('@/services/system-checks/TermsOfUseSystemCheck', () => ({
-  TermsOfUseSystemCheck: class TermsOfUseSystemCheck {},
+  TermsOfUseSystemCheck: class TermsOfUseSystemCheck {
+    args: unknown[]
+    constructor(...args: unknown[]) {
+      this.args = args
+    }
+  },
 }))
 
 jest.mock('@/services/system-checks/VerificationSessionExpiredSystemCheck', () => ({
-  VerificationSessionExpiredSystemCheck: class VerificationSessionExpiredSystemCheck {},
-  getPendingDeviceCodeExpiry: jest.fn(),
+  VerificationSessionExpiredSystemCheck: class VerificationSessionExpiredSystemCheck {
+    getDeviceCodeExpiry: () => Promise<Date | null>
+    requestWithDeviceCode: (() => Promise<unknown>) | undefined
+
+    constructor(
+      getDeviceCodeExpiry: () => Promise<Date | null>,
+      requestWithDeviceCode: (() => Promise<unknown>) | undefined
+    ) {
+      this.getDeviceCodeExpiry = getDeviceCodeExpiry
+      this.requestWithDeviceCode = requestWithDeviceCode
+    }
+  },
 }))
 
 jest.mock('@/services/system-checks/VerificationRequestStatusSystemCheck', () => ({
   VerificationRequestStatusSystemCheck: class VerificationRequestStatusSystemCheck {
     getVerificationRequestStatus: () => Promise<unknown>
     checkDeviceCodeStatus: () => Promise<unknown>
+    recordVerificationRequestStatus: (status: string, statusMessage?: string) => void
     utils: unknown
 
     constructor(
       getVerificationRequestStatus: () => Promise<unknown>,
       checkDeviceCodeStatus: () => Promise<unknown>,
+      recordVerificationRequestStatus: (status: string, statusMessage?: string) => void,
       utils: unknown
     ) {
       this.getVerificationRequestStatus = getVerificationRequestStatus
       this.checkDeviceCodeStatus = checkDeviceCodeStatus
+      this.recordVerificationRequestStatus = recordVerificationRequestStatus
       this.utils = utils
     }
   },
@@ -164,10 +198,16 @@ jest.mock('@/services/system-checks/VerificationRequestStatusSystemCheck', () =>
 jest.mock('@/services/system-checks/PendingVerificationRecoverySystemCheck', () => ({
   PendingVerificationRecoverySystemCheck: class PendingVerificationRecoverySystemCheck {
     checkVerificationStatus: () => Promise<boolean>
+    recordVerificationRequestStatus: (status: string, statusMessage?: string) => void
     utils: unknown
 
-    constructor(checkVerificationStatus: () => Promise<boolean>, utils: unknown) {
+    constructor(
+      checkVerificationStatus: () => Promise<boolean>,
+      recordVerificationRequestStatus: (status: string, statusMessage?: string) => void,
+      utils: unknown
+    ) {
       this.checkVerificationStatus = checkVerificationStatus
+      this.recordVerificationRequestStatus = recordVerificationRequestStatus
       this.utils = utils
     }
   },
@@ -183,6 +223,9 @@ jest.mock('@/bcsc-theme/components/AppBanner', () => ({
 jest.mock('@/store', () => ({
   BCDispatchAction: {
     SET_INSTALL_ID: 'bcsc/setInstallId',
+    SET_REGISTERED_BUILD: 'bcsc/setRegisteredBuild',
+    VERIFICATION_STATUS_RECEIVED: 'bcsc/verificationStatusReceived',
+    UPDATE_ACCEPTED_TERMS_OF_USE_VERSION: 'bcsc/updateAcceptedTermsOfUseVersion',
   },
 }))
 
@@ -995,6 +1038,36 @@ describe('useGetSystemChecks', () => {
           }
         }
 
+        // Runs the real check with what the hook handed it, so a wrong callback in the registerCurrentBuild slot fails
+        const runRealRegistrationCheck = async (registration: { args: unknown[] }) => {
+          const { UpdateDeviceRegistrationSystemCheck: RealCheck } = jest.requireActual(
+            '@/services/system-checks/UpdateDeviceRegistrationSystemCheck'
+          )
+          await new RealCheck(...registration.args).onFail()
+        }
+
+        it('records the current build after a successful registration update', async () => {
+          const dispatch = mockStoreWith()
+          mockUseRegistrationService.mockReturnValue({ updateRegistration: jest.fn().mockResolvedValue({}) })
+
+          const { registration } = await getChecks()
+          await runRealRegistrationCheck(registration)
+
+          expect(dispatch).toHaveBeenCalledWith({ type: 'bcsc/setRegisteredBuild' })
+        })
+
+        it('leaves the registered build unchanged after a failed registration update', async () => {
+          const dispatch = mockStoreWith()
+          mockUseRegistrationService.mockReturnValue({
+            updateRegistration: jest.fn().mockRejectedValue(new Error('PUT failed')),
+          })
+
+          const { registration } = await getChecks()
+          await runRealRegistrationCheck(registration)
+
+          expect(dispatch).not.toHaveBeenCalledWith({ type: 'bcsc/setRegisteredBuild' })
+        })
+
         it('does not defer when the registration update has not run this launch', async () => {
           mockStoreWith()
           mockUseRegistrationService.mockReturnValue({ updateRegistration: jest.fn() })
@@ -1209,7 +1282,7 @@ describe('useGetSystemChecks', () => {
     })
 
     describe('VerificationRequestStatusSystemCheck', () => {
-      const mockStoreWith = (bcscSecureOverrides: Record<string, unknown>) => {
+      const mockStoreWith = (bcscSecureOverrides: Record<string, unknown>, dispatch = jest.fn()) => {
         jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.bad')
         mockUseStore.mockReturnValue([
           {
@@ -1218,7 +1291,7 @@ describe('useGetSystemChecks', () => {
             bcsc: { analyticsOptIn: true },
             bcscSecure: { isHydrated: true, hasCredentialRecord: false, ...bcscSecureOverrides },
           },
-          jest.fn(),
+          dispatch,
         ])
         mockUseServices.mockReturnValue([{ info: jest.fn(), error: jest.fn() }])
         mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
@@ -1308,6 +1381,24 @@ describe('useGetSystemChecks', () => {
         expect(checkDeviceCodeStatus).toHaveBeenCalledWith('device-1', 'user-1')
       })
 
+      it('wires its recorder to the store, so the status it records lands as a status-received action', async () => {
+        const dispatch = jest.fn()
+        mockStoreWith({ verificationRequestId: 'req-1', deviceCode: 'device-1', userCode: 'user-1' }, dispatch)
+        mockUseTokenApi.mockReturnValue({ getCachedIdTokenMetadata: jest.fn(), checkDeviceCodeStatus: jest.fn() })
+        mockUseEvidenceService.mockReturnValue({ getVerificationRequestStatus: jest.fn() })
+
+        const { result } = renderHook(() => useCreateSystemChecks())
+        const systemChecks = await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
+        const check = systemChecks.find((c) => c.constructor.name === 'VerificationRequestStatusSystemCheck') as any
+
+        check.recordVerificationRequestStatus('cancelled', 'Video too dark')
+
+        expect(dispatch).toHaveBeenCalledWith({
+          type: 'bcsc/verificationStatusReceived',
+          payload: [{ status: 'cancelled', status_message: 'Video too dark' }],
+        })
+      })
+
       it('skips the token exchange when a refreshToken already exists (device code already redeemed)', async () => {
         mockStoreWith({
           verificationRequestId: 'req-1',
@@ -1329,7 +1420,7 @@ describe('useGetSystemChecks', () => {
     })
 
     describe('PendingVerificationRecoverySystemCheck', () => {
-      const mockStoreWith = (bcscSecureOverrides: Record<string, unknown>) => {
+      const mockStoreWith = (bcscSecureOverrides: Record<string, unknown>, dispatch = jest.fn()) => {
         jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.bad')
         mockUseStore.mockReturnValue([
           {
@@ -1338,7 +1429,7 @@ describe('useGetSystemChecks', () => {
             bcsc: { analyticsOptIn: true },
             bcscSecure: { isHydrated: true, hasCredentialRecord: false, ...bcscSecureOverrides },
           },
-          jest.fn(),
+          dispatch,
         ])
         mockUseServices.mockReturnValue([{ info: jest.fn(), error: jest.fn() }])
         mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
@@ -1392,6 +1483,23 @@ describe('useGetSystemChecks', () => {
         expect(systemChecks.map((c) => c.constructor.name)).toContain('PendingVerificationRecoverySystemCheck')
       })
 
+      it('wires its recorder to the store, so the status it records lands as a status-received action', async () => {
+        const dispatch = jest.fn()
+        mockStoreWith({ deviceCode: 'device-2', userCode: 'user-2' }, dispatch)
+        mockUseTokenApi.mockReturnValue({ getCachedIdTokenMetadata: jest.fn(), checkDeviceCodeStatus: jest.fn() })
+
+        const { result } = renderHook(() => useCreateSystemChecks())
+        const systemChecks = await result.current[SystemCheckScope.MAIN_STACK].getSystemChecks()
+        const check = systemChecks.find((c) => c.constructor.name === 'PendingVerificationRecoverySystemCheck') as any
+
+        check.recordVerificationRequestStatus('verified')
+
+        expect(dispatch).toHaveBeenCalledWith({
+          type: 'bcsc/verificationStatusReceived',
+          payload: [{ status: 'verified' }],
+        })
+      })
+
       it('wires checkVerificationStatus to the token service using the pending device/user code', async () => {
         mockStoreWith({ deviceCode: 'device-2', userCode: 'user-2' })
         const checkDeviceCodeStatus = jest.fn().mockResolvedValue(undefined)
@@ -1422,13 +1530,13 @@ describe('useGetSystemChecks', () => {
   })
 
   describe('VERIFY scope', () => {
-    const mockHydratedStore = () => {
+    const mockHydratedStore = (bcscSecureOverrides: Record<string, unknown> = {}) => {
       mockUseStore.mockReturnValue([
         {
           stateLoaded: true,
           developer: { environment: { analyticsAppId: 'test-app-id' } },
           bcsc: { analyticsOptIn: true },
-          bcscSecure: { isHydrated: true },
+          bcscSecure: { isHydrated: true, ...bcscSecureOverrides },
         },
         jest.fn(),
       ])
@@ -1457,6 +1565,111 @@ describe('useGetSystemChecks', () => {
 
       expect(systemChecks).toHaveLength(1)
       expect(systemChecks[0].constructor.name).toBe('VerificationSessionExpiredSystemCheck')
+    })
+
+    it('runs no checks once IAS has issued the device its tokens', async () => {
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      mockHydratedStore({ refreshToken: 'refresh-token', deviceCode: 'device-1', userCode: 'user-1' })
+
+      const { result } = renderHook(() => useCreateSystemChecks())
+
+      const systemChecks = await result.current[SystemCheckScope.VERIFY].getSystemChecks()
+
+      expect(systemChecks).toHaveLength(0)
+    })
+
+    it('still checks a device whose tokens belong to an inactive card', async () => {
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      mockHydratedStore({ refreshToken: 'refresh-token', credentialDeactivated: true })
+
+      const { result } = renderHook(() => useCreateSystemChecks())
+
+      const systemChecks = await result.current[SystemCheckScope.VERIFY].getSystemChecks()
+
+      expect(systemChecks.map((check) => check.constructor.name)).toEqual(['VerificationSessionExpiredSystemCheck'])
+    })
+
+    it('asks IAS through the evidence API status of the send-video request, not the evidence service', async () => {
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      mockHydratedStore({ verificationRequestId: 'req-1', deviceCode: 'device-1', userCode: 'user-1' })
+      const getVerificationRequestStatus = jest.fn().mockResolvedValue({ status: 'pending' })
+      const serviceGetVerificationRequestStatus = jest.fn()
+      mockUseEvidenceApi.mockReturnValue({ getVerificationRequestStatus })
+      mockUseEvidenceService.mockReturnValue({ getVerificationRequestStatus: serviceGetVerificationRequestStatus })
+
+      const { result } = renderHook(() => useCreateSystemChecks())
+
+      const [check] = (await result.current[SystemCheckScope.VERIFY].getSystemChecks()) as any[]
+      await check.requestWithDeviceCode()
+
+      expect(getVerificationRequestStatus).toHaveBeenCalledWith('req-1')
+      expect(serviceGetVerificationRequestStatus).not.toHaveBeenCalled()
+    })
+
+    it('has no request to ask IAS with before a send-video request exists', async () => {
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      mockHydratedStore({ deviceCode: 'device-1', userCode: 'user-1' })
+
+      const { result } = renderHook(() => useCreateSystemChecks())
+
+      const [check] = (await result.current[SystemCheckScope.VERIFY].getSystemChecks()) as any[]
+
+      expect(check.requestWithDeviceCode).toBeUndefined()
+    })
+  })
+
+  describe('the onboarding answers it hands to the checks', () => {
+    // An unverified user, so no check needs a session; returns the dispatch spy
+    const mockStoreWithAnswers = (bcsc: Record<string, unknown> = {}) => {
+      const dispatch = jest.fn()
+      mockUseStore.mockReturnValue([
+        { stateLoaded: true, developer: { environment: {} }, bcsc, bcscSecure: { isHydrated: true } },
+        dispatch,
+      ])
+      mockUseServices.mockReturnValue([{ info: jest.fn(), error: jest.fn() }])
+      mockUseBCSCApiClientState.mockReturnValue({ client: {}, isClientReady: true })
+      mockUseNavigationContainer.mockReturnValue({ isNavigationReady: true })
+      jest.spyOn(DeviceInfo, 'getBundleId').mockReturnValue('ca.bc.gov.id.servicescard')
+      jest.spyOn(React, 'useContext').mockReturnValue({ account: null })
+      return dispatch
+    }
+
+    // Builds the real check from what the hook handed it, so a wrong value or callback in any slot fails
+    const realChecks = {
+      ...jest.requireActual('@/services/system-checks/AnalyticsSystemCheck'),
+      ...jest.requireActual('@/services/system-checks/TermsOfUseSystemCheck'),
+    }
+    const realCheck = async (scope: SystemCheckScope, name: string) => {
+      const { result } = renderHook(() => useCreateSystemChecks())
+      const checks = await result.current[scope].getSystemChecks()
+      const { args } = checks.find((check) => check.constructor.name === name) as unknown as { args: unknown[] }
+      return new realChecks[name](...args)
+    }
+
+    it('starts the tracker at launch only for a user who opted in', async () => {
+      mockStoreWithAnswers({ analyticsOptIn: true })
+      expect((await realCheck(SystemCheckScope.STARTUP, 'AnalyticsSystemCheck')).runCheck()).toBe(false)
+
+      mockStoreWithAnswers({ analyticsOptIn: false })
+      expect((await realCheck(SystemCheckScope.STARTUP, 'AnalyticsSystemCheck')).runCheck()).toBe(true)
+    })
+
+    it('asks again when the accepted terms are out of date', async () => {
+      mockStoreWithAnswers({ acceptedTermsOfUseVersion: '7' })
+      mockUseConfigApi.mockReturnValue({ getTermsOfUse: jest.fn().mockResolvedValue({ version: '8' }) })
+
+      expect(await (await realCheck(SystemCheckScope.MAIN_STACK, 'TermsOfUseSystemCheck')).runCheck()).toBe(false)
+    })
+
+    it('records the current terms for a user with no accepted version', async () => {
+      const dispatch = mockStoreWithAnswers()
+      mockUseConfigApi.mockReturnValue({ getTermsOfUse: jest.fn().mockResolvedValue({ version: '8' }) })
+
+      const check = await realCheck(SystemCheckScope.MAIN_STACK, 'TermsOfUseSystemCheck')
+      expect(await check.runCheck()).toBe(true)
+      check.onSuccess()
+
+      expect(dispatch).toHaveBeenCalledWith({ type: 'bcsc/updateAcceptedTermsOfUseVersion', payload: ['8'] })
     })
   })
 })

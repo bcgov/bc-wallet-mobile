@@ -24,14 +24,13 @@ jest.mock('@/bcsc-theme/api/hooks/useApi', () => ({
   })),
 }))
 
-const mockUpdateUserInfo = jest.fn().mockResolvedValue(undefined)
+const mockUpdateEmail = jest.fn().mockResolvedValue(undefined)
 
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
-    updateUserInfo: mockUpdateUserInfo,
-  })),
-}))
+// Reads come from the seeded store; only the write is stubbed
+jest.mock('@/bcsc-theme/state/account-flags/useAccountFlags', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/account-flags/useAccountFlags')
+  return { useAccountFlags: () => ({ ...actual.useAccountFlags(), updateEmail: mockUpdateEmail }) }
+})
 
 const rateLimitedError = (retryAfterSeconds: string) =>
   new AppError(
@@ -100,7 +99,7 @@ describe('EmailConfirmation', () => {
       })
     })
 
-    test('updates user info after successful verification', async () => {
+    test('saves the email as verified after successful verification', async () => {
       mockSendEmailVerificationCode.mockResolvedValue(undefined)
       renderScreen({
         bcscSecure: { emailAddress: 'test@example.com' },
@@ -111,8 +110,8 @@ describe('EmailConfirmation', () => {
       fireEvent.press(screen.getByTestId(testIdWithKey('Continue')))
 
       await waitFor(() => {
-        expect(mockUpdateUserInfo).toHaveBeenCalledWith({
-          email: 'test@example.com',
+        expect(mockUpdateEmail).toHaveBeenCalledWith({
+          emailAddress: 'test@example.com',
           isEmailVerified: true,
         })
       })

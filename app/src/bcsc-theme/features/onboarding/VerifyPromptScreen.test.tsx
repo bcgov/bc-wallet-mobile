@@ -1,3 +1,5 @@
+import { UNEXPIRED_JWT } from '@/bcsc-theme/utils/__fixtures__/jwt'
+import { BCSCEvent } from '@/bcsc-theme/utils/id-token'
 import { BCLocalStorageKeys, BCState, initialState } from '@/store'
 import { PersistentStorage, useStore } from '@bifold/core'
 import { useNavigation } from '@mocks/@react-navigation/native'
@@ -12,6 +14,11 @@ jest.mock('@/bcsc-theme/contexts/ServerStatusContext', () => ({
   useServerStatus: () => mockUseServerStatus(),
 }))
 
+const mockRestartVerification = jest.fn()
+jest.mock('@/bcsc-theme/hooks/useRestartVerification', () => ({
+  useRestartVerificationAction: () => mockRestartVerification,
+}))
+
 /** Exposes whether the user is in the verify flow so tests can observe useLeaveVerification. */
 const InVerifyFlowProbe = () => {
   const [store] = useStore<BCState>()
@@ -23,7 +30,7 @@ describe('VerifyPromptScreen', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseServerStatus.mockReturnValue({ isAvailable: true, isChecking: false, serverStatus: {} })
+    mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: true, isChecking: false, serverStatus: {} })
     storeSpy = jest.spyOn(PersistentStorage, 'storeValueForKey').mockResolvedValue()
   })
 
@@ -110,9 +117,149 @@ describe('VerifyPromptScreen', () => {
     expect(bcscWrites()).not.toContainEqual(expect.objectContaining({ verificationSkipped: false }))
   })
 
+  describe('for a registration cancelled or expired before setup finished', () => {
+    const promptWithInactiveCard = (
+      event: BCSCEvent,
+      props: Partial<React.ComponentProps<typeof VerifyPromptScreen>> = {}
+    ) => (
+      <BasicAppContext
+        initialStateOverride={{
+          bcsc: { ...initialState.bcsc, credentialMetadata: { bcscEvent: event } as never },
+          bcscSecure: { ...initialState.bcscSecure, refreshToken: UNEXPIRED_JWT },
+        }}
+      >
+        <VerifyPromptScreen {...props} />
+      </BasicAppContext>
+    )
+    const renderWithInactiveCard = (...args: Parameters<typeof promptWithInactiveCard>) =>
+      render(promptWithInactiveCard(...args))
+
+    it.each([BCSCEvent.Cancel, BCSCEvent.Expire])('starts over from the main-app entry (%s)', async (event) => {
+      const tree = renderWithInactiveCard(event, { showSkip: false })
+
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+
+      // The restart owns re-entering the flow, so the plain start is not also run
+      expect(mockRestartVerification).toHaveBeenCalledTimes(1)
+      expect(bcscWrites()).not.toContainEqual(expect.objectContaining({ verificationStarted: true }))
+    })
+
+    it('answers the prompt and starts over from the verify flow, without sliding to a step of the old one', async () => {
+      const onAnswered = jest.fn()
+      const onContinue = jest.fn()
+      const tree = renderWithInactiveCard(BCSCEvent.Expire, { onAnswered, onContinue })
+
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+
+      expect(onAnswered).toHaveBeenCalledTimes(1)
+      expect(bcscWrites()).toContainEqual(expect.objectContaining({ verificationSkipped: false }))
+      expect(mockRestartVerification).toHaveBeenCalledTimes(1)
+      expect(onContinue).not.toHaveBeenCalled()
+    })
+
+    it('ignores a second press while it is starting over', async () => {
+      let finishRestart: () => void = () => undefined
+      mockRestartVerification.mockReturnValueOnce(new Promise<void>((resolve) => (finishRestart = resolve)))
+      const tree = renderWithInactiveCard(BCSCEvent.Expire, { showSkip: false })
+
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+      await act(async () => finishRestart())
+
+      expect(mockRestartVerification).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts over once when the press had to wait for the first status', async () => {
+      let finishRestart: () => void = () => undefined
+      mockRestartVerification.mockReturnValueOnce(new Promise<void>((resolve) => (finishRestart = resolve)))
+      mockUseServerStatus.mockReturnValue({
+        isAvailable: true,
+        hasChecked: false,
+        isChecking: true,
+        serverStatus: null,
+      })
+      const tree = renderWithInactiveCard(BCSCEvent.Expire)
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+      expect(mockRestartVerification).not.toHaveBeenCalled()
+
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: true, isChecking: false, serverStatus: {} })
+      tree.rerender(promptWithInactiveCard(BCSCEvent.Expire))
+      expect(mockRestartVerification).toHaveBeenCalledTimes(1)
+
+      // The status re-enables the button while the restart is still running
+      await act(async () => {
+        fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+      })
+      await act(async () => finishRestart())
+
+      expect(mockRestartVerification).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('before the first status arrives', () => {
+    const PENDING = { isAvailable: true, hasChecked: false, isChecking: true, serverStatus: null }
+
+    beforeEach(() => {
+      mockUseServerStatus.mockReturnValue(PENDING)
+    })
+
+    const renderPressed = (testID: string) => {
+      const handlers = { onAnswered: jest.fn(), onContinue: jest.fn() }
+      const ui = () => (
+        <BasicAppContext>
+          <VerifyPromptScreen {...handlers} />
+        </BasicAppContext>
+      )
+      const tree = render(ui())
+      fireEvent.press(tree.getByTestId(testID))
+      const statusArrives = (isAvailable: boolean) => {
+        mockUseServerStatus.mockReturnValue({ isAvailable, hasChecked: true, isChecking: false, serverStatus: {} })
+        tree.rerender(ui())
+      }
+      return { tree, statusArrives, ...handlers }
+    }
+
+    it('holds Continue on its button, then enters verification once IAS is known to be up', () => {
+      const { tree, statusArrives, onAnswered, onContinue } = renderPressed('com.ariesbifold:id/Continue')
+      expect(tree.getByTestId('com.ariesbifold:id/Continue')).toBeDisabled()
+      expect(onAnswered).not.toHaveBeenCalled()
+
+      statusArrives(true)
+
+      expect(onAnswered).toHaveBeenCalledTimes(1)
+      expect(onContinue).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the outage instead of entering verification when IAS turns out to be down', () => {
+      const { tree, statusArrives, onAnswered, onContinue } = renderPressed('com.ariesbifold:id/Continue')
+
+      statusArrives(false)
+
+      expect(tree.getByTestId('com.ariesbifold:id/ServiceOutageCheckAgain')).toBeTruthy()
+      expect(onAnswered).not.toHaveBeenCalled()
+      expect(onContinue).not.toHaveBeenCalled()
+    })
+
+    it('lets the user skip at once', () => {
+      const { onAnswered } = renderPressed('com.ariesbifold:id/SkipVerification')
+
+      expect(onAnswered).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('during an IAS outage', () => {
     beforeEach(() => {
-      mockUseServerStatus.mockReturnValue({ isAvailable: false, isChecking: false, serverStatus: {} })
+      mockUseServerStatus.mockReturnValue({ isAvailable: false, hasChecked: true, isChecking: false, serverStatus: {} })
     })
 
     // Rendered inline rather than navigated to: on a fresh launch the prompt mounts in the same
@@ -144,14 +291,31 @@ describe('VerifyPromptScreen', () => {
       expect(tree.getByTestId('com.ariesbifold:id/ServiceOutageCheckAgain')).toBeTruthy()
     })
 
-    it('shows a loading state while the first status check is still running', () => {
-      mockUseServerStatus.mockReturnValue({ isAvailable: true, isChecking: true, serverStatus: null })
-
+    it('shows the prompt while the first status check is still running, and the outage once it is known', () => {
+      mockUseServerStatus.mockReturnValue({
+        isAvailable: true,
+        hasChecked: false,
+        isChecking: true,
+        serverStatus: null,
+      })
       const tree = renderScreen()
+      expect(tree.getByTestId('com.ariesbifold:id/Continue')).toBeTruthy()
 
-      expect(tree.getByText('BCSC.Loading.DefaultMessage')).toBeTruthy()
+      mockUseServerStatus.mockReturnValue({ isAvailable: false, hasChecked: true, isChecking: false, serverStatus: {} })
+      tree.rerender(
+        <BasicAppContext>
+          <VerifyPromptScreen />
+        </BasicAppContext>
+      )
+
       expect(tree.queryByTestId('com.ariesbifold:id/Continue')).toBeNull()
-      expect(useNavigation().navigate).not.toHaveBeenCalled()
+      expect(tree.getByTestId('com.ariesbifold:id/ServiceOutageCheckAgain')).toBeTruthy()
+    })
+
+    it('stays on the outage screen while "Check again" runs after a failed status check', () => {
+      mockUseServerStatus.mockReturnValue({ isAvailable: null, hasChecked: true, isChecking: true, serverStatus: null })
+
+      expect(renderScreen().getByTestId('com.ariesbifold:id/ServiceOutageCheckAgain')).toBeTruthy()
     })
   })
 })

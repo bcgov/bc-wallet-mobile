@@ -1,11 +1,10 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useVerificationReminders } from '@/bcsc-theme/hooks/useVerificationReminders'
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import type { MediaFormat, MediaKind } from '@/bcsc-theme/utils/media-format'
 import { sniffMediaFormat } from '@/bcsc-theme/utils/media-format'
 import { withSigningKeyRecovery } from '@/bcsc-theme/utils/signing-key-recovery'
 import { EVIDENCE_UPLOAD_TIMEOUT_MS, VerificationRequestStatus, VIDEO_MP4_MIME_TYPE } from '@/constants'
-import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
-import { BCState } from '@/store'
-import { useStore } from '@bifold/core'
 import { useCallback, useMemo } from 'react'
 import type { BarcodePayload, RegisteredNativeAccount } from 'react-native-bcsc-core'
 import { createPreVerificationJWT, EvidenceType } from 'react-native-bcsc-core'
@@ -86,8 +85,9 @@ export interface EvidenceMetadataPayload {
 }
 
 const useEvidenceApi = (apiClient: BCSCApiClient) => {
-  const [store] = useStore<BCState>()
-  const { updateDeviceCodes, saveRegistration } = useSecureActions()
+  const { saveRegistration } = useSecureActions()
+  const { deviceCode, deviceCodeExpiresAt, updateDeviceCodes } = useDeviceCodes()
+  const { cancelVerificationReminders } = useVerificationReminders()
 
   /**
    * A terminal `status` means the session is over, so any pending "verify by ..." reminders are
@@ -102,10 +102,10 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         return false
       }
       // doesn't throw
-      await cancelVerificationReminders(apiClient?.logger)
+      await cancelVerificationReminders()
       return true
     },
-    [apiClient?.logger]
+    [cancelVerificationReminders]
   )
 
   /**
@@ -126,7 +126,7 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
       if (seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) {
         return
       }
-      const currentExpiry = store.bcscSecure.deviceCodeExpiresAt
+      const currentExpiry = deviceCodeExpiresAt
       if (!currentExpiry) {
         return
       }
@@ -145,12 +145,11 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
         })
       }
     },
-    [apiClient?.logger, store.bcscSecure.deviceCodeExpiresAt, updateDeviceCodes]
+    [apiClient?.logger, deviceCodeExpiresAt, updateDeviceCodes]
   )
 
   const _getDeviceCode = useCallback(() => {
-    const code = store.bcscSecure.deviceCode
-    if (!code) {
+    if (!deviceCode) {
       throw new Error('Device code is missing. Re install the app and setup try again.')
     }
 
@@ -158,8 +157,8 @@ const useEvidenceApi = (apiClient: BCSCApiClient) => {
     // and callers that catch+log would silently drop it. Instead let an expired/superseded device_code
     // 401 so the centralized verificationSessionExpiredErrorPolicy routes to the restart modal; the
     // startup system check covers the relaunch case. See issue #4050.
-    return code
-  }, [store.bcscSecure.deviceCode])
+    return deviceCode
+  }, [deviceCode])
 
   /** Signs the pre-verification JWT, replacing the signing key once when the device has lost it. */
   const _createPreVerificationJWT = useCallback(

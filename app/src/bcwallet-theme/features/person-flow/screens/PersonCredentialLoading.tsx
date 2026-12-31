@@ -1,3 +1,4 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
@@ -17,7 +18,7 @@ import {
   useStore,
   useTheme,
 } from '@bifold/core'
-import { useAgent, useCredentialByState } from '@bifold/react-hooks'
+import { useCredentialByState, useOptionalAgent } from '@bifold/react-hooks'
 import PersonCredentialSpinner from '@components/PersonCredentialSpinner'
 import ProgressBar from '@components/ProgressBar'
 import { DidCommCredentialState } from '@credo-ts/didcomm'
@@ -38,16 +39,15 @@ type PersonProps = StackScreenProps<NotificationStackParams, Screens.CustomNotif
 const PersonCredentialLoading: React.FC<PersonProps> = ({ navigation }) => {
   const { ColorPalette, TextTheme, Spacing } = useTheme()
   const [store] = useStore<BCState>()
+  const { environment, appToAppPersonFlowEnabled } = useDeveloperSettings()
   const [remoteAgentDetails, setRemoteAgentDetails] = useState<WellKnownAgentDetails | undefined>()
   const timer = useRef<ReturnType<typeof setTimeout>>(null)
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const receivedCredentialOffers = useCredentialByState(DidCommCredentialState.OfferReceived)
   const [stepText, setStepText] = useState<string>('Starting process...')
   const [progressPercent, setProgressPercent] = useState(0)
-  const { agent } = useAgent()
-  if (!agent) {
-    throw new Error('Unable to fetch agent from Credo')
-  }
+  // Read as optional, so a screen left without an agent keeps showing its progress and waits to connect
+  const { agent } = useOptionalAgent()
   const { t } = useTranslation()
   const { emitErrorModal } = useErrorAlert()
   const [didCompleteAttestationProofRequest, setDidCompleteAttestationProofRequest] = useState<boolean>(false)
@@ -106,11 +106,16 @@ const PersonCredentialLoading: React.FC<PersonProps> = ({ navigation }) => {
   })
 
   useEffect(() => {
+    if (!agent) {
+      return
+    }
+
     const connect = async () => {
       try {
         const remoteAgentDetails = await connectToIASAgent(
           agent,
-          store.developer.environment.iasAgentInviteUrl,
+          environment.iasAgentInviteUrl,
+          // BC Wallet code: reads the store directly rather than the BCSC usePreferences hook until the rework (#5197)
           store.preferences.walletName || 'BC Wallet'
         )
         setRemoteAgentDetails(remoteAgentDetails)
@@ -122,7 +127,7 @@ const PersonCredentialLoading: React.FC<PersonProps> = ({ navigation }) => {
     }
 
     void connect()
-  }, [agent, store.developer.environment.iasAgentInviteUrl, logger, t, setStep, store.preferences.walletName])
+  }, [agent, environment.iasAgentInviteUrl, logger, t, setStep, store.preferences.walletName])
 
   // when a person credential offer is received, show the
   // offer screen to the user.
@@ -187,15 +192,12 @@ const PersonCredentialLoading: React.FC<PersonProps> = ({ navigation }) => {
       }
     }
 
-    const iasPortalUrl = store.developer.environment.iasPortalUrl
+    const iasPortalUrl = environment.iasPortalUrl
 
     // only use app to app if in dev or test and feature is specifically enabled
-    if (
-      store.developer.enableAppToAppPersonFlow &&
-      ['Development', 'Test'].includes(store.developer.environment.name)
-    ) {
+    if (appToAppPersonFlowEnabled && ['Development', 'Test'].includes(environment.name)) {
       initiateAppToAppFlow(
-        store.developer.environment.appToAppUrl,
+        environment.appToAppUrl,
         (error) => {
           emitErrorModal(t('Error.Problem'), t('Error.ProblemDescription'), error)
         },
@@ -222,10 +224,10 @@ const PersonCredentialLoading: React.FC<PersonProps> = ({ navigation }) => {
     didCompleteAttestationProofRequest,
     logger,
     navigation,
-    store.developer.environment.iasPortalUrl,
-    store.developer.environment.name,
-    store.developer.environment.appToAppUrl,
-    store.developer.enableAppToAppPersonFlow,
+    environment.iasPortalUrl,
+    environment.name,
+    environment.appToAppUrl,
+    appToAppPersonFlowEnabled,
     setStep,
     emitErrorModal,
     t,

@@ -18,8 +18,10 @@ jest.mock('@react-navigation/stack', () => {
   Screen.displayName = 'Screen'
   const Navigator = ({ children }: any) => children
   Navigator.displayName = 'Navigator'
+  const Group = ({ children }: any) => children
+  Group.displayName = 'Group'
   return {
-    createStackNavigator: () => ({ Navigator, Screen }),
+    createStackNavigator: () => ({ Navigator, Screen, Group }),
     Navigator,
     Screen,
   }
@@ -33,9 +35,8 @@ jest.mock('./stack-utils', () => ({
 jest.mock('../contexts/BCSCStackContext', () => ({
   useBCSCStack: jest.fn(),
 }))
-jest.mock('../hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: () => ({ clearAdditionalEvidence: jest.fn() }),
+jest.mock('../state/evidence/useEvidence', () => ({
+  useEvidence: () => ({ clearAdditionalEvidence: jest.fn() }),
 }))
 jest.mock('../hooks/useSystemChecks', () => ({
   SystemCheckScope: { VERIFY: 'VERIFY' },

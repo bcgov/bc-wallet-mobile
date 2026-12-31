@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { LegacyIndyCredentialFormat } from '@credo-ts/anoncreds'
 import {
   CredentialProtocolOptions,

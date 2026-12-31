@@ -20,9 +20,10 @@ jest.mock('@/bcsc-theme/contexts/BCSCLoadingContext', () => ({
 jest.mock('@/contexts/ErrorAlertContext', () => ({
   useErrorAlert: jest.fn(),
 }))
-jest.mock('./useSecureActions', () => ({
-  useSecureActions: jest.fn(),
-}))
+jest.mock('./useSecureActions', () => {
+  const useSecureActions = jest.fn()
+  return { __esModule: true, default: useSecureActions, useSecureActions }
+})
 jest.mock('./useVerificationReset', () => ({
   useVerificationReset: jest.fn(),
 }))

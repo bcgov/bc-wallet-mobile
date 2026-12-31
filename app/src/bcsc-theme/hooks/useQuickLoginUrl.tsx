@@ -1,3 +1,4 @@
+import { readAccount } from '@/bcsc-theme/services/account'
 import { AppError, ErrorRegistry } from '@/errors'
 import { isAppError, isHandledAppError } from '@/errors/appError'
 import { trackFailureSteps } from '@/errors/failureContext'
@@ -6,7 +7,7 @@ import { useAlerts } from '@/hooks/useAlerts'
 import { TOKENS, useServices } from '@bifold/core'
 import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native'
 import { useCallback } from 'react'
-import { getAccount, isAccountRegistered } from 'react-native-bcsc-core'
+import { isAccountRegistered } from 'react-native-bcsc-core'
 import { ClientMetadata } from '../api/hooks/useMetadataApi'
 import { getAccountReadContext } from '../utils/account-read-status'
 import { createQuickLoginToken } from '../utils/device-assertions'
@@ -77,7 +78,7 @@ export const useQuickLoginURL = () => {
         // fetchJwkResult never rejects: a failure resolves with jwk null and the reason in error
         const [tokens, account, jwkResult] = await Promise.all([
           steps.run('notification_tokens', () => getNotificationTokens(logger)),
-          steps.run('account', () => getAccount()),
+          steps.run('account', () => readAccount()),
           client.fetchJwkResult(),
         ])
 

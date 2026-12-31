@@ -1,16 +1,12 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { usePushNotifications } from '@/bcsc-theme/state/push-notifications/usePushNotifications'
 import { ledgerResolver } from '@/configs/ledgers/indy/ledgerResolver'
 import { CACHED_LEDGER_READ_TIMEOUT_MS } from '@/constants'
-import { BCLocalStorageKeys, BCState } from '@/store'
+import { BCLocalStorageKeys } from '@/store'
 import { activate } from '@/utils/PushNotificationsHelper'
 import { getBCAgentModules } from '@/utils/bc-agent-modules'
-import {
-  createLinkSecretIfRequired,
-  PersistentStorage,
-  TOKENS,
-  useServices,
-  useStore,
-  WalletSecret,
-} from '@bifold/core'
+import { createLinkSecretIfRequired, PersistentStorage, TOKENS, useServices, WalletSecret } from '@bifold/core'
 import { Agent } from '@credo-ts/core'
 import {
   DidCommConnectionEventTypes,
@@ -39,7 +35,6 @@ const CONNECTION_COMPLETION_TIMEOUT_MS = 10000
 const loadCachedLedgers = async (): Promise<IndyVdrPoolConfig[] | undefined> => {
   let timeoutId: ReturnType<typeof setTimeout> | undefined
   const cachedTransactions = await Promise.race([
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     PersistentStorage.fetchValueForKey<any>(BCLocalStorageKeys.GenesisTransactions),
     new Promise<undefined>((resolve) => {
       timeoutId = setTimeout(() => resolve(undefined), CACHED_LEDGER_READ_TIMEOUT_MS)
@@ -56,7 +51,9 @@ const loadCachedLedgers = async (): Promise<IndyVdrPoolConfig[] | undefined> => 
 const useBCAgentSetup = () => {
   const [agent, setAgent] = useState<Agent | null>(null)
   const agentInstanceRef = useRef<Agent | null>(null)
-  const [store] = useStore<BCState>()
+  const { proxyEnabled } = useDeveloperSettings()
+  const { selectedMediator, walletLabel } = usePreferences()
+  const { pushNotificationsEnabled } = usePushNotifications()
   const [logger, attestationMonitor, credentialProvisioningMonitor, credDefs, schemas] = useServices([
     TOKENS.UTIL_LOGGER,
     TOKENS.UTIL_ATTESTATION_MONITOR,
@@ -94,7 +91,7 @@ const useBCAgentSetup = () => {
   const createNewAgent = useCallback(
     async (ledgers: IndyVdrPoolConfig[], walletSecret: WalletSecret, mediatorUrl: string): Promise<Agent> => {
       const options = {
-        label: store.preferences.walletName || 'BC Wallet',
+        label: walletLabel,
         config: {
           logger,
           autoUpdateStorageOnStartup: true,
@@ -109,7 +106,7 @@ const useBCAgentSetup = () => {
             capacity: 1000,
             expiryOffsetMs: 1000 * 60 * 60 * 24 * 7,
           },
-          enableProxy: store.developer.enableProxy,
+          enableProxy: proxyEnabled,
           proxyBaseUrl: Config.INDY_VDR_PROXY_URL,
           proxyCacheSettings: {
             allowCaching: false,
@@ -118,11 +115,11 @@ const useBCAgentSetup = () => {
         }),
       }
 
-      logger.info(store.developer.enableProxy && Config.INDY_VDR_PROXY_URL ? 'VDR Proxy enabled' : 'VDR Proxy disabled')
+      logger.info(proxyEnabled && Config.INDY_VDR_PROXY_URL ? 'VDR Proxy enabled' : 'VDR Proxy disabled')
 
       return new Agent(options)
     },
-    [logger, store.developer.enableProxy, store.preferences.walletName]
+    [logger, proxyEnabled, walletLabel]
   )
 
   const warmUpCache = useCallback(
@@ -149,7 +146,6 @@ const useBCAgentSetup = () => {
             }, ''),
           }))
         if (transactions) {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           await PersistentStorage.storeValueForKey<any>(BCLocalStorageKeys.GenesisTransactions, {
             timestamp: moment().toISOString(),
             transactions,
@@ -342,7 +338,7 @@ const useBCAgentSetup = () => {
 
   const initializeAgent = useCallback(
     async (walletSecret: WalletSecret): Promise<void> => {
-      const mediatorUrl = store.preferences.selectedMediator
+      const mediatorUrl = selectedMediator
       logger.info('Checking for existing agent...')
       if (agentInstanceRef.current) {
         const restartedAgent = await restartExistingAgent(agentInstanceRef.current)
@@ -394,7 +390,7 @@ const useBCAgentSetup = () => {
       logger.info('Creating link secret if required...')
       await createLinkSecretIfRequired(newAgent)
 
-      if (store.preferences.usePushNotifications) {
+      if (pushNotificationsEnabled) {
         logger.info('Activating push notifications...')
         void activate(newAgent)
       }
@@ -413,8 +409,8 @@ const useBCAgentSetup = () => {
       setAgent(newAgent)
     },
     [
-      store.preferences.selectedMediator,
-      store.preferences.usePushNotifications,
+      selectedMediator,
+      pushNotificationsEnabled,
       logger,
       createNewAgent,
       warmUpCache,

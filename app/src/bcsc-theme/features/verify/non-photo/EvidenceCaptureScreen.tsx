@@ -1,10 +1,13 @@
+import { CameraIssue, CameraIssueType } from '@/bcsc-theme/components/CameraIssue'
 import MaskedCamera from '@/bcsc-theme/components/MaskedCamera'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import PhotoReview from '@/bcsc-theme/components/PhotoReview'
 import { useEvidencePhotoOutput } from '@/bcsc-theme/components/utils/camera-output'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
 import { useCardScanner } from '@/bcsc-theme/hooks/useCardScanner'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
+import { useCardInfo } from '@/bcsc-theme/state/card-info/useCardInfo'
+import { useEvidence } from '@/bcsc-theme/state/evidence/useEvidence'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { buildBarcodePayload } from '@/bcsc-theme/utils/barcode'
 import { DriversLicenseMetadata } from '@/bcsc-theme/utils/card-barcode-decoder'
@@ -14,14 +17,14 @@ import { isAxiosAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'
 import { useAlerts } from '@/hooks/useAlerts'
 import { useAutoRequestPermission } from '@/hooks/useAutoRequestPermission'
-import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { withAlert } from '@/utils/alert'
-import { ScreenWrapper, testIdWithKey, TOKENS, useServices, useStore } from '@bifold/core'
+import { ScreenWrapper, testIdWithKey, TOKENS, useServices, useTheme } from '@bifold/core'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { ComponentProps, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { BCSCCardProcess, EvidenceType, PhotoMetadata } from 'react-native-bcsc-core'
+import { EvidenceType, PhotoMetadata } from 'react-native-bcsc-core'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { useCameraPermission } from 'react-native-vision-camera'
 import { BarcodeScannerOutputOptions, useBarcodeScannerOutput } from 'react-native-vision-camera-barcode-scanner'
 
@@ -65,16 +68,17 @@ enum CaptureState {
 
 const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps) => {
   const { cardType } = route.params
-  const [store] = useStore<BCState>()
-  const isNonBCSCFlow = store.bcscSecure.cardProcess === BCSCCardProcess.NonBCSC
-  const isNonPhotoBcscFlow = store.bcscSecure.cardProcess === BCSCCardProcess.BCSCNonPhoto
-  const { updateEvidenceMetadata, truncateEvidence, removeEvidenceByType } = useSecureActions()
+  const { serial, cardProcess } = useCardInfo()
+  const isNonBCSCFlow = cardProcess === CardProcess.NonBCSC
+  const isNonPhotoBcscFlow = cardProcess === CardProcess.BCSCNonPhoto
+  const { updateEvidenceMetadata, removeEvidenceByType } = useEvidence()
   const [currentIndex, setCurrentIndex] = useState(0)
   const [captureState, setCaptureState] = useState<CaptureState>(CaptureState.CAPTURING)
   const [currentPhotoPath, setCurrentPhotoPath] = useState<string>()
   const [capturedPhotos, setCapturedPhotos] = useState<PhotoMetadata[]>([])
   const { hasPermission, requestPermission } = useCameraPermission()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
+  const { ColorPalette } = useTheme()
   const scanner = useCardScanner()
   const bcscSerialRef = useRef<string | null>(null)
   const licenseRef = useRef<DriversLicenseMetadata | null>(null)
@@ -90,7 +94,12 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
     license: DriversLicenseMetadata | null
     checked: boolean
   }>({ serial: null, license: null, checked: false })
-  const { isLoading: isCameraLoading } = useAutoRequestPermission(hasPermission, requestPermission)
+  const { isLoading: isCameraLoading, requestFailed: cameraRequestFailed } = useAutoRequestPermission(
+    hasPermission,
+    requestPermission
+  )
+  // Counts retakes, so a barcode answer that arrives late can tell its shot was discarded
+  const retakeCountRef = useRef(0)
   const {
     failedToReadFromLocalStorageAlert,
     failedToWriteToLocalStorageAlert,
@@ -133,6 +142,10 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
     container: {
       flex: 1,
     },
+    cameraIssueContainer: {
+      flex: 1,
+      backgroundColor: ColorPalette.grayscale.black,
+    },
   })
 
   const currentSide = cardType.image_sides[currentIndex]
@@ -144,9 +157,35 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
   }
 
   /**
+   * Removes the ID whose photo showed an expired BC Services Card and sends the user back to the ID
+   * list. Does nothing if they retook the photo while the card was being checked, or if the screen
+   * lost focus: the card is then checked again the next time its photo is accepted.
+   *
+   * @param retakeCount - The retakes counted when the check began.
+   */
+  const rejectExpiredCard = async (retakeCount: number) => {
+    // The answer is about a shot they discarded
+    if (retakeCount !== retakeCountRef.current) {
+      return
+    }
+
+    if (!navigation.isFocused()) {
+      // Not acted on, so not checked: the photo may still be accepted once a system modal closes
+      barcodesCheckedRef.current = false
+      return
+    }
+
+    // By type rather than by position, so an ID chosen since is never the one removed
+    await removeEvidenceByType(cardType)
+    navigation.navigate(BCSCScreens.EvidenceTypeList, { cardProcess: CardProcess.NonBCSC })
+    documentExpiredAlert()
+  }
+
+  /**
    * Decides, before a photo is accepted, what to do when the barcodes read while framing it belong
    * to a BC Services Card. Returns true when the capture must stop here: the user was rerouted into
-   * that card's own setup, or the card was rejected and they were sent back to the ID list.
+   * that card's own setup, the card was rejected and they were sent back to the ID list, or the card
+   * came back expired after they had retaken the photo or the screen had lost focus.
    *
    * @returns Whether the capture was stopped.
    */
@@ -164,6 +203,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
      */
     if (isNonBCSCFlow && bcscSerialRef.current && licenseRef.current && !barcodesCheckedRef.current) {
       barcodesCheckedRef.current = true
+      const retakeCount = retakeCountRef.current
 
       try {
         const switchedToBcsc = await scanner.handleScanBarcodes(bcscSerialRef.current, licenseRef.current, cardType)
@@ -174,13 +214,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
       } catch (error) {
         if (isAxiosAppError(error, 400) && error.cause.message === AppEventCode.CARD_EXPIRED) {
           // User scanned an expired BC Services Card.
-          // Remove the last evidence entry and navigate back to the EvidenceTypeList screen
-          await truncateEvidence(
-            store.bcscSecure.additionalEvidenceData,
-            store.bcscSecure.additionalEvidenceData.length - 1
-          )
-          navigation.navigate(BCSCScreens.EvidenceTypeList, { cardProcess: BCSCCardProcess.NonBCSC })
-          documentExpiredAlert()
+          await rejectExpiredCard(retakeCount)
           return true
         }
 
@@ -196,7 +230,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
      * PDF-417's DCN — gives it away, so the entry is dropped before anything is stored and the
      * user is sent back to the list to choose another ID.
      */
-    if (isNonPhotoBcscFlow && isSameCardSerial(bcscSerialRef.current, store.bcscSecure.serial)) {
+    if (isNonPhotoBcscFlow && isSameCardSerial(bcscSerialRef.current, serial)) {
       try {
         // By type rather than by position: the store is updated before it is persisted, so a retry
         // after a failed persist must not drop an earlier, valid ID.
@@ -209,7 +243,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
       // merge keeps the list's photo filter as the user left it
       navigation.navigate({
         name: BCSCScreens.EvidenceTypeList,
-        params: { cardProcess: BCSCCardProcess.BCSCNonPhoto },
+        params: { cardProcess: CardProcess.BCSCNonPhoto },
         merge: true,
       })
       bcscCardAlreadyAddedAlert()
@@ -281,6 +315,7 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
     bcscSerialRef.current = serial
     licenseRef.current = license
     barcodesCheckedRef.current = checked
+    retakeCountRef.current += 1
     setCaptureState(CaptureState.CAPTURING)
     setCurrentPhotoPath(undefined)
   }
@@ -292,6 +327,14 @@ const EvidenceCaptureScreen = ({ navigation, route }: EvidenceCaptureScreenProps
 
   if (isCameraLoading) {
     return <LoadingScreen />
+  }
+
+  if (cameraRequestFailed) {
+    return (
+      <SafeAreaView style={styles.cameraIssueContainer}>
+        <CameraIssue type={CameraIssueType.PermissionFailed} />
+      </SafeAreaView>
+    )
   }
 
   if (!hasPermission) {

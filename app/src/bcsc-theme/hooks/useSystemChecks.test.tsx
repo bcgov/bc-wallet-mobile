@@ -24,6 +24,10 @@ jest.mock('@/services/system-checks/EventReasonAlertsSystemCheck', () => ({
 jest.mock('@/contexts/ErrorAlertContext', () => ({ useErrorAlert: () => ({ emitAlert: jest.fn() }) }))
 jest.mock('./useBCSCApiClient', () => ({ useBCSCApiClientState: () => ({ client: null, isClientReady: false }) }))
 jest.mock('../services/hooks/useTokenService', () => ({ useTokenService: () => ({}) }))
+jest.mock('../state/bcsc-credential/useBCSCCredential', () => {
+  const credential = { credentialMetadata: undefined, replaceCredentialMetadataIfUnchanged: jest.fn() }
+  return { useBCSCCredential: () => credential }
+})
 jest.mock('./useCreateSystemChecks', () => ({ useCreateSystemChecks: jest.fn() }))
 jest.mock('@/services/system-checks/system-checks', () => ({ runSystemChecks: jest.fn().mockResolvedValue([]) }))
 

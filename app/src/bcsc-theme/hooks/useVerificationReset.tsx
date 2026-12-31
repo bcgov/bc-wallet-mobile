@@ -8,6 +8,8 @@ import { deleteToken, TokenType } from 'react-native-bcsc-core'
 import { withAccount } from '../api/hooks/withAccountGuard'
 import { DeviceRegistration, readDeviceRegistration } from '../services/device-registration'
 import { useRegistrationService } from '../services/hooks/useRegistrationService'
+import { useAppSecurity } from '../state/app-security/useAppSecurity'
+import { useBCSCCredential } from '../state/bcsc-credential/useBCSCCredential'
 import { useSecureActions } from './useSecureActions'
 import { discardInFlightVerificationRequests } from './useVideoPrompts'
 
@@ -45,9 +47,11 @@ export type VerificationResetOptions = {
 }
 
 export const useVerificationReset = () => {
-  const [store, dispatch] = useStore<BCState>()
+  const [, dispatch] = useStore<BCState>()
+  const { walletKey, securityMethod } = useAppSecurity()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { clearSecureState, clearRegistration, deleteVerificationData } = useSecureActions()
+  const { clearCredentialMetadata } = useBCSCCredential()
   const navigation = useNavigation<NavigationProp<ParamListBase>>()
   const { factoryResetAlert } = useAlerts(navigation)
   const registrationService = useRegistrationService()
@@ -92,9 +96,9 @@ export const useVerificationReset = () => {
           logger.info('[useVerificationReset] Starting renewal reset')
           clearSecureState({
             isHydrated: true, // this is set to true on app load and shouldn't change during the reset
-            walletKey: store.bcscSecure.walletKey,
+            walletKey,
             // the account keeps its security method through the reset, so the store's copy is kept too
-            securityMethod: store.bcscSecure.securityMethod,
+            securityMethod,
             // the registration is still on the device until it is cleared below, which also drops this token
             registrationAccessToken: registration.registrationAccessToken,
             inVerifyFlow, // whether the verify flow stays mounted is the caller's call
@@ -116,7 +120,7 @@ export const useVerificationReset = () => {
 
           // After the deletes succeed: if one fails, the record or token read back at the next unlock
           // still carries its expiry reason. Not in CLEAR_SECURE_STATE, which lock and logout share.
-          dispatch({ type: BCDispatchAction.UPDATE_CREDENTIAL_METADATA, payload: [undefined] })
+          clearCredentialMetadata()
 
           // Register the device again. The account keeps its security method and nickname.
           logger.info('[useVerificationReset] Creating new IAS registration...')
@@ -132,12 +136,13 @@ export const useVerificationReset = () => {
       }
     },
     [
-      store.bcscSecure.walletKey,
-      store.bcscSecure.securityMethod,
+      walletKey,
+      securityMethod,
       dispatch,
       logger,
       clearSecureState,
       clearRegistration,
+      clearCredentialMetadata,
       deleteRegistration,
       deleteVerificationData,
       registrationService,

@@ -1,9 +1,9 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { useVerificationReminders } from '@/bcsc-theme/hooks/useVerificationReminders'
 import { getIdTokenMetadata } from '@/bcsc-theme/utils/id-token'
 import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
-import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
+import { createDeviceCodeRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
 import { useCallback, useMemo } from 'react'
-import { getDeviceCodeRequestBody } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
 import { withAccount } from './withAccountGuard'
 
@@ -29,6 +29,7 @@ export type TokenApi = ReturnType<typeof useTokenApi>
 
 const useTokenApi = (apiClient: BCSCApiClient) => {
   const { updateTokens } = useSecureActions()
+  const { cancelVerificationReminders } = useVerificationReminders()
   const deviceToken = useCallback(
     async (payload: DeviceTokenPayload) => {
       const { data } = await apiClient.post<TokenResponse>(
@@ -54,12 +55,12 @@ const useTokenApi = (apiClient: BCSCApiClient) => {
   const checkDeviceCodeStatus = useCallback(
     async (deviceCode: string, confirmationCode: string) => {
       return withAccount<TokenResponse>(async (account) => {
-        const body = await getDeviceCodeRequestBody(
+        const body = await createDeviceCodeRequestBody({
+          issuer: account.issuer,
+          clientId: account.clientID,
           deviceCode,
-          account.clientID,
-          account.issuer,
-          confirmationCode
-        ).catch((error) => throwNativeBcscError(error))
+          confirmationCode,
+        }).catch((error) => throwNativeBcscError(error))
 
         const { data } = await apiClient.post<TokenResponse>(apiClient.endpoints.token, body, {
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -76,12 +77,12 @@ const useTokenApi = (apiClient: BCSCApiClient) => {
         }
 
         // doesn't throw
-        await cancelVerificationReminders(apiClient.logger)
+        await cancelVerificationReminders()
 
         return apiClient.tokens!
       })
     },
-    [apiClient, updateTokens]
+    [apiClient, updateTokens, cancelVerificationReminders]
   )
 
   /**

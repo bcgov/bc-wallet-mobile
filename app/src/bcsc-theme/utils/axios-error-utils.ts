@@ -172,33 +172,27 @@ export const normalizeAxiosTimeoutError = (axiosError: AxiosError): AxiosError =
 }
 
 /**
- * Summarize an HTTP body for logging. Request/response bodies can be multi-MB binary
- * Buffers (e.g. an evidence upload's photo/video bytes); logging them verbatim expands the
- * Buffer to a per-byte JSON number array and can exhaust memory. Replace binary or very
- * large payloads with a short descriptor; pass small values through unchanged.
+ * Replace an HTTP body with a redaction marker for logging. Bodies can hold personal data or tokens,
+ * so only their type and size are kept.
  *
- * @param body - The request or response body to summarize
- * @returns The body unchanged, or a size descriptor for binary/oversized payloads
+ * @param body - The request or response body
+ * @returns A redaction marker, or undefined when there is no body
  */
-export const summarizeLoggedBody = (body: unknown): unknown => {
+export const redactRequestBody = (body: unknown): string | undefined => {
   if (body == null) {
-    return body
+    return undefined
   }
 
   // ArrayBuffer.isView (a type guard) covers Buffer (a Uint8Array subclass), typed arrays, and DataView.
-  if (ArrayBuffer.isView(body)) {
-    return `[binary ${body.byteLength} bytes]`
+  if (ArrayBuffer.isView(body) || body instanceof ArrayBuffer) {
+    return `[redacted binary body: ${body.byteLength} bytes]`
   }
 
-  if (body instanceof ArrayBuffer) {
-    return `[binary ${body.byteLength} bytes]`
+  if (typeof body === 'string') {
+    return `[redacted text body: ${body.length} characters]`
   }
 
-  if (typeof body === 'string' && body.length > 2048) {
-    return `[string ${body.length} chars]`
-  }
-
-  return body
+  return '[redacted object body]'
 }
 
 /**
@@ -209,7 +203,7 @@ export const summarizeLoggedBody = (body: unknown): unknown => {
  * @param url - The request URL
  * @returns The URL reduced to origin + pathname (or path only for relative URLs)
  */
-const redactUrl = (url?: string): string | undefined => {
+export const redactUrl = (url?: string): string | undefined => {
   if (!url) {
     return undefined
   }
@@ -268,7 +262,7 @@ export const formatAxiosErrorForLogger = (options: LogAxiosErrorOptions): Record
     errorDetails.request = {
       headers: redactHeaders(options.error.config.headers),
       params: options.error.config.params,
-      data: summarizeLoggedBody(options.error.config.data),
+      data: redactRequestBody(options.error.config.data),
     }
   }
 
@@ -276,7 +270,7 @@ export const formatAxiosErrorForLogger = (options: LogAxiosErrorOptions): Record
     errorDetails.response = {
       statusText: options.error.response.statusText,
       headers: redactHeaders(options.error.response.headers),
-      data: summarizeLoggedBody(options.error.response.data),
+      data: redactRequestBody(options.error.response.data),
     }
   }
 

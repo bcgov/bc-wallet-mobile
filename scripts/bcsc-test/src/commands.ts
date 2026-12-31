@@ -1,5 +1,9 @@
+import { ACCOUNT_JSON_FIELDS, create } from './account.ts'
+import { updateAddress } from './address.ts'
 import { logout, switchClient, token } from './auth.ts'
+import { cancel, renew, RENEW_JSON_FIELDS, suspend, unsuspend } from './card.ts'
 import { login } from './login.ts'
+import { setExpiry, setStatus } from './mobile-app.ts'
 import type { ArgSpec, FlagSpec, GroupSpec } from './spec.ts'
 import { status, STATUS_JSON_FIELDS } from './status.ts'
 import { approve, decline } from './verification.ts'
@@ -250,18 +254,32 @@ Needs the test-idv-accounts scope.`,
         summary: 'Set when a mobile app registration expires',
         description: `Set when a mobile app registration expires.
 
-The date is ISO-8601 and must include a UTC offset. Past dates are allowed and
-are how you force the expired state.`,
-        args: [usercode, { name: 'iso-date', description: 'The new expiry, e.g. 2026-12-01T00:00:00-08:00' }],
-        flags: [dryRun],
+The date is ISO-8601 with whole seconds and a UTC offset (Z is accepted), and is
+checked before anything is sent. Past dates are allowed and are how you force the
+expired state: any date at or before the IAS server's current time marks the
+mobile app Expired, and nothing in the test API reverses that. A future date only
+moves the expiry, until that date is reached.
+
+IAS accepts an expiry only while the mobile app is Activated, so a usercode that
+is unknown, not yet verified, already expired or suspended is rejected.`,
+        args: [
+          usercode,
+          { name: 'iso-date', description: 'The new expiry, with a UTC offset, e.g. 2099-12-01T00:00:00-08:00' },
+        ],
+        flags: [hostname, dryRun],
+        handler: setExpiry,
         examples: [
           {
             comment: 'Extend a registration',
-            command: 'bcsc-test mobile-app set-expiry NCNF-ZNTB 2026-12-01T00:00:00-08:00',
+            command: 'bcsc-test mobile-app set-expiry NCNF-ZNTB 2099-12-01T00:00:00-08:00',
           },
           {
-            comment: 'Force the expired state with a past date',
+            comment: 'Force the expired state with a past date (cannot be undone)',
             command: 'bcsc-test mobile-app set-expiry NCNF-ZNTB 2026-11-01T00:00:00-08:00',
+          },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test mobile-app set-expiry NCNF-ZNTB 2099-12-01T00:00:00-08:00 --dry-run',
           },
         ],
       },
@@ -272,7 +290,18 @@ are how you force the expired state.`,
 
 IAS picks the new status; you do not send one. An Activated mobile app becomes
 Suspended and a Suspended one becomes Activated, so running the command again
-reverses it.
+reverses it. Any other status, such as not yet verified, Expired or Deactivated,
+is rejected. IAS returns nothing on success, so check the device to see which
+way it went.
+
+A Suspended mobile app keeps its device key and expiry. A fresh quick login is
+refused, and the app shows its Problem with Account message the next time it
+requests a person credential. Card tap with a newly generated pairing code shows
+"There is a problem with your account" while the registration is unexpired; an
+expired registration shows the expired message instead. No push notification is
+sent, so the app learns of the change only when it next calls IAS. An already
+open digital card or an earlier pairing code is not a reliable check. set-expiry
+is rejected until the mobile app is Activated again.
 
 --reason is a ticket reference of 1 to 25 letters or digits, with no spaces or
 punctuation. IAS stores it in the status comment; it does not choose the status.`,
@@ -283,12 +312,18 @@ punctuation. IAS stores it in the status comment; it does not choose the status.
             value: 'string',
             description: 'A ticket reference stored with the change: 1 to 25 letters or digits (required)',
           },
+          hostname,
           dryRun,
         ],
+        handler: setStatus,
         examples: [
           {
             comment: 'Suspend an Activated mobile app, or unsuspend a Suspended one',
             command: 'bcsc-test mobile-app set-status NCNF-ZNTB --reason E2E1',
+          },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test mobile-app set-status NCNF-ZNTB --reason E2E1 --dry-run',
           },
         ],
       },
@@ -299,41 +334,121 @@ punctuation. IAS stores it in the status comment; it does not choose the status.
     summary: 'Suspend, unsuspend, cancel or renew a card',
     description: `Suspend, unsuspend, cancel or renew the card behind a device.
 
+The usercode is the one the app showed at registration. A change applies to the
+card currently in effect for that registration. Suspend, unsuspend and cancel
+do not change the mobile app registration; use mobile-app set-status for that.
+
 Needs the test-idv-accounts scope.`,
     commands: [
       {
         name: 'suspend',
         summary: 'Suspend a card',
-        description: 'Suspend the card behind a device.',
+        description: `Suspend the card behind a device.
+
+An Activated card becomes Suspended. IAS rejects the change for a card in any
+other state. Use card unsuspend to reverse it.`,
         args: [usercode],
-        flags: [dryRun],
-        examples: [{ comment: 'Suspend a card', command: 'bcsc-test card suspend NCNF-ZNTB' }],
+        flags: [hostname, dryRun],
+        handler: suspend,
+        examples: [
+          { comment: 'Suspend a card', command: 'bcsc-test card suspend NCNF-ZNTB' },
+          { comment: 'Print the request without sending it', command: 'bcsc-test card suspend NCNF-ZNTB --dry-run' },
+        ],
       },
       {
         name: 'unsuspend',
         summary: 'Lift a card suspension',
-        description: 'Lift the suspension on the card behind a device.',
+        description: `Lift the suspension on the card behind a device.
+
+A Suspended card becomes Activated. IAS rejects the change for a card in any
+other state, including a card that was cancelled.`,
         args: [usercode],
-        flags: [dryRun],
-        examples: [{ comment: 'Unsuspend a card', command: 'bcsc-test card unsuspend NCNF-ZNTB' }],
+        flags: [hostname, dryRun],
+        handler: unsuspend,
+        examples: [
+          { comment: 'Unsuspend a card', command: 'bcsc-test card unsuspend NCNF-ZNTB' },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test card unsuspend NCNF-ZNTB --dry-run',
+          },
+        ],
       },
       {
         name: 'cancel',
         summary: 'Cancel a card',
-        description: 'Cancel the card behind a device.',
+        description: `Cancel the card behind a device.
+
+An Activated or Suspended card becomes Deactivated. Card unsuspend cannot reverse
+a cancel: IAS rejects every status change on a Deactivated card, so use a
+disposable usercode. Card renew can issue a new card for the registration, with a
+new CSN, as long as the cancelled card has not reached its expiry date.
+
+Asks for confirmation before sending. --yes skips the prompt, and is required
+when there is no terminal to answer it.`,
         args: [usercode],
-        flags: [yes, dryRun],
-        examples: [{ comment: 'Cancel a card', command: 'bcsc-test card cancel NCNF-ZNTB' }],
+        flags: [hostname, yes, dryRun],
+        handler: cancel,
+        examples: [
+          { comment: 'Cancel a card, after a confirmation prompt', command: 'bcsc-test card cancel NCNF-ZNTB' },
+          { comment: 'Cancel without the prompt, for scripts', command: 'bcsc-test card cancel NCNF-ZNTB --yes' },
+          { comment: 'Print the request without sending it', command: 'bcsc-test card cancel NCNF-ZNTB --dry-run' },
+        ],
       },
       {
         name: 'renew',
         summary: 'Renew or replace a card',
         description: `Renew or replace the card behind a device.
 
-Passing the card's current expiry replaces the card; a later date renews it.`,
+IAS retires the card currently in effect and issues a new one with a new CSN. The
+expiry date decides which. For an Activated card, its current expiry date replaces
+it and a date later than both today and the current expiry renews it. For a
+Deactivated (cancelled) card, either of those dates is accepted only while the
+card has not reached its expiry date, and IAS reports it as a renew. IAS rejects
+any other date, including an earlier one, and rejects a Suspended card.
+
+The test API never reports a card's expiry. A card made by account create expires
+five years after the server's date on the day it was created, and after a renew it
+is the date you passed. Passing that date again is expected to replace the card;
+only a run against a live IAS confirms it.
+
+IAS may also retire other cards and update mobile app registrations for the same
+person; what the device shows has not been verified.
+
+Each run issues another card, so it asks for confirmation. --yes skips the prompt,
+and is required when there is no terminal to answer it.`,
         args: [usercode],
-        flags: [{ name: 'expiry', value: 'date', description: 'The card expiry date (required)' }, dryRun],
-        examples: [{ comment: 'Renew a card', command: 'bcsc-test card renew NCNF-ZNTB --expiry 2031-12-01' }],
+        flags: [
+          {
+            name: 'expiry',
+            value: 'date',
+            description:
+              "The new card's expiry as YYYY-MM-DD. Activated card: the current expiry replaces, a later date renews. Deactivated card: either, while it has not reached its expiry (required)",
+          },
+          hostname,
+          yes,
+          dryRun,
+          json,
+        ],
+        jsonFields: RENEW_JSON_FIELDS,
+        handler: renew,
+        examples: [
+          {
+            comment: 'Renew: a date later than the current expiry',
+            command: 'bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01',
+          },
+          {
+            comment: "Replace: the card's current expiry, here the date the renew above set",
+            command: 'bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01',
+          },
+          {
+            comment: 'Renew without the prompt and print the new CSN as JSON',
+            command: 'bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01 --yes --json csn',
+          },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test card renew NCNF-ZNTB --expiry 2036-12-01 --dry-run',
+          },
+        ],
       },
     ],
   },
@@ -349,22 +464,32 @@ Needs the test-idv-accounts scope.`,
         summary: 'Create a test account',
         description: `Create a test account and print its CSN, birth date and transaction ID.
 
-Identity attributes such as name and address are generated at random.`,
+Only the card type is sent. Every other identity attribute (name, gender,
+address, and a birth date aged 16 to 80) is generated at random by IAS when
+omitted. The CSN and birth date it prints are what you enter in the app.
+
+IAS creates BC Services Card types only, so NA is not accepted.`,
         args: [],
         flags: [
           {
             name: 'card-type',
             value: 'string',
-            description: 'The card type: {COMBO|STANDALONE|NONPHOTO|NA} (required)',
+            description: 'The card type: {COMBO|STANDALONE|NONPHOTO} (required)',
           },
+          hostname,
           dryRun,
           json,
           jq,
         ],
-        jsonFields: ['csn', 'birthDate', 'transactionId'],
+        handler: create,
+        jsonFields: ACCOUNT_JSON_FIELDS,
         examples: [
           { comment: 'Create a combo card account', command: 'bcsc-test account create --card-type COMBO' },
           { comment: 'Print only the CSN', command: 'bcsc-test account create --card-type COMBO --json csn --jq .csn' },
+          {
+            comment: 'Print the request without sending it',
+            command: 'bcsc-test account create --card-type COMBO --dry-run',
+          },
         ],
       },
     ],
@@ -381,21 +506,53 @@ Needs the test-idv-accounts scope. Keyed by CSN, not usercode.`,
         summary: 'Update the address on a card',
         description: `Update the address on a card.
 
-Takes a CSN, not a usercode. City and province must match what the address line
-parses to; they are sent uppercase.`,
-        args: [{ name: 'csn', description: 'The card serial number, e.g. from `bcsc-test account create`' }],
+Takes a CSN, not a usercode. After a renew or replace, use the new CSN.
+
+IAS reads the city and province from the address lines, not from --city and
+--province, and holds the update for repair when they differ. --city and
+--province are uppercased and also sent as the second address line, so they match
+what the address parses to. Put only the street in --line1. Nothing is checked
+before sending. An address IAS cannot parse, such as an unknown two-letter
+province or a bad postal code, is accepted with a 200 and sent to address repair.
+Values longer than IAS stores may be rejected outright.
+
+A 200 means IAS accepted the update, not that it is applied: IAS applies it after
+responding. It changes the account address, not the address printed on the card.
+The update can later end Processed, Not Applied, On Hold or Error. It ends Not
+Applied for an unchanged address, or for a non-BC address on a photo or combo
+card; only a non-photo card accepts an address outside BC.
+
+A 400 means the CSN is not a card in effect, or the card lacks an ICBC client ID,
+PHN, issue date or known card type. Needs the test-idv-accounts scope.`,
+        args: [
+          {
+            name: 'csn',
+            description: 'The card serial number of a test card. This is a CSN, not a usercode.',
+          },
+        ],
         flags: [
-          { name: 'line1', value: 'string', description: 'The first address line (required)' },
-          { name: 'city', value: 'string', description: 'The city (required)' },
-          { name: 'province', value: 'string', description: 'The province code, e.g. BC (required)' },
-          { name: 'postal-code', value: 'string', description: 'The postal code (required)' },
+          { name: 'line1', value: 'string', description: 'The street line, e.g. 1 MAIN ST (required)' },
+          { name: 'city', value: 'string', description: 'The city, sent uppercase (required)' },
+          { name: 'province', value: 'string', description: 'The province code, e.g. BC, sent uppercase (required)' },
+          {
+            name: 'postal-code',
+            value: 'string',
+            description: 'The postal code, e.g. V8W1A1, sent uppercase (required)',
+          },
+          hostname,
           dryRun,
         ],
+        handler: updateAddress,
         examples: [
           {
             comment: 'Move a card to Victoria',
             command:
-              'bcsc-test address update "$CSN" --line1 "1 MAIN ST VICTORIA BC" --city VICTORIA --province BC --postal-code V8W1A1',
+              'bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1',
+          },
+          {
+            comment: 'Print the request without sending it',
+            command:
+              'bcsc-test address update "$CSN" --line1 "1 MAIN ST" --city Victoria --province BC --postal-code V8W1A1 --dry-run',
           },
         ],
       },

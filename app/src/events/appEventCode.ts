@@ -237,7 +237,6 @@ export enum AppEventCode {
   NATIVE_INVALID_PARAMETERS = 'native_invalid_parameters', // Non-IAS error code
   NATIVE_ACCOUNT_ID_NOT_FOUND = 'native_account_id_not_found', // Non-IAS error code
   DCR_BODY_BUILD_FAILED = 'dcr_body_build_failed', // Non-IAS error code
-  DEVICE_CODE_REQUEST_FAILED = 'device_code_request_failed', // Non-IAS error code
   PIN_SET_FAILED = 'pin_set_failed', // Non-IAS error code
   PIN_DELETE_FAILED = 'pin_delete_failed', // Non-IAS error code
   PIN_OPERATION_ERROR = 'pin_operation_error', // Non-IAS error code

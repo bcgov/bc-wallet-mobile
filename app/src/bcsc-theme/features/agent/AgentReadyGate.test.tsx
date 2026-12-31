@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import React from 'react'
 import { Text } from 'react-native'
@@ -17,7 +16,7 @@ jest.mock('react-i18next', () => ({
 jest.mock('@bifold/core', () => {
   // Jest forbids referencing out-of-scope identifiers in a mock factory, so
   // re-require React here instead of relying on the top-level import.
-  // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ReactInFactory = require('react')
   return {
     Button: ({ title, onPress, testID }: any) =>

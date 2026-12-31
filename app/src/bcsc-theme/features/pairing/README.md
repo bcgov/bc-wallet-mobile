@@ -9,7 +9,6 @@ The `PairingService` is a centralized service that handles pairing requests from
 Before this refactoring, both `DeepLinkViewModel` and `FcmViewModel` independently handled:
 
 - Buffering pending pairing requests when navigation wasn't ready (required because the app may be launched from a stopped/cold state by a deep link or push notification, so navigation listeners aren't registered yet)
-- Notifying listeners about pending state changes
 - Emitting navigation events to the ServiceLogin screen
 
 This duplication made it difficult to:
@@ -28,7 +27,6 @@ app/src/bcsc-theme/features/
 │   ├── index.ts                    # Public exports
 │   ├── PairingService.ts           # Core service - buffering, navigation, state
 │   ├── PairingServiceContext.tsx   # React context and provider
-│   ├── usePendingPairing.ts        # Hook for consuming pending pairing state
 │   ├── types.ts                    # PairingPayload, PairingNavigationEvent, etc.
 │   └── __tests__/
 │       └── PairingService.test.ts  # Unit tests
@@ -115,6 +113,7 @@ type PairingPayload = {
   serviceTitle: string
   pairingCode: string
   source: 'deep-link' | 'fcm' | 'manual' | 'qr'
+  expiresAt?: number // epoch ms; payloads at or past it (plus a 60s leeway for clock drift) are dropped
 }
 
 type PairingNavigationEvent = {
@@ -126,9 +125,6 @@ type PairingNavigationEvent = {
 ## Usage in Components
 
 ```typescript
-// In a component that needs to react to pending pairings
-const { hasPendingPairing } = usePendingPairing()
-
 // In MainStack to handle navigation
 const pairingService = usePairingService()
 
@@ -347,7 +343,6 @@ describe('YourSourceViewModel', () => {
 ❌ **DO NOT** create your own context/provider for pending state  
 ❌ **DO NOT** implement buffering logic in your ViewModel  
 ❌ **DO NOT** directly navigate to screens from your ViewModel  
-❌ **DO NOT** create duplicate hooks like `useHasPendingYourSource`  
 ❌ **DO NOT** store pending pairing state in your ViewModel
 
 All of the above is handled by `PairingService`.

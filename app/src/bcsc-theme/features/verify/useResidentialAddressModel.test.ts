@@ -1,13 +1,13 @@
 import useResidentialAddressModel from '@/bcsc-theme/features/verify/useResidentialAddressModel'
 import { useDeviceAuthorizationRecovery } from '@/bcsc-theme/hooks/useDeviceAuthorizationRecovery'
 import { useAuthorizationService } from '@/bcsc-theme/services/hooks/useAuthorizationService'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import { AppError, ErrorCategory, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
 import { BCState } from '@/store'
 import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
-import { BCSCCardProcess } from 'react-native-bcsc-core'
 
 jest.mock('@/bcsc-theme/services/hooks/useAuthorizationService')
 jest.mock('react-native-toast-message', () => ({
@@ -38,13 +38,31 @@ const mockUpdateCardProcess = jest.fn()
 const mockUpdateResidentialAddressDraft = jest.fn()
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
-  default: jest.fn(() => ({
-    updateUserMetadata: mockUpdateUserMetadata,
-    updateDeviceCodes: mockUpdateDeviceCodes,
-    updateVerificationOptions: mockUpdateVerificationOptions,
-    updateCardProcess: mockUpdateCardProcess,
-    updateResidentialAddressDraft: mockUpdateResidentialAddressDraft,
-  })),
+  default: jest.fn(() => ({})),
+}))
+// The real hook reads the card details from the seeded store; only its write is replaced
+jest.mock('@/bcsc-theme/state/card-info/useCardInfo', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/card-info/useCardInfo')
+  return { useCardInfo: () => ({ ...actual.useCardInfo(), updateCardProcess: mockUpdateCardProcess }) }
+})
+// The real hook reads the name, address and draft from the seeded store; only its writes are replaced
+jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity')
+  return {
+    useNonBCSCIdentity: () => ({
+      ...actual.useNonBCSCIdentity(),
+      updateUserMetadata: mockUpdateUserMetadata,
+      updateResidentialAddressDraft: mockUpdateResidentialAddressDraft,
+    }),
+  }
+})
+// The real hook reads the codes from the seeded store; only its write is replaced
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => {
+  const actual = jest.requireActual('@/bcsc-theme/state/device-codes/useDeviceCodes')
+  return { useDeviceCodes: () => ({ ...actual.useDeviceCodes(), updateDeviceCodes: mockUpdateDeviceCodes }) }
+})
+jest.mock('@/bcsc-theme/state/verification-request/useVerificationRequest', () => ({
+  useVerificationRequest: jest.fn(() => ({ updateVerificationOptions: mockUpdateVerificationOptions })),
 }))
 
 // Transparent passthrough by default — its own recovery behavior is covered by
@@ -108,7 +126,7 @@ describe('useResidentialAddressModel', () => {
   // Step 1 completes for a Non-BCSC user via two complete evidence items, which is what puts the
   // resume route past the ID step. Without it `getResumeStepRoute` bounces back to AccountSetup.
   const idStepComplete = {
-    cardProcess: BCSCCardProcess.NonBCSC,
+    cardProcess: CardProcess.NonBCSC,
     additionalEvidenceData: [
       { metadata: [{}], documentNumber: 'ID-1' },
       { metadata: [{}], documentNumber: 'ID-2' },
@@ -387,11 +405,6 @@ describe('useResidentialAddressModel', () => {
           postalCode: 'V6B 1A1',
           country: 'CA',
         },
-        name: {
-          first: 'John',
-          last: 'Doe',
-          middle: 'M',
-        },
       })
       expect(mockNavigation.dispatch).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -446,7 +459,7 @@ describe('useResidentialAddressModel', () => {
         user_code: 'new-user-code',
         expires_in: 3600,
         verification_options: 'video_call back_check',
-        process: BCSCCardProcess.NonBCSC,
+        process: CardProcess.NonBCSC,
       }
       mockAuthorizationApi.authorizeDeviceWithUnknownBCSC.mockResolvedValue(mockDeviceAuth)
 
@@ -483,11 +496,6 @@ describe('useResidentialAddressModel', () => {
           postalCode: 'V6B 1A1',
           country: 'CA',
         },
-        name: {
-          first: 'John',
-          last: 'Doe',
-          middle: 'M',
-        },
       })
       expect(mockUpdateDeviceCodes).toHaveBeenCalledWith({
         deviceCode: 'new-device-code',
@@ -502,7 +510,7 @@ describe('useResidentialAddressModel', () => {
           payload: expect.objectContaining({ name: BCSCScreens.EnterEmail }),
         })
       )
-      expect(mockUpdateCardProcess).toHaveBeenCalledWith(BCSCCardProcess.NonBCSC)
+      expect(mockUpdateCardProcess).toHaveBeenCalledWith(CardProcess.NonBCSC)
     })
 
     it('should not persist codes or navigate when authorization is handled by an error policy', async () => {
@@ -741,7 +749,7 @@ describe('useResidentialAddressModel', () => {
             user_code: 'new-user-code',
             expires_in: 3600,
             verification_options: 'video_call back_check',
-            process: BCSCCardProcess.NonBCSC,
+            process: CardProcess.NonBCSC,
           })
         jest
           .mocked(Bifold)
@@ -873,11 +881,6 @@ describe('useResidentialAddressModel', () => {
           city: 'Vancouver',
           province: 'BC',
           country: 'CA',
-        },
-        name: {
-          first: 'John',
-          last: 'Doe',
-          middle: 'M',
         },
       })
     })

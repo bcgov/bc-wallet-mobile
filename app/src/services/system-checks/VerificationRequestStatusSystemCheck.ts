@@ -2,7 +2,6 @@ import { VerificationStatusResponseData } from '@/bcsc-theme/api/hooks/useEviden
 import { interpretVerificationStatus, UNKNOWN_VERIFICATION_STATUS } from '@/bcsc-theme/utils/verification-status'
 import { isVerifiedByTokenExchange } from '@/bcsc-theme/utils/verification-token-exchange'
 import { VerificationRequestStatus } from '@/constants'
-import { BCDispatchAction } from '@/store'
 import { SystemCheckStrategy, SystemCheckUtils } from './system-checks'
 
 /**
@@ -17,6 +16,7 @@ import { SystemCheckStrategy, SystemCheckUtils } from './system-checks'
 export class VerificationRequestStatusSystemCheck implements SystemCheckStrategy {
   private readonly getVerificationRequestStatus: () => Promise<VerificationStatusResponseData>
   private readonly checkDeviceCodeStatus: () => Promise<unknown>
+  private readonly recordVerificationRequestStatus: (status: VerificationRequestStatus, statusMessage?: string) => void
   private readonly utils: SystemCheckUtils
   private status: VerificationRequestStatus | null = null
   private statusMessage: string | undefined = undefined
@@ -24,10 +24,12 @@ export class VerificationRequestStatusSystemCheck implements SystemCheckStrategy
   constructor(
     getVerificationRequestStatus: () => Promise<VerificationStatusResponseData>,
     checkDeviceCodeStatus: () => Promise<unknown>,
+    recordVerificationRequestStatus: (status: VerificationRequestStatus, statusMessage?: string) => void,
     utils: SystemCheckUtils
   ) {
     this.getVerificationRequestStatus = getVerificationRequestStatus
     this.checkDeviceCodeStatus = checkDeviceCodeStatus
+    this.recordVerificationRequestStatus = recordVerificationRequestStatus
     this.utils = utils
   }
 
@@ -62,17 +64,11 @@ export class VerificationRequestStatusSystemCheck implements SystemCheckStrategy
       return
     }
 
-    this.utils.dispatch({
-      type: BCDispatchAction.VERIFICATION_STATUS_RECEIVED,
-      payload: [{ status: this.status, status_message: this.statusMessage }],
-    })
+    this.recordVerificationRequestStatus(this.status, this.statusMessage)
   }
 
   onSuccess() {
     // Setting status to 'verified' surfaces the VerifiedNotification banner on Home screen
-    this.utils.dispatch({
-      type: BCDispatchAction.VERIFICATION_STATUS_RECEIVED,
-      payload: [{ status: VerificationRequestStatus.VERIFIED }],
-    })
+    this.recordVerificationRequestStatus(VerificationRequestStatus.VERIFIED)
   }
 }

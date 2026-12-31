@@ -1,4 +1,5 @@
-import { ButtonLocation, IconButton, useTheme } from '@bifold/core'
+import { TestIds } from '@/test-ids/registry'
+import { ButtonLocation, IconButton, testIdWithKey, useTheme } from '@bifold/core'
 import { HeaderBackButtonProps } from '@react-navigation/elements'
 
 /**
@@ -13,7 +14,7 @@ export const HeaderBackButton = (props: HeaderBackButtonProps) => {
       icon={'arrow-left'}
       iconTintColor={ColorPalette.brand.primary}
       accessibilityLabel={String(props.accessibilityLabel)}
-      testID={String(props.testID)}
+      testID={props.testID ?? testIdWithKey(TestIds.common.back)}
       onPress={() => props.onPress?.()}
     />
   )

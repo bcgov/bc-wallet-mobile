@@ -5,9 +5,12 @@ import {
 } from '@/bcsc-theme/api/hooks/useEvidenceApi'
 import useAlreadyVerifiedRecovery from '@/bcsc-theme/hooks/useAlreadyVerifiedRecovery'
 import useEvidenceUpload from '@/bcsc-theme/hooks/useEvidenceUpload'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useEvidenceService } from '@/bcsc-theme/services/hooks/useEvidenceService'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
+import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
+import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
+import { isTransientRequestError } from '@/bcsc-theme/utils/axios-error-utils'
 import { withPlausibleCaptureDate } from '@/bcsc-theme/utils/capture-date'
 import { getVideoMetadata, removeFileSafely } from '@/bcsc-theme/utils/file-info'
 import type { MediaFormat } from '@/bcsc-theme/utils/media-format'
@@ -18,14 +21,16 @@ import { isAxiosAppError } from '@/errors/appError'
 import { ensureAppError } from '@/errors/errorHandler'
 import { AppEventCode } from '@/events/appEventCode'
 import { useAlerts } from '@/hooks/useAlerts'
-import { BCDispatchAction, BCState } from '@/store'
+import { BCState } from '@/store'
 import readFileInChunks from '@/utils/read-file'
 import { TOKENS, useServices, useStore } from '@bifold/core'
+import NetInfo from '@react-native-community/netinfo'
 import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import RNFS from 'react-native-fs'
+import { allUploads, clearFinishedUploads, uploadOnce } from './evidence-uploads'
 import { VerificationVideoCache } from './VideoReviewScreen'
 
 enum UploadStage {
@@ -49,6 +54,7 @@ type SubmitOutcome =
   | { kind: 'submitted'; avgTurnaroundTimeMessage?: string }
   | { kind: 'reviewCancelled'; agentReason?: string }
   | { kind: 'requestMissing'; error: Error }
+  | { kind: 'retryableError'; error: unknown }
   | { kind: 'cancelled' }
   | { kind: 'failed'; error: unknown }
 
@@ -86,6 +92,7 @@ let inFlightSubmit: SubmitRun | null = null
 export const resetInFlightSubmitForTests = (): { wasInFlight: boolean } => {
   const wasInFlight = inFlightSubmit !== null
   inFlightSubmit = null
+  clearFinishedUploads()
   return { wasInFlight }
 }
 
@@ -93,20 +100,31 @@ const useEvidenceUploadModel = (
   navigation: StackNavigationProp<BCSCVerifyStackParams, BCSCScreens.EvidenceUploading>
 ) => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
-  const [store, dispatch] = useStore<BCState>()
+  const [store] = useStore<BCState>()
   // Identity for the settler check
   const instanceRef = useRef<object>({})
   const evidence = useEvidenceService()
-  const { updateAccountFlags, updateVerificationRequest } = useSecureActions()
+  const { updateUserSubmittedVerificationVideo } = useAccountFlags()
+  const { verificationRequestId, verificationRequestSha, updateVerificationRequest } = useVerificationRequest()
   const { processAdditionalEvidence } = useEvidenceUpload()
   const { t } = useTranslation()
   const [isUploading, setIsUploading] = useState(false)
   const [uploadStage, setUploadStage] = useState(UploadStage.PreparingVideo)
+  const [retryable, setRetryable] = useState(false)
   const { fileUploadErrorAlert, alreadyVerifiedAlert } = useAlerts(navigation)
   const { recoverFromAlreadyVerified } = useAlreadyVerifiedRecovery()
 
-  const { photoPath, videoPath, videoThumbnailPath, videoDuration, prompts, photoMetadata } = store.bcsc
-  const { verificationRequestId, verificationRequestSha } = store.bcscSecure
+  const {
+    photoPath,
+    videoPath,
+    videoThumbnailPath,
+    videoDuration,
+    prompts,
+    photoMetadata,
+    updateVideoPrompts,
+    updateVerificationVideoSubmittedAt,
+    clearPhotoAndVideo,
+  } = useVerificationMedia()
 
   // Derived from the stage alone so the text keeps matching the bar after an error or completion.
   const uploadMessage = useMemo(() => {
@@ -156,13 +174,25 @@ const useEvidenceUploadModel = (
 
   const uploadEvidenceMetadata = useCallback(
     async (
+      requestId: string,
+      isCancelled: () => boolean,
       photoMetadata: VerificationPhotoUploadPayload,
       videoMetadata: VerificationVideoUploadPayload,
       formats: { photo?: MediaFormat; video?: MediaFormat }
     ) => {
-      const [photoMetadataResponse, videoMetadataResponse] = await Promise.all([
-        evidence.uploadPhotoEvidenceMetadata(photoMetadata, formats.photo),
-        evidence.uploadVideoEvidenceMetadata(videoMetadata, formats.video),
+      const [photoMetadataResponse, videoMetadataResponse] = await allUploads([
+        uploadOnce(
+          requestId,
+          photoMetadata.sha256,
+          () => evidence.uploadPhotoEvidenceMetadata(photoMetadata, formats.photo),
+          isCancelled
+        ),
+        uploadOnce(
+          requestId,
+          videoMetadata.sha256,
+          () => evidence.uploadVideoEvidenceMetadata(videoMetadata, formats.video),
+          isCancelled
+        ),
       ])
 
       logger.debug('Photo/Video metadata responded')
@@ -174,17 +204,34 @@ const useEvidenceUploadModel = (
 
   const uploadEvidenceFiles = useCallback(
     async (
+      requestId: string,
+      isCancelled: () => boolean,
       photoUploadUri: string,
       photoBytes: Buffer,
       videoUploadUri: string,
       videoBytes: Buffer,
       additionalUploads: { uploadUri: string; imageBytes: Buffer }[]
     ) => {
-      await Promise.all([
-        evidence.uploadPhotoEvidenceBinary(photoUploadUri, photoBytes, 'image'),
-        evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes),
+      await allUploads([
+        uploadOnce(
+          requestId,
+          photoUploadUri,
+          () => evidence.uploadPhotoEvidenceBinary(photoUploadUri, photoBytes, 'image'),
+          isCancelled
+        ),
+        uploadOnce(
+          requestId,
+          videoUploadUri,
+          () => evidence.uploadVideoEvidenceBinary(videoUploadUri, videoBytes),
+          isCancelled
+        ),
         ...additionalUploads.map(({ uploadUri, imageBytes }) =>
-          evidence.uploadPhotoEvidenceBinary(uploadUri, imageBytes, 'document')
+          uploadOnce(
+            requestId,
+            uploadUri,
+            () => evidence.uploadPhotoEvidenceBinary(uploadUri, imageBytes, 'document'),
+            isCancelled
+          )
         ),
       ])
       logger.debug('Uploaded all evidence files')
@@ -194,6 +241,7 @@ const useEvidenceUploadModel = (
 
   const finalizeVerification = useCallback(
     async (
+      isCancelled: () => boolean,
       photoUploadUri: string,
       videoUploadUri: string,
       additionalUploadUris: string[],
@@ -201,10 +249,16 @@ const useEvidenceUploadModel = (
       requestSha: string
     ) => {
       const allUploadUris = [photoUploadUri, videoUploadUri, ...additionalUploadUris]
-      const response = await evidence.sendVerificationRequest(requestId, {
-        upload_uris: allUploadUris,
-        sha256: requestSha,
-      })
+      const response = await uploadOnce(
+        requestId,
+        'finalizeVerification',
+        () =>
+          evidence.sendVerificationRequest(requestId, {
+            upload_uris: allUploadUris,
+            sha256: requestSha,
+          }),
+        isCancelled
+      )
       logger.debug('Completed verification request')
       return response
     },
@@ -212,14 +266,15 @@ const useEvidenceUploadModel = (
   )
 
   const cleanupFilesAndState = useCallback(async () => {
+    clearFinishedUploads()
     await Promise.allSettled([
       removeFileSafely(photoPath, logger),
       removeFileSafely(videoPath, logger),
       removeFileSafely(videoThumbnailPath, logger),
     ])
     VerificationVideoCache.clearCache()
-    dispatch({ type: BCDispatchAction.RESET_SEND_VIDEO })
-  }, [dispatch, logger, photoPath, videoPath, videoThumbnailPath])
+    clearPhotoAndVideo()
+  }, [clearPhotoAndVideo, logger, photoPath, videoPath, videoThumbnailPath])
 
   /**
    * Uploads the evidence and submits the verification request. Server and store effects only: every way it can
@@ -247,7 +302,7 @@ const useEvidenceUploadModel = (
             '[useEvidenceUploadModel] Missing verification request data at submit; routing back to Verification Method Selection so prompts can be refreshed and video re-recorded'
           )
           await updateVerificationRequest(undefined, null)
-          dispatch({ type: BCDispatchAction.UPDATE_VIDEO_PROMPTS, payload: [undefined] })
+          updateVideoPrompts(undefined)
           await cleanupFilesAndState()
           return {
             kind: 'requestMissing',
@@ -259,13 +314,19 @@ const useEvidenceUploadModel = (
           throw new Error('Missing photo metadata')
         }
 
+        const isCancelled = () => progress.cancelled
         const localFiles = await prepareLocalFiles(photoPath, videoPath, videoDuration, prompts)
         if (progress.cancelled) {
           return { kind: 'cancelled' }
         }
 
         setStage(UploadStage.PreparingDocuments)
-        const additionalEvidence = await processAdditionalEvidence()
+        const additionalEvidence = await uploadOnce(
+          verificationRequestId,
+          'additionalEvidence',
+          processAdditionalEvidence,
+          isCancelled
+        )
         if (progress.cancelled) {
           return { kind: 'cancelled' }
         }
@@ -277,15 +338,23 @@ const useEvidenceUploadModel = (
         // is busy or closed, so it needs its own.
         const selfieMetadata = await withPlausibleCaptureDate(photoMetadata, logger)
 
-        const evidenceMetadata = await uploadEvidenceMetadata(selfieMetadata, localFiles.videoMetadata, {
-          photo: sniffMediaFormat(localFiles.photoBytes),
-          video: sniffMediaFormat(localFiles.videoBytes),
-        })
+        const evidenceMetadata = await uploadEvidenceMetadata(
+          verificationRequestId,
+          isCancelled,
+          selfieMetadata,
+          localFiles.videoMetadata,
+          {
+            photo: sniffMediaFormat(localFiles.photoBytes),
+            video: sniffMediaFormat(localFiles.videoBytes),
+          }
+        )
         if (progress.cancelled) {
           return { kind: 'cancelled' }
         }
 
         await uploadEvidenceFiles(
+          verificationRequestId,
+          isCancelled,
           evidenceMetadata.photoMetadataResponse.upload_uri,
           localFiles.photoBytes,
           evidenceMetadata.videoMetadataResponse.upload_uri,
@@ -299,6 +368,7 @@ const useEvidenceUploadModel = (
         setStage(UploadStage.FinalizingVerification)
         const additionalUploadUris = additionalEvidence.map(({ uploadUri }) => uploadUri)
         const verificationResponse = await finalizeVerification(
+          isCancelled,
           evidenceMetadata.photoMetadataResponse.upload_uri,
           evidenceMetadata.videoMetadataResponse.upload_uri,
           additionalUploadUris,
@@ -315,26 +385,31 @@ const useEvidenceUploadModel = (
           return { kind: 'reviewCancelled', agentReason: verificationResponse.status_message }
         }
 
-        await updateAccountFlags({
-          userSubmittedVerificationVideo: true,
-        })
+        await updateUserSubmittedVerificationVideo(true)
 
         // The server has accepted the request, so the local files and state are no longer needed
         await cleanupFilesAndState()
 
         // Capture a timestamp when the user successfully submits their verification video. This is needed on the pending review screen
-        dispatch({ type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT, payload: [new Date()] })
+        updateVerificationVideoSubmittedAt(new Date())
 
         setStage(UploadStage.Complete)
         return { kind: 'submitted', avgTurnaroundTimeMessage: verificationResponse?.avg_turnaround_time_message }
       } catch (error) {
         // Cancel removes the media out from under the run, so a failure after it is the cancel, not news
-        return progress.cancelled ? { kind: 'cancelled' } : { kind: 'failed', error }
+        if (progress.cancelled) {
+          return { kind: 'cancelled' }
+        }
+
+        if (isTransientRequestError(error)) {
+          return { kind: 'retryableError', error }
+        }
+
+        return { kind: 'failed', error }
       }
     },
     [
       cleanupFilesAndState,
-      dispatch,
       finalizeVerification,
       logger,
       photoMetadata,
@@ -342,8 +417,10 @@ const useEvidenceUploadModel = (
       prepareLocalFiles,
       processAdditionalEvidence,
       prompts,
-      updateAccountFlags,
+      updateUserSubmittedVerificationVideo,
       updateVerificationRequest,
+      updateVerificationVideoSubmittedAt,
+      updateVideoPrompts,
       uploadEvidenceFiles,
       uploadEvidenceMetadata,
       verificationRequestId,
@@ -368,6 +445,15 @@ const useEvidenceUploadModel = (
       const appError = ensureAppError(error, AppEventCode.FILE_UPLOAD_ERROR)
 
       logger.error('[useEvidenceUploadModel] Error during evidence upload process', appError)
+
+      if (isTransientRequestError(error)) {
+        const { type, isConnected, isInternetReachable } = await NetInfo.fetch()
+        appError.addContext({
+          networkType: type,
+          isConnected,
+          isInternetReachable,
+        })
+      }
 
       if (!appError.handled) {
         fileUploadErrorAlert(appError)
@@ -419,6 +505,10 @@ const useEvidenceUploadModel = (
         case 'failed':
           await surfaceFailure(outcome.error)
           return
+        case 'retryableError':
+          setRetryable(true)
+          await surfaceFailure(outcome.error)
+          return
         case 'cancelled':
           return
       }
@@ -428,6 +518,7 @@ const useEvidenceUploadModel = (
 
   const handleSend = useCallback(async () => {
     setIsUploading(true)
+    setRetryable(false)
 
     let run = inFlightSubmit
     // A cancelled run is draining, not submitting (see SubmitProgress.cancelled)
@@ -475,14 +566,18 @@ const useEvidenceUploadModel = (
     navigation.goBack()
   }, [cleanupFilesAndState, navigation])
 
-  return {
-    handleSend,
-    handleCancel,
-    isReady,
-    isUploading,
-    uploadMessage,
-    progressPercent: UPLOAD_PROGRESS[uploadStage],
-  }
+  return useMemo(
+    () => ({
+      handleSend,
+      handleCancel,
+      isReady,
+      isUploading,
+      uploadMessage,
+      progressPercent: UPLOAD_PROGRESS[uploadStage],
+      canRetry: retryable && !isUploading,
+    }),
+    [handleCancel, handleSend, isReady, isUploading, retryable, uploadMessage, uploadStage]
+  )
 }
 
 export default useEvidenceUploadModel

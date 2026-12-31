@@ -1,5 +1,4 @@
 import { VerificationRequestStatus } from '@/constants'
-import { BCDispatchAction } from '@/store'
 import { SystemCheckStrategy, SystemCheckUtils } from './system-checks'
 
 /**
@@ -8,10 +7,16 @@ import { SystemCheckStrategy, SystemCheckUtils } from './system-checks'
  */
 export class PendingVerificationRecoverySystemCheck implements SystemCheckStrategy {
   private readonly checkVerificationStatus: () => Promise<boolean>
+  private readonly recordVerificationRequestStatus: (status: VerificationRequestStatus, statusMessage?: string) => void
   private readonly utils: SystemCheckUtils
 
-  constructor(checkVerificationStatus: () => Promise<boolean>, utils: SystemCheckUtils) {
+  constructor(
+    checkVerificationStatus: () => Promise<boolean>,
+    recordVerificationRequestStatus: (status: VerificationRequestStatus, statusMessage?: string) => void,
+    utils: SystemCheckUtils
+  ) {
     this.checkVerificationStatus = checkVerificationStatus
+    this.recordVerificationRequestStatus = recordVerificationRequestStatus
     this.utils = utils
   }
 
@@ -33,9 +38,6 @@ export class PendingVerificationRecoverySystemCheck implements SystemCheckStrate
 
   onSuccess() {
     // Set request status to verified to display a CTA to "complete" the verification process
-    this.utils.dispatch({
-      type: BCDispatchAction.VERIFICATION_STATUS_RECEIVED,
-      payload: [{ status: VerificationRequestStatus.VERIFIED }],
-    })
+    this.recordVerificationRequestStatus(VerificationRequestStatus.VERIFIED)
   }
 }

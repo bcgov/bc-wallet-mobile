@@ -23,7 +23,7 @@ import { useCameraInterruption, useCameraNotReadyTimeout, useRecoverableCameraEr
 import { isCameraControlCanceledError, useVisionCamera } from '../hooks/useVisionCamera'
 import { isBackgroundedAppState } from '../utils/app-state'
 import CameraInterruptedOverlay from './CameraInterruptedOverlay'
-import { CameraIssue } from './CameraIssue'
+import { CameraIssue, CameraIssueType } from './CameraIssue'
 import { getCameraMetadata, isCameraNotReadyCaptureError } from './utils/camera'
 import { OUTPUT_ORIENTATION_SOURCE, PREVIEW_IMPLEMENTATION_MODE } from './utils/camera-output'
 
@@ -252,10 +252,7 @@ const MaskedCamera = ({
   if (!device) {
     return (
       <SafeAreaView style={[styles.container, { marginTop: -safeAreaInsets.top }]} edges={['bottom', 'left', 'right']}>
-        <CameraIssue
-          title={t('BCSC.CameraDisclosure.NoCameraAvailable', { device: cameraFace })}
-          description={t('BCSC.CameraDisclosure.NoCameraAvailableDescription', { device: cameraFace })}
-        />
+        <CameraIssue type={CameraIssueType.NoDevice} device={cameraFace} />
       </SafeAreaView>
     )
   }

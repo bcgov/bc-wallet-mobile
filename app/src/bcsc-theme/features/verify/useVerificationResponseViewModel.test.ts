@@ -1,6 +1,7 @@
 import useVerificationResponseViewModel from '@/bcsc-theme/features/verify/useVerificationResponseViewModel'
 import * as useRegistrationServiceModule from '@/bcsc-theme/services/hooks/useRegistrationService'
 import * as useTokenServiceModule from '@/bcsc-theme/services/hooks/useTokenService'
+import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
 import { BCDispatchAction, BCState } from '@/store'
 import * as Bifold from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
@@ -19,22 +20,39 @@ jest.mock('@bifold/core', () => {
 
 jest.mock('react-native-bcsc-core', () => ({
   isBcscNativeError: jest.fn().mockReturnValue(false),
-  BcscNativeErrorCodes: {
-    KEYPAIR_GENERATION_FAILED: 'E_KEYPAIR_GENERATION_FAILED',
-  },
+  BcscNativeErrorCodes: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').BcscNativeErrorCodes,
 }))
 
-const mockCompleteVerification = jest.fn().mockResolvedValue(undefined)
-const mockUpdateUserMetadata = jest.fn().mockResolvedValue(undefined)
+const mockSaveCredentialRecord = jest.fn().mockResolvedValue(undefined)
+const mockUpdateVerificationStarted = jest.fn()
+const mockUpdateVerificationSkipped = jest.fn()
+const mockClearUserMetadata = jest.fn()
 const mockClearAuthorizationRequest = jest.fn().mockResolvedValue(undefined)
 
 jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
   __esModule: true,
   default: jest.fn(() => ({
-    completeVerification: mockCompleteVerification,
-    updateUserMetadata: mockUpdateUserMetadata,
     clearAuthorizationRequest: mockClearAuthorizationRequest,
   })),
+}))
+
+jest.mock('@/bcsc-theme/state/bcsc-credential/useBCSCCredential', () => ({
+  useBCSCCredential: () => ({ saveCredentialRecord: mockSaveCredentialRecord }),
+}))
+
+jest.mock('@/bcsc-theme/state/verification-progress/useVerificationProgress', () => ({
+  useVerificationProgress: () => ({
+    updateVerificationStarted: mockUpdateVerificationStarted,
+    updateVerificationSkipped: mockUpdateVerificationSkipped,
+  }),
+}))
+
+jest.mock('@/services/notifications/verificationReminders', () => ({
+  cancelVerificationReminders: jest.fn().mockResolvedValue(undefined),
+}))
+
+jest.mock('@/bcsc-theme/state/non-bcsc-identity/useNonBCSCIdentity', () => ({
+  useNonBCSCIdentity: () => ({ clearUserMetadata: mockClearUserMetadata }),
 }))
 
 describe('useVerificationResponseViewModel', () => {
@@ -63,10 +81,10 @@ describe('useVerificationResponseViewModel', () => {
 
   beforeEach(() => {
     jest.restoreAllMocks()
+    jest.clearAllMocks()
 
     // Reset mock implementations
-    mockCompleteVerification.mockResolvedValue(undefined)
-    mockUpdateUserMetadata.mockResolvedValue(undefined)
+    mockSaveCredentialRecord.mockResolvedValue(undefined)
     mockClearAuthorizationRequest.mockResolvedValue(undefined)
     mockGetCachedIdTokenMetadata.mockResolvedValue({ given_name: 'TestNickname' })
     mockRegistrationService.updateRegistration.mockResolvedValue(undefined)
@@ -100,14 +118,14 @@ describe('useVerificationResponseViewModel', () => {
         await result.current.handleAccountSetup()
       })
 
-      expect(mockUpdateUserMetadata).toHaveBeenCalledWith(null)
+      expect(mockClearUserMetadata).toHaveBeenCalled()
       expect(mockGetCachedIdTokenMetadata).toHaveBeenCalledWith({ refreshCache: true })
       expect(mockDispatch).toHaveBeenNthCalledWith(1, {
         type: BCDispatchAction.UPDATE_NICKNAME,
         payload: ['TestNickname'],
       })
       expect(mockRegistrationService.updateRegistration).toHaveBeenCalledWith('TestNickname')
-      expect(mockCompleteVerification).toHaveBeenCalledWith()
+      expect(mockSaveCredentialRecord).toHaveBeenCalledWith()
       expect(mockDispatch).toHaveBeenCalledWith({
         type: BCDispatchAction.UPDATE_SECURE_VERIFICATION_VIDEO_SUBMITTED_AT,
         payload: [undefined],
@@ -205,8 +223,39 @@ describe('useVerificationResponseViewModel', () => {
       expect(mockLogger.error).toHaveBeenCalled()
     })
 
-    it('logs and stops loading instead of surfacing a completeVerification failure', async () => {
-      mockCompleteVerification.mockRejectedValue(new Error('Complete verification failed'))
+    it('marks verification finished and cancels reminders only after the credential record is saved', async () => {
+      const { result } = renderHook(() => useVerificationResponseViewModel())
+
+      await act(async () => {
+        await result.current.handleAccountSetup()
+      })
+
+      // Nothing is left to resume on launch, and the user is no longer a first-time verifier
+      expect(mockUpdateVerificationStarted).toHaveBeenCalledWith(false)
+      expect(mockUpdateVerificationSkipped).toHaveBeenCalledWith(true)
+      expect(cancelVerificationReminders).toHaveBeenCalledWith(mockLogger)
+      const saved = mockSaveCredentialRecord.mock.invocationCallOrder[0]
+      expect(mockUpdateVerificationStarted.mock.invocationCallOrder[0]).toBeGreaterThan(saved)
+      expect(mockUpdateVerificationSkipped.mock.invocationCallOrder[0]).toBeGreaterThan(saved)
+      expect(jest.mocked(cancelVerificationReminders).mock.invocationCallOrder[0]).toBeGreaterThan(saved)
+    })
+
+    it('leaves verification unfinished and reminders scheduled when the credential record cannot be saved', async () => {
+      mockSaveCredentialRecord.mockRejectedValue(new Error('write failed'))
+
+      const { result } = renderHook(() => useVerificationResponseViewModel())
+
+      await act(async () => {
+        await result.current.handleAccountSetup()
+      })
+
+      expect(mockUpdateVerificationStarted).not.toHaveBeenCalled()
+      expect(mockUpdateVerificationSkipped).not.toHaveBeenCalled()
+      expect(cancelVerificationReminders).not.toHaveBeenCalled()
+    })
+
+    it('logs and stops loading instead of surfacing a credential record save failure', async () => {
+      mockSaveCredentialRecord.mockRejectedValue(new Error('Complete verification failed'))
 
       const { result } = renderHook(() => useVerificationResponseViewModel())
 
@@ -248,7 +297,7 @@ describe('useVerificationResponseViewModel', () => {
       })
 
       expect(mockClearAuthorizationRequest).toHaveBeenCalled()
-      expect(mockCompleteVerification.mock.invocationCallOrder[0]).toBeLessThan(
+      expect(mockSaveCredentialRecord.mock.invocationCallOrder[0]).toBeLessThan(
         mockClearAuthorizationRequest.mock.invocationCallOrder[0]
       )
     })
@@ -263,7 +312,7 @@ describe('useVerificationResponseViewModel', () => {
         await result.current.handleAccountSetup()
       })
 
-      expect(mockCompleteVerification).toHaveBeenCalledWith()
+      expect(mockSaveCredentialRecord).toHaveBeenCalledWith()
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.stringContaining('Failed to clean up verification process: Native delete failed')
       )
@@ -273,8 +322,8 @@ describe('useVerificationResponseViewModel', () => {
       expect(result.current.isSettingUpAccount).toBe(false)
     })
 
-    it('does not clear the authorization request when completeVerification never succeeds', async () => {
-      mockCompleteVerification.mockRejectedValue(new Error('Complete verification failed'))
+    it('does not clear the authorization request when the credential record is never saved', async () => {
+      mockSaveCredentialRecord.mockRejectedValue(new Error('Complete verification failed'))
 
       const { result } = renderHook(() => useVerificationResponseViewModel())
 
@@ -288,8 +337,7 @@ describe('useVerificationResponseViewModel', () => {
 
   describe('Complex scenarios', () => {
     it('should complete full account setup flow successfully', async () => {
-      mockCompleteVerification.mockResolvedValue(undefined)
-      mockUpdateUserMetadata.mockResolvedValue(undefined)
+      mockSaveCredentialRecord.mockResolvedValue(undefined)
       mockRegistrationService.updateRegistration.mockResolvedValue(undefined)
 
       const { result } = renderHook(() => useVerificationResponseViewModel())
@@ -299,12 +347,12 @@ describe('useVerificationResponseViewModel', () => {
       })
 
       // Verify all operations were called in order:
-      // updateUserMetadata → token refresh → updateRegistration → completeVerification → clearAuthorizationRequest
+      // clearUserMetadata → token refresh → updateRegistration → saveCredentialRecord → clearAuthorizationRequest
       const calls = [
-        mockUpdateUserMetadata.mock.invocationCallOrder[0],
+        mockClearUserMetadata.mock.invocationCallOrder[0],
         mockGetCachedIdTokenMetadata.mock.invocationCallOrder[0],
         mockRegistrationService.updateRegistration.mock.invocationCallOrder[0],
-        mockCompleteVerification.mock.invocationCallOrder[0],
+        mockSaveCredentialRecord.mock.invocationCallOrder[0],
         mockClearAuthorizationRequest.mock.invocationCallOrder[0],
       ]
 
@@ -313,8 +361,7 @@ describe('useVerificationResponseViewModel', () => {
       }
     })
 
-    it('should not call completeVerification when token refresh fails', async () => {
-      mockUpdateUserMetadata.mockResolvedValue(undefined)
+    it('should not save the credential record when token refresh fails', async () => {
       mockRegistrationService.updateRegistration.mockResolvedValue(undefined)
       mockGetCachedIdTokenMetadata.mockRejectedValue(new Error('Token refresh failed'))
 
@@ -326,7 +373,7 @@ describe('useVerificationResponseViewModel', () => {
 
       expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('Failed to clean up verification process'))
       expect(mockDispatch).not.toHaveBeenCalled()
-      expect(mockCompleteVerification).not.toHaveBeenCalled()
+      expect(mockSaveCredentialRecord).not.toHaveBeenCalled()
       expect(result.current.isSettingUpAccount).toBe(false)
     })
 
@@ -352,9 +399,9 @@ describe('useVerificationResponseViewModel', () => {
       })
 
       // Should still proceed with other operations even without device code
-      expect(mockUpdateUserMetadata).toHaveBeenCalledWith(null)
+      expect(mockClearUserMetadata).toHaveBeenCalled()
       expect(mockGetCachedIdTokenMetadata).toHaveBeenCalledWith({ refreshCache: true })
-      expect(mockCompleteVerification).toHaveBeenCalledWith()
+      expect(mockSaveCredentialRecord).toHaveBeenCalledWith()
     })
   })
 

@@ -5,8 +5,15 @@ on:
     branches: [main] # needed so codecov gets BASE coverage for comparison
   pull_request:
     branches: [main, 'release/**']
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened]
   merge_group:
+
+concurrency:
+  # Only PR runs share a group. Every other run, including the main builds that
+  # codecov compares against and Upload Remote Config waits on, gets a group of
+  # its own, so it's never cancelled.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   typecheck-test:
@@ -48,7 +55,7 @@ jobs:
           restore-keys: ${{ runner.os }}-yarn-
 
       - name: Install dependencies
-        run: yarn install --immutable
+        run: yarn install --immutable --mode=skip-build
 
       - name: Cache bcsc-core build output
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -70,7 +77,7 @@ jobs:
       # Secrets are being consolidated into the bcsc-mobile-app-cd 1Password vault;
       # OP_SERVICE_ACCOUNT_TOKEN is the single bootstrap secret that stays in GitHub.
       - name: Load secrets from 1Password
-        uses: 1password/load-secrets-action@70062d7a876d3eb6334754fa26efd2fbd90c32f2 # v5.0.1
+        uses: 1password/load-secrets-action@55bb48c218ea7595f76ba4566718d9d09d9ab9c8 # v5.0.2
         with:
           export-env: true
         env:
@@ -107,7 +114,7 @@ jobs:
           restore-keys: ${{ runner.os }}-yarn-
 
       - name: Install dependencies
-        run: yarn install --immutable
+        run: yarn install --immutable --mode=skip-build
 
       - name: Install formatting and linting tools
         run: brew install clang-format ktlint
@@ -160,6 +167,10 @@ jobs:
         working-directory: e2e
         run: yarn typecheck
 
+      - name: Lint
+        working-directory: e2e
+        run: yarn lint
+
       # E2E helper contracts (IDCheck circuit breaker, live-call exits, the test-API client), without devices or secrets.
       - name: Unit tests
         working-directory: e2e
@@ -210,7 +221,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: zulu
           java-version: 17

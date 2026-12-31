@@ -29,6 +29,7 @@ const createNavigation = (state: NavigationState | undefined) => ({
   navigate: jest.fn(),
   canGoBack: jest.fn(() => true),
   goBack: jest.fn(),
+  dispatch: jest.fn(),
   getState: jest.fn(() => state),
 })
 
@@ -92,7 +93,12 @@ describe('InternetStatusSystemCheck', () => {
 
       createCheck(navigation, true).onSuccess()
 
-      expect(navigation.goBack).toHaveBeenCalledTimes(1)
+      // Sourced from the modal, or SystemModal blocks it as an Android back button press
+      expect(navigation.dispatch).toHaveBeenCalledWith({
+        type: 'GO_BACK',
+        source: `${BCSCModals.InternetDisconnected}-key`,
+        target: `stack-${BCSCScreens.Home}`,
+      })
     })
 
     it('does not go back when the modal is not visible', () => {
@@ -100,7 +106,7 @@ describe('InternetStatusSystemCheck', () => {
 
       createCheck(navigation, true).onSuccess()
 
-      expect(navigation.goBack).not.toHaveBeenCalled()
+      expect(navigation.dispatch).not.toHaveBeenCalled()
     })
   })
 })

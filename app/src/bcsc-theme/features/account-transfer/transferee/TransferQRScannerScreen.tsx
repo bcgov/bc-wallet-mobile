@@ -1,9 +1,9 @@
 import QRScanner from '@/bcsc-theme/features/qr-core/QRScanner'
 import { useAbandonedTransferCleanup } from '@/bcsc-theme/hooks/useAbandonedTransferCleanup'
+import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { useAlerts } from '@/hooks/useAlerts'
-import { AccountSetupType, BCDispatchAction, BCState } from '@/store'
-import { useStore } from '@bifold/core'
+import { AccountSetupType } from '@/store'
 import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { default as React, useCallback, useMemo } from 'react'
@@ -21,7 +21,7 @@ type TransferQRScannerScreenProps = {
  * @returns A React element that renders the QR scanner for account transfer.
  */
 const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) => {
-  const [, dispatch] = useStore<BCState>()
+  const { updateAccountSetupType } = useVerificationProgress()
   const { pairingCodeScannedDuringTransferAlert } = useAlerts()
   const cleanUpAbandonedTransfer = useAbandonedTransferCleanup()
 
@@ -38,7 +38,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
       async () => {
         // action: "Verify instead" - a failed transfer may have authorized this device; undo it, then verify here
         await cleanUpAbandonedTransfer()
-        dispatch({ type: BCDispatchAction.ACCOUNT_SETUP_TYPE, payload: [AccountSetupType.AddAccount] })
+        updateAccountSetupType(AccountSetupType.AddAccount)
         navigation.dispatch(
           CommonActions.reset({
             index: 1,
@@ -47,7 +47,7 @@ const TransferQRScannerScreen = ({ navigation }: TransferQRScannerScreenProps) =
         )
       }
     )
-  }, [cleanUpAbandonedTransfer, dispatch, navigation, pairingCodeScannedDuringTransferAlert])
+  }, [cleanUpAbandonedTransfer, navigation, pairingCodeScannedDuringTransferAlert, updateAccountSetupType])
 
   // The instructions screen shows the wait and keeps scanning off until it ends
   const onRateLimited = useCallback(() => {

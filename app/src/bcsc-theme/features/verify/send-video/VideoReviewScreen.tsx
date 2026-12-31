@@ -1,11 +1,12 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
+import { useStepBackWithoutInput } from '@/bcsc-theme/hooks/useStepBackWithoutInput'
 import useVideoPrompts from '@/bcsc-theme/hooks/useVideoPrompts'
+import { useVerificationMedia } from '@/bcsc-theme/state/verification-media/useVerificationMedia'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { MediaCache } from '@/bcsc-theme/utils/media-cache'
 import { SELFIE_VIDEO_EXPIRY_CHECK_INTERVAL_MS, SELFIE_VIDEO_EXPIRY_MS } from '@/constants'
 import { useAlerts } from '@/hooks/useAlerts'
 import usePreventGestureBack from '@/hooks/usePreventGestureBack'
-import { BCDispatchAction, BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import { withAlert } from '@/utils/alert'
 import readFileInChunks from '@/utils/read-file'
@@ -18,7 +19,6 @@ import {
   TOKENS,
   useAnimatedComponents,
   useServices,
-  useStore,
   useTheme,
 } from '@bifold/core'
 import { CommonActions, useIsFocused } from '@react-navigation/native'
@@ -44,9 +44,9 @@ type VideoReviewScreenProps = {
   }
 }
 
-const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
+const VideoReviewContent = ({ navigation, route }: VideoReviewScreenProps) => {
   const { ColorPalette, Spacing } = useTheme()
-  const [, dispatch] = useStore<BCState>()
+  const { saveVideo, saveVideoThumbnail, clearVideo } = useVerificationMedia()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { width, height } = useWindowDimensions()
   const [paused, setPaused] = useState(false)
@@ -63,10 +63,6 @@ const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
   const { failedToReadFromLocalStorageAlert, videoPromptsMissingAlert } = useAlerts(navigation)
   const { refreshPrompts, isRefreshingPrompts } = useVideoPrompts()
   const { ButtonLoading } = useAnimatedComponents()
-
-  if (!videoPath || !videoThumbnailPath) {
-    throw new Error(t('BCSC.SendVideo.VideoReview.VideoErrorPath'))
-  }
 
   const styles = StyleSheet.create({
     pageContainer: {
@@ -105,10 +101,9 @@ const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
 
     logger.info('[VideoReview] Recording expired before it was submitted, discarding it')
     VerificationVideoCache.clearCache()
-    dispatch({ type: BCDispatchAction.SAVE_VIDEO, payload: [{ videoPath: undefined, videoDuration: undefined }] })
-    dispatch({ type: BCDispatchAction.SAVE_VIDEO_THUMBNAIL, payload: [''] })
+    clearVideo()
     navigation.replace(BCSCScreens.VideoExpired)
-  }, [dispatch, logger, navigation])
+  }, [clearVideo, logger, navigation])
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -144,7 +139,7 @@ const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
     isSubmittingRef.current = true
     setIsSubmitting(true)
 
-    dispatch({ type: BCDispatchAction.SAVE_VIDEO_THUMBNAIL, payload: [videoThumbnailPath] })
+    saveVideoThumbnail(videoThumbnailPath)
     navigation.dispatch(
       CommonActions.reset({
         index: 1,
@@ -176,8 +171,7 @@ const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
     }
 
     VerificationVideoCache.clearCache()
-    dispatch({ type: BCDispatchAction.SAVE_VIDEO, payload: [{ videoPath: undefined, videoDuration: undefined }] })
-    dispatch({ type: BCDispatchAction.SAVE_VIDEO_THUMBNAIL, payload: [''] })
+    clearVideo()
     navigation.goBack()
   }
 
@@ -220,7 +214,7 @@ const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
     setVideoLoaded(false)
     try {
       VerificationVideoCache.clearCache()
-      dispatch({ type: BCDispatchAction.SAVE_VIDEO, payload: [{ videoPath: undefined, videoDuration: undefined }] })
+      saveVideo({ videoPath: undefined, videoDuration: undefined })
 
       const readFileInChunksWithAlert = withAlert(readFileInChunks, failedToReadFromLocalStorageAlert)
       const videoFilePromise = readFileInChunksWithAlert(videoPath, logger)
@@ -230,10 +224,7 @@ const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
     } catch (error) {
       logger.error('Error caching video file:', error as Error)
     } finally {
-      dispatch({
-        type: BCDispatchAction.SAVE_VIDEO,
-        payload: [{ videoPath: videoPath, videoDuration: Math.floor(data.duration) }],
-      })
+      saveVideo({ videoPath, videoDuration: Math.floor(data.duration) })
       setVideoLoaded(true)
     }
   }
@@ -304,6 +295,34 @@ const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
       </TouchableOpacity>
     </ScreenWrapper>
   )
+}
+
+/**
+ * Shows the review once there is a recording to review. The camera is the only way in and always
+ * passes both paths, so the other branch is a backstop. It lives out here because the review's hooks
+ * (the expiry countdown, the back handling) must not run for a recording that is not there.
+ */
+const VideoReviewScreen = ({ navigation, route }: VideoReviewScreenProps) => {
+  const [logger] = useServices([TOKENS.UTIL_LOGGER])
+  const { videoPath, videoThumbnailPath } = route.params
+  const hasRecording = Boolean(videoPath && videoThumbnailPath)
+
+  useStepBackWithoutInput(!hasRecording, {
+    // Says which path is missing, never the paths themselves
+    report: () =>
+      logger.error('[VideoReview] Opened without a recording, going back to the instructions', {
+        has_video_path: Boolean(videoPath),
+        has_thumbnail_path: Boolean(videoThumbnailPath),
+      }),
+    // Where this screen's own back goes: the camera in between starts recording again as it comes into view
+    stepBack: () => navigation.navigate(BCSCScreens.VideoInstructions),
+  })
+
+  if (!hasRecording) {
+    return null
+  }
+
+  return <VideoReviewContent navigation={navigation} route={route} />
 }
 
 export default VideoReviewScreen

@@ -1,3 +1,4 @@
+import { CameraIssue, CameraIssueType } from '@/bcsc-theme/components/CameraIssue'
 import { PermissionDisabled } from '@/bcsc-theme/components/PermissionDisabled'
 import { QRScannerFrame } from '@/bcsc-theme/components/QRScannerFrame'
 import { LoadingScreen } from '@/bcsc-theme/contexts/BCSCLoadingContext'
@@ -10,6 +11,7 @@ import { useFocusEffect } from '@react-navigation/native'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
 import { useCameraPermission } from 'react-native-vision-camera'
 
@@ -29,7 +31,10 @@ const QRScanner = ({ isProcessing, onScan }: QRScannerProps) => {
   const { t } = useTranslation()
   const [torchActive, setTorchActive] = useState(false)
   const { hasPermission, requestPermission } = useCameraPermission()
-  const { isLoading: isPermissionLoading } = useAutoRequestPermission(hasPermission, requestPermission)
+  const { isLoading: isPermissionLoading, requestFailed: permissionRequestFailed } = useAutoRequestPermission(
+    hasPermission,
+    requestPermission
+  )
   const [scannerKey, setScannerKey] = useState(0)
   const { isErrorModalVisible } = useErrorAlert()
   const modalWasVisibleRef = useRef(false)
@@ -41,6 +46,7 @@ const QRScanner = ({ isProcessing, onScan }: QRScannerProps) => {
 
   const styles = StyleSheet.create({
     container: { flex: 1 },
+    cameraIssueContainer: { flex: 1, backgroundColor: ColorPalette.grayscale.black },
     torchButton: {
       position: 'absolute',
       bottom: Spacing.lg,
@@ -84,6 +90,13 @@ const QRScanner = ({ isProcessing, onScan }: QRScannerProps) => {
 
   if (isPermissionLoading) {
     return <LoadingScreen />
+  }
+  if (permissionRequestFailed) {
+    return (
+      <SafeAreaView style={styles.cameraIssueContainer}>
+        <CameraIssue type={CameraIssueType.PermissionFailed} />
+      </SafeAreaView>
+    )
   }
   if (!hasPermission) {
     return <PermissionDisabled permissionType="camera" />

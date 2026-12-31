@@ -1,5 +1,5 @@
-import { BCState } from '@/store'
-import { useStore } from '@bifold/core'
+import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
 import { useMemo } from 'react'
 
 /**
@@ -26,19 +26,16 @@ export type VerificationExitPolicy = {
 }
 
 export const useVerificationExitPolicy = (): VerificationExitPolicy => {
-  const [store] = useStore<BCState>()
-  const { verificationSkipped } = store.bcsc
-  const { developerModeEnabled } = store.preferences
+  const { verificationSkipped } = useVerificationProgress()
+  const { developerModeEnabled } = usePreferences()
 
   return useMemo(() => {
     // `undefined` (prompt not answered yet) only occurs on the prompt itself, whose exits are its own buttons
     const isFirstTimeVerifier = verificationSkipped === false
-    const isDeveloperMode = Boolean(developerModeEnabled)
-
     return {
       isFirstTimeVerifier,
-      showBackToHomeMenuRow: !isFirstTimeVerifier || isDeveloperMode,
-      isDeveloperMode,
+      showBackToHomeMenuRow: !isFirstTimeVerifier || developerModeEnabled,
+      isDeveloperMode: developerModeEnabled,
     }
   }, [verificationSkipped, developerModeEnabled])
 }

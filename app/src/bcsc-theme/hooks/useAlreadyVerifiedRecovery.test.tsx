@@ -1,3 +1,4 @@
+import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
 import * as Bifold from '@bifold/core'
 import * as Navigation from '@react-navigation/native'
@@ -5,17 +6,17 @@ import { renderHook } from '@testing-library/react-native'
 import useAlreadyVerifiedRecovery from './useAlreadyVerifiedRecovery'
 
 const mockCheckVerificationStatus = jest.fn()
-// Factory mock (not automock) so the real token service — and the store module it pulls in — is
-// never loaded, which the wholesale @bifold/core mock below would break.
+// Factory mocks (not automock) so the real token service and device codes hook — and the store module
+// they pull in — are never loaded, which the wholesale @bifold/core mock below would break.
 jest.mock('@/bcsc-theme/services/hooks/useTokenService', () => ({
   __esModule: true,
   useTokenService: () => ({ checkVerificationStatus: mockCheckVerificationStatus }),
 }))
+jest.mock('@/bcsc-theme/state/device-codes/useDeviceCodes', () => ({ useDeviceCodes: jest.fn() }))
 jest.mock('@bifold/core', () => ({
   __esModule: true,
   TOKENS: { UTIL_LOGGER: 'UTIL_LOGGER' },
   useServices: jest.fn(),
-  useStore: jest.fn(),
 }))
 jest.mock('@/contexts/NavigationContainerContext', () => ({
   navigationRef: { isReady: () => false, getCurrentRoute: () => undefined },
@@ -27,15 +28,15 @@ const mockReset = Navigation.CommonActions.reset as jest.Mock
 
 const mockLogger = { error: jest.fn(), debug: jest.fn(), info: jest.fn(), warn: jest.fn() }
 
-const setStore = (bcscSecure: Record<string, unknown>) => {
-  jest.mocked(Bifold).useStore.mockReturnValue([{ bcscSecure }, jest.fn()] as any)
+const setDeviceCodes = (codes: { deviceCode?: string; userCode?: string }) => {
+  jest.mocked(useDeviceCodes).mockReturnValue(codes as ReturnType<typeof useDeviceCodes>)
 }
 
 describe('useAlreadyVerifiedRecovery', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     jest.mocked(Bifold).useServices.mockReturnValue([mockLogger] as any)
-    setStore({ deviceCode: 'device-code', userCode: 'user-code' })
+    setDeviceCodes({ deviceCode: 'device-code', userCode: 'user-code' })
   })
 
   describe('recoverFromAlreadyVerified', () => {
@@ -73,7 +74,7 @@ describe('useAlreadyVerifiedRecovery', () => {
     })
 
     it('returns false without calling the token endpoint when the device codes are missing', async () => {
-      setStore({})
+      setDeviceCodes({})
 
       const { result } = renderHook(() => useAlreadyVerifiedRecovery())
       const recovered = await result.current.recoverFromAlreadyVerified()

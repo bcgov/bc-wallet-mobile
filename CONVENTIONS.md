@@ -1,6 +1,6 @@
 # Conventions
 
-Design and UI/UX decisions for bc-wallet-mobile. Add an entry here when a pattern is established or an approach is explicitly chosen over an alternative.
+Engineering and design conventions for bc-wallet-mobile. Add an entry here when a pattern is established or an approach is explicitly chosen over an alternative.
 
 ---
 
@@ -108,6 +108,9 @@ from accessibility until available, then disables it for good once pressed so re
 taps cannot cancel twice. Video-call setup also shows its longer-wait message at that threshold;
 cancelling stops setup and returns to Start Video Call. Video submission preserves its
 existing cancellation destination: verification-method selection (#4585).
+When video submission fails after its automatic retries, Try again appears above Cancel and both show at
+once, without the 10-second delay; Cancel stays while a retry runs. Try again resends only the uploads that
+didn't finish (#4826).
 Startup and post-call verification checks have no Cancel control. Post-call checks
 show the existing verification message without a progress bar.
 
@@ -242,7 +245,11 @@ in place of the preview, with a title and a description that say what is wrong. 
 a denied permission only. The screen keeps its way out: the card scan screen keeps "Enter manually" (and adds
 Try again after a camera failure) in `ScanSerialScreenWrapper`, and the headerless photo and video screens turn
 the stack header on (`headerShown: !device`) so the user can go back. Runtime camera errors on the photo and
-video screens still go to the error modal (see above).
+video screens still go to the error modal (see above). A permission request that throws is not a denial either:
+when `useAutoRequestPermission` reports `requestFailed`, render
+`<CameraIssue type={CameraIssueType.PermissionFailed} />` (inside `ScanSerialScreenWrapper` on the card scan
+screen), and the user goes back and opens the camera again (#5312). The photo and video routes carry their
+progress header hidden, and the screen turns it on for a camera issue.
 
 **Why:** a phone without a usable rear camera showed "Camera permission required" with permission granted, or
 a generic error that took "Enter manually" with it (#5030).
@@ -301,8 +308,9 @@ connection behind that would have stalled the next attempt.
 
 Facts that decide whether a settings row exists, such as the account security method behind
 "Change PIN", live in secure state (`store.bcscSecure`): hydrated from the native account record at
-launch and updated wherever the user changes them. A screen reads them synchronously; it never reads
-them natively on focus and re-renders, and a row whose gate is still unknown stays hidden.
+unlock and updated wherever the user changes them. A screen reads them synchronously through their
+store hook (`useAppSecurity` for the security method); it never reads them natively on focus and
+re-renders, and a row whose gate is still unknown stays hidden.
 
 **Why:** the settings sections animate layout changes (`LinearTransition`), so a row that appears or
 disappears after mount slides every row below it. "Change PIN" rendered on a default and was dropped
@@ -406,15 +414,19 @@ resulting error to the alert. For a single failure outside a flow, use `createFa
 
 - When something that fails silently could explain a step's failure, pass its health as that step's
   `context`, only on the steps it could explain. Use status codes only, never values: `getPushTokenStatus`
-  (placeholder push tokens) and `getAccountReadStatus` from bcsc-core (why `getAccount` resolved null). Call
-  `getAccountReadStatus` only after `getAccount` returns null, and never let a diagnostic call replace the
+  (placeholder push tokens) and `getAccountReadStatus` from bcsc-core (why `readAccount` resolved null). Call
+  `getAccountReadStatus` only after `readAccount` returns null, and never let a diagnostic call replace the
   real failure. `withAccount` already does this: its `AccountNotFoundError` carries the status as `readContext`.
 
 ## Derived state: compute it from its inputs, don't store a flag
 
-State that follows from other state is derived on read through a rule, a selector and a hook, never saved as a
-flag that something has to remember to set and clear. The three live together in `bcsc-theme/state/<domain>/`;
-`state/` holds only derived, UI-free state, not actions or API calls. The card expiry phase
+State that follows from other state is derived on read, never saved as a flag that something has to remember
+to set and clear. For store-backed state that means a rule, a selector and a hook, which live together in
+`bcsc-theme/state/<domain>/`; `state/` is UI-free and makes no API calls. A domain may also keep its own
+storage module there (`state/contacts/pinned-contacts-store.ts`), used only by that domain's hook, so the hook
+alone knows where the data lives. A store-backed domain's hook also owns that domain's writes: see "Writes" in
+[`docs/guides/derived-state-refactor.md`](docs/guides/derived-state-refactor.md). Facts that live in device
+storage owned by one service follow "Facts outside the store" in the same guide. The card expiry phase
 (`bcsc-theme/state/account/`) is the example:
 
 - `getAccountPhase` (`account-phase.ts`) is the only definition of "expired" and "expiring soon".
@@ -434,8 +446,9 @@ flag that something has to remember to set and clear. The three live together in
   Card expiry and the verification rule both take it from `selectVerificationState`. A cancelled card is inactive and
   still goes to the device-invalidated screen: the account-change check sends it there.
 - `needsFreshStart` (from `getVerificationState`) marks a registration cancelled or expired before setup finished. Home
-  shows Start verification for it, the verify stack opens on the setup question, and pressing Start runs the same restart
-  a renewal does (`useRestartVerificationAction`), so a stale review request or video is never resumed.
+  shows Start verification for it, the verify stack opens on the setup question, and pressing Start, or Continue on the
+  verify prompt, runs the same restart a renewal does (`useRestartVerificationAction`), so a stale review request or video
+  is never resumed.
 
 The `unknown` phase (verified, but no usable date and no server signal) shows nothing; a notice is never built
 from data that did not load. Expiry is not refreshed at midnight or on foreground; it re-derives on the next
@@ -499,13 +512,42 @@ TypeScript assembles the claims; native code reads the device values and does th
 random `device_id` every time and no `device_name`, Android pairing left out `app_set_id`, and iOS quick login
 left out `has_other_accounts`. One builder gives both tokens the same claims on both platforms.
 
+The session refresh and device code exchange bodies follow the same split, in `token-request-bodies.ts`
+(`bcsc-theme/utils/`).
+
+- The form is sent as the raw string, in a fixed parameter order, with no URL encoding. Keep it a template string:
+  `URLSearchParams` or an object handed to axios would percent-encode the `urn:` colons the server receives today.
+- The assertion's `jti` differs by platform, as it shipped: the vendor ID on iOS (constant per install), a new UUID
+  on Android. Align them once IAS confirms nothing depends on it (#4421).
+
+## Registration body: the document in TypeScript, the device key in native code
+
+The dynamic client registration body is built by `registration-body.ts` (`bcsc-theme/utils/`): for the first
+registration, nickname updates and key recovery's re-registration. Its `device_info` carries the device claims from
+`buildDeviceClaims`, plus the attestation, as an unsigned JWT.
+
+- `getRegistrationKey` is the only native call. It returns the newest device key, the one `signJWT` signs with. It
+  generates a key when there is none, and on iOS also when the newest can't be read. It rejects with the E_120_* codes
+  registration has always used.
+- The key's `n` and `e` keep each platform's encoding: iOS standard base64 with the DER sign byte, Android unpadded
+  base64url. IAS stores and echoes them as sent, so compare moduli through `jwk-modulus.ts`, never as strings.
+- The `device_info` header keeps each platform's form as well: Android's has `typ: JWT`, iOS's does not.
+- Native `getDynamicClientRegistrationBody` stays only until the two versions have been compared on a real device;
+  ESLint blocks its import.
+
+**Why:** Swift and Kotlin each assembled the same document, about 150 lines apiece around a few lines of key access.
+One builder keeps the platforms from drifting, and keeping each platform's encodings leaves every request IAS receives
+as it was.
+
 ## Device clock: no token request while it is off
 
 The `Date` header of the status call is the clock check. `ServerStatusProvider` records it on the API client
 at startup and on every return to the foreground. A failed check drops the reading; going to the background
 drops it too, along with any status fetch still in flight. A token request with no reading runs the check
-first, and goes ahead only if the check fails. While the device clock is five minutes or more off, the client
-refuses token requests before sending them, since each carries an assertion stamped by that clock. An IAS 401
+first, and goes ahead if the check fails or takes longer than `CLOCK_CHECK_MAX_WAIT_MS`, so a slow status call
+cannot hold up unlock. The 401 below then catches a clock that is off. While the device clock is five minutes or
+more off, the client refuses token requests before sending them, since each carries an assertion stamped by that
+clock. An IAS 401
 rejecting an assertion for its time stamp (`Assertion Token was issued in the future` or `… is expired`) maps
 to `CLOCK_SKEW_ERROR` as well. Both show the clock alert through the global alert policy, and unlock never runs
 key recovery for them.
@@ -517,6 +559,25 @@ unlock recovers as for any other 401. With no usable `Date` header the clock is 
 **Why:** with the clock an hour ahead, every token refresh failed with a generic 2111, and unlock took it for
 a key problem and ran key recovery. Fixing the clock is the only fix.
 
+## Verification deadlines: confirm a lapsed copy with IAS
+
+The app keeps a copy of the device code's deadline (`deviceCodeExpiresAt`, and the authorization request's
+`expiry`), but IAS can move its own without telling the app: approving a request gives the device a new window
+to collect its tokens. The copy schedules reminders and says when to ask IAS; it ends a session only when there
+is no way to ask.
+
+- A device IAS has issued tokens to has only setup left: the expired-session check does not run for it
+  (`isDeviceVerifiedByIas`), and ignores a refusal that lands after the pending-review screen exchanged the code.
+- Once the copy lapses, `VerificationSessionExpiredSystemCheck` asks IAS with a request that authenticates with
+  the device code, the send-video request's status. Only a 401 ends the session. A 401 blamed on the device
+  clock, or no answer, lets the user carry on; the next mount asks again. `useEvidenceService` follows the same
+  rule for its own calls: a 401 blamed on the device clock shows the clock alert, not the expired-session modal.
+- With no send-video request (before one is made, in person, live call), the lapsed copy stands: the token
+  endpoint would exchange the code rather than just check it.
+
+**Why:** users whose send-video request was approved after the copy lapsed were sent to "Verification session
+expired", whose only button resets the app, though IAS would still have issued their tokens.
+
 ## PIN lockout: one schedule, counted before the PIN is checked
 
 Wrong PINs are counted, and lockouts enforced, in TypeScript, the same on iOS and Android. Native `verifyPIN`
@@ -527,8 +588,8 @@ only says whether a PIN is right.
   after it for 1 day. The wrong PIN before each lock comes with a warning.
 - `pin-lockout-service.ts` (`bcsc-theme/features/auth/services/`) owns the attempt record, an AsyncStorage key
   of its own (`BCLocalStorageKeys.PinAttempts`), and is the only caller of native `verifyPIN`; ESLint blocks
-  the import everywhere else. Check a PIN with `verifyPinWithLockout` and read the lock with `readPinLockout`,
-  which works before the app is unlocked.
+  the import in the rest of `app/src/bcsc-theme`, apart from `*.test.ts` and `*.test.tsx` files. Check a PIN
+  with `verifyPinWithLockout` and read the lock with `readPinLockout`, which works before the app is unlocked.
 - The attempt is saved **before** the PIN is checked, so closing the app during a check cannot buy a guess
   that was never counted. If the record cannot be read or saved the PIN is not checked and the unlock fails
   with an error; a lock is never assumed away.
@@ -545,8 +606,9 @@ and the three are saved together and cleared together.
 
 - `device-registration.ts` (`bcsc-theme/services/`) is the only code that reads, saves and clears the
   registration. Hooks reach it through `saveRegistration` and `clearRegistration` in `useSecureActions`, which
-  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and any
-  `getToken`, `setToken` or `deleteToken` of `TokenType.Registration`, everywhere else.
+  also keep the token in app state. ESLint blocks native `setRegistration` and `clearRegistration`, and direct
+  `getToken`, `getTokenWithDiagnostics`, `setToken` or `deleteToken` calls that pass `TokenType.Registration`,
+  everywhere else in `app/src`, apart from `*.test.ts` and `*.test.tsx` files.
 - A registration the server returns (create, update, or a rotated token) is saved with one native call. It
   writes the token first, then the client ID and issuer; if the second write fails the first is put back, so a
   failed save leaves the previous registration in place.
@@ -587,8 +649,8 @@ although the same account would have been usable again as soon as the lock ended
 
 ## Root phase transitions: a declarative switch that slides
 
-`BCSCRootStack` registers exactly one route, the current phase's (`loading | onboarding | auth | recovery |
-verify | main`), decided by `getRootPhase` (`state/root/root-phase.ts`) from the store and the routing
+`BCSCRootStack` registers exactly one route, the current phase's (`loading | update | onboarding | auth |
+recovery | verify | main`), decided by `getRootPhase` (`state/root/root-phase.ts`) from the store and the routing
 facts the root's ViewModel holds. `useRootStackViewModel` (`navigators/useRootStackViewModel.ts`) reads it
 through `useRootPhase` and owns the startup effects, the once-per-session verification routing and the
 transition decided for each change; the navigator holds the route table and the session
@@ -600,6 +662,17 @@ from the route being left and the one being entered:
 - Into `loading`, `auth` or `onboarding` (a lock, a removed account, a factory reset): no animation. The agent
   provider is disabled in the same commit and the store is cleared under the outgoing stack, so it must
   unmount at once rather than linger for a slide.
+- Into `update` (the server's minimum build is above this one): no animation, for the same reason. It is read from
+  the server status, which refreshes each time the app becomes active, so it can cut off anything, an ongoing
+  verification call included (the call screen ends the call as it unmounts). A failed refresh keeps the block; only
+  an answer from the server lifts it. Startup does not wait for the first status just to check the minimum: the
+  current phase can open first, and a later unsupported result cuts to `update` as soon as it arrives. A failed
+  first fetch lets startup carry on, and the minimum is not persisted, so a relaunch offline is not blocked. A user
+  resuming verification still waits for the first status to determine whether to resume or show the outage fallback.
+  Home and the verify prompt do not wait for the status either, so until it arrives the server counts as available
+  and an outage shows late. Entering verification needs IAS, so the buttons that start it wait for the first status
+  through `useServerStatusGate`, spinning in place. A minimum raised later cuts in at once rather than waiting for a safe point: it is rare, it almost
+  always lands just after the app becomes active, and the server no longer supports the build. Auto-lock keeps running behind the screen while the app is unlocked.
 - A change hidden by the global loading overlay: no animation. The device-auth callers of
   `handleSuccessfulAuth` release their overlay in the same continuation as the dispatch, and the overlay
   provider applies that release one commit late (see "Waiting screens"), so the change is decided beneath
@@ -627,6 +700,15 @@ navigation action, is two sources of truth that can disagree, across unlock, loc
 `continueVerificationProcess` callers, `useLeaveVerification`, the once-per-session resume and the outage
 fallback. The declarative switch had the slide available all along; it only needed the animation turned
 back on and told which way each change goes.
+
+**Why each phase is its own stack**, and not a `Group` on one navigator or an Expo Router route group: a phase
+stack is a lifetime as well as a route table. Its hooks, its loading gate and its choice of first screen start
+when the phase is entered and end when it is left, and a `Group` can hold none of them. On one navigator, a route
+that two phases share would also stay open across the change between them, because React Navigation keeps every
+open route whose name is still registered: a no-internet modal open at a lock would be left with nothing beneath
+it. A `Group` is for sharing registrations between stacks, as `renderSystemModals` does. Expo Router brings its
+own navigation core, while Bifold's screens import React Navigation 6, and it needs Expo, which the app removed.
+Look at it again if Bifold moves off React Navigation 6.
 
 ## Safe areas: chrome in view on its first frame reads the hook
 
@@ -660,15 +742,67 @@ keeps them that way under the phone's colour inversion settings:
 **Why:** with colour inversion on, the Add device QR code showed light on dark and the other phone could not scan it
 (#4768).
 
-## Comments: TSDoc on functions, "why not what" everywhere else
+## Login pushes: take the request from wherever the OS left it
 
-A function's doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`.
-Leave types out of the tags; the signature already has them. Leave out a tag that would only repeat the
-parameter name or its type (`@param props`, `@returns void`), and a doc block whose summary only restates the
-function's name. For an async function, say when the promise resolves or rejects if the type doesn't make it
-obvious. Every other comment explains why, an assumption, or an invariant, never what the next line
-does. No section banners and no commented-out code. `eslint-plugin-tsdoc` (`tsdoc/syntax`) checks the
-syntax: code samples go in fenced blocks under `@example`, and a literal `{`, `}` or `>` goes in backticks.
+A login request from a saved device reaches the login screen however the user opens the app, not only when they tap
+its notification:
+
+- The FCM background handler is registered at module scope (`createFcm`, called from `App.tsx`), not from a React
+  effect. A push to an Android app that isn't running starts its JS without mounting `<App>`, and the handler
+  captures the request there for when the app opens.
+- On iOS, each time the app comes to the foreground it takes the login requests still in Notification Centre and
+  removes them, so a later tap can't reopen a used request. iOS runs no app code for a push to a force-quit app, and
+  may not wake a backgrounded one. Android can't do the same, as the notification it shows doesn't carry the push's
+  data; it already clears all notifications when the app opens.
+- Every route goes through the same background capture: held in memory, only the newest kept, dropped once expired,
+  and handed to `PairingService`, which opens the login screen after unlock. A request already handed off isn't
+  handed off again until it expires, whichever route brings it back: Notification Centre can still show one that a
+  tap or an earlier read has handled.
+
+**Why:** a user who started a login from a saved device and opened the app from its icon, rather than the
+notification, landed on Home with no login screen.
+
+## Comments: "why, not what"; a doc comment is TSDoc
+
+Default to no comment. A comment explains why, an assumption, or an invariant, in 1–3 lines, never what the next
+line does. No section banners and no commented-out code.
+
+A doc comment goes on an exported function, hook or type, and only when it says something the signature can't:
+a side effect, a thrown error, a unit, an accepted range, what `null` means, or, for an async function, when the
+promise resolves or rejects. Internal helpers get none. Existing doc comments stay until the code they describe
+changes.
+
+A doc comment is TSDoc: a summary, then `@param name - description` and `@returns description`. Leave types out
+of the tags; the signature already has them. Leave out a tag that would only repeat the parameter name or its
+type (`@param props`, `@returns void`), and a summary that only restates the name. Tag lines don't count toward
+the 1–3 lines. `eslint-plugin-tsdoc` (`tsdoc/syntax`) checks the syntax: code samples go in fenced blocks under
+`@example`, and a literal `{`, `}` or `>` goes in backticks.
 
 **Why:** the tags describe what the types can't (units, accepted ranges, what `null` means), and one shape
 for every doc comment is easier to read and review than a mix of TSDoc and bare summaries.
+
+## Render-time throws: wait or step back, never the error screen
+
+A throw while a component renders takes the whole app to the error boundary's "Problem" card: the store and
+navigation unmount with it, and the user loses their place. A screen does not throw for something it can
+wait out or walk away from.
+
+- **No agent yet, or no longer.** A screen that calls a Bifold hook that needs the agent as it renders
+  (`useAgent`, `useConnectionByOutOfBandId`), or renders a Bifold screen that does (`Connection`), is
+  registered through `withAgentReadyGate` (`features/agent/AgentReadyGate.tsx`), built once at module scope.
+  The gate shows a spinner until the agent is ready, and a retry when it failed to start. Guarding the ways
+  in is not enough: the agent can be torn down under a mounted screen (a factory reset, a restart that fails).
+- **Opened without its input.** A screen left without something it cannot render without (a route param, a
+  value in the store) calls `useStepBackWithoutInput` (`hooks/useStepBackWithoutInput.ts`) and renders
+  nothing. The hook logs the problem once and steps back once the screen is the one in view, to wherever the
+  screen's own back goes. Log which input is missing, never its value. When hooks follow the check, it lives
+  in an outer component that mounts the real screen only with its input (`TakeVideoScreen`,
+  `VideoReviewScreen`): returning early between hooks is its own crash the next time the input changes.
+
+A hook that cannot work without its context still throws (`useBCSCApiClient`, the missing-provider checks).
+Its callers have nothing to render without it, and the root keeps them from rendering at all: it drops the
+outgoing stack in the render that changes the phase (see "Root phase transitions"; pinned by
+`RootStack.phase-cut.test.tsx`).
+
+**Why:** the "Problem" card is for bugs nobody planned for. Each of these has a plain way out, and the card
+hid it behind a remount of the whole app.

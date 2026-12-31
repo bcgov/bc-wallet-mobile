@@ -28,7 +28,7 @@ describe('NotificationActionCard', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseServerStatus.mockReturnValue({ isAvailable: true })
+    mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: true })
   })
 
   it('renders the title and description', () => {
@@ -78,17 +78,39 @@ describe('NotificationActionCard', () => {
     })
 
     it('opens the service outage screen instead of onPress when IAS is down', () => {
-      mockUseServerStatus.mockReturnValue({ isAvailable: false })
+      mockUseServerStatus.mockReturnValue({ isAvailable: false, hasChecked: true })
       const { getByTestId } = renderCard({ requiresServerStatus: true })
 
       fireEvent.press(getByTestId(testIdWithKey('ViewNotification')))
 
       expect(baseProps.onPress).not.toHaveBeenCalled()
-      expect(useNavigation().navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage, {})
+      expect(useNavigation().navigate).toHaveBeenCalledWith(BCSCModals.ServiceOutage)
+    })
+
+    it.each([
+      ['runs onPress', true, 1, 0],
+      ['opens the service outage screen', false, 0, 1],
+    ])('waits on the button for the first status, then %s', (_label, isAvailable, presses, outages) => {
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false })
+      const { getByTestId, rerender } = renderCard({ requiresServerStatus: true })
+
+      fireEvent.press(getByTestId(testIdWithKey('ViewNotification')))
+      expect(getByTestId(testIdWithKey('ViewNotification'))).toBeDisabled()
+      expect(baseProps.onPress).not.toHaveBeenCalled()
+
+      mockUseServerStatus.mockReturnValue({ isAvailable, hasChecked: true })
+      rerender(
+        <BasicAppContext>
+          <NotificationActionCard {...baseProps} requiresServerStatus />
+        </BasicAppContext>
+      )
+
+      expect(baseProps.onPress).toHaveBeenCalledTimes(presses)
+      expect(useNavigation().navigate).toHaveBeenCalledTimes(outages)
     })
 
     it('ignores IAS status when requiresServerStatus is not set', () => {
-      mockUseServerStatus.mockReturnValue({ isAvailable: false })
+      mockUseServerStatus.mockReturnValue({ isAvailable: false, hasChecked: true })
       const { getByTestId } = renderCard()
 
       fireEvent.press(getByTestId(testIdWithKey('ViewNotification')))

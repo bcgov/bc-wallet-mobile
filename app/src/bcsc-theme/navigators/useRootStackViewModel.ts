@@ -1,7 +1,8 @@
+import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { ErrorRegistry } from '@/errors'
 import { BCDispatchAction, BCState } from '@/store'
-import { isProductionBundle, isProductionEnvironment } from '@/utils/environment'
+import { isBCServicesCardBundle, isProductionBundle, isProductionEnvironment } from '@/utils/environment'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,11 +10,17 @@ import { useInitializeAccountStatus } from '../api/hooks/useInitializeAccountSta
 import useThirdPartyKeyboardWarning from '../api/hooks/useThirdPartyKeyboardWarning'
 import { useLoadingScreen } from '../contexts/BCSCLoadingContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
-import { useFcmService } from '../features/fcm'
+import { useProcessPendingChallenges } from '../features/fcm'
 import { useBCSCApiClientState } from '../hooks/useBCSCApiClient'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
+import { useSystemModalsOnPhaseStack } from '../hooks/useSystemModalsOnPhaseStack'
+import { useAccount } from '../state/account/useAccount'
+import { useAppSecurity } from '../state/app-security/useAppSecurity'
 import { RootPhase } from '../state/root/root-phase'
 import { useRootPhase } from '../state/root/useRootPhase'
+import { AppUpdate } from '../state/update/app-update'
+import { useAppUpdate } from '../state/update/useAppUpdate'
+import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
 import { useVerificationState } from '../state/verification/useVerificationState'
 import { toAppError } from '../utils/native-error-map'
 import {
@@ -34,7 +41,10 @@ import {
  */
 const useVerificationRouting = (appReady: boolean) => {
   const [store, dispatch] = useStore<BCState>()
+  const { hasAccount } = useAccount()
+  const { didAuthenticate } = useAppSecurity()
   const { needsVerification, isVerified, isVerificationInProgress, isCardInactive } = useVerificationState()
+  const { verificationSkipped, verificationStarted } = useVerificationProgress()
   const { isAvailable: isServerAvailable, hasChecked: serverStatusChecked } = useServerStatus()
   const [verifyPromptAnswered, setVerifyPromptAnswered] = useState(false)
   // Once per session: whether the auto-resume below has been decided. State, not a ref, so the
@@ -46,27 +56,34 @@ const useVerificationRouting = (appReady: boolean) => {
   // are reset by hand: onboarding again after a removal is due the prompt like a fresh install, and an
   // unlock resumes a started verification like a relaunch does (the lock cleared the in-progress status)
   useEffect(() => {
-    if (store.bcsc.hasAccount === false || store.authentication.didAuthenticate === false) {
+    if (hasAccount === false || didAuthenticate === false) {
       setVerifyPromptAnswered(false)
       setResumeEvaluated(false)
     }
-  }, [store.bcsc.hasAccount, store.authentication.didAuthenticate])
+  }, [hasAccount, didAuthenticate])
 
   // Has an account, is unlocked and needs no session recovery: Home or Verify is the next screen
-  const signedIn =
-    store.bcsc.hasAccount &&
-    store.authentication.didAuthenticate !== false &&
-    store.bcscSecure.sessionRecoveryRequired !== true
+  const signedIn = hasAccount && didAuthenticate !== false && store.bcscSecure.sessionRecoveryRequired !== true
 
   // Started verification (prompt, Home card, renewal or v3 upgrade), whether or not they skipped the
   // prompt, and has neither finished nor re-entered the flow yet. A deactivated card is renewed from
   // Home, not resumed
-  const wantsToResumeVerification = store.bcsc.verificationStarted === true && needsVerification && !isCardInactive
+  const wantsToResumeVerification = verificationStarted && needsVerification && !isCardInactive
 
   // A user who has started verification and is not verified is routed back to the step they left off on
   // Runs exactly once per session so the user isn't stuck in verification
   useEffect(() => {
-    if (resumeEvaluated || !appReady || !signedIn || !serverStatusChecked) {
+    if (resumeEvaluated || !appReady || !signedIn) {
+      return
+    }
+
+    // The user started from Home before the first status arrived: there is nothing left to resume
+    if (isVerificationInProgress) {
+      setResumeEvaluated(true)
+      return
+    }
+
+    if (!serverStatusChecked) {
       return
     }
 
@@ -81,10 +98,26 @@ const useVerificationRouting = (appReady: boolean) => {
     if (wantsToResumeVerification) {
       dispatch({ type: BCDispatchAction.UPDATE_SECURE_IN_VERIFY_FLOW, payload: [true] })
     }
-  }, [dispatch, resumeEvaluated, appReady, signedIn, serverStatusChecked, isServerAvailable, wantsToResumeVerification])
+  }, [
+    dispatch,
+    resumeEvaluated,
+    appReady,
+    signedIn,
+    isVerificationInProgress,
+    serverStatusChecked,
+    isServerAvailable,
+    wantsToResumeVerification,
+  ])
 
-  // Wait for server status before rendering app, if the server is down, the user will see the outage screen
-  const awaitingStatusForResume = !serverStatusChecked && signedIn && wantsToResumeVerification && !verifyPromptAnswered
+  // Wait for server status before rendering app, if the server is down, the user will see the outage screen.
+  // Only for a resume still to be decided: a user already in the flow, or who left it, is never sent back here
+  const awaitingStatusForResume =
+    !serverStatusChecked &&
+    signedIn &&
+    wantsToResumeVerification &&
+    !verifyPromptAnswered &&
+    !resumeEvaluated &&
+    !isVerificationInProgress
 
   // The auto-resume dispatch (effect above) hasn't landed yet. Keep VerifyStack mounted through this
   // window so Home doesn't flash first, and so the outage fallback has a stack for its prompt. Once
@@ -100,13 +133,11 @@ const useVerificationRouting = (appReady: boolean) => {
   // This prompt controls if the user is sent back into the verification stack or can continue into the main app
   // the value is only set when the user interacts with the prompt and is reset on a factory reset
   const showVerifyPrompt =
-    !verifyPromptAnswered &&
-    ((store.bcsc.verificationSkipped === undefined && needsVerification) || resumeBlockedByOutage)
+    !verifyPromptAnswered && ((verificationSkipped === undefined && needsVerification) || resumeBlockedByOutage)
 
   // Render the verify journey when the prompt is due, OR whenever verification is actively in
-  // progress. Combining both into a single VerifyStack render keeps it mounted across the prompt →
-  // in-progress transition, so VerifyPrompt → AccountSetup animates as an in-stack slide instead of
-  // a RootStack swap.
+  // progress. Combining both keeps the phase on verify from the prompt to in progress, so the next
+  // step slides in within one verify stack.
   const showVerifyStack = showVerifyPrompt || pendingVerificationResume || (!isVerified && isVerificationInProgress)
 
   // Answering the prompt settles the startup resume too: Skip on the outage fallback is the user's way to
@@ -169,6 +200,8 @@ export interface RootStackViewModel {
    * phases are entered without an animation, so no stack lingers without them.
    */
   inSession: boolean
+  /** Whether the app is unlocked. The update route keeps auto-lock running while it is. */
+  isUnlocked: boolean
   /** Whether the main stack mounts under the id-token provider. */
   isVerified: boolean
   /** The verify route's navigation key. A change drops the route and registers it afresh. */
@@ -190,14 +223,18 @@ export interface RootStackViewModel {
 export const useRootStackViewModel = (): RootStackViewModel => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
-  const [loadState] = useServices([TOKENS.LOAD_STATE])
+  const { environment } = useDeveloperSettings()
+  const [loadState, logger] = useServices([TOKENS.LOAD_STATE, TOKENS.UTIL_LOGGER])
   const { isClientReady } = useBCSCApiClientState()
-  const fcmService = useFcmService()
   const { emitErrorModal } = useErrorAlert()
   const { initializingAccount } = useInitializeAccountStatus()
   const { isVerified, isDeviceVerifiedByIas } = useVerificationState()
+  const { verificationStarted } = useVerificationProgress()
   const { isLoading: globalLoading } = useLoadingScreen()
+  const { didAuthenticate } = useAppSecurity()
+  const appUpdate = useAppUpdate()
   useSystemChecks(SystemCheckScope.STARTUP)
+  useSystemModalsOnPhaseStack()
   useThirdPartyKeyboardWarning()
 
   // State, API client and account are all ready
@@ -205,12 +242,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const { awaitingStatusForResume, showVerifyStack, showVerifyPrompt, verifyStackKey, onVerifyPromptAnswered } =
     useVerificationRouting(appReady)
 
-  // Wait until the apiClient is ready and process any pending FCM Challenges
-  useEffect(() => {
-    if (isClientReady) {
-      void fcmService.viewModel.processPendingChallenges()
-    }
-  }, [isClientReady, fcmService.viewModel])
+  useProcessPendingChallenges(isClientReady)
 
   useEffect(() => {
     // Load state only if it hasn't been loaded yet
@@ -227,28 +259,45 @@ export const useRootStackViewModel = (): RootStackViewModel => {
 
   // Recovery gate: blocks every stack, independent of account state, until the environment is valid again
   // TODO (MD): Remove this gate after all users are on v4.2.0+
-  const showInvalidEnvironment =
-    store.stateLoaded && isProductionBundle() && !isProductionEnvironment(store.developer.environment)
+  const showInvalidEnvironment = store.stateLoaded && isProductionBundle() && !isProductionEnvironment(environment)
 
-  const phase = useRootPhase({ appReady, awaitingStatusForResume, showVerifyStack })
+  // Only BCSC builds check the minimum build: IAS does not know other bundles' build numbers
+  const checksForUpdate = isBCServicesCardBundle()
+  const updateRequired = checksForUpdate && appUpdate === AppUpdate.Mandatory
+
+  // Startup does not wait for the update check. If a later status requires an update, the root cuts to Update.
+  const phase = useRootPhase({
+    appReady,
+    awaitingStatus: awaitingStatusForResume,
+    updateRequired,
+    showVerifyStack,
+  })
   const transition = useRootTransition(
     { phase, verifyStackKey: phase === RootPhase.Verify ? verifyStackKey : undefined },
     {
       globalLoading,
       // Started and unfinished: a verify → main change is the user leaving the flow, so Home comes back
       // from beneath rather than sliding in over it
-      leavingStartedVerification: store.bcsc.verificationStarted === true && !isVerified,
+      leavingStartedVerification: verificationStarted && !isVerified,
       // The users BCSCAccountProvider loads an account for
       sessionLoadsAccount: isDeviceVerifiedByIas,
     }
   )
   const inSession = isSessionPhase(phase)
 
+  // The startup check logs the status it saw; this also covers a minimum raised later
+  useEffect(() => {
+    if (phase === RootPhase.Update) {
+      logger.info('[RootStack] Mandatory update required, showing the update screen')
+    }
+  }, [phase, logger])
+
   return {
     showInvalidEnvironment,
     phase,
     transition,
     inSession,
+    isUnlocked: didAuthenticate,
     isVerified,
     verifyStackKey,
     showVerifyPrompt,

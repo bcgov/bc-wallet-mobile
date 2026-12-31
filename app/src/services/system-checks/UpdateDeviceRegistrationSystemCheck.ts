@@ -1,6 +1,5 @@
 import { RegistrationResponseData } from '@/bcsc-theme/api/hooks/useRegistrationApi'
 import { isAppError } from '@/errors/appError'
-import { BCDispatchAction } from '@/store'
 import { AppBuild } from '@/utils/app-build'
 import { getBuildNumber, getVersion } from 'react-native-device-info'
 import { SystemCheckStrategy, SystemCheckUtils } from './system-checks'
@@ -16,16 +15,19 @@ type UpdateRegistrationFunction = () => Promise<RegistrationResponseData>
 export class UpdateDeviceRegistrationSystemCheck implements SystemCheckStrategy {
   private readonly registeredBuild: AppBuild | undefined
   private readonly updateRegistration: UpdateRegistrationFunction
+  private readonly registerCurrentBuild: () => void
   private readonly utils: SystemCheckUtils
 
   constructor(
     registeredBuild: AppBuild | undefined,
     updateRegistration: UpdateRegistrationFunction,
+    registerCurrentBuild: () => void,
     utils: SystemCheckUtils
   ) {
     this.registeredBuild = registeredBuild
     this.utils = utils
     this.updateRegistration = updateRegistration
+    this.registerCurrentBuild = registerCurrentBuild
   }
 
   runCheck() {
@@ -41,7 +43,7 @@ export class UpdateDeviceRegistrationSystemCheck implements SystemCheckStrategy 
     try {
       await this.updateRegistration()
 
-      this.utils.dispatch({ type: BCDispatchAction.SET_REGISTERED_BUILD })
+      this.registerCurrentBuild()
     } catch (error) {
       // This catch is the only trace the automatic update leaves (no modal on
       // this path), and the problem-report view surfaces only the message text —

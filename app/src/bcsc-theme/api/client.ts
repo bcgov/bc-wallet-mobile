@@ -1,6 +1,7 @@
 import { JWK } from '@/bcsc-theme/types/jwk'
 import type { UploadLogContext } from '@/bcsc-theme/utils/media-format'
 import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
+import { createRefreshTokenRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
 import { BCSC_API_TIMEOUT_MS, FIVE_MINUTES_IN_SECONDS, JWK_CACHE_TTL_MS } from '@/constants'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
@@ -11,7 +12,7 @@ import { getUserAgentString } from '@utils/user-agent'
 import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import merge from 'lodash.merge'
 import { AppState, DeviceEventEmitter } from 'react-native'
-import { getRefreshTokenRequestBody, getTokenWithDiagnostics, TokenType } from 'react-native-bcsc-core'
+import { getTokenWithDiagnostics, TokenType } from 'react-native-bcsc-core'
 import {
   formatAxiosErrorForLogger as formatIASAxiosErrorForLogger,
   formatIasAxiosResponseError,
@@ -19,6 +20,7 @@ import {
   getAppErrorFromAxiosError,
   isTransientRequestError,
   normalizeAxiosTimeoutError,
+  redactUrl,
 } from '../utils/axios-error-utils'
 import { withBackgroundTime } from '../utils/background-time'
 import { retryAsync } from '../utils/retry'
@@ -36,6 +38,9 @@ const JWK_FETCH_MAX_ATTEMPTS = 3
 const JWK_FETCH_RETRY_DELAY_MS = 500
 // Per-attempt timeout for the JWKS fetch. Timeouts are retried, so we keep this shorter than the normal 90s timeout
 const JWK_FETCH_TIMEOUT_MS = 15 * 1000
+
+// Longest a token request waits for the clock check, so a slow status call can't hold up unlock
+export const CLOCK_CHECK_MAX_WAIT_MS = 2 * 1000
 
 // The retryable JWKS failure shapes (see isTransientRequestError): 0 for a network error or timeout (no HTTP
 // response — see the response interceptor's `error.response?.status ?? 0`), and the full 5xx range.
@@ -407,7 +412,7 @@ class BCSCApiClient {
   }
 
   private async handleRequest(config: InternalAxiosRequestConfig): Promise<InternalAxiosRequestConfig> {
-    this.logger.info(`[${config.method?.toUpperCase()}] ${String(config.url)}`)
+    this.logger.info(`[${config.method?.toUpperCase()}] ${redactUrl(config.url)}`)
 
     // Every token request carries an assertion stamped by the device clock, which IAS rejects while it is off
     if (config.url === this.endpoints.token) {
@@ -428,9 +433,10 @@ class BCSCApiClient {
 
   /** Throws for a token request while the device clock is off, taking a reading first when there is none. */
   private async refuseWhileClockSkewed(config: InternalAxiosRequestConfig): Promise<void> {
-    // Startup, or back from the background: the request waits for the check; a failed check lets it go
+    // Startup, or back from the background: the request waits for the check; a failed or slow check lets it
+    // go, and IAS rejects the assertion if the clock is off
     if (this.clockSkewMs === null) {
-      await this.clockCheck?.().catch(() => undefined)
+      await this.waitForClockCheck()
     }
 
     if (!this.isClockSkewed) {
@@ -447,11 +453,34 @@ class BCSCApiClient {
     )
   }
 
+  /** Runs the clock check, for at most {@link CLOCK_CHECK_MAX_WAIT_MS}. A slower one still records its reading. */
+  private async waitForClockCheck(): Promise<void> {
+    if (!this.clockCheck) {
+      return
+    }
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<void>((resolve) => {
+      timeoutId = setTimeout(() => {
+        this.logger.warn('[BCSCApiClient] Clock check is slow; sending the token request without a reading')
+        resolve()
+      }, CLOCK_CHECK_MAX_WAIT_MS)
+    })
+
+    try {
+      await Promise.race([this.clockCheck().catch(() => undefined), timedOut])
+    } finally {
+      clearTimeout(timeoutId)
+    }
+  }
+
   private fetchTokens(refreshToken: string): Promise<TokenResponse> {
     return withAccount(async (account) => {
-      const tokenBody = await getRefreshTokenRequestBody(account.issuer, account.clientID, refreshToken).catch(
-        (error) => throwNativeBcscError(error)
-      )
+      const tokenBody = await createRefreshTokenRequestBody({
+        issuer: account.issuer,
+        clientId: account.clientID,
+        refreshToken,
+      }).catch((error) => throwNativeBcscError(error))
 
       const tokensResponse = await this.post<TokenResponse>(this.endpoints.token, tokenBody, {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

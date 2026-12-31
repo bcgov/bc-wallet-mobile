@@ -198,7 +198,7 @@ _The matrix lives in `src/upgrade-matrix.ts`: each path names its wrapper spec p
 
 | Lineage | Versions | Driver | Notes |
 | --- | --- | --- | --- |
-| `current` | 4.1.0 and later (4.1.1, 4.1.2, 4.1.3) | today's onboarding + verify DSL | a release that renames testIDs or reshapes onboarding fails on the old binary — upgrade signal, not flake |
+| `current` | 4.1.0 and later (4.1.1, 4.1.2, 4.1.3, 4.2.0, 4.2.1) | today's onboarding + verify DSL | a release that renames testIDs or reshapes onboarding fails on the old binary — upgrade signal, not flake |
 | `v403` | 4.0.x (the shipped 4.0.3 hotfix) | frozen pre-rework walks (`flows/onboarding-v403.ts`, `flows/verify-v403.ts`) | retire with 4.0.3 |
 | `v3` | 3.x (3.15.0; 3.15.1 iOS only) | the native app over `src/v3TestIDs.ts` (`flows/onboarding-v3.ts`) | in-person is its only path; a v3 migrant relaunches straight onto the step, and `resumeVerification` also accepts the verify prompt's Skip + the Home card |
 
@@ -475,7 +475,7 @@ describe('Verified journey: photo card', () => {
 ### Adding a test
 
 - **A new checkpoint on an existing journey** — add an `it` that drives screen objects **by role**, placed so the preceding checkpoints leave the app in the state it needs. Assert arrival with `expectVisible()` before acting, and leave the app in a clean state for the next checkpoint.
-- **A new screen** — add a descriptor to `src/screens/<stack>.ts` and any missing testID keys to the app-owned registry `app/src/test-ids/registry.ts`. The keys must match what the app passes to `testIdWithKey` — **verify against the app source**, don't guess. Anchor `self` on a stable, always-present element. For a screen with **no** usable testID (e.g. an inline `<Link>` iOS flattens into its paragraph), assert arrival by heading copy with `engine.findByText('…')` and return via the header `back` — but note not every stack sets `headerBackTestID` (AuthStack doesn't), so confirm the back button is addressable before relying on it.
+- **A new screen** — add a descriptor to `src/screens/<stack>.ts` and any missing testID keys to the app-owned registry `app/src/test-ids/registry.ts`. The keys must match what the app passes to `testIdWithKey` — **verify against the app source**, don't guess. Anchor `self` on a stable, always-present element. For a screen with **no** usable testID (e.g. an inline `<Link>` iOS flattens into its paragraph), assert arrival by heading copy with `engine.findByText('…')` and return via the header `back`.
 - **A new journey** — add a `*.journey.ts` under the matching `test/bcsc/<area>/` directory; the area suite globs it automatically. `setTestUser(await arrangeTestUser(kind))` in a `before` hook, arrange preconditions via `src/flows/`, then chain the checkpoints.
 - **A new arrange flow** — if several journeys need the same UI-driven precondition, add it to `src/flows/<area>.ts` (used by ≥1 journey, reused by the rest) rather than duplicating steps.
 
@@ -721,7 +721,9 @@ _The four send-video journeys are excluded from that concurrent regression matri
 
 _The device matrix is passed as a JSON array of_ `{platform, device, os_version}` _objects to_ `e2e.yml`_. Each entry spawns a separate SauceLabs session with its own logs and pass/fail status._
 
-_The app under test is the main build's Sauce storage copy, `BCSC-Dev-<build_number>.*`. A dispatch of_ `e2e.yml` _can name any other stored build instead via_ `app_name` _(the storage name without extension, e.g. `BCSC-v4.1.3` — a shipped release, which has no `BCSC-Dev` copy because `release/*` builds never get one); the platform job appends its own `.apk` / `.ipa`._
+_The app under test is the main build's Sauce storage copy, `BCSC-Dev-<build_number>.*`. A dispatch of_ `e2e.yml` _or **E2E Nightly** can name any other stored build instead via_ `app_name` _(the storage name without extension, e.g. `BCSC-v4.1.3` — a shipped release, which has no `BCSC-Dev` copy because `release/*` builds never get one); the platform job appends its own `.apk` / `.ipa`._
+
+_E2E Nightly only ever looks up main builds, so a dispatch on any other branch must name its build (`app_name` or `build_number`) or it fails before any Sauce session starts: the specs come from the dispatched branch, and a release branch's specs describe that release, not main's newest build. To run the nightly against a release once its GitHub release is published:_ `gh workflow run e2e-nightly.yml --ref release/<x.y.z> -f app_name=BCSC-v<x.y.z>`_._
 
 _The nightly ends with the_ `device-auth` _lane (both platforms, last in the chain so its two sessions stay inside the cap): the device-authentication journey on a Sauce session whose device carries a screen lock and biometric interception — see **[Device authentication](#device-authentication-sauce-device-lock-lane)**._
 
@@ -744,7 +746,7 @@ Every red nightly of Oct 7–14 2026 was reviewed down to the checkpoint (`tmp/e
 
 ### Nightly brief
 
-Every nightly run ends with a **brief** — one page on the run's Summary tab (and the `e2e-nightly-brief` artifact: `brief.md` + `brief.json`) rendered from the `e2e-reports-*` artifacts of every lane: the UAT checklist with an iOS and an Android column, every other journey, every failure with its checkpoint, and the accessibility findings against `a11y-baseline.json`. Dispatching **E2E Nightly** with a `suite` renders the same page for that suite (it resolves the build itself), and `yarn brief --reports <dir>` renders it locally from downloaded `e2e-reports-*` artifacts. Nothing in it fails a run — it is what to read instead of downloading artifacts.
+Every nightly run ends with a **brief** — one page on the run's Summary tab (and the `e2e-nightly-brief` artifact: `brief.md` + `brief.json`) rendered from the `e2e-reports-*` artifacts of every lane: the UAT checklist with an iOS and an Android column, every other journey, every failure with its checkpoint, and the accessibility findings against `a11y-baseline.json`. Dispatching **E2E Nightly** with a `suite` renders the same page for that suite (it resolves the build itself unless the dispatch names one), and `yarn brief --reports <dir>` renders it locally from downloaded `e2e-reports-*` artifacts. Nothing in it fails a run — it is what to read instead of downloading artifacts.
 
 | Symbol | Meaning |
 | --- | --- |

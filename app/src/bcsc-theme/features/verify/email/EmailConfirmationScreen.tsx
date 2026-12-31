@@ -3,13 +3,12 @@ import CodeInput from '@/bcsc-theme/components/CodeInput'
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
 import { HighlightDivider } from '@/bcsc-theme/components/HighlightDivider'
 import ReservedSpace from '@/bcsc-theme/components/ReservedSpace'
-import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { useRateLimit } from '@/bcsc-theme/services/hooks/useRateLimit'
+import { useAccountFlags } from '@/bcsc-theme/state/account-flags/useAccountFlags'
 import { RateLimitedAction, RateLimitWaitType } from '@/bcsc-theme/state/rate-limit/rate-limit'
 import { useRateLimitWait } from '@/bcsc-theme/state/rate-limit/useRateLimitWait'
 import { BCSCScreens, BCSCVerifyStackParams } from '@/bcsc-theme/types/navigators'
 import { PAIRING_CODE_LENGTH } from '@/constants'
-import { BCState } from '@/store'
 import { TestIds } from '@/test-ids/registry'
 import {
   Button,
@@ -21,7 +20,6 @@ import {
   useAnimatedComponents,
   usePreventDoublePress,
   useServices,
-  useStore,
   useTheme,
 } from '@bifold/core'
 import { CommonActions } from '@react-navigation/native'
@@ -41,9 +39,8 @@ type EmailConfirmationScreenProps = {
 
 const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenProps) => {
   const { ColorPalette, Spacing } = useTheme()
-  const [store] = useStore<BCState>()
   const { evidence } = useApi()
-  const { updateUserInfo } = useSecureActions()
+  const { emailAddress, updateEmail } = useAccountFlags()
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [resendLoading, setResendLoading] = useState(false)
@@ -69,10 +66,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
     try {
       setLoading(true)
       await evidence.sendEmailVerificationCode(code, id)
-      await updateUserInfo({
-        email: store.bcscSecure.emailAddress,
-        isEmailVerified: true,
-      })
+      await updateEmail({ emailAddress, isEmailVerified: true })
       navigation.dispatch(
         CommonActions.reset({
           index: 0,
@@ -107,12 +101,12 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
     try {
       setResendLoading(true)
 
-      if (!store.bcscSecure.emailAddress) {
+      if (!emailAddress) {
         logger.error('No email address found in store')
         throw new Error('No email address found in store, cannot resend verification code')
       }
 
-      const { email_address_id } = await evidence.createEmailVerification(store.bcscSecure.emailAddress)
+      const { email_address_id } = await evidence.createEmailVerification(emailAddress)
       setId(email_address_id)
       setCodeResent(true)
     } catch (error) {
@@ -210,7 +204,7 @@ const EmailConfirmationScreen = ({ navigation, route }: EmailConfirmationScreenP
           <ThemedText style={{ textAlign: 'center' }}>
             <Trans
               i18nKey={'BCSC.EmailConfirmation.CodeSentTo'}
-              values={{ email: store.bcscSecure.emailAddress }}
+              values={{ email: emailAddress }}
               // An email address is plain text; escaping would show `&` as `&amp;`
               tOptions={{ interpolation: { escapeValue: false } }}
               components={{ b: <ThemedText variant={'bold'} /> }}

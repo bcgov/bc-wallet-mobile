@@ -1,10 +1,7 @@
-/* eslint-disable no-extra-semi */
 import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { InternetStatusSystemCheck } from '@/services/system-checks/InternetStatusSystemCheck'
 import { runSystemChecks, SystemCheckStrategy } from '@/services/system-checks/system-checks'
 import { MockLogger } from '@bifold/core'
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
 
 describe('System Checks', () => {
   beforeEach(() => {
@@ -221,7 +218,7 @@ describe('System Checks', () => {
         expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.InternetDisconnected)
       })
 
-      it('should not navigate when no navigator is mounted (root-stack swap window)', () => {
+      it('should not navigate when no navigator is mounted', () => {
         const isConnected = false
         const isInternetReachable = false
         const mockNavigation = {
@@ -295,7 +292,7 @@ describe('System Checks', () => {
         const mockNavigation = {
           getState: jest.fn().mockReturnValue({ routes: [{ name: BCSCModals.InternetDisconnected }], index: 0 }),
           canGoBack: jest.fn().mockReturnValue(true),
-          goBack: jest.fn(),
+          dispatch: jest.fn(),
         } as any
         const mockLogger = {} as any
 
@@ -308,7 +305,7 @@ describe('System Checks', () => {
 
         internetStatusCheck.onSuccess()
 
-        expect(mockNavigation.goBack).toHaveBeenCalled()
+        expect(mockNavigation.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: 'GO_BACK' }))
       })
 
       it('should not navigate back if not on InternetDisconnected modal', () => {

@@ -143,6 +143,7 @@ export class AppContainer implements Container {
     this._container.registerInstance(TOKENS.SCREEN_ONBOARDING_ITEM, Onboarding)
     this._container.registerInstance(TOKENS.UTIL_LEDGERS, filePersistedLedgers)
 
+    // TODO (al): Remove this registration once BC Wallet is decommissioned
     Config.BUILD_TARGET === 'bcwallet' &&
       this._container.registerInstance(TOKENS.CRED_HELP_ACTION_OVERRIDES, [
         {
@@ -212,6 +213,7 @@ export class AppContainer implements Container {
           ],
         },
       ],
+      // TODO (al): Remove this check once BC Wallet is decommissioned
       enableTours: Config.BUILD_TARGET === Mode.BCWallet,
       enableChat: true,
       enableReuseConnections: true,
@@ -264,6 +266,7 @@ export class AppContainer implements Container {
     // navigation.navigate('BCSC Main Stack In App Settings') still resolves
     // because react-navigation walks up the navigator tree by route name and
     // finds MainSettings registered in BCSC's MainStack.
+    // TODO (al): Remove this check once BC Wallet is decommissioned
     const isBCSC = Config.BUILD_TARGET === Mode.BCSC
     this._container.registerInstance(TOKENS.COMPONENT_CRED_EMPTY_LIST, isBCSC ? EmptyWalletList : EmptyList)
     if (isBCSC) {
@@ -345,7 +348,6 @@ export class AppContainer implements Container {
       useNotifications,
       customNotificationConfig: {
         component: PersonCredential,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         onCloseAction: (dispatch?: React.Dispatch<ReducerAction<any>>) => {
           if (dispatch) {
             dispatch({
@@ -384,6 +386,7 @@ export class AppContainer implements Container {
       let tours = initialState.tours
       let onboarding = initialState.onboarding
       let personCredOfferDissmissed = initialState.dismissPersonCredentialOffer
+      // eslint-disable-next-line sonarjs/deprecation -- the startup load fills these fields from storage
       let { environment, remoteDebugging, enableProxy, enableAppToAppPersonFlow } = initialState.developer
       let bcsc = initialState.bcsc
       let mode = initialState.mode
@@ -476,6 +479,7 @@ export class AppContainer implements Container {
         mode,
       } as BCState
 
+      // eslint-disable-next-line sonarjs/deprecation -- the startup load resumes the saved session
       const { enabledAt, sessionId } = state.developer.remoteDebugging
       if (enabledAt && sessionId) {
         const override = expirationOverrideInMinutes(enabledAt, autoDisableRemoteLoggingIntervalInMinutes)

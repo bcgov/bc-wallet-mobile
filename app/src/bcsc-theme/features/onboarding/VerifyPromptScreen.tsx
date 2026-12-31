@@ -1,13 +1,24 @@
 import { ControlContainer } from '@/bcsc-theme/components/ControlContainer'
-import { WaitingScreenContent } from '@/bcsc-theme/components/WaitingScreenContent'
 import { useServerStatus } from '@/bcsc-theme/contexts/ServerStatusContext'
 import { ServiceOutage } from '@/bcsc-theme/features/modal/ServiceOutage'
 import { useLeaveVerification } from '@/bcsc-theme/hooks/useLeaveVerification'
+import { useRestartVerificationAction } from '@/bcsc-theme/hooks/useRestartVerification'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
-import { BCDispatchAction, BCState } from '@/store'
+import { useServerStatusGate } from '@/bcsc-theme/hooks/useServerStatusGate'
+import { useVerificationProgress } from '@/bcsc-theme/state/verification-progress/useVerificationProgress'
+import { useVerificationState } from '@/bcsc-theme/state/verification/useVerificationState'
 import { TestIds } from '@/test-ids/registry'
 import AccountVerificationCta from '@assets/img/account-verification-cta.svg'
-import { Button, ButtonType, ScreenWrapper, testIdWithKey, ThemedText, useStore, useTheme } from '@bifold/core'
+import {
+  Button,
+  ButtonType,
+  ScreenWrapper,
+  testIdWithKey,
+  ThemedText,
+  useAnimatedComponents,
+  usePreventDoublePress,
+  useTheme,
+} from '@bifold/core'
 import React, { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { View } from 'react-native'
@@ -28,9 +39,9 @@ interface VerifyPromptScreenProps {
    */
   onAnswered?: () => void
   /**
-   * Optional callback fired right after "Continue". When the prompt is the entry screen of
-   * VerifyStack, this navigates (with a slide) to the next step within the same navigator
-   * instead of relying on a RootStack stack swap, which would jump.
+   * Fired right after "Continue". Set by VerifyStack, where continuing keeps the phase on verify, so
+   * this is what moves the user on: it slides the next step in over the prompt. Not fired when
+   * verification starts over, which opens a new verify stack.
    */
   onContinue?: () => void
 }
@@ -43,38 +54,62 @@ export const VerifyPromptScreen: React.FC<VerifyPromptScreenProps> = ({
 }) => {
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
-  const [, dispatch] = useStore<BCState>()
+  const { ButtonLoading } = useAnimatedComponents()
+  const { updateVerificationSkipped } = useVerificationProgress()
   const { continueVerificationProcess } = useSecureActions()
+  const { needsFreshStart } = useVerificationState()
+  const restartVerification = useRestartVerificationAction()
   const leaveVerification = useLeaveVerification()
+  const { preventDoublePress } = usePreventDoublePress({ trackPressing: false })
   // Startup seeds server status; the ServiceOutage screen's "Check again" force-refreshes it, so
-  // no on-focus re-check is needed here.
-  const { isAvailable, isChecking, serverStatus } = useServerStatus()
+  // no on-focus re-check is needed here. A slow first status call holds back neither the prompt nor Skip,
+  // only Continue; an outage replaces the prompt when the answer comes.
+  const { isAvailable } = useServerStatus()
 
-  const handleVerifyNow = useCallback(() => {
+  const handleVerifyNow = useCallback(async () => {
     onAnswered?.()
     // Only a copy that offers Skip is answering the prompt. The main-app copy is entered from Home, so
     // it leaves the answer given after onboarding as it was
     if (showSkip) {
-      dispatch({ type: BCDispatchAction.SET_VERIFICATION_SKIPPED, payload: [false] })
+      updateVerificationSkipped(false)
+    }
+    // A registration cancelled or expired before setup finished starts over, as it does from Home's Start
+    // card: kept, it sends every card scan back to the setup question. Awaited, so a second press is
+    // ignored until it is done
+    if (needsFreshStart) {
+      await restartVerification()
+      return
     }
     // Entering verification sets it in progress, which keeps VerifyStack mounted, so onContinue can
     // navigate within it for a normal slide transition.
     continueVerificationProcess()
     onContinue?.()
-  }, [continueVerificationProcess, dispatch, onAnswered, onContinue, showSkip])
+  }, [
+    continueVerificationProcess,
+    needsFreshStart,
+    onAnswered,
+    onContinue,
+    restartVerification,
+    showSkip,
+    updateVerificationSkipped,
+  ])
+
+  // An outage needs no handling here: it replaces the prompt below. Guarded here, as the gate does not hand
+  // the action's promise back to the button
+  const { isWaiting, runWhenKnown } = useServerStatusGate((isServerAvailable) => {
+    if (isServerAvailable) {
+      void preventDoublePress(handleVerifyNow)()
+    }
+  })
 
   const handleLater = useCallback(() => {
     onAnswered?.()
-    dispatch({ type: BCDispatchAction.SET_VERIFICATION_SKIPPED, payload: [true] })
+    updateVerificationSkipped(true)
     // A first-time verifier who walked back here from the first step is still in the verify flow, which alone
     // keeps VerifyStack mounted; skipping is their way to Home, so leave the flow as well (a no-op at the
     // fresh prompt, where nothing is in progress yet). Progress is kept for the Home card
     leaveVerification()
-  }, [dispatch, leaveVerification, onAnswered])
-
-  if (serverStatus === null && isChecking) {
-    return <WaitingScreenContent message={t('BCSC.Loading.DefaultMessage')} />
-  }
+  }, [leaveVerification, onAnswered, updateVerificationSkipped])
 
   // Rendered inline rather than navigated to: on a fresh launch this screen mounts in the same
   // commit as VerifyStack, and a navigate from a mount effect is dropped by the navigator's init.
@@ -87,10 +122,13 @@ export const VerifyPromptScreen: React.FC<VerifyPromptScreenProps> = ({
       <Button
         buttonType={ButtonType.Primary}
         title={t('Global.Continue')}
-        onPress={handleVerifyNow}
+        onPress={runWhenKnown}
+        disabled={isWaiting}
         accessibilityLabel={t('Global.Continue')}
         testID={testIdWithKey(TestIds.onboarding.verifyPrompt.continue)}
-      />
+      >
+        {isWaiting && <ButtonLoading />}
+      </Button>
       {showSkip && (
         <Button
           buttonType={ButtonType.Secondary}

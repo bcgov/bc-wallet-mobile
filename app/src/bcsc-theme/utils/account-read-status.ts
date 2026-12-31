@@ -2,7 +2,7 @@ import { getAccountReadStatus } from 'react-native-bcsc-core'
 
 /**
  * Why a native account read came back empty (missing, unreadable or undecodable storage), as error report context.
- * Call it only after `getAccount` returns null. Status codes only, never paths, IDs or file contents.
+ * Call it only after `readAccount` returns null. Status codes only, never paths, IDs or file contents.
  *
  * @returns The read status as context keys, or undefined when it can't be read: a diagnostic must never replace the
  * real failure

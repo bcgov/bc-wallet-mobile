@@ -1,23 +1,19 @@
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
+import { readAccount } from '@/bcsc-theme/services/account'
 import { DeviceRegistration, readDeviceRegistration } from '@/bcsc-theme/services/device-registration'
+import { useAccount } from '@/bcsc-theme/state/account/useAccount'
 import { getAttestationErrorLogContext } from '@/bcsc-theme/utils/attestation'
 import { confirmModulusRegistered } from '@/bcsc-theme/utils/jwk-modulus'
 import { throwNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
 import { getNotificationTokens } from '@/bcsc-theme/utils/push-notification-tokens'
+import { createRegistrationBody, createRegistrationUpdateBody } from '@/bcsc-theme/utils/registration-body'
 import { PlayIntegrityCloudProjects } from '@/constants'
 import { AppError, ErrorRegistry } from '@/errors'
 import { BifoldLogger, TOKENS, useServices } from '@bifold/core'
 import { getAppStoreReceipt, googleAttestation } from '@bifold/react-native-attestation'
 import { useCallback, useMemo } from 'react'
 import { Platform } from 'react-native'
-import {
-  getAccount,
-  getDeviceId,
-  getDynamicClientRegistrationBody,
-  isAccountRegistered,
-  NativeAccount,
-  setAccount,
-} from 'react-native-bcsc-core'
+import { getDeviceId, isAccountRegistered, NativeAccount } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
 import { withAccount } from './withAccountGuard'
 
@@ -67,20 +63,7 @@ export type RegistrationApi = ReturnType<typeof useRegistrationApi>
  * the next hydration. Hard-fails (ERR_121) only on a definite mismatch; an unparseable/empty
  * side is pass-through so setup is never bricked by a parsing edge case.
  */
-function confirmRegisteredKey(body: string, data: RegistrationResponseData, logger: BifoldLogger): void {
-  let sentN: string | undefined
-  try {
-    const parsedBody = JSON.parse(body) as { jwks?: { keys?: Array<{ n?: string }> } }
-    sentN = parsedBody.jwks?.keys?.[0]?.n
-  } catch (error) {
-    logger.warn(
-      `[RegistrationApi] Could not parse sent registration body to confirm signing key, proceeding: ${
-        error instanceof Error ? error.message : String(error)
-      }`
-    )
-    return
-  }
-
+function confirmRegisteredKey(sentN: string, data: RegistrationResponseData, logger: BifoldLogger): void {
   const serverNs = (data.jwks?.keys ?? []).map((key) => key?.n)
   const verdict = confirmModulusRegistered(sentN, serverNs)
 
@@ -106,6 +89,7 @@ function confirmRegisteredKey(body: string, data: RegistrationResponseData, logg
 const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: boolean = true) => {
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { saveRegistration } = useSecureActions()
+  const { persistNickname } = useAccount()
   /**
    * Retrieves platform-specific attestation for device verification.
    *
@@ -169,15 +153,9 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
    *
    * @throws Error if BCSC client is not ready or registration fails
    * @throws AppError with code `ACCOUNT_NOT_FOUND` if there is no account to hold the registration
-   * @throws AppError with code `ERR_120_TOJSON_METHOD_FAILURE` if JSON serialization of registration body fails
-   * @throws AppError with code `ERR_120_TOJSONSTRING_METHOD_FAILURE` if device info JWT serialization fails
-   * @throws AppError with code `ERR_120_KEYCHAIN_KEY_EXISTS_ERROR` if keychain key already exists
-   * @throws AppError with code `ERR_120_KEYCHAIN_KEY_DOESNT_EXIST_ERROR` if keychain key not found
-   * @throws AppError with code `ERR_120_KEYCHAIN_KEY_GENERATION_ERROR` if keypair generation fails
-   * @throws AppError with code `ERR_120_JWT_DEVICE_INFO_ERROR` if device info JWT creation fails
-   * @throws AppError with code `DCR_BODY_BUILD_FAILED` (or `UNMAPPED_NATIVE_ERROR` for unmapped native codes) if building the registration body fails
-   * @throws AppError with code `ERR_102_CLIENT_REGISTRATION_UNEXPECTEDLY_NULL` if registration response is null
-   * @throws AppError with code `ERR_115_FAILED_TO_SERIALIZE_JSON` if native JSON serialization fails
+   * @throws AppError if the device key can't be read or generated: an `ERR_120_KEYCHAIN_*` code
+   *   (`ERR_120_KEYCHAIN_UNAVAILABLE_ERROR` while the keychain is locked), `KEY_EXPORT_FAILED`, `DCR_BODY_BUILD_FAILED`,
+   *   or `UNMAPPED_NATIVE_ERROR` for unmapped native codes
    * @throws AppError with code `ERR_121_REGISTRATION_KEY_NOT_CONFIRMED` if the sent signing key's modulus is
    *   definitively absent from the server's echoed jwks (see {@link confirmRegisteredKey})
    * @throws AppError (e.g. `TOKEN_SAVE_FAILED`, `NATIVE_STORAGE_WRITE_FAILED`) if the registration cannot be saved
@@ -191,22 +169,13 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
 
     // The registration is saved on the account record. Checked before the request, so a device with
     // no account never leaves a registration on the server that it cannot keep.
-    if (!(await getAccount())) {
+    if (!(await readAccount())) {
       throw AppError.fromErrorDefinition(ErrorRegistry.ACCOUNT_NOT_FOUND)
     }
 
-    const [attestation, { fcmDeviceToken, deviceToken }] = await Promise.all([
-      getAttestation(),
-      getNotificationTokens(logger),
-    ])
+    const [attestation, tokens] = await Promise.all([getAttestation(), getNotificationTokens(logger)])
 
-    const body = await getDynamicClientRegistrationBody(fcmDeviceToken, deviceToken, attestation).catch((error) =>
-      throwNativeBcscError(error)
-    )
-
-    if (!body) {
-      throw AppError.fromErrorDefinition(ErrorRegistry.CLIENT_REGISTRATION_NULL)
-    }
+    const body = await createRegistrationBody({ tokens, attestation }).catch((error) => throwNativeBcscError(error))
 
     logger.info('Generated dynamic client registration body')
 
@@ -216,7 +185,7 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
 
     logger.info('Completed registration request')
 
-    confirmRegisteredKey(body, data, logger)
+    confirmRegisteredKey(body.jwks.keys[0].n, data, logger)
 
     await saveRegistration({
       clientId: data.client_id,
@@ -236,7 +205,7 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
    * @returns Promise resolving to registration response data or void if account exists
    */
   const register = useCallback(async () => {
-    const account = await getAccount()
+    const account = await readAccount()
     // An account that has a client ID is registered already
     if (isAccountRegistered(account)) {
       logger.info('[RegistrationService] Account already exists, skipping registration')
@@ -286,11 +255,10 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
       }
 
       try {
-        await setAccount({
+        await persistNickname({
           issuer,
           securityMethod: account.securityMethod,
           nickname: selectedNickname,
-          didPostNicknameToServer: true,
         })
       } catch (error) {
         const errMessage = error instanceof Error ? error.message : String(error)
@@ -303,7 +271,7 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
         throw registrationSaveError
       }
     },
-    [logger, saveRegistration]
+    [logger, persistNickname, saveRegistration]
   )
 
   /**
@@ -315,16 +283,9 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
    * update client registration. Saves the returned registration, then the nickname on the account.
    *
    * @throws Error if client not ready, missing parameters, or update fails
-   * @throws AppError with code `ERR_120_TOJSON_METHOD_FAILURE` if JSON serialization of registration body fails
-   * @throws AppError with code `ERR_120_TOJSONSTRING_METHOD_FAILURE` if device info JWT serialization fails
-   * @throws AppError with code `ERR_120_KEYCHAIN_KEY_EXISTS_ERROR` if keychain key already exists
-   * @throws AppError with code `ERR_120_KEYCHAIN_KEY_DOESNT_EXIST_ERROR` if keychain key not found
-   * @throws AppError with code `ERR_120_KEYCHAIN_KEY_GENERATION_ERROR` if keypair generation fails
-   * @throws AppError with code `ERR_120_JWT_DEVICE_INFO_ERROR` if device info JWT creation fails
-   * @throws AppError with code `DCR_BODY_BUILD_FAILED` (or `UNMAPPED_NATIVE_ERROR` for unmapped native codes) if building the registration body fails
-   * @throws AppError with code `ERR_102_CLIENT_REGISTRATION_UNEXPECTEDLY_NULL` if registration response is null
-   * @throws AppError with code `ERR_109_FAILED_TO_DESERIALIZE_JSON` if response body cannot be parsed as JSON
-   * @throws AppError with code `ERR_115_FAILED_TO_SERIALIZE_JSON` if native JSON serialization fails
+   * @throws AppError if the device key can't be read or generated: an `ERR_120_KEYCHAIN_*` code
+   *   (`ERR_120_KEYCHAIN_UNAVAILABLE_ERROR` while the keychain is locked), `KEY_EXPORT_FAILED`, `DCR_BODY_BUILD_FAILED`,
+   *   or `UNMAPPED_NATIVE_ERROR` for unmapped native codes
    * @throws AppError (e.g. `TOKEN_SAVE_FAILED`, `NATIVE_STORAGE_WRITE_FAILED`) if the returned registration cannot
    *   be saved. The server has the update by then, and the nickname is still saved.
    *
@@ -348,34 +309,13 @@ const useRegistrationApi = (apiClient: BCSCApiClient | null, isClientReady: bool
           throw new Error('No client name found for registration update')
         }
 
-        const [attestation, { fcmDeviceToken, deviceToken }] = await Promise.all([
-          getAttestation(),
-          getNotificationTokens(logger),
-        ])
+        const [attestation, tokens] = await Promise.all([getAttestation(), getNotificationTokens(logger)])
 
-        const body = await getDynamicClientRegistrationBody(
-          fcmDeviceToken,
-          deviceToken,
+        const updatePayload = await createRegistrationUpdateBody(registration.clientId, {
+          tokens,
           attestation,
-          selectedNickname
-        ).catch((error) => throwNativeBcscError(error))
-
-        if (!body) {
-          throw AppError.fromErrorDefinition(ErrorRegistry.CLIENT_REGISTRATION_NULL)
-        }
-
-        // Deserialize the body and add required fields for the update request (client_id and scope)
-        let updatePayload
-        try {
-          updatePayload = JSON.parse(body)
-          // Add required fields for PUT request: client_id and scope. Scope mirrors
-          // useAuthorizationApi.tsx's IAS_SCOPE and key-recovery.ts's reRegisterNewestKey —
-          // keep all three in sync if it ever changes.
-          updatePayload.client_id = registration.clientId
-          updatePayload.scope = 'openid profile email address offline_access'
-        } catch (error) {
-          throw AppError.fromErrorDefinition(ErrorRegistry.DESERIALIZE_JSON_ERROR, { cause: error })
-        }
+          nickname: selectedNickname,
+        }).catch((error) => throwNativeBcscError(error))
 
         let updatedRegistrationData: RegistrationResponseData | null = null
         try {

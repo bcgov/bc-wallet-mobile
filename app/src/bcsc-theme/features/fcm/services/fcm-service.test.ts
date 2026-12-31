@@ -33,9 +33,12 @@ jest.mock('@react-native-firebase/messaging', () => {
     setBackgroundMessageHandler: mockSetBackgroundMessageHandler,
   }
 })
+jest.mock('@notifee/react-native')
+
+import notifee from '@notifee/react-native'
 import * as messaging from '@react-native-firebase/messaging'
-import { AppState } from 'react-native'
-import { FcmService } from './fcm-service'
+import { AppState, Platform } from 'react-native'
+import { FcmDeliverySource, FcmMessageType, FcmService } from './fcm-service'
 
 const messagingMock = messaging as jest.Mocked<typeof messaging>
 
@@ -76,9 +79,12 @@ describe('FcmService', () => {
 
       mockState.onMessageCallback?.({ data: { bcsc_challenge_request: 'jwt' }, notification: undefined })
 
-      expect(handler).toHaveBeenCalledWith(expect.objectContaining({ type: 'challenge', data: { jwt: 'jwt' } }), {
-        source: 'foreground',
-      })
+      expect(handler).toHaveBeenCalledWith(
+        expect.objectContaining({ type: FcmMessageType.Challenge, data: { jwt: 'jwt' } }),
+        {
+          source: FcmDeliverySource.Foreground,
+        }
+      )
     })
 
     it('removes handler when unsubscribe is called', async () => {
@@ -106,6 +112,229 @@ describe('FcmService', () => {
       await service.init()
 
       expect(messagingMock.onMessage).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('background messages', () => {
+    const challengeMessage = { data: { bcsc_challenge_request: 'jwt' }, notification: undefined }
+    const registeredBackgroundHandler = async (message: unknown) => {
+      const handler = messagingMock.setBackgroundMessageHandler.mock.calls[0][1] as (m: unknown) => Promise<unknown>
+      await handler(message)
+    }
+
+    it('emits the parsed challenge with background delivery', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      await service.init()
+
+      await registeredBackgroundHandler(challengeMessage)
+
+      expect(handler).toHaveBeenCalledWith(
+        { rawMessage: challengeMessage, type: FcmMessageType.Challenge, data: { jwt: 'jwt' } },
+        { source: FcmDeliverySource.Background }
+      )
+    })
+
+    it('emits nothing while suppressed', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      await service.init()
+      service.setSuppressed(true)
+
+      await registeredBackgroundHandler(challengeMessage)
+
+      expect(handler).not.toHaveBeenCalled()
+    })
+
+    it('registers the handler once across repeated registrations and init', async () => {
+      service.registerBackgroundHandler()
+      service.registerBackgroundHandler()
+      await service.init()
+
+      expect(messagingMock.setBackgroundMessageHandler).toHaveBeenCalledTimes(1)
+    })
+
+    it('emits through a handler registered before init', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      service.registerBackgroundHandler()
+
+      await registeredBackgroundHandler(challengeMessage)
+
+      expect(handler).toHaveBeenCalledWith(
+        { rawMessage: challengeMessage, type: FcmMessageType.Challenge, data: { jwt: 'jwt' } },
+        { source: FcmDeliverySource.Background }
+      )
+    })
+
+    it('registers on a later call when the first one throws', () => {
+      messagingMock.getMessaging.mockImplementationOnce(() => {
+        throw new Error('Firebase not ready')
+      })
+
+      expect(() => service.registerBackgroundHandler()).toThrow('Firebase not ready')
+      service.registerBackgroundHandler()
+
+      expect(messagingMock.setBackgroundMessageHandler).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('readDeliveredNotifications', () => {
+    const mockGetDisplayed = notifee.getDisplayedNotifications as jest.Mock
+    const mockCancelDisplayed = notifee.cancelDisplayedNotifications as jest.Mock
+    const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }
+
+    const loginRequest = (id: string, date: number | string | undefined, jwt: string) => ({
+      id,
+      date,
+      notification: {
+        id,
+        title: 'Login request',
+        body: 'Log in to Test Service',
+        data: { bcsc_challenge_request: jwt },
+        remote: { messageId: `message-${id}`, senderId: 'sender' },
+      },
+    })
+    const challengeFor = (jwt: string) => expect.objectContaining({ type: FcmMessageType.Challenge, data: { jwt } })
+    const background = { source: FcmDeliverySource.Background }
+
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
+      mockGetDisplayed.mockResolvedValue([])
+      mockCancelDisplayed.mockResolvedValue(undefined)
+      service = new FcmService(logger as any)
+    })
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it('emits each login request as a background delivery, oldest first', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      mockGetDisplayed.mockResolvedValue([
+        loginRequest('login-new', 2000, 'jwt-new'),
+        { id: 'status', date: 1500, notification: { data: { bcsc_status_notification: '{}' } } },
+        { id: 'reminder', date: 1500, notification: { title: 'Finish verifying' } },
+        { date: 1500, notification: { data: { bcsc_challenge_request: 'jwt-without-id' } } },
+        { id: 'not-a-jwt', date: 1500, notification: { data: { bcsc_challenge_request: { nested: true } } } },
+        loginRequest('login-old', '1000', 'jwt-old'),
+      ])
+
+      await service.readDeliveredNotifications()
+
+      expect(handler.mock.calls).toEqual([
+        [
+          {
+            rawMessage: { messageId: 'message-login-old', data: { bcsc_challenge_request: 'jwt-old' }, fcmOptions: {} },
+            type: FcmMessageType.Challenge,
+            data: { jwt: 'jwt-old' },
+          },
+          background,
+        ],
+        [challengeFor('jwt-new'), background],
+      ])
+    })
+
+    it('treats a login request without a date as the oldest', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      mockGetDisplayed.mockResolvedValue([
+        loginRequest('dated', 1000, 'jwt-dated'),
+        loginRequest('undated', undefined, 'jwt-undated'),
+      ])
+
+      await service.readDeliveredNotifications()
+
+      expect(handler.mock.calls).toEqual([
+        [challengeFor('jwt-undated'), background],
+        [challengeFor('jwt-dated'), background],
+      ])
+    })
+
+    it('removes exactly the login requests from Notification Centre, before emitting them', async () => {
+      const calls: string[] = []
+      service.subscribe(() => calls.push('emit'))
+      mockCancelDisplayed.mockImplementation(async () => {
+        calls.push('remove')
+      })
+      mockGetDisplayed.mockResolvedValue([
+        loginRequest('login-a', 1000, 'jwt-a'),
+        { id: 'status', date: 1500, notification: { data: { bcsc_status_notification: '{}' } } },
+        loginRequest('login-b', 2000, 'jwt-b'),
+      ])
+
+      await service.readDeliveredNotifications()
+
+      expect(mockCancelDisplayed).toHaveBeenCalledTimes(1)
+      expect(mockCancelDisplayed).toHaveBeenCalledWith(['login-a', 'login-b'])
+      expect(calls).toEqual(['remove', 'emit', 'emit'])
+    })
+
+    it('leaves Notification Centre alone when it holds no login request', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      mockGetDisplayed.mockResolvedValue([
+        { id: 'status', date: 1500, notification: { data: { bcsc_status_notification: '{}' } } },
+      ])
+
+      await service.readDeliveredNotifications()
+
+      // Called without ids, notifee would remove every notification the app has delivered
+      expect(mockCancelDisplayed).not.toHaveBeenCalled()
+      expect(handler).not.toHaveBeenCalled()
+    })
+
+    it('reads nothing on Android, which keeps a push data out of the notification it shows', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+
+      await service.readDeliveredNotifications()
+
+      expect(mockGetDisplayed).not.toHaveBeenCalled()
+      expect(mockCancelDisplayed).not.toHaveBeenCalled()
+    })
+
+    it('leaves the login requests in place while suppressed', async () => {
+      service.setSuppressed(true)
+      mockGetDisplayed.mockResolvedValue([loginRequest('login', 1000, 'jwt')])
+
+      await service.readDeliveredNotifications()
+
+      expect(mockGetDisplayed).not.toHaveBeenCalled()
+      expect(mockCancelDisplayed).not.toHaveBeenCalled()
+    })
+
+    it('logs a failed read and emits nothing', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      mockGetDisplayed.mockRejectedValue(new Error('read failed'))
+
+      await expect(service.readDeliveredNotifications()).resolves.toBeUndefined()
+
+      expect(handler).not.toHaveBeenCalled()
+      expect(logger.warn).toHaveBeenCalledWith('[FcmService] Failed to read delivered notifications: read failed')
+    })
+
+    it('emits nothing when the removal fails, so the next read takes the requests again', async () => {
+      const handler = jest.fn()
+      service.subscribe(handler)
+      mockGetDisplayed.mockResolvedValue([loginRequest('login', 1000, 'jwt')])
+      mockCancelDisplayed.mockRejectedValue('removal failed')
+
+      await service.readDeliveredNotifications()
+
+      expect(handler).not.toHaveBeenCalled()
+      expect(logger.warn).toHaveBeenCalledWith('[FcmService] Failed to read delivered notifications: removal failed')
+    })
+
+    it('logs the number of requests taken, not their content', async () => {
+      mockGetDisplayed.mockResolvedValue([loginRequest('login', 1000, 'secret-jwt')])
+
+      await service.readDeliveredNotifications()
+
+      const logged = [...logger.info.mock.calls, ...logger.debug.mock.calls].map(([line]) => line).join('\n')
+      expect(logged).toContain('Taking 1 login request(s) from Notification Centre')
+      expect(logged).not.toContain('secret-jwt')
     })
   })
 
@@ -143,10 +372,10 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'challenge',
+          type: FcmMessageType.Challenge,
           data: { jwt: 'test-jwt-token' },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -164,14 +393,14 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'status',
+          type: FcmMessageType.Status,
           data: {
             bcsc_status_notification: 'approved',
             title: 'Status Update',
             message: 'Your account is approved',
           },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -189,10 +418,10 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'notification',
+          type: FcmMessageType.Notification,
           data: { title: 'Test Title', body: 'Test Body' },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -210,10 +439,10 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'notification',
+          type: FcmMessageType.Notification,
           data: { title: 'Test', body: 'Body' },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -231,9 +460,9 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'unknown',
+          type: FcmMessageType.Unknown,
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -251,9 +480,9 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'unknown',
+          type: FcmMessageType.Unknown,
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
 
@@ -298,7 +527,7 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'challenge',
+          type: FcmMessageType.Challenge,
           data: { jwt: 'test-jwt' },
         },
         undefined
@@ -323,7 +552,7 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'status',
+          type: FcmMessageType.Status,
           data: {
             bcsc_status_notification: 'approved',
             title: 'Status',
@@ -466,14 +695,14 @@ describe('FcmService', () => {
       expect(handler).toHaveBeenCalledWith(
         {
           rawMessage: remoteMessage,
-          type: 'status',
+          type: FcmMessageType.Status,
           data: {
             bcsc_status_notification: 'pending',
             title: '',
             message: '',
           },
         },
-        { source: 'foreground' }
+        { source: FcmDeliverySource.Foreground }
       )
     })
   })

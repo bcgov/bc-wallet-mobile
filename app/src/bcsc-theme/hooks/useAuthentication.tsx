@@ -1,4 +1,6 @@
 import { readPinLockout } from '@/bcsc-theme/features/auth/services/pin-lockout-service'
+import { SecurityMethod } from '@/bcsc-theme/state/app-security/security-method'
+import { useAppSecurity } from '@/bcsc-theme/state/app-security/useAppSecurity'
 import { PinLockoutType } from '@/bcsc-theme/state/pin-lockout/pin-lockout'
 import { mapNativeBcscError } from '@/bcsc-theme/utils/native-error-map'
 import { useAlerts } from '@/hooks/useAlerts'
@@ -8,9 +10,7 @@ import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  AccountSecurityMethod,
   canPerformDeviceAuthentication,
-  getAccountSecurityMethod,
   getHideDeviceAuthPrepFlag,
   unlockWithDeviceSecurity,
 } from 'react-native-bcsc-core'
@@ -31,6 +31,7 @@ export const useAuthentication = (navigation: StackNavigationProp<BCSCAuthStackP
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { startLoading } = useLoadingScreen()
   const { handleSuccessfulAuth } = useSecureActions()
+  const { readSecurityMethod } = useAppSecurity()
   const { deviceAuthenticationErrorAlert, problemWithAppAlert } = useAlerts(navigation)
   const isAuthInProgressRef = useRef(false)
 
@@ -138,11 +139,12 @@ export const useAuthentication = (navigation: StackNavigationProp<BCSCAuthStackP
    */
   const runUnlockApp = useCallback(async () => {
     try {
-      const accountSecurityMethod = await getAccountSecurityMethod()
+      // Secure state is empty while locked, so the method comes from the native account
+      const accountSecurityMethod = await readSecurityMethod()
       logger.info(`[Authentication:UnlockApp] Unlock requested, security method: ${accountSecurityMethod}`)
 
       // Only attempt device authentication if that is the configured method
-      if (accountSecurityMethod !== AccountSecurityMethod.DeviceAuth) {
+      if (accountSecurityMethod !== SecurityMethod.DeviceAuth) {
         // Fails rather than assume there is no lock when the attempt record cannot be read
         const locked = (await readPinLockout(logger)).type === PinLockoutType.Locked
         logger.info(`[Authentication:UnlockApp] PIN unlock, PIN entry locked: ${locked}`)
@@ -185,7 +187,7 @@ export const useAuthentication = (navigation: StackNavigationProp<BCSCAuthStackP
       logger.error(`[Authentication:UnlockApp] Unlock error [${appError.appEvent}]`, appError)
       problemWithAppAlert(appError)
     }
-  }, [logger, navigation, runDeviceAuth, problemWithAppAlert])
+  }, [logger, navigation, runDeviceAuth, problemWithAppAlert, readSecurityMethod])
 
   /**
    * Handles unlocking the app using the user selected authentication method.

@@ -37,18 +37,18 @@ export interface ReportProblem {
   error?: AppError
   /**
    * The install ID represents the unique identifier for the app installation on the user's device.
-   * @see `store.bcsc.installId` for the source of this value.
+   * @see `useAppInstall` for the source of this value.
    */
   installId?: string
   /**
    * The formatted build history of this app install, newest first.
-   * @see `formatBuildHistory` and `store.bcsc.appBuildHistory` for the source of this value.
+   * @see `formatBuildHistory` and `useAppInstall` for the source of this value.
    */
   buildHistory?: string
   /**
    * The remote logging ID represents the unique identifier for the remote logging session.
    * This is optional and can be omitted if there is no remote logging session available.
-   * @see `store.developer.remoteDebugging.sessionId` for the source of this value.
+   * @see `useDeveloperSettings` for the source of this value.
    */
   sessionId?: number
 }

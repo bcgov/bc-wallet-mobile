@@ -1,30 +1,35 @@
 import { VerifyAttestationPayload } from '@/bcsc-theme/api/hooks/useDeviceAttestationApi'
 import { getIdTokenMetadata } from '@/bcsc-theme/utils/id-token'
+import { createDeviceCodeRequestBody } from '@/bcsc-theme/utils/token-request-bodies'
 import { AppError, ErrorRegistry } from '@/errors'
 import { AppEventCode } from '@/events/appEventCode'
-import { act, renderHook } from '@testing-library/react-native'
+import { cancelVerificationReminders } from '@/services/notifications/verificationReminders'
+import { act, renderHook, waitFor } from '@testing-library/react-native'
 import { BasicAppContext } from '__mocks__/helpers/app'
-import { getDeviceCodeRequestBody, setToken } from 'react-native-bcsc-core'
+import { setToken } from 'react-native-bcsc-core'
 import BCSCApiClient from '../client'
 import useTokenApi, { TokenResponse } from './useTokens'
 import { withAccount } from './withAccountGuard'
 
 // Prettier automatically adds a ; at the start of some lines, which causes eslint no-extra-semi to complain
-/* eslint-disable no-extra-semi */
 
 // Mock dependencies
 jest.mock('react-native-bcsc-core', () => ({
-  getDeviceCodeRequestBody: jest.fn(),
-  TokenType: {
-    Access: 0,
-    Refresh: 1,
-    Registration: 2,
-  },
+  TokenType: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').TokenType,
   getToken: jest.fn().mockResolvedValue(null),
   setToken: jest.fn().mockResolvedValue(true),
   deleteToken: jest.fn().mockResolvedValue(true),
   // Delegate to the central manual mock so the predicate can't drift from the real implementation.
   isBcscNativeError: jest.requireActual('../../../../__mocks__/react-native-bcsc-core').isBcscNativeError,
+}))
+
+jest.mock('@/bcsc-theme/utils/token-request-bodies', () => ({
+  createDeviceCodeRequestBody: jest.fn(),
+}))
+
+jest.mock('@/services/notifications/verificationReminders', () => ({
+  cancelVerificationReminders: jest.fn(),
+  scheduleVerificationReminders: jest.fn(),
 }))
 
 jest.mock('./withAccountGuard', () => ({
@@ -127,7 +132,7 @@ describe('useTokenApi', () => {
 
       const mockRequestBody = 'grant_type=device_code&device_code=test&client_id=test'
 
-      ;(getDeviceCodeRequestBody as jest.Mock).mockResolvedValue(mockRequestBody)
+      jest.mocked(createDeviceCodeRequestBody).mockResolvedValue(mockRequestBody)
       ;(withAccount as jest.Mock).mockImplementation(async (callback) => {
         return callback(mockAccount)
       })
@@ -140,12 +145,12 @@ describe('useTokenApi', () => {
         response = await result.current.checkDeviceCodeStatus('test_device_code', 'test_confirmation')
       })
 
-      expect(getDeviceCodeRequestBody).toHaveBeenCalledWith(
-        'test_device_code',
-        'mock_client_id',
-        'mock_issuer',
-        'test_confirmation'
-      )
+      expect(createDeviceCodeRequestBody).toHaveBeenCalledWith({
+        issuer: 'mock_issuer',
+        clientId: 'mock_client_id',
+        deviceCode: 'test_device_code',
+        confirmationCode: 'test_confirmation',
+      })
 
       expect(mockApiClient.post).toHaveBeenCalledWith('/oauth/token', mockRequestBody, {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -167,19 +172,21 @@ describe('useTokenApi', () => {
       )
     })
 
-    it('maps a native getDeviceCodeRequestBody rejection to a distinct AppError', async () => {
+    it.each([
+      ['E_KEYPAIR_RETRIEVAL_FAILED', AppEventCode.NO_SIGNING_KEYS],
+      ['E_JWT_SIGN_FAILED', AppEventCode.ERR_207_UNABLE_TO_SIGN_CLAIMS_SET],
+      ['E_UUID_NOT_FOUND', AppEventCode.UUID_NOT_FOUND],
+    ])('maps a native %s rejection from the device code body to its own AppError', async (code, appEvent) => {
       const mockAccount = { clientID: 'mock_client_id', issuer: 'mock_issuer' }
       ;(withAccount as jest.Mock).mockImplementation(async (callback) => callback(mockAccount))
-      ;(getDeviceCodeRequestBody as jest.Mock).mockRejectedValueOnce(
-        Object.assign(new Error('native failure'), { code: 'E_DEVICE_CODE_ERROR' })
-      )
+      jest
+        .mocked(createDeviceCodeRequestBody)
+        .mockRejectedValueOnce(Object.assign(new Error('native failure'), { code }))
 
       const { result } = renderHook(() => useTokenApi(mockApiClient), { wrapper: BasicAppContext })
 
       await expect(result.current.checkDeviceCodeStatus('test_device_code', 'test_confirmation')).rejects.toMatchObject(
-        {
-          appEvent: AppEventCode.DEVICE_CODE_REQUEST_FAILED,
-        }
+        { appEvent, cause: { code } }
       )
       expect(mockApiClient.post).not.toHaveBeenCalled()
     })
@@ -187,7 +194,7 @@ describe('useTokenApi', () => {
     it('re-throws the mapped token-persistence error as-is when updateTokens fails', async () => {
       const mockAccount = { clientID: 'mock_client_id', issuer: 'mock_issuer' }
       ;(withAccount as jest.Mock).mockImplementation(async (callback) => callback(mockAccount))
-      ;(getDeviceCodeRequestBody as jest.Mock).mockResolvedValue('mock-body')
+      jest.mocked(createDeviceCodeRequestBody).mockResolvedValue('mock-body')
       mockApiClient.post.mockResolvedValue(mockAxiosResponse)
       // Native token write fails → real updateTokens maps it to TOKEN_SAVE_FAILED, which
       // checkDeviceCodeStatus must re-throw unchanged (not re-wrap under a storage catch-all).
@@ -208,6 +215,75 @@ describe('useTokenApi', () => {
         '[checkDeviceCodeStatus] Failed to update tokens',
         expect.anything()
       )
+    })
+  })
+
+  describe('"verify by" reminders', () => {
+    beforeEach(() => {
+      ;(withAccount as jest.Mock).mockImplementation(async (callback) =>
+        callback({ clientID: 'mock_client_id', issuer: 'mock_issuer' })
+      )
+      jest.mocked(createDeviceCodeRequestBody).mockResolvedValue('mock-body')
+      mockApiClient.post.mockResolvedValue(mockAxiosResponse)
+      jest.mocked(setToken).mockResolvedValue(true)
+    })
+
+    const renderExchange = () => {
+      const { result } = renderHook(() => useTokenApi(mockApiClient), { wrapper: BasicAppContext })
+      return () => result.current.checkDeviceCodeStatus('test_device_code', 'test_confirmation')
+    }
+
+    it('cancels them once after the tokens are saved, and only then resolves', async () => {
+      let finishCancel: () => void = () => {}
+      jest.mocked(cancelVerificationReminders).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishCancel = resolve
+        })
+      )
+      let settled = false
+
+      const exchange = renderExchange()().then(() => {
+        settled = true
+      })
+      await waitFor(() => expect(cancelVerificationReminders).toHaveBeenCalled())
+      await act(async () => {})
+
+      expect(settled).toBe(false)
+      expect(jest.mocked(setToken).mock.invocationCallOrder.at(-1)).toBeLessThan(
+        jest.mocked(cancelVerificationReminders).mock.invocationCallOrder[0]
+      )
+
+      await act(async () => {
+        finishCancel()
+        await exchange
+      })
+
+      expect(settled).toBe(true)
+      expect(cancelVerificationReminders).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps them when the tokens cannot be saved', async () => {
+      jest.mocked(setToken).mockRejectedValue(new Error('storage unavailable'))
+
+      const exchangeDeviceCode = renderExchange()
+
+      await act(async () => {
+        await expect(exchangeDeviceCode()).rejects.toThrow()
+      })
+
+      expect(cancelVerificationReminders).not.toHaveBeenCalled()
+    })
+
+    it('keeps them when the token request fails', async () => {
+      mockApiClient.post.mockRejectedValue(new Error('request failed'))
+
+      const exchangeDeviceCode = renderExchange()
+
+      await act(async () => {
+        await expect(exchangeDeviceCode()).rejects.toThrow('request failed')
+      })
+
+      expect(cancelVerificationReminders).not.toHaveBeenCalled()
     })
   })
 

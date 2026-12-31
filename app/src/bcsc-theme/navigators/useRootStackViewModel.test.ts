@@ -5,7 +5,7 @@ import * as Bifold from '@bifold/core'
 import { act, renderHook } from '@testing-library/react-native'
 import { useEffect } from 'react'
 import * as useInitializeAccountStatusModule from '../api/hooks/useInitializeAccountStatus'
-import { useFcmService } from '../features/fcm'
+import { useProcessPendingChallenges } from '../features/fcm'
 import { RootPhase } from '../state/root/root-phase'
 import { toAppError } from '../utils/native-error-map'
 import { getRootRouteKey, IDLE_ROOT_TRANSITION, RootTransition } from './root-transition'
@@ -15,7 +15,6 @@ const mockIsClientReady = jest.fn()
 const mockEmitErrorModal = jest.fn()
 const mockIsLoading = jest.fn()
 const mockUseServerStatus = jest.fn()
-const mockProcessPendingChallenges = jest.fn()
 
 jest.mock('@bifold/core')
 jest.mock('@/contexts/ErrorAlertContext', () => ({
@@ -30,7 +29,10 @@ jest.mock('../hooks/useBCSCApiClient', () => ({
   useBCSCApiClientState: () => ({ isClientReady: mockIsClientReady() }),
 }))
 jest.mock('../features/fcm', () => ({
-  useFcmService: jest.fn(),
+  useProcessPendingChallenges: jest.fn(),
+}))
+jest.mock('../hooks/useSystemModalsOnPhaseStack', () => ({
+  useSystemModalsOnPhaseStack: jest.fn(),
 }))
 jest.mock('../hooks/useSystemChecks', () => ({
   SystemCheckScope: { STARTUP: 'STARTUP' },
@@ -49,6 +51,7 @@ const mockStore = (overrides: Record<string, any> = {}) => ({
   bcscSecure: { hasCredentialRecord: false },
   authentication: { didAuthenticate: false },
   ...overrides,
+  developer: { environment: IASEnvironment.PROD, remoteDebugging: {}, ...overrides.developer },
 })
 
 type RecordedRender = Pick<RootStackViewModel, 'phase' | 'inSession' | 'transition'> & { routeKey: string }
@@ -111,10 +114,6 @@ describe('useRootStackViewModel', () => {
     jest.mocked(useInitializeAccountStatusModule.useInitializeAccountStatus).mockReturnValue({
       initializingAccount: false,
     })
-    jest.mocked(useFcmService).mockReturnValue({
-      service: {},
-      viewModel: { processPendingChallenges: mockProcessPendingChallenges },
-    } as any)
   })
 
   describe('the phase', () => {
@@ -200,6 +199,147 @@ describe('useRootStackViewModel', () => {
       const { result } = renderViewModel()
 
       expect(result.current.phase).toBe(expectedPhase)
+    })
+  })
+
+  describe('a required update', () => {
+    // The device-info mock reports build 142
+    const UNSUPPORTED = { isAvailable: true, hasChecked: true, serverStatus: { minVersion: '143' } }
+    const SUPPORTED = {
+      isAvailable: true,
+      hasChecked: true,
+      serverStatus: { minVersion: '142', supportedVersions: ['4.0.0'] },
+    }
+    const HOME = {
+      bcsc: { hasAccount: true },
+      authentication: { didAuthenticate: true },
+      bcscSecure: { hasCredentialRecord: true },
+    }
+    const info = jest.fn()
+
+    beforeEach(() => {
+      jest.spyOn(environment, 'isBCServicesCardBundle').mockReturnValue(true)
+      jest.mocked(Bifold.useServices).mockReturnValue([jest.fn(), { info }] as any)
+    })
+
+    afterEach(() => {
+      jest.mocked(environment.isBCServicesCardBundle).mockRestore()
+    })
+
+    it.each<[string, Record<string, any>]>([
+      ['on a fresh install', { bcsc: { hasAccount: false } }],
+      ['on the lock screen', { bcsc: { hasAccount: true }, authentication: { didAuthenticate: false } }],
+      ['in a signed-in session', HOME],
+      ['in the verify flow, an ongoing call included', { ...HOME, bcscSecure: { inVerifyFlow: true } }],
+    ])('blocks %s', (_name, overrides) => {
+      useStoreWith(mockStore(overrides))
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Update)
+      expect(result.current.inSession).toBe(false)
+    })
+
+    it.each([
+      ['unlocked, so auto-lock keeps running behind the update screen', true],
+      ['locked, when there is nothing left to lock', false],
+    ])('says whether the app is %s', (_name, didAuthenticate) => {
+      useStoreWith(mockStore({ ...HOME, authentication: { didAuthenticate } }))
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Update)
+      expect(result.current.isUnlocked).toBe(didAuthenticate)
+    })
+
+    it('cuts in when the minimum is raised mid-session, once however often the status refreshes', () => {
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue(SUPPORTED)
+      const { result, rerender } = renderViewModel()
+      expect(result.current.phase).toBe(RootPhase.Main)
+
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+      rerender({})
+      // The next return to the app brings a new status object that says the same
+      mockUseServerStatus.mockReturnValue({ ...UNSUPPORTED, serverStatus: { ...UNSUPPORTED.serverStatus } })
+      rerender({})
+
+      expect(registeredRoutes()).toEqual(['main', 'update'])
+      expect(swapTransitions()).toEqual([NO_ANIMATION])
+      expect(info).toHaveBeenCalledTimes(1)
+    })
+
+    it('gives way to the phase underneath once the build is supported again', () => {
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+      const { result, rerender } = renderViewModel()
+
+      mockUseServerStatus.mockReturnValue(SUPPORTED)
+      rerender({})
+
+      expect(result.current.phase).toBe(RootPhase.Main)
+    })
+
+    it.each<[string, Record<string, any>, RootPhase]>([
+      ['a fresh install', { bcsc: { hasAccount: false } }, RootPhase.Onboarding],
+      ['the lock screen', { bcsc: { hasAccount: true }, authentication: { didAuthenticate: false } }, RootPhase.Auth],
+      ['a signed-in session', HOME, RootPhase.Main],
+    ])('does not delay %s for the first status', (_name, overrides, expectedPhase) => {
+      useStoreWith(mockStore(overrides))
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(expectedPhase)
+    })
+
+    it('cuts to update when the first status arrives after startup proceeds', () => {
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
+      const { result, rerender } = renderViewModel()
+      expect(result.current.phase).toBe(RootPhase.Main)
+
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+      rerender({})
+
+      expect(registeredRoutes()).toEqual(['main', 'update'])
+      expect(swapTransitions()).toEqual([NO_ANIMATION])
+    })
+
+    it('carries on when the first status fetch fails', () => {
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue({ isAvailable: null, hasChecked: true, serverStatus: null })
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Main)
+    })
+
+    it('keeps a user resuming verification waiting for the status that determines whether IAS is up', () => {
+      useStoreWith(
+        mockStore({
+          ...HOME,
+          bcsc: { hasAccount: true, verificationStarted: true },
+          bcscSecure: { hasCredentialRecord: false },
+        })
+      )
+      mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false, serverStatus: null })
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Loading)
+    })
+
+    it('never blocks another bundle, whose build numbers IAS does not know', () => {
+      jest.mocked(environment.isBCServicesCardBundle).mockReturnValue(false)
+      useStoreWith(mockStore(HOME))
+      mockUseServerStatus.mockReturnValue(UNSUPPORTED)
+
+      const { result } = renderViewModel()
+
+      expect(result.current.phase).toBe(RootPhase.Main)
     })
   })
 
@@ -527,6 +667,42 @@ describe('useRootStackViewModel', () => {
         // In session, leaving lands on Home; only the next cold start or unlock resumes them.
         expect(result.current.phase).toBe(RootPhase.Main)
         expect(dispatch).not.toHaveBeenCalled()
+      })
+
+      it('lets a user start from the Home card and leave again before the first status arrives', () => {
+        mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false })
+        const { result, apply } = renderColdStart(authedUnverified(SKIPPED))
+        expect(result.current.phase).toBe(RootPhase.Main)
+
+        apply((current) => ({
+          ...withInVerifyFlow(true)(current),
+          bcsc: { ...current.bcsc, verificationStarted: true },
+        }))
+        expect(result.current.phase).toBe(RootPhase.Verify)
+
+        apply(withInVerifyFlow(false))
+        expect(result.current.phase).toBe(RootPhase.Main)
+
+        mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: true })
+        apply((current) => current)
+        expect(result.current.phase).toBe(RootPhase.Main)
+        expect(registeredRoutes()).not.toContain('loading')
+      })
+
+      it('keeps a first-time user in the flow when they continue on the prompt before the first status arrives', () => {
+        mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false })
+        const { result, apply } = renderColdStart(authedUnverified(UNANSWERED))
+        expect(result.current.showVerifyPrompt).toBe(true)
+
+        act(() => {
+          result.current.onVerifyPromptAnswered()
+          apply((current) => ({
+            ...withInVerifyFlow(true)(current),
+            bcsc: { ...current.bcsc, verificationSkipped: false, verificationStarted: true },
+          }))
+        })
+
+        expect(registeredRoutes()).toEqual([VERIFY_ROUTE])
       })
 
       it('lets a started user who skips on the outage fallback reach Home and stay there once IAS recovers', () => {
@@ -946,21 +1122,13 @@ describe('useRootStackViewModel', () => {
       )
     })
 
-    it('processes pending FCM challenges once the API client is ready', () => {
+    it.each([true, false])('hands the API client readiness (%s) to the pending challenge flush', (isClientReady) => {
       useStoreWith(mockStore())
+      mockIsClientReady.mockReturnValue(isClientReady)
 
       renderViewModel()
 
-      expect(mockProcessPendingChallenges).toHaveBeenCalledTimes(1)
-    })
-
-    it('does not process pending FCM challenges before the API client is ready', () => {
-      useStoreWith(mockStore())
-      mockIsClientReady.mockReturnValue(false)
-
-      renderViewModel()
-
-      expect(mockProcessPendingChallenges).not.toHaveBeenCalled()
+      expect(useProcessPendingChallenges).toHaveBeenCalledWith(isClientReady)
     })
   })
 })

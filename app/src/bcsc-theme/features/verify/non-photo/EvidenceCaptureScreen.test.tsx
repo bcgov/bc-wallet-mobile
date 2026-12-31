@@ -1,4 +1,5 @@
 import { BCSCLoadingProvider } from '@/bcsc-theme/contexts/BCSCLoadingContext'
+import { CardProcess } from '@/bcsc-theme/state/card-info/card-process'
 import { DriversLicenseMetadata } from '@/bcsc-theme/utils/card-barcode-decoder'
 import { getPhotoMetadata } from '@/bcsc-theme/utils/file-info'
 import { isAxiosAppError } from '@/errors/appError'
@@ -10,7 +11,7 @@ import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
-import { BCSCCardProcess, PhotoMetadata } from 'react-native-bcsc-core'
+import { PhotoMetadata } from 'react-native-bcsc-core'
 import { useCameraPermission } from 'react-native-vision-camera'
 import { BCSCScreens } from '../../../types/navigators'
 import EvidenceCaptureScreen from './EvidenceCaptureScreen'
@@ -79,13 +80,14 @@ jest.mock('@/bcsc-theme/hooks/useCardScanner', () => ({
   })),
 }))
 
+let mockAdditionalEvidence: unknown[] = []
 const mockClearAdditionalEvidence = jest.fn().mockResolvedValue(undefined)
 const mockUpdateEvidenceMetadata = jest.fn().mockResolvedValue(undefined)
 const mockTruncateEvidence = jest.fn().mockResolvedValue(undefined)
-const mockRemoveEvidenceByType = jest.fn().mockResolvedValue(undefined)
-jest.mock('@/bcsc-theme/hooks/useSecureActions', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
+const mockRemoveEvidenceByType = jest.fn().mockResolvedValue([])
+jest.mock('@/bcsc-theme/state/evidence/useEvidence', () => ({
+  useEvidence: jest.fn(() => ({
+    additionalEvidence: mockAdditionalEvidence,
     clearAdditionalEvidence: mockClearAdditionalEvidence,
     updateEvidenceMetadata: mockUpdateEvidenceMetadata,
     truncateEvidence: mockTruncateEvidence,
@@ -187,7 +189,9 @@ describe('EvidenceCapture', () => {
   beforeEach(() => {
     mockNavigation = useNavigation()
     jest.clearAllMocks()
+    mockNavigation.isFocused = jest.fn(() => true)
     maskedCameraProps = null
+    mockAdditionalEvidence = []
     mockUseCameraPermission.mockReturnValue({
       hasPermission: true,
       requestPermission: jest.fn().mockResolvedValue(true),
@@ -222,7 +226,9 @@ describe('EvidenceCapture', () => {
   })
 
   it('renders loading screen when permissions are loading', async () => {
-    jest.spyOn(AutoRequestPermissionHook, 'useAutoRequestPermission').mockReturnValue({ isLoading: true })
+    jest
+      .spyOn(AutoRequestPermissionHook, 'useAutoRequestPermission')
+      .mockReturnValue({ isLoading: true, requestFailed: false })
 
     const tree = render(
       <BasicAppContext>
@@ -415,7 +421,7 @@ describe('EvidenceCapture', () => {
 
     const cardType = buildEvidenceType([frontSide])
     const tree = renderScreen(cardType, {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.NonBCSC },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.NonBCSC },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -450,17 +456,9 @@ describe('EvidenceCapture', () => {
     mockHandleScanBarcodes.mockRejectedValue(cardExpiredError)
     mockIsAxiosAppError.mockReturnValue(true)
 
-    const existingEvidence = [
-      { evidenceType: { evidence_type: 'first' }, metadata: [] },
-      { evidenceType: { evidence_type: 'second' }, metadata: [] },
-    ]
-
-    const tree = renderScreen(buildEvidenceType([frontSide]), {
-      bcscSecure: {
-        ...initialBCSCSecureState,
-        cardProcess: BCSCCardProcess.NonBCSC,
-        additionalEvidenceData: existingEvidence,
-      },
+    const cardType = buildEvidenceType([frontSide])
+    const tree = renderScreen(cardType, {
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.NonBCSC },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -477,13 +475,104 @@ describe('EvidenceCapture', () => {
       fireEvent.press(tree.getByTestId(testIdWithKey('UsePhoto')))
     })
 
-    await waitFor(() =>
-      expect(mockTruncateEvidence).toHaveBeenCalledWith(existingEvidence, existingEvidence.length - 1)
-    )
+    // By type, never by position: an ID chosen since must not be the one removed
+    await waitFor(() => expect(mockRemoveEvidenceByType).toHaveBeenCalledWith(cardType))
+    expect(mockTruncateEvidence).not.toHaveBeenCalled()
     expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.EvidenceTypeList, {
-      cardProcess: BCSCCardProcess.NonBCSC,
+      cardProcess: CardProcess.NonBCSC,
     })
     expect(mockDocumentExpiredAlert).toHaveBeenCalled()
+  })
+
+  it.each<[string, (tree: ReturnType<typeof renderScreen>) => void]>([
+    ['retook the photo', (tree) => fireEvent.press(tree.getByTestId(testIdWithKey('RetakePhoto')))],
+    ['left the screen', () => mockNavigation.isFocused.mockReturnValue(false)],
+  ])('ignores a card-expired answer that arrives after the user %s (Non-BCSC flow)', async (_how, abandonShot) => {
+    mockScanCard.mockImplementation(async (_codes: unknown, callback: (serial?: string, license?: unknown) => void) => {
+      callback('SERIAL123', mockLicense)
+    })
+    let rejectBarcodeCheck!: (error: Error) => void
+    mockHandleScanBarcodes.mockReturnValue(new Promise((_resolve, reject) => (rejectBarcodeCheck = reject)))
+    mockIsAxiosAppError.mockReturnValue(true)
+
+    const tree = renderScreen(buildEvidenceType([frontSide]), {
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.NonBCSC },
+    })
+    await waitFor(() => expect(maskedCameraProps).not.toBeNull())
+
+    await act(async () => {
+      await maskedCameraProps.codeScanner.onBarcodeScanned([{ format: 'code-39', displayValue: 'combo' }])
+    })
+    act(() => {
+      maskedCameraProps.onPhotoTaken('mock/front.jpg')
+    })
+    await waitFor(() => expect(tree.getByTestId(testIdWithKey('UsePhoto'))).toBeTruthy())
+
+    // The barcode check is still running when the user gives up on this shot
+    await act(async () => {
+      fireEvent.press(tree.getByTestId(testIdWithKey('UsePhoto')))
+    })
+    expect(mockHandleScanBarcodes).toHaveBeenCalledTimes(1)
+    abandonShot(tree)
+
+    await act(async () => {
+      rejectBarcodeCheck(Object.assign(new Error('card expired'), { cause: { message: AppEventCode.CARD_EXPIRED } }))
+    })
+
+    expect(mockRemoveEvidenceByType).not.toHaveBeenCalled()
+    expect(mockNavigation.navigate).not.toHaveBeenCalled()
+    expect(mockDocumentExpiredAlert).not.toHaveBeenCalled()
+    // The capture stops there: the abandoned photo is never saved
+    expect(mockUpdateEvidenceMetadata).not.toHaveBeenCalled()
+    expect(mockNavigation.push).not.toHaveBeenCalled()
+  })
+
+  it('checks the card again when its card-expired answer came back while the screen was covered (Non-BCSC flow)', async () => {
+    mockScanCard.mockImplementation(async (_codes: unknown, callback: (serial?: string, license?: unknown) => void) => {
+      callback('SERIAL123', mockLicense)
+    })
+    const cardExpiredError = Object.assign(new Error('card expired'), {
+      cause: { message: AppEventCode.CARD_EXPIRED },
+    })
+    mockHandleScanBarcodes.mockRejectedValue(cardExpiredError)
+    mockIsAxiosAppError.mockReturnValue(true)
+
+    const cardType = buildEvidenceType([frontSide])
+    const tree = renderScreen(cardType, {
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.NonBCSC },
+    })
+    await waitFor(() => expect(maskedCameraProps).not.toBeNull())
+
+    await act(async () => {
+      await maskedCameraProps.codeScanner.onBarcodeScanned([{ format: 'code-39', displayValue: 'combo' }])
+    })
+    act(() => {
+      maskedCameraProps.onPhotoTaken('mock/front.jpg')
+    })
+    await waitFor(() => expect(tree.getByTestId(testIdWithKey('UsePhoto'))).toBeTruthy())
+
+    // A system modal covers the screen when the answer comes back, so it is not acted on
+    mockNavigation.isFocused.mockReturnValue(false)
+    await act(async () => {
+      fireEvent.press(tree.getByTestId(testIdWithKey('UsePhoto')))
+    })
+    expect(mockHandleScanBarcodes).toHaveBeenCalledTimes(1)
+    expect(mockRemoveEvidenceByType).not.toHaveBeenCalled()
+
+    // The modal closes on the same photo review: accepting the photo must not let the card through
+    mockNavigation.isFocused.mockReturnValue(true)
+    await act(async () => {
+      fireEvent.press(tree.getByTestId(testIdWithKey('UsePhoto')))
+    })
+
+    expect(mockHandleScanBarcodes).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(mockRemoveEvidenceByType).toHaveBeenCalledWith(cardType))
+    expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.EvidenceTypeList, {
+      cardProcess: CardProcess.NonBCSC,
+    })
+    expect(mockDocumentExpiredAlert).toHaveBeenCalled()
+    expect(mockUpdateEvidenceMetadata).not.toHaveBeenCalled()
+    expect(mockNavigation.push).not.toHaveBeenCalled()
   })
 
   it('rejects the registered BC Services Card as the additional photo ID (Non-Photo BCSC flow)', async () => {
@@ -491,16 +580,15 @@ describe('EvidenceCapture', () => {
       callback('S00023254', null)
     })
 
-    const existingEvidence = [{ evidenceType: { evidence_type: 'bcid' }, metadata: [] }]
+    mockAdditionalEvidence = [{ evidenceType: { evidence_type: 'bcid' }, metadata: [] }]
     const cardType = buildEvidenceType([frontSide])
 
     const tree = renderScreen(cardType, {
       bcscSecure: {
         ...initialBCSCSecureState,
-        cardProcess: BCSCCardProcess.BCSCNonPhoto,
+        cardProcess: CardProcess.BCSCNonPhoto,
         // The 2D barcode's zero-padded form of the serial the camera read from the 1D barcode
         serial: '00S00023254',
-        additionalEvidenceData: existingEvidence,
       },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
@@ -522,7 +610,7 @@ describe('EvidenceCapture', () => {
     expect(mockTruncateEvidence).not.toHaveBeenCalled()
     expect(mockNavigation.navigate).toHaveBeenCalledWith({
       name: BCSCScreens.EvidenceTypeList,
-      params: { cardProcess: BCSCCardProcess.BCSCNonPhoto },
+      params: { cardProcess: CardProcess.BCSCNonPhoto },
       merge: true,
     })
     expect(mockBcscCardAlreadyAddedAlert).toHaveBeenCalled()
@@ -536,7 +624,7 @@ describe('EvidenceCapture', () => {
     })
 
     const tree = renderScreen(buildEvidenceType([frontSide]), {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto, serial: 'S00023254' },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto, serial: 'S00023254' },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -566,7 +654,7 @@ describe('EvidenceCapture', () => {
     mockRemoveEvidenceByType.mockRejectedValueOnce(new Error('persist failed'))
 
     const tree = renderScreen(buildEvidenceType([frontSide]), {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto, serial: 'S00023254' },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto, serial: 'S00023254' },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -598,7 +686,7 @@ describe('EvidenceCapture', () => {
     const cardType = buildEvidenceType([frontSide])
 
     const tree = renderScreen(cardType, {
-      bcscSecure: { ...initialBCSCSecureState, cardProcess: BCSCCardProcess.BCSCNonPhoto, serial: 'S00023254' },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto, serial: 'S00023254' },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 
@@ -643,15 +731,11 @@ describe('EvidenceCapture', () => {
     mockScanCard.mockImplementation(async (_codes: unknown, callback: (serial?: string, license?: unknown) => void) => {
       callback('C00015303', mockLicense)
     })
+    mockAdditionalEvidence = [{ evidenceType: { evidence_type: 'bcid' }, metadata: [] }]
     const cardType = buildEvidenceType([frontSide])
 
     const tree = renderScreen(cardType, {
-      bcscSecure: {
-        ...initialBCSCSecureState,
-        cardProcess: BCSCCardProcess.BCSCNonPhoto,
-        serial: 'S00023254',
-        additionalEvidenceData: [{ evidenceType: { evidence_type: 'bcid' }, metadata: [] }],
-      },
+      bcscSecure: { ...initialBCSCSecureState, cardProcess: CardProcess.BCSCNonPhoto, serial: 'S00023254' },
     })
     await waitFor(() => expect(maskedCameraProps).not.toBeNull())
 

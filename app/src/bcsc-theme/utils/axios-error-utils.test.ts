@@ -785,7 +785,7 @@ describe('Error Utils', () => {
 
       const details = formatAxiosErrorForLogger({ error, suppressStackTrace: true })
 
-      expect((details.request as { data: unknown }).data).toBe('[binary 1000000 bytes]')
+      expect((details.request as { data: unknown }).data).toBe('[redacted binary body: 1000000 bytes]')
       // The 1 MB body must not survive serialization (would be MBs as a JSON number array).
       expect(JSON.stringify(details).length).toBeLessThan(1000)
     })
@@ -801,22 +801,23 @@ describe('Error Utils', () => {
 
       const details = formatAxiosErrorForLogger({ error, suppressStackTrace: true })
 
-      expect((details.response as { data: unknown }).data).toBe('[string 5000 chars]')
+      expect((details.response as { data: unknown }).data).toBe('[redacted text body: 5000 characters]')
     })
 
-    it('passes small bodies through unchanged', () => {
+    it('redacts body contents', () => {
       const error = {
         name: 'AxiosError',
         code: 'ERR_BAD_REQUEST',
         message: 'Bad request',
-        config: { method: 'post', url: 'https://api.example.com/x', data: { field: 'value' } },
+        config: { method: 'post', url: 'https://api.example.com/x', data: { email: 'a@b.ca' } },
         response: { status: 400, statusText: 'Bad Request', data: { error: 'nope' } },
       } as any
 
       const details = formatAxiosErrorForLogger({ error, suppressStackTrace: true })
 
-      expect((details.request as { data: unknown }).data).toEqual({ field: 'value' })
-      expect((details.response as { data: unknown }).data).toEqual({ error: 'nope' })
+      expect((details.request as { data: unknown }).data).toBe('[redacted object body]')
+      expect((details.response as { data: unknown }).data).toBe('[redacted object body]')
+      expect(JSON.stringify(details)).not.toContain('a@b.ca')
     })
 
     it('strips the query string (signed-URL token) from the logged URL', () => {
@@ -895,7 +896,7 @@ describe('Error Utils', () => {
       const details = formatAxiosErrorForLogger({ error, suppressStackTrace: true })
 
       expect(details.url).toBe('https://store.blob.core.windows.net/c/video.mp4')
-      expect((details.request as { data: unknown }).data).toBe('[binary 1000000 bytes]')
+      expect((details.request as { data: unknown }).data).toBe('[redacted binary body: 1000000 bytes]')
       expect(details).not.toHaveProperty('media_kind')
       expect(details).not.toHaveProperty('uploadLogContext')
       expect(JSON.stringify(details)).not.toContain('media_kind')

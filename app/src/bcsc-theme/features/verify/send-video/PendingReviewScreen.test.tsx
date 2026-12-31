@@ -49,7 +49,6 @@ describe('PendingReview', () => {
     mockActions()
     // Run the focus callback as an effect, emulating the screen gaining focus after render
     focusEffectMock.mockImplementation((callback: () => void) => {
-      // eslint-disable-next-line react-hooks/rules-of-hooks
       useEffect(callback, [callback])
     })
   })

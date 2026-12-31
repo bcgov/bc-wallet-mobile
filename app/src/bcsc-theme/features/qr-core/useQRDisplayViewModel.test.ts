@@ -18,7 +18,6 @@ const makeLogger = () =>
     debug: jest.fn(),
     trace: jest.fn(),
     fatal: jest.fn(),
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   }) as any
 
 const url = 'didcomm://invite?oob=abc'
@@ -33,7 +32,6 @@ const makeAgent = () => {
   }))
   const agent = {
     modules: { didcomm: { oob: { createInvitation } } },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any
   return { agent, createInvitation, toUrl }
 }
@@ -173,7 +171,6 @@ describe('useQRDisplayViewModel', () => {
     expect(onConnectionAccepted).not.toHaveBeenCalled()
 
     // Connection now resolves for the displayed OOB invitation.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     mockUseConnectionByOutOfBandId.mockReturnValue({ id: 'conn-1' } as any)
     rerender({})
 

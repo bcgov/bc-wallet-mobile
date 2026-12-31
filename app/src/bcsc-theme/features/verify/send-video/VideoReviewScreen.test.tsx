@@ -1,12 +1,15 @@
+import useApi from '@/bcsc-theme/api/hooks/useApi'
 import useVideoPrompts from '@/bcsc-theme/hooks/useVideoPrompts'
 import { BCSCScreens } from '@/bcsc-theme/types/navigators'
-import { SELFIE_VIDEO_EXPIRY_MS } from '@/constants'
+import { SELFIE_VIDEO_EXPIRY_CHECK_INTERVAL_MS, SELFIE_VIDEO_EXPIRY_MS } from '@/constants'
 import { AppError } from '@/errors/appError'
 import { ErrorRegistry } from '@/errors/errorRegistry'
+import { initialState } from '@/store'
 import * as readFile from '@/utils/read-file'
-import { Button } from '@bifold/core'
+import { bifoldLoggerInstance, Button } from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
+import { mockEvidenceError } from '@mocks/helpers/evidence-error'
 import * as ReactNavigationNative from '@react-navigation/native'
 import { useNavigation as useContextNavigation, useFocusEffect } from '@react-navigation/native'
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native'
@@ -15,6 +18,7 @@ import { Image } from 'react-native'
 import { Video } from 'react-native-video'
 import VideoReviewScreen from './VideoReviewScreen'
 
+jest.mock('@/bcsc-theme/api/hooks/useApi')
 jest.mock('@/bcsc-theme/hooks/useVideoPrompts')
 
 const mockVideoPromptsMissingAlert = jest.fn()
@@ -26,6 +30,10 @@ jest.mock('@/hooks/useAlerts', () => ({
   }),
 }))
 
+const openRequestState = {
+  bcscSecure: { ...initialState.bcscSecure, verificationRequestId: 'request-id' },
+}
+
 const promptsError = AppError.fromErrorDefinition(ErrorRegistry.VIDEO_PROMPTS_MISSING, { track: false })
 
 describe('VideoReview', () => {
@@ -35,9 +43,9 @@ describe('VideoReview', () => {
   const mockAddListener = jest.fn()
   const route = { params: { videoPath: 'file://test.mp4', videoThumbnailPath: 'file://thumbnail.jpg' } }
 
-  const renderScreen = () =>
+  const renderScreen = (state?: typeof openRequestState) =>
     render(
-      <BasicAppContext>
+      <BasicAppContext initialStateOverride={state}>
         <VideoReviewScreen navigation={mockNavigation as never} route={route as never} />
       </BasicAppContext>
     )
@@ -98,6 +106,23 @@ describe('VideoReview', () => {
 
     await waitFor(() => expect(mockRefreshPrompts).toHaveBeenCalledTimes(1))
     await act(async () => {})
+    expect(mockVideoPromptsMissingAlert).not.toHaveBeenCalled()
+    expect(mockNavigation.goBack).not.toHaveBeenCalled()
+  })
+
+  it('stays put without an alert when a retake finds the verification session expired', async () => {
+    const { appError } = mockEvidenceError(401, { method: 'get', path: '/v1/verifications/request-id/prompts' })
+    const evidence = { getVerificationRequestPrompts: jest.fn().mockRejectedValue(appError) }
+    jest.mocked(useApi).mockReturnValue({ evidence } as any)
+    jest.mocked(useVideoPrompts).mockImplementation(jest.requireActual('@/bcsc-theme/hooks/useVideoPrompts').default)
+
+    const tree = renderScreen(openRequestState)
+
+    fireEvent.press(tree.getByText('BCSC.SendVideo.VideoReview.RetakeVideo'))
+
+    await waitFor(() => expect(evidence.getVerificationRequestPrompts).toHaveBeenCalledWith('request-id'))
+    await act(async () => {})
+    expect(tree.getByText('BCSC.SendVideo.VideoReview.RetakeVideo')).toBeEnabled()
     expect(mockVideoPromptsMissingAlert).not.toHaveBeenCalled()
     expect(mockNavigation.goBack).not.toHaveBeenCalled()
   })
@@ -300,5 +325,79 @@ describe('VideoReview', () => {
     expect(tree.UNSAFE_queryByProps({ repeat: true })).toBeNull()
     expect(tree.UNSAFE_getByType(Image).props.source).toEqual({ uri: 'file://file://thumbnail.jpg' })
     isFocusedSpy.mockRestore()
+  })
+
+  describe('without the recording', () => {
+    let errorSpy: jest.SpyInstance
+    let isFocusedSpy: jest.SpyInstance | undefined
+    const makeTree = (params: Partial<typeof route.params>) => (
+      <BasicAppContext>
+        <VideoReviewScreen navigation={mockNavigation as never} route={{ params } as never} />
+      </BasicAppContext>
+    )
+
+    beforeEach(() => {
+      errorSpy = jest.spyOn(bifoldLoggerInstance, 'error').mockImplementation(() => undefined)
+    })
+
+    afterEach(() => {
+      errorSpy.mockRestore()
+      isFocusedSpy?.mockRestore()
+      isFocusedSpy = undefined
+    })
+
+    it.each([
+      ['video', { videoThumbnailPath: 'file://thumbnail.jpg' }, { has_video_path: false, has_thumbnail_path: true }],
+      ['thumbnail', { videoPath: 'file://test.mp4' }, { has_video_path: true, has_thumbnail_path: false }],
+    ])(
+      'goes back to the instructions and shows no review when the %s path is missing, instead of throwing',
+      (_name, params, logged) => {
+        const tree = render(makeTree(params))
+
+        expect(mockNavigation.navigate).toHaveBeenCalledTimes(1)
+        expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCScreens.VideoInstructions)
+        expect(tree.UNSAFE_queryByType(Video)).toBeNull()
+        expect(tree.queryByText('BCSC.SendVideo.VideoReview.UseVideo')).toBeNull()
+        expect(errorSpy).toHaveBeenCalledTimes(1)
+        expect(errorSpy).toHaveBeenCalledWith(expect.any(String), logged)
+      }
+    )
+
+    it('logs which path is missing, never the path it was given', () => {
+      render(makeTree({ videoThumbnailPath: 'file://thumbnail.jpg' }))
+
+      expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('thumbnail.jpg')
+    })
+
+    it('logs once, however often the screen renders', () => {
+      const tree = render(makeTree({}))
+
+      tree.rerender(makeTree({}))
+
+      expect(errorSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits until it is the screen in view before going back', () => {
+      isFocusedSpy = jest.spyOn(ReactNavigationNative, 'useIsFocused').mockReturnValue(false)
+      const tree = render(makeTree({}))
+
+      expect(mockNavigation.navigate).not.toHaveBeenCalled()
+
+      isFocusedSpy.mockReturnValue(true)
+      tree.rerender(makeTree({}))
+
+      expect(mockNavigation.navigate).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts neither the expiry countdown nor the back handling for a recording that is not there', () => {
+      render(makeTree({}))
+
+      act(() => {
+        jest.advanceTimersByTime(SELFIE_VIDEO_EXPIRY_MS + SELFIE_VIDEO_EXPIRY_CHECK_INTERVAL_MS)
+      })
+
+      expect(mockNavigation.replace).not.toHaveBeenCalled()
+      expect(useFocusEffect).not.toHaveBeenCalled()
+    })
   })
 })
