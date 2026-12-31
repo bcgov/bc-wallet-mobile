@@ -48,16 +48,24 @@ describe('getRootTransition', () => {
     ['removing the account from Home', route(RootPhase.Main), route(RootPhase.Onboarding)],
     ['a factory reset from the verify flow', route(RootPhase.Verify, 'verify'), route(RootPhase.Onboarding)],
     ['a return to the loading route', route(RootPhase.Main), route(RootPhase.Loading)],
-  ])('cuts to the auth, onboarding or loading phase on %s, whatever else is going on', (_name, previous, next) => {
-    expect(getRootTransition(previous, next, settled)).toEqual(NO_ANIMATION)
-    expect(
-      getRootTransition(previous, next, {
-        globalLoading: true,
-        leavingStartedVerification: true,
-        sessionLoadsAccount: true,
-      })
-    ).toEqual(NO_ANIMATION)
-  })
+    ['a required update during onboarding', route(RootPhase.Onboarding), route(RootPhase.Update)],
+    ['a required update on the lock screen', route(RootPhase.Auth), route(RootPhase.Update)],
+    ['a required update during session recovery', route(RootPhase.Recovery), route(RootPhase.Update)],
+    ['a required update from the verify flow', route(RootPhase.Verify, 'verify'), route(RootPhase.Update)],
+    ['a required update from Home', route(RootPhase.Main), route(RootPhase.Update)],
+  ])(
+    'cuts to the auth, onboarding, loading or update phase on %s, whatever else is going on',
+    (_name, previous, next) => {
+      expect(getRootTransition(previous, next, settled)).toEqual(NO_ANIMATION)
+      expect(
+        getRootTransition(previous, next, {
+          globalLoading: true,
+          leavingStartedVerification: true,
+          sessionLoadsAccount: true,
+        })
+      ).toEqual(NO_ANIMATION)
+    }
+  )
 
   it('does not animate a swap hidden by the global loading overlay', () => {
     expect(

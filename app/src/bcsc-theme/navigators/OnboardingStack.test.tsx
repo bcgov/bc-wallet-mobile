@@ -67,6 +67,6 @@ describe('OnboardingStack', () => {
       renderStack()
         .getRootState()
         .routeNames.filter((name) => modals.includes(name))
-    ).toEqual([BCSCModals.InternetDisconnected, BCSCModals.MandatoryUpdate, BCSCModals.ClockSkew])
+    ).toEqual([BCSCModals.InternetDisconnected, BCSCModals.ClockSkew])
   })
 })

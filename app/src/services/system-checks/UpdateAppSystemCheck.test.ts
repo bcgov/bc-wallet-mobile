@@ -1,4 +1,3 @@
-import { BCSCModals } from '@/bcsc-theme/types/navigators'
 import { UpdateAppSystemCheck } from '@/services/system-checks/UpdateAppSystemCheck'
 import { MockLogger } from '@bifold/core'
 import deviceInfo from 'react-native-device-info'
@@ -27,7 +26,6 @@ describe('UpdateAppSystemCheck', () => {
         minVersion: '100',
         supportedVersions: [],
       }
-      const mockNavigation = {} as any
       const mockUtils = {
         dispatch: jest.fn(),
         translation: jest.fn() as any,
@@ -36,7 +34,7 @@ describe('UpdateAppSystemCheck', () => {
 
       const mockGetVersion = jest.spyOn(deviceInfo, 'getBuildNumber').mockReturnValue('100')
 
-      const updateAppCheck = new UpdateAppSystemCheck(mockServerStatus, mockNavigation, mockUtils)
+      const updateAppCheck = new UpdateAppSystemCheck(mockServerStatus, mockUtils)
 
       const result = updateAppCheck.runCheck()
 
@@ -49,7 +47,6 @@ describe('UpdateAppSystemCheck', () => {
         minVersion: '100',
         supportedVersions: [],
       }
-      const mockNavigation = {} as any
       const mockUtils = {
         dispatch: jest.fn(),
         translation: jest.fn() as any,
@@ -58,7 +55,7 @@ describe('UpdateAppSystemCheck', () => {
 
       const mockGetVersion = jest.spyOn(deviceInfo, 'getBuildNumber').mockReturnValue('101')
 
-      const updateAppCheck = new UpdateAppSystemCheck(mockServerStatus, mockNavigation, mockUtils)
+      const updateAppCheck = new UpdateAppSystemCheck(mockServerStatus, mockUtils)
 
       const result = updateAppCheck.runCheck()
 
@@ -71,7 +68,6 @@ describe('UpdateAppSystemCheck', () => {
         minVersion: '100',
         supportedVersions: [],
       }
-      const mockNavigation = {} as any
       const mockUtils = {
         dispatch: jest.fn(),
         translation: jest.fn() as any,
@@ -80,7 +76,7 @@ describe('UpdateAppSystemCheck', () => {
 
       const mockGetVersion = jest.spyOn(deviceInfo, 'getBuildNumber').mockReturnValue('99')
 
-      const updateAppCheck = new UpdateAppSystemCheck(mockServerStatus, mockNavigation, mockUtils)
+      const updateAppCheck = new UpdateAppSystemCheck(mockServerStatus, mockUtils)
 
       const result = updateAppCheck.runCheck()
 
@@ -93,7 +89,7 @@ describe('UpdateAppSystemCheck', () => {
       const mockUtils = createUtils()
       const serverStatus: any = { minVersion: '100', minVersionNumber: '4.0.0', supportedVersions: ['4.1.2'] }
 
-      new UpdateAppSystemCheck(serverStatus, {} as any, mockUtils).runCheck()
+      new UpdateAppSystemCheck(serverStatus, mockUtils).runCheck()
 
       expect(mockUtils.info).toHaveBeenCalledWith(
         '[UpdateAppSystemCheck] server status',
@@ -108,55 +104,22 @@ describe('UpdateAppSystemCheck', () => {
       const mockServerStatus: any = { minVersion, supportedVersions: [] }
       jest.spyOn(deviceInfo, 'getBuildNumber').mockReturnValue('99')
 
-      const updateAppCheck = new UpdateAppSystemCheck(mockServerStatus, {} as any, createUtils())
+      const updateAppCheck = new UpdateAppSystemCheck(mockServerStatus, createUtils())
 
       expect(updateAppCheck.runCheck()).toBe(true)
     })
   })
   describe('onFail', () => {
-    it('MandatoryUpdate: navigates to the blocking modal and dispatches nothing', () => {
-      mockInstalled('4.0.2', '99')
-      const mockNavigation = { navigate: jest.fn() } as any
-      const mockUtils = createUtils()
-
-      new UpdateAppSystemCheck(
-        { minVersion: '100', supportedVersions: ['2.0.0'] } as any,
-        mockNavigation,
-        mockUtils
-      ).onFail()
-
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.MandatoryUpdate)
-      expect(mockUtils.dispatch).not.toHaveBeenCalled()
-    })
-
-    it('logs the mandatory update result', () => {
+    it('logs the mandatory update result and dispatches nothing', () => {
       mockInstalled('4.0.2', '99')
       const mockUtils = createUtils()
 
-      new UpdateAppSystemCheck(
-        { minVersion: '100', supportedVersions: [] } as any,
-        { navigate: jest.fn() } as any,
-        mockUtils
-      ).onFail()
+      new UpdateAppSystemCheck({ minVersion: '100', supportedVersions: [] } as any, mockUtils).onFail()
 
       expect(mockUtils.info).toHaveBeenCalledWith('[UpdateAppSystemCheck] result: mandatory update', {
         appBuild: 99,
         minVersion: '100',
       })
-    })
-
-    it('MandatoryUpdate: still wins when the app version is supported and a newer GA version exists', () => {
-      mockInstalled('4.0.2', '99')
-      const mockNavigation = { navigate: jest.fn() } as any
-      const mockUtils = createUtils()
-
-      new UpdateAppSystemCheck(
-        { minVersion: '100', supportedVersions: ['4.0.2', '4.1.0'] } as any,
-        mockNavigation,
-        mockUtils
-      ).onFail()
-
-      expect(mockNavigation.navigate).toHaveBeenCalledWith(BCSCModals.MandatoryUpdate)
       expect(mockUtils.dispatch).not.toHaveBeenCalled()
     })
   })

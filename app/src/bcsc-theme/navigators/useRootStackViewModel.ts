@@ -2,7 +2,7 @@ import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useD
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
 import { ErrorRegistry } from '@/errors'
 import { BCDispatchAction, BCState } from '@/store'
-import { isProductionBundle, isProductionEnvironment } from '@/utils/environment'
+import { isBCServicesCardBundle, isProductionBundle, isProductionEnvironment } from '@/utils/environment'
 import { TOKENS, useServices, useStore } from '@bifold/core'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +18,8 @@ import { useAccount } from '../state/account/useAccount'
 import { useAppSecurity } from '../state/app-security/useAppSecurity'
 import { RootPhase } from '../state/root/root-phase'
 import { useRootPhase } from '../state/root/useRootPhase'
+import { AppUpdate } from '../state/update/app-update'
+import { useAppUpdate } from '../state/update/useAppUpdate'
 import { useVerificationProgress } from '../state/verification-progress/useVerificationProgress'
 import { useVerificationState } from '../state/verification/useVerificationState'
 import { toAppError } from '../utils/native-error-map'
@@ -71,7 +73,17 @@ const useVerificationRouting = (appReady: boolean) => {
   // A user who has started verification and is not verified is routed back to the step they left off on
   // Runs exactly once per session so the user isn't stuck in verification
   useEffect(() => {
-    if (resumeEvaluated || !appReady || !signedIn || !serverStatusChecked) {
+    if (resumeEvaluated || !appReady || !signedIn) {
+      return
+    }
+
+    // The user started from Home before the first status arrived: there is nothing left to resume
+    if (isVerificationInProgress) {
+      setResumeEvaluated(true)
+      return
+    }
+
+    if (!serverStatusChecked) {
       return
     }
 
@@ -86,10 +98,26 @@ const useVerificationRouting = (appReady: boolean) => {
     if (wantsToResumeVerification) {
       dispatch({ type: BCDispatchAction.UPDATE_SECURE_IN_VERIFY_FLOW, payload: [true] })
     }
-  }, [dispatch, resumeEvaluated, appReady, signedIn, serverStatusChecked, isServerAvailable, wantsToResumeVerification])
+  }, [
+    dispatch,
+    resumeEvaluated,
+    appReady,
+    signedIn,
+    isVerificationInProgress,
+    serverStatusChecked,
+    isServerAvailable,
+    wantsToResumeVerification,
+  ])
 
-  // Wait for server status before rendering app, if the server is down, the user will see the outage screen
-  const awaitingStatusForResume = !serverStatusChecked && signedIn && wantsToResumeVerification && !verifyPromptAnswered
+  // Wait for server status before rendering app, if the server is down, the user will see the outage screen.
+  // Only for a resume still to be decided: a user already in the flow, or who left it, is never sent back here
+  const awaitingStatusForResume =
+    !serverStatusChecked &&
+    signedIn &&
+    wantsToResumeVerification &&
+    !verifyPromptAnswered &&
+    !resumeEvaluated &&
+    !isVerificationInProgress
 
   // The auto-resume dispatch (effect above) hasn't landed yet. Keep VerifyStack mounted through this
   // window so Home doesn't flash first, and so the outage fallback has a stack for its prompt. Once
@@ -172,6 +200,8 @@ export interface RootStackViewModel {
    * phases are entered without an animation, so no stack lingers without them.
    */
   inSession: boolean
+  /** Whether the app is unlocked. The update route keeps auto-lock running while it is. */
+  isUnlocked: boolean
   /** Whether the main stack mounts under the id-token provider. */
   isVerified: boolean
   /** The verify route's navigation key. A change drops the route and registers it afresh. */
@@ -194,13 +224,15 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const { t } = useTranslation()
   const [store, dispatch] = useStore<BCState>()
   const { environment } = useDeveloperSettings()
-  const [loadState] = useServices([TOKENS.LOAD_STATE])
+  const [loadState, logger] = useServices([TOKENS.LOAD_STATE, TOKENS.UTIL_LOGGER])
   const { isClientReady } = useBCSCApiClientState()
   const { emitErrorModal } = useErrorAlert()
   const { initializingAccount } = useInitializeAccountStatus()
   const { isVerified, isDeviceVerifiedByIas } = useVerificationState()
   const { verificationStarted } = useVerificationProgress()
   const { isLoading: globalLoading } = useLoadingScreen()
+  const { didAuthenticate } = useAppSecurity()
+  const appUpdate = useAppUpdate()
   useSystemChecks(SystemCheckScope.STARTUP)
   useSystemModalsOnPhaseStack()
   useThirdPartyKeyboardWarning()
@@ -229,7 +261,17 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   // TODO (MD): Remove this gate after all users are on v4.2.0+
   const showInvalidEnvironment = store.stateLoaded && isProductionBundle() && !isProductionEnvironment(environment)
 
-  const phase = useRootPhase({ appReady, awaitingStatusForResume, showVerifyStack })
+  // Only BCSC builds check the minimum build: IAS does not know other bundles' build numbers
+  const checksForUpdate = isBCServicesCardBundle()
+  const updateRequired = checksForUpdate && appUpdate === AppUpdate.Mandatory
+
+  // Startup does not wait for the update check. If a later status requires an update, the root cuts to Update.
+  const phase = useRootPhase({
+    appReady,
+    awaitingStatus: awaitingStatusForResume,
+    updateRequired,
+    showVerifyStack,
+  })
   const transition = useRootTransition(
     { phase, verifyStackKey: phase === RootPhase.Verify ? verifyStackKey : undefined },
     {
@@ -243,11 +285,19 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   )
   const inSession = isSessionPhase(phase)
 
+  // The startup check logs the status it saw; this also covers a minimum raised later
+  useEffect(() => {
+    if (phase === RootPhase.Update) {
+      logger.info('[RootStack] Mandatory update required, showing the update screen')
+    }
+  }, [phase, logger])
+
   return {
     showInvalidEnvironment,
     phase,
     transition,
     inSession,
+    isUnlocked: didAuthenticate,
     isVerified,
     verifyStackKey,
     showVerifyPrompt,

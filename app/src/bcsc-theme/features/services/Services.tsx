@@ -45,6 +45,7 @@ const Services: React.FC = () => {
       onError: (error) => logger.error('Error loading card type', error as Error),
     }
   )
+  // TODO (al): Remove this check once BC Wallet is decommissioned
   const isBCSCMode = store.mode === Mode.BCSC // isDarkMode? or isBCSCMode?
 
   // Track the latest bookmarks via a ref so toggling a bookmark does not

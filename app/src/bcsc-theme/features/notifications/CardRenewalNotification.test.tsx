@@ -8,7 +8,7 @@ import React from 'react'
 import CardRenewalNotification from './CardRenewalNotification'
 
 jest.mock('@/bcsc-theme/contexts/ServerStatusContext', () => ({
-  useServerStatus: () => ({ isAvailable: true }),
+  useServerStatus: () => ({ isAvailable: true, hasChecked: true }),
 }))
 
 // The shared i18n mock returns bare keys; this one echoes the interpolated date so it can be asserted

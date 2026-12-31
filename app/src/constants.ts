@@ -8,6 +8,7 @@ import {
 
 // TODO (MD): Normalize casing of constants (ie: SCREAMING_SNAKE_CASE vs camelCase) and group them in a more structured way (ie: AnalyticsConstants, BCSCConstants, etc.)
 
+// TODO (al): Remove the app modes, and the store's `mode` with them, once BC Wallet is decommissioned
 export enum Mode {
   BCWallet = 'bcwallet',
   BCSC = 'bcsc',

@@ -23,7 +23,7 @@ describe('VerifyPromptScreen', () => {
 
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseServerStatus.mockReturnValue({ isAvailable: true, isChecking: false, serverStatus: {} })
+    mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: true, isChecking: false, serverStatus: {} })
     storeSpy = jest.spyOn(PersistentStorage, 'storeValueForKey').mockResolvedValue()
   })
 
@@ -110,9 +110,60 @@ describe('VerifyPromptScreen', () => {
     expect(bcscWrites()).not.toContainEqual(expect.objectContaining({ verificationSkipped: false }))
   })
 
+  describe('before the first status arrives', () => {
+    const PENDING = { isAvailable: true, hasChecked: false, isChecking: true, serverStatus: null }
+
+    beforeEach(() => {
+      mockUseServerStatus.mockReturnValue(PENDING)
+    })
+
+    const renderPressed = (testID: string) => {
+      const handlers = { onAnswered: jest.fn(), onContinue: jest.fn() }
+      const ui = () => (
+        <BasicAppContext>
+          <VerifyPromptScreen {...handlers} />
+        </BasicAppContext>
+      )
+      const tree = render(ui())
+      fireEvent.press(tree.getByTestId(testID))
+      const statusArrives = (isAvailable: boolean) => {
+        mockUseServerStatus.mockReturnValue({ isAvailable, hasChecked: true, isChecking: false, serverStatus: {} })
+        tree.rerender(ui())
+      }
+      return { tree, statusArrives, ...handlers }
+    }
+
+    it('holds Continue on its button, then enters verification once IAS is known to be up', () => {
+      const { tree, statusArrives, onAnswered, onContinue } = renderPressed('com.ariesbifold:id/Continue')
+      expect(tree.getByTestId('com.ariesbifold:id/Continue')).toBeDisabled()
+      expect(onAnswered).not.toHaveBeenCalled()
+
+      statusArrives(true)
+
+      expect(onAnswered).toHaveBeenCalledTimes(1)
+      expect(onContinue).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the outage instead of entering verification when IAS turns out to be down', () => {
+      const { tree, statusArrives, onAnswered, onContinue } = renderPressed('com.ariesbifold:id/Continue')
+
+      statusArrives(false)
+
+      expect(tree.getByTestId('com.ariesbifold:id/ServiceOutageCheckAgain')).toBeTruthy()
+      expect(onAnswered).not.toHaveBeenCalled()
+      expect(onContinue).not.toHaveBeenCalled()
+    })
+
+    it('lets the user skip at once', () => {
+      const { onAnswered } = renderPressed('com.ariesbifold:id/SkipVerification')
+
+      expect(onAnswered).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('during an IAS outage', () => {
     beforeEach(() => {
-      mockUseServerStatus.mockReturnValue({ isAvailable: false, isChecking: false, serverStatus: {} })
+      mockUseServerStatus.mockReturnValue({ isAvailable: false, hasChecked: true, isChecking: false, serverStatus: {} })
     })
 
     // Rendered inline rather than navigated to: on a fresh launch the prompt mounts in the same
@@ -144,14 +195,31 @@ describe('VerifyPromptScreen', () => {
       expect(tree.getByTestId('com.ariesbifold:id/ServiceOutageCheckAgain')).toBeTruthy()
     })
 
-    it('shows a loading state while the first status check is still running', () => {
-      mockUseServerStatus.mockReturnValue({ isAvailable: true, isChecking: true, serverStatus: null })
-
+    it('shows the prompt while the first status check is still running, and the outage once it is known', () => {
+      mockUseServerStatus.mockReturnValue({
+        isAvailable: true,
+        hasChecked: false,
+        isChecking: true,
+        serverStatus: null,
+      })
       const tree = renderScreen()
+      expect(tree.getByTestId('com.ariesbifold:id/Continue')).toBeTruthy()
 
-      expect(tree.getByText('BCSC.Loading.DefaultMessage')).toBeTruthy()
+      mockUseServerStatus.mockReturnValue({ isAvailable: false, hasChecked: true, isChecking: false, serverStatus: {} })
+      tree.rerender(
+        <BasicAppContext>
+          <VerifyPromptScreen />
+        </BasicAppContext>
+      )
+
       expect(tree.queryByTestId('com.ariesbifold:id/Continue')).toBeNull()
-      expect(useNavigation().navigate).not.toHaveBeenCalled()
+      expect(tree.getByTestId('com.ariesbifold:id/ServiceOutageCheckAgain')).toBeTruthy()
+    })
+
+    it('stays on the outage screen while "Check again" runs after a failed status check', () => {
+      mockUseServerStatus.mockReturnValue({ isAvailable: null, hasChecked: true, isChecking: true, serverStatus: null })
+
+      expect(renderScreen().getByTestId('com.ariesbifold:id/ServiceOutageCheckAgain')).toBeTruthy()
     })
   })
 })

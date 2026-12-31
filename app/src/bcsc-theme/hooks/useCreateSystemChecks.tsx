@@ -33,11 +33,11 @@ import { VerificationRequestStatusSystemCheck } from '@/services/system-checks/V
 import { VerificationSessionExpiredSystemCheck } from '@/services/system-checks/VerificationSessionExpiredSystemCheck'
 import { BCState } from '@/store'
 import { Analytics } from '@/utils/analytics/analytics-singleton'
+import { isBCServicesCardBundle } from '@/utils/environment'
 import { BifoldLogger, TOKENS, useServices, useStore } from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getBundleId } from 'react-native-device-info'
 import { SystemCheckStrategy } from '../../services/system-checks/system-checks'
 import useConfigApi from '../api/hooks/useConfigApi'
 import useEvidenceApi from '../api/hooks/useEvidenceApi'
@@ -49,8 +49,6 @@ import { useRegistrationService } from '../services/hooks/useRegistrationService
 import { useTokenService } from '../services/hooks/useTokenService'
 import useSecureActions from './useSecureActions'
 import { SystemCheckScope } from './useSystemChecks'
-
-const BCSC_BUILD_SUFFIX = '.servicescard'
 
 const updateRegistration = ({
   registrationService,
@@ -201,7 +199,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { isVerified, isDeviceVerifiedByIas } = selectVerificationState(store)
   // The VERIFY check outlives the render it was built in; this is how it sees tokens issued mid-request
   const isDeviceVerifiedByIasRef = useRef(isDeviceVerifiedByIas)
-  const isBCServicesCardBundle = getBundleId().includes(BCSC_BUILD_SUFFIX)
+  const isBCSCBundle = isBCServicesCardBundle()
   // Decided once: it picks the main stack's request check, names the batch's session key and says whether
   // the stack waits on the batch
   const requestCheck = useMemo(() => selectVerificationRequestCheck(store), [store])
@@ -230,8 +228,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
       }
 
       // Only run update check for BCSC builds (ie: bundleId ca.bc.gov.id.servicescard)
-      if (isBCServicesCardBundle) {
-        systemChecks.push(new UpdateAppSystemCheck(serverStatus, navigation, utils))
+      if (isBCSCBundle) {
+        systemChecks.push(new UpdateAppSystemCheck(serverStatus, utils))
       }
     }
 
@@ -240,7 +238,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     cachedServerStatus,
     refreshServerStatus,
     client,
-    isBCServicesCardBundle,
+    isBCSCBundle,
     logger,
     navigation,
     analyticsOptIn,
@@ -275,10 +273,10 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     const shouldRunIdTokenChecks = !!store.bcscSecure.refreshToken && !refreshTokenExpired
     // Needs the user's chosen nickname: without one (e.g. during initial onboarding) the check fails with
     // "No client name found for registration update" on every launch until setup completes.
-    const shouldUpdateRegistration = isBCServicesCardBundle && !!store.bcscSecure.registrationAccessToken && !!nickname
+    const shouldUpdateRegistration = isBCSCBundle && !!store.bcscSecure.registrationAccessToken && !!nickname
     // Key rotation (#3876): gated like the registration update but deliberately skips selectedNickname
     // (rotation doesn't need one).
-    const shouldRotateKey = isBCServicesCardBundle && !!store.bcscSecure.registrationAccessToken && isVerified
+    const shouldRotateKey = isBCSCBundle && !!store.bcscSecure.registrationAccessToken && isVerified
 
     if (shouldRunIdTokenChecks) {
       systemChecks.push(
@@ -400,7 +398,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     store.bcsc.lastKeyRotationAttemptAt,
     navigation,
     utils,
-    isBCServicesCardBundle,
+    isBCSCBundle,
     tokenService,
     registrationService,
     emitAlert,
