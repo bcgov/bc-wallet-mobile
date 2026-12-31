@@ -73,7 +73,17 @@ const useVerificationRouting = (appReady: boolean) => {
   // A user who has started verification and is not verified is routed back to the step they left off on
   // Runs exactly once per session so the user isn't stuck in verification
   useEffect(() => {
-    if (resumeEvaluated || !appReady || !signedIn || !serverStatusChecked) {
+    if (resumeEvaluated || !appReady || !signedIn) {
+      return
+    }
+
+    // The user started from Home before the first status arrived: there is nothing left to resume
+    if (isVerificationInProgress) {
+      setResumeEvaluated(true)
+      return
+    }
+
+    if (!serverStatusChecked) {
       return
     }
 
@@ -88,10 +98,26 @@ const useVerificationRouting = (appReady: boolean) => {
     if (wantsToResumeVerification) {
       dispatch({ type: BCDispatchAction.UPDATE_SECURE_IN_VERIFY_FLOW, payload: [true] })
     }
-  }, [dispatch, resumeEvaluated, appReady, signedIn, serverStatusChecked, isServerAvailable, wantsToResumeVerification])
+  }, [
+    dispatch,
+    resumeEvaluated,
+    appReady,
+    signedIn,
+    isVerificationInProgress,
+    serverStatusChecked,
+    isServerAvailable,
+    wantsToResumeVerification,
+  ])
 
-  // Wait for server status before rendering app, if the server is down, the user will see the outage screen
-  const awaitingStatusForResume = !serverStatusChecked && signedIn && wantsToResumeVerification && !verifyPromptAnswered
+  // Wait for server status before rendering app, if the server is down, the user will see the outage screen.
+  // Only for a resume still to be decided: a user already in the flow, or who left it, is never sent back here
+  const awaitingStatusForResume =
+    !serverStatusChecked &&
+    signedIn &&
+    wantsToResumeVerification &&
+    !verifyPromptAnswered &&
+    !resumeEvaluated &&
+    !isVerificationInProgress
 
   // The auto-resume dispatch (effect above) hasn't landed yet. Keep VerifyStack mounted through this
   // window so Home doesn't flash first, and so the outage fallback has a stack for its prompt. Once

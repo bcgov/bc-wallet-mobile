@@ -669,6 +669,42 @@ describe('useRootStackViewModel', () => {
         expect(dispatch).not.toHaveBeenCalled()
       })
 
+      it('lets a user start from the Home card and leave again before the first status arrives', () => {
+        mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false })
+        const { result, apply } = renderColdStart(authedUnverified(SKIPPED))
+        expect(result.current.phase).toBe(RootPhase.Main)
+
+        apply((current) => ({
+          ...withInVerifyFlow(true)(current),
+          bcsc: { ...current.bcsc, verificationStarted: true },
+        }))
+        expect(result.current.phase).toBe(RootPhase.Verify)
+
+        apply(withInVerifyFlow(false))
+        expect(result.current.phase).toBe(RootPhase.Main)
+
+        mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: true })
+        apply((current) => current)
+        expect(result.current.phase).toBe(RootPhase.Main)
+        expect(registeredRoutes()).not.toContain('loading')
+      })
+
+      it('keeps a first-time user in the flow when they continue on the prompt before the first status arrives', () => {
+        mockUseServerStatus.mockReturnValue({ isAvailable: true, hasChecked: false })
+        const { result, apply } = renderColdStart(authedUnverified(UNANSWERED))
+        expect(result.current.showVerifyPrompt).toBe(true)
+
+        act(() => {
+          result.current.onVerifyPromptAnswered()
+          apply((current) => ({
+            ...withInVerifyFlow(true)(current),
+            bcsc: { ...current.bcsc, verificationSkipped: false, verificationStarted: true },
+          }))
+        })
+
+        expect(registeredRoutes()).toEqual([VERIFY_ROUTE])
+      })
+
       it('lets a started user who skips on the outage fallback reach Home and stay there once IAS recovers', () => {
         mockUseServerStatus.mockReturnValue({ isAvailable: false, hasChecked: true })
         const { result, dispatch, apply, answerPrompt, rerender } = renderColdStart(authedUnverified(CHOSE_TO_VERIFY))

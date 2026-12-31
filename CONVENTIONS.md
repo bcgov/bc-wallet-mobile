@@ -667,8 +667,9 @@ from the route being left and the one being entered:
   current phase can open first, and a later unsupported result cuts to `update` as soon as it arrives. A failed
   first fetch lets startup carry on, and the minimum is not persisted, so a relaunch offline is not blocked. A user
   resuming verification still waits for the first status to determine whether to resume or show the outage fallback.
-  Home does not wait for the status either, so until it arrives the server counts as available and an outage shows
-  late. A minimum raised later cuts in at once rather than waiting for a safe point: it is rare, it almost
+  Home and the verify prompt do not wait for the status either, so until it arrives the server counts as available
+  and an outage shows late. Entering verification needs IAS, so the buttons that start it wait for the first status
+  through `useServerStatusGate`, spinning in place. A minimum raised later cuts in at once rather than waiting for a safe point: it is rare, it almost
   always lands just after the app becomes active, and the server no longer supports the build. Auto-lock keeps running behind the screen while the app is unlocked.
 - A change hidden by the global loading overlay: no animation. The device-auth callers of
   `handleSuccessfulAuth` release their overlay in the same continuation as the dispatch, and the overlay
