@@ -1,6 +1,7 @@
 import BCSCApiClient from '@/bcsc-theme/api/client'
 import type { TokenResponse } from '@/bcsc-theme/api/hooks/useTokenApi'
 import { BCSCApiClientContext } from '@/bcsc-theme/contexts/BCSCApiClientContext'
+import { AppEventCode } from '@/events/appEventCode'
 import { BCSCSecureState, initialState } from '@/store'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, renderHook } from '@testing-library/react-native'
@@ -27,6 +28,9 @@ const newRegistration = {
   issuer: 'https://issuer.example.com',
   registrationAccessToken: 'registration-2',
 }
+
+// The code Android uses when it reports a failed delete; iOS never reports one
+const tokenDeleteError = Object.assign(new Error('storage unavailable'), { code: 'E_TOKEN_DELETE_ERROR' })
 
 const buildClient = () => {
   const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() }
@@ -130,11 +134,11 @@ describe('useTokens', () => {
   })
 
   it('rejects a clear that storage cannot complete, and keeps the tokens', async () => {
-    jest.mocked(deleteToken).mockRejectedValueOnce(new Error('storage unavailable'))
+    jest.mocked(deleteToken).mockRejectedValueOnce(tokenDeleteError)
     const { result, client } = renderWithTokens()
 
     await act(async () => {
-      await expect(result.current.clearTokens()).rejects.toThrow('storage unavailable')
+      await expect(result.current.clearTokens()).rejects.toMatchObject({ appEvent: AppEventCode.TOKEN_DELETE_FAILED })
     })
 
     expect(result.current.refreshToken).toBe('refresh-1')
