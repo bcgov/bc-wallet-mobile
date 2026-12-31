@@ -119,6 +119,25 @@ describe('useTokens', () => {
     expect(client?.tokens).toBeUndefined()
   })
 
+  it('has no tokens when a refresh started before the registration was cleared finishes afterwards', async () => {
+    const { result, client } = renderWithTokens()
+    let finishRefresh: (tokens: TokenResponse) => void = () => {}
+    jest.spyOn(client as any, 'fetchTokens').mockReturnValueOnce(
+      new Promise<TokenResponse>((resolve) => {
+        finishRefresh = resolve
+      })
+    )
+    const refresh = client?.getTokensForRefreshToken('refresh-1')
+
+    await act(async () => {
+      await result.current.clearRegistration()
+    })
+    finishRefresh(newTokens)
+    await refresh
+
+    expect(client?.tokens).toBeUndefined()
+  })
+
   it('saves and clears the tokens before the API client exists', async () => {
     const { result } = renderWithTokens({}, null)
 

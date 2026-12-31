@@ -201,6 +201,7 @@ class BCSCApiClient {
     this.onError = callback
   }
 
+  /** Drops the in-memory tokens. A refresh still running belongs to them, so its result is not kept either. */
   clearTokens() {
     this.tokens = undefined
     this.tokensPromise = null
@@ -288,14 +289,7 @@ class BCSCApiClient {
       }
 
       // access token is expired or about to expire, fetch new tokens using refresh token
-      // Set tokensPromise immediately to prevent concurrent callers from starting duplicate refreshes
-      this.tokensPromise = this.fetchTokens(tokens.refresh_token)
-      try {
-        this.tokens = await this.tokensPromise
-      } finally {
-        this.tokensPromise = null
-      }
-      return this.tokens
+      return this.getTokensForRefreshToken(tokens.refresh_token)
     })
   }
 
@@ -321,13 +315,7 @@ class BCSCApiClient {
         throw new Error('Refresh token expired')
       }
 
-      this.tokensPromise = this.fetchTokens(this.tokens.refresh_token)
-      try {
-        this.tokens = await this.tokensPromise
-      } finally {
-        this.tokensPromise = null
-      }
-      return this.tokens
+      return this.getTokensForRefreshToken(this.tokens.refresh_token)
     })
   }
 
@@ -496,15 +484,24 @@ class BCSCApiClient {
       return this.tokensPromise
     }
 
+    // Set tokensPromise immediately to prevent concurrent callers from starting duplicate refreshes
+    const refresh = this.fetchTokens(refreshToken)
+    this.tokensPromise = refresh
+    // False once clearTokens has run, even when a newer refresh has started since
+    const isCurrent = () => this.tokensPromise === refresh
+
     try {
-      this.tokensPromise = this.fetchTokens(refreshToken)
-      this.tokens = await this.tokensPromise
+      const tokens = await refresh
+      if (isCurrent()) {
+        this.tokens = tokens
+      }
+      return tokens
     } finally {
       // Clear the promise cache regardless of success or failure
-      this.tokensPromise = null
+      if (isCurrent()) {
+        this.tokensPromise = null
+      }
     }
-
-    return this.tokens
   }
 
   /**
