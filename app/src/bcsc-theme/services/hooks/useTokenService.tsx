@@ -1,5 +1,5 @@
 import BCSCApiClient from '@/bcsc-theme/api/client'
-import useTokenApi, { IdTokenMetadataConfig } from '@/bcsc-theme/api/hooks/useTokens'
+import useTokenApi, { IdTokenMetadataConfig } from '@/bcsc-theme/api/hooks/useTokenApi'
 import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import { isAppError } from '@/errors/appError'
 import { AppEventCode } from '@/events/appEventCode'

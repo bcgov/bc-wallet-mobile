@@ -26,7 +26,7 @@ import { withBackgroundTime } from '../utils/background-time'
 import { retryAsync } from '../utils/retry'
 import { isTokenExpired } from '../utils/token-expiry'
 import { AxiosAppError, ErrorMatcherContext } from './clientErrorPolicies'
-import { TokenResponse } from './hooks/useTokens'
+import { TokenResponse } from './hooks/useTokenApi'
 import { withAccount } from './hooks/withAccountGuard'
 import { loadPersistedJwk, persistJwk } from './jwk-cache'
 

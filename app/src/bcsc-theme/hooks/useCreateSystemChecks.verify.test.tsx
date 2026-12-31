@@ -43,7 +43,7 @@ jest.mock('@/bcsc-theme/state/bcsc-credential/useBCSCCredential', () => {
   const credential = { credentialMetadata: undefined, replaceCredentialMetadataIfUnchanged: jest.fn() }
   return { useBCSCCredential: () => credential }
 })
-jest.mock('@/bcsc-theme/api/hooks/useTokens', () => () => mockUseTokenApi())
+jest.mock('@/bcsc-theme/api/hooks/useTokenApi', () => () => mockUseTokenApi())
 jest.mock('../api/hooks/useConfigApi', () => () => mockUseConfigApi())
 jest.mock('../api/hooks/useEvidenceApi', () => () => mockUseEvidenceApi())
 jest.mock('../services/hooks/useRegistrationService', () => ({
