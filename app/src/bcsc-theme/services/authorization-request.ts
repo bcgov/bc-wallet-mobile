@@ -42,8 +42,8 @@ export const removeAuthorizationRequestFields = async (
 ): Promise<void> => {
   try {
     const existingData = await getAuthorizationRequest()
-    // iOS returns null for a field that is not saved; Android leaves it out
-    if (!existingData || fields.every((field) => existingData[field] == null)) {
+    // iOS returns null for a field that is not saved; Android leaves it out, or can import it empty from v3
+    if (!existingData || fields.every((field) => existingData[field] == null || existingData[field] === '')) {
       return
     }
 

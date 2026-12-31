@@ -95,10 +95,11 @@ describe('removeAuthorizationRequestFields', () => {
     ['no record exists', null],
     ['the record has none of the fields, as on Android', { csn: 'S12345678' }],
     ['the fields are null, as on iOS', { csn: 'S12345678', deviceCode: null, userCode: null }],
+    ['the client ID is empty, as Android can import it from v3', { csn: 'S12345678', clientID: '' }],
   ])('saves nothing when %s', async (_label, record) => {
     mockGetAuthorizationRequest.mockResolvedValue(record as NativeAuthorizationRequest | null)
 
-    await removeAuthorizationRequestFields(['deviceCode', 'userCode'], logger)
+    await removeAuthorizationRequestFields(['clientID', 'deviceCode', 'userCode'], logger)
 
     expect(mockSetAuthorizationRequest).not.toHaveBeenCalled()
   })
