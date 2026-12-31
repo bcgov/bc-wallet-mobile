@@ -195,6 +195,22 @@ describe('reducer', () => {
     )
   })
 
+  // React reduces an action again when it retries a render after an error
+  it('KEY_ROTATION_ATTEMPTED keeps and saves the time when the same action is reduced twice', () => {
+    const attemptedAt = '2026-01-01T00:00:00.000Z'
+    const state = {
+      ...initialState,
+      bcsc: { ...initialState.bcsc, lastKeyRotationAttemptAt: '2025-01-01T00:00:00.000Z' },
+    }
+    const action = { type: BCDispatchAction.KEY_ROTATION_ATTEMPTED, payload: [attemptedAt] }
+
+    reducer(state, action)
+    const result = reducer(state, action)
+
+    expect(result.bcsc.lastKeyRotationAttemptAt).toBe(attemptedAt)
+    expect(mockedStoreValueForKey).toHaveBeenLastCalledWith(BCLocalStorageKeys.BCSC, result.bcsc)
+  })
+
   describe('RATE_LIMIT_RECEIVED', () => {
     const received = (state: typeof initialState, action: RateLimitedAction, retryAt: string) =>
       reducer(state, { type: BCDispatchAction.RATE_LIMIT_RECEIVED, payload: [{ action, retryAt }] })

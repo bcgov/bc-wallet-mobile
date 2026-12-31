@@ -1110,7 +1110,7 @@ const bcReducer = (state: BCState, action: ReducerAction<BCDispatchAction>): BCS
     }
 
     case BCSCDispatchAction.KEY_ROTATION_ATTEMPTED: {
-      const lastKeyRotationAttemptAt = (action?.payload || []).pop()
+      const lastKeyRotationAttemptAt = readPayloadEntry<string>(action)
       const bcsc = { ...state.bcsc, lastKeyRotationAttemptAt }
       const newState = { ...state, bcsc }
       void PersistentStorage.storeValueForKey<BCSCState>(BCLocalStorageKeys.BCSC, bcsc)
