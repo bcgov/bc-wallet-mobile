@@ -6,6 +6,7 @@ import { useBCSCApiClientState } from '@/bcsc-theme/hooks/useBCSCApiClient'
 import useSecureActions from '@/bcsc-theme/hooks/useSecureActions'
 import { discardInFlightVerificationRequests } from '@/bcsc-theme/hooks/useVideoPrompts'
 import { usePreferences } from '@/bcsc-theme/state/preferences/usePreferences'
+import { WALLET_ID } from '@/constants'
 import { BCDispatchAction } from '@/store'
 import * as Bifold from '@bifold/core'
 import { DispatchAction } from '@bifold/core'
@@ -122,7 +123,6 @@ describe('useFactoryReset', () => {
     expect(clearSecureState).toHaveBeenCalledWith()
     expect(dispatch.mock.calls[0]).toStrictEqual([{ type: BCDispatchAction.CLEAR_BCSC, payload: undefined }])
     expect(dispatch.mock.calls[1]).toStrictEqual([{ type: DispatchAction.DID_AUTHENTICATE, payload: [false] }])
-    expect(purgeWalletStore).not.toHaveBeenCalled()
   })
 
   it('discards in-flight verification requests before removing anything, so a late response saves nothing', async () => {
@@ -386,6 +386,27 @@ describe('useFactoryReset', () => {
     expect(purgeWalletStore).toHaveBeenCalledWith(
       expect.objectContaining({ walletSecret: expect.objectContaining({ key: 'stale-wallet-key' }) })
     )
+    expect(bcscCore.removeAccount).toHaveBeenCalledWith()
+  })
+
+  it('purges the wallet store without its key when the app is locked', async () => {
+    // Only an unlock puts the key in the store, and the next account gets a new one that could not open the old file
+    const { bcscCore } = setupFactoryReset({
+      store: {
+        authentication: { didAuthenticate: false },
+        bcscSecure: { additionalEvidenceData: [] },
+      },
+    })
+
+    const hook = renderHook(() => useFactoryReset())
+
+    await act(async () => {
+      const result = await hook.result.current()
+      expect(result.success).toBe(true)
+    })
+
+    expect(purgeWalletStore).toHaveBeenCalledTimes(1)
+    expect(purgeWalletStore).toHaveBeenCalledWith(expect.objectContaining({ walletSecret: { id: WALLET_ID, key: '' } }))
     expect(bcscCore.removeAccount).toHaveBeenCalledWith()
   })
 
