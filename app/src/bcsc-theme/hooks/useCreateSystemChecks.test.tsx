@@ -119,21 +119,22 @@ jest.mock('@/services/system-checks/UpdateDeviceRegistrationSystemCheck', () => 
 
 jest.mock('@/services/system-checks/KeyRotationSystemCheck', () => ({
   KeyRotationSystemCheck: class KeyRotationSystemCheck {
+    args: [() => boolean, unknown, unknown, () => void, unknown]
     deferForPendingRegistrationUpdate: () => boolean
     lastRotationAttemptAt: unknown
     rotate: unknown
+    recordKeyRotationAttempt: () => void
     utils: unknown
 
-    constructor(
-      deferForPendingRegistrationUpdate: () => boolean,
-      lastRotationAttemptAt: unknown,
-      rotate: unknown,
-      utils: unknown
-    ) {
-      this.deferForPendingRegistrationUpdate = deferForPendingRegistrationUpdate
-      this.lastRotationAttemptAt = lastRotationAttemptAt
-      this.rotate = rotate
-      this.utils = utils
+    constructor(...args: [() => boolean, unknown, unknown, () => void, unknown]) {
+      this.args = args
+      ;[
+        this.deferForPendingRegistrationUpdate,
+        this.lastRotationAttemptAt,
+        this.rotate,
+        this.recordKeyRotationAttempt,
+        this.utils,
+      ] = args
     }
   },
 }))
@@ -224,6 +225,7 @@ jest.mock('@/store', () => ({
   BCDispatchAction: {
     SET_INSTALL_ID: 'bcsc/setInstallId',
     SET_REGISTERED_BUILD: 'bcsc/setRegisteredBuild',
+    KEY_ROTATION_ATTEMPTED: 'bcsc/keyRotationAttempted',
     VERIFICATION_STATUS_RECEIVED: 'bcsc/verificationStatusReceived',
     UPDATE_ACCEPTED_TERMS_OF_USE_VERSION: 'bcsc/updateAcceptedTermsOfUseVersion',
   },
@@ -1132,6 +1134,29 @@ describe('useGetSystemChecks', () => {
         const check = await findKeyRotationCheck()
 
         expect(check.lastRotationAttemptAt).toBe('2026-01-01T00:00:00.000Z')
+      })
+
+      // Runs the real check with what the hook handed it, so a wrong callback in the recordKeyRotationAttempt slot fails
+      it('records the attempt, once and before rotating, when the check rotates the key', async () => {
+        const dispatch = mockStoreWith()
+        jest.mocked(getToken).mockResolvedValue(null)
+        jest.mocked(getAccount).mockResolvedValue({
+          clientID: 'client-abc',
+          issuer: 'https://idsit.gov.bc.ca/device/',
+        } as any)
+        mockRotateSigningKey.mockResolvedValue({ status: 'rotated', confirmed: true })
+        const { KeyRotationSystemCheck: RealCheck } = jest.requireActual(
+          '@/services/system-checks/KeyRotationSystemCheck'
+        )
+
+        const { args } = await findKeyRotationCheck()
+        await new RealCheck(...args).onFail()
+
+        expect(dispatch.mock.calls).toEqual([
+          [{ type: 'bcsc/keyRotationAttempted', payload: [expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/)] }],
+        ])
+        expect(mockRotateSigningKey).toHaveBeenCalledTimes(1)
+        expect(dispatch.mock.invocationCallOrder[0]).toBeLessThan(mockRotateSigningKey.mock.invocationCallOrder[0])
       })
 
       // Nothing in these tests exercises the KeyRotationSystemCheck class itself (it's mocked

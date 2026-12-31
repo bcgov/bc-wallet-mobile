@@ -9,6 +9,7 @@ import { useAppInstall } from '@/bcsc-theme/state/app-install/useAppInstall'
 import { useBCSCCredential } from '@/bcsc-theme/state/bcsc-credential/useBCSCCredential'
 import { useDeveloperSettings } from '@/bcsc-theme/state/developer-settings/useDeveloperSettings'
 import { useDeviceCodes } from '@/bcsc-theme/state/device-codes/useDeviceCodes'
+import { useKeyRotation } from '@/bcsc-theme/state/key-rotation/useKeyRotation'
 import { useOnboarding } from '@/bcsc-theme/state/onboarding/useOnboarding'
 import { useVerificationRequest } from '@/bcsc-theme/state/verification-request/useVerificationRequest'
 import { selectVerificationRequestCheck, selectVerificationState } from '@/bcsc-theme/state/verification/selectors'
@@ -175,6 +176,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
   const { analyticsOptIn, acceptedTermsOfUseVersion, updateAcceptedTermsOfUseVersion } = useOnboarding()
   const deviceCodes = useDeviceCodes()
   const { installId, registeredBuild, updateInstallId, registerCurrentBuild } = useAppInstall()
+  const { lastKeyRotationAttemptAt, recordKeyRotationAttempt } = useKeyRotation()
   const { credentialMetadata, replaceCredentialMetadataIfUnchanged } = useBCSCCredential()
   const { client, isClientReady } = useBCSCApiClientState()
   const configApi = useConfigApi(client as BCSCApiClient)
@@ -371,7 +373,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
       systemChecks.push(
         new KeyRotationSystemCheck(
           () => registeredThisLaunchRef.current,
-          store.bcsc.lastKeyRotationAttemptAt,
+          lastKeyRotationAttemptAt,
           () =>
             rotateKey({
               client: client as BCSCApiClient,
@@ -379,6 +381,7 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
               saveRegistration,
               fallbackRegistrationAccessToken: store.bcscSecure.registrationAccessToken,
             }),
+          recordKeyRotationAttempt,
           utils
         )
       )
@@ -395,7 +398,8 @@ export const useCreateSystemChecks = (): UseGetSystemChecksReturn => {
     nickname,
     registeredBuild,
     registerCurrentBuild,
-    store.bcsc.lastKeyRotationAttemptAt,
+    lastKeyRotationAttemptAt,
+    recordKeyRotationAttempt,
     navigation,
     utils,
     isBCSCBundle,

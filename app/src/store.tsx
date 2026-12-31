@@ -141,8 +141,12 @@ export interface BCSCState {
   /** @deprecated Read and write through `useOnboarding` (`selectOnboarding` outside React). */
   acceptedTermsOfUseVersion?: string
   installId?: string // Unique identifier for this app install (not a per-report id); preserved across CLEAR_BCSC
-  /** ISO timestamp of the last automatic key-rotation attempt (success or failure), used to
-   * throttle retries — see KeyRotationSystemCheck. Not PII. */
+  /**
+   * ISO timestamp of the last automatic key-rotation attempt (success or failure), used to
+   * throttle retries — see KeyRotationSystemCheck. Not PII.
+   *
+   * @deprecated Read and write through `useKeyRotation` (`selectKeyRotation` outside React).
+   */
   lastKeyRotationAttemptAt?: string
   /** ISO time each rate-limited action may be retried, from the server's Retry-After. Not PII. */
   rateLimitRetryAt?: Partial<Record<RateLimitedAction, string>>
