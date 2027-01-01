@@ -25,7 +25,6 @@ import VerifyStack from './VerifyStack'
 
 const Root = createStackNavigator<BCSCRootStackParams>()
 
-// Created once: a new component on each render would remount the button and close its open menu
 const UpdateHelpMenuButton = createStandaloneHelpMenuButton()
 
 /** The root's only route until state, API client and account are ready. */

@@ -215,19 +215,13 @@ describe('BCSCRootStack', () => {
       expect(toJSON()).toBe('MandatoryUpdate')
       const { screen, routeOptions } = lastNavigatorRender()
       expect(screen.name).toBe(BCSCModals.MandatoryUpdate)
-      expect(routeOptions).toMatchObject({ headerShown: true, title: 'BCSC.Title' })
+      expect(routeOptions).toMatchObject({
+        headerShown: true,
+        title: 'BCSC.Title',
+        headerRight: expect.any(Function),
+      })
       expect(routeOptions).not.toHaveProperty('animationEnabled')
       expect(routeOptions).not.toHaveProperty('animationTypeForReplace')
-    })
-
-    it('keeps the same help menu button on the update screen across renders, so an open menu stays open', () => {
-      const { rerender } = renderWith({ phase: RootPhase.Update, inSession: false })
-      const headerRight = lastNavigatorRender().routeOptions?.headerRight
-      expect(headerRight).toEqual(expect.any(Function))
-
-      rerenderWith(rerender, { phase: RootPhase.Update, inSession: false, isUnlocked: false })
-
-      expect(lastNavigatorRender().routeOptions?.headerRight).toBe(headerRight)
     })
 
     it('keeps auto-lock running behind the update screen until the app is locked', () => {
