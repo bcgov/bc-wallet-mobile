@@ -7,11 +7,11 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BCSCBanner, BCSCBannerMessage } from '../components/AppBanner'
 import { useServerStatus } from '../contexts/ServerStatusContext'
-import { BannerDismissal } from '../state/banners/banner-dismissal'
-import { selectBannerDismissal } from '../state/banners/selectors'
-import { useBannersWriter } from '../state/banners/useBannersWriter'
 import { DeviceLimit } from '../state/devices/device-limit'
 import { useDeviceLimit } from '../state/devices/useDeviceLimit'
+import { BannerDismissal } from '../state/dismissals/banner-dismissal'
+import { selectBannerDismissal, selectDismissedBanners } from '../state/dismissals/selectors'
+import { useDismissals } from '../state/dismissals/useDismissals'
 import { AppUpdate } from '../state/update/app-update'
 import { useAppUpdate } from '../state/update/useAppUpdate'
 import { BCSCAuthStackParams, BCSCMainStackParams, BCSCScreens } from '../types/navigators'
@@ -61,7 +61,7 @@ export const useBanners = (options: BannersOptions) => {
   const appUpdate = useAppUpdate()
   const deviceLimit = useDeviceLimit()
   const server = useServerStatus()
-  const { recordBannerDismissal } = useBannersWriter()
+  const { recordBannerDismissal } = useDismissals()
 
   const appBanners = useMemo(() => {
     const banners: BCSCBannerMessage[] = []
@@ -125,7 +125,9 @@ export const useBanners = (options: BannersOptions) => {
     return (
       banners
         // 1. Filter out banners that have been dismissed
-        .filter((banner) => selectBannerDismissal(store, banner.id, now) !== BannerDismissal.Dismissed)
+        .filter(
+          (banner) => selectBannerDismissal(selectDismissedBanners(store), banner.id, now) !== BannerDismissal.Dismissed
+        )
         // 2. Filter out banners that are not allowed in the current scope
         .filter((banner) => allowedBanners.has(banner.id))
     )

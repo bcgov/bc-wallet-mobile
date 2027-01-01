@@ -3,7 +3,13 @@ import { useStore } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, renderHook } from '@testing-library/react-native'
 import { PropsWithChildren } from 'react'
-import { AccountSecurityMethod, getAccountSecurityMethod, setAccountSecurityMethod } from 'react-native-bcsc-core'
+import {
+  AccountSecurityMethod,
+  getAccountSecurityMethod,
+  getHideDeviceAuthPrepFlag,
+  setAccountSecurityMethod,
+  setHideDeviceAuthPrepFlag,
+} from 'react-native-bcsc-core'
 import { SecurityMethod } from './security-method'
 import { useAppSecurity } from './useAppSecurity'
 
@@ -11,6 +17,8 @@ jest.mock('react-native-bcsc-core')
 
 const mockGetAccountSecurityMethod = jest.mocked(getAccountSecurityMethod)
 const mockSetAccountSecurityMethod = jest.mocked(setAccountSecurityMethod)
+const mockGetHideDeviceAuthPrepFlag = jest.mocked(getHideDeviceAuthPrepFlag)
+const mockSetHideDeviceAuthPrepFlag = jest.mocked(setHideDeviceAuthPrepFlag)
 
 interface Seed {
   bcscSecure?: Partial<BCSCSecureState>
@@ -43,6 +51,18 @@ const UNLOCKED: Seed = {
 }
 
 describe('useAppSecurity', () => {
+  // One value behind both native mocks, so a read sees what was saved
+  let savedHideDeviceAuthPrep: boolean | undefined
+
+  beforeEach(() => {
+    savedHideDeviceAuthPrep = undefined
+    mockGetHideDeviceAuthPrepFlag.mockImplementation(async () => savedHideDeviceAuthPrep as boolean)
+    mockSetHideDeviceAuthPrepFlag.mockImplementation(async (hide) => {
+      savedHideDeviceAuthPrep = hide
+      return true
+    })
+  })
+
   it('returns the security method, the wallet key and whether the user has unlocked', () => {
     const { result } = renderWithAppSecurity({
       bcscSecure: { securityMethod: SecurityMethod.PinWithDeviceAuth, walletKey: 'wallet-key' },
@@ -108,6 +128,56 @@ describe('useAppSecurity', () => {
 
         expect(mockSetAccountSecurityMethod).toHaveBeenCalledWith(AccountSecurityMethod.DeviceAuth)
       })
+
+      it("saves the device authentication info choice to native storage as don't show again", async () => {
+        const { result } = renderWithAppSecurity()
+
+        await act(() => result.current.appSecurity.dismissDeviceAuthInfo())
+
+        expect(mockSetHideDeviceAuthPrepFlag).toHaveBeenCalledWith(true)
+      })
+    })
+  })
+
+  describe('device authentication info choice', () => {
+    const readDismissed = async (appSecurity: ReturnType<typeof useAppSecurity>) => {
+      let dismissed: boolean | undefined
+      await act(async () => {
+        dismissed = await appSecurity.readDeviceAuthInfoDismissed()
+      })
+      return dismissed
+    }
+
+    it('reads as not dismissed when nothing is saved', async () => {
+      const { result } = renderWithAppSecurity()
+
+      expect(await readDismissed(result.current.appSecurity)).toBe(false)
+    })
+
+    it('reads as dismissed once dismissed, while the app is still locked', async () => {
+      const { result } = renderWithAppSecurity()
+
+      await act(() => result.current.appSecurity.dismissDeviceAuthInfo())
+
+      expect(result.current.appSecurity.didAuthenticate).toBe(false)
+      expect(await readDismissed(result.current.appSecurity)).toBe(true)
+    })
+
+    it('rejects with the native rejection when the read fails', async () => {
+      const failure = new Error('native read failed')
+      mockGetHideDeviceAuthPrepFlag.mockRejectedValueOnce(failure)
+      const { result } = renderWithAppSecurity()
+
+      await expect(result.current.appSecurity.readDeviceAuthInfoDismissed()).rejects.toBe(failure)
+    })
+
+    it('rejects with the native rejection and stays not dismissed when the save fails', async () => {
+      const failure = new Error('native save failed')
+      mockSetHideDeviceAuthPrepFlag.mockRejectedValueOnce(failure)
+      const { result } = renderWithAppSecurity()
+
+      await expect(result.current.appSecurity.dismissDeviceAuthInfo()).rejects.toBe(failure)
+      expect(await readDismissed(result.current.appSecurity)).toBe(false)
     })
   })
 
@@ -172,6 +242,8 @@ describe('useAppSecurity', () => {
     expect(result.current.appSecurity).toBe(before)
     expect(result.current.appSecurity.updateSecurityMethod).toBe(before.updateSecurityMethod)
     expect(result.current.appSecurity.readSecurityMethod).toBe(before.readSecurityMethod)
+    expect(result.current.appSecurity.readDeviceAuthInfoDismissed).toBe(before.readDeviceAuthInfoDismissed)
+    expect(result.current.appSecurity.dismissDeviceAuthInfo).toBe(before.dismissDeviceAuthInfo)
     expect(result.current.appSecurity.updateWalletKey).toBe(before.updateWalletKey)
     expect(result.current.appSecurity.updateDidAuthenticate).toBe(before.updateDidAuthenticate)
   })

@@ -1,5 +1,5 @@
 import * as ServerStatusContext from '@/bcsc-theme/contexts/ServerStatusContext'
-import { BANNER_DISMISS_DURATION_MS } from '@/bcsc-theme/state/banners/banner-dismissal'
+import { BANNER_DISMISS_DURATION_MS } from '@/bcsc-theme/state/dismissals/banner-dismissal'
 import { BCSCBanner } from '@/bcsc-theme/types/banners'
 import { IdToken } from '@/bcsc-theme/utils/id-token'
 import { DismissedBanners, initialState } from '@/store'

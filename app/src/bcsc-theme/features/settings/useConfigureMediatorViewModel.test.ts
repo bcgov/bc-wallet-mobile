@@ -50,7 +50,9 @@ interface Preferences {
 }
 
 const setPreferences = ({ pushNotificationsEnabled = true, ...preferences }: Preferences = {}) => {
-  jest.mocked(usePushNotifications).mockReturnValue({ pushNotificationsEnabled, updatePushNotifications: jest.fn() })
+  jest
+    .mocked(usePushNotifications)
+    .mockReturnValue({ pushNotificationsEnabled, updatePushNotifications: jest.fn() } as never)
   jest.mocked(usePreferences).mockReturnValue({
     availableMediators: [current, other],
     selectedMediator: current,
