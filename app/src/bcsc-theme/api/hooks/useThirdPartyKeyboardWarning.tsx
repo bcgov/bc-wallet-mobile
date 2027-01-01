@@ -1,6 +1,5 @@
+import { useDismissals } from '@/bcsc-theme/state/dismissals/useDismissals'
 import { useErrorAlert } from '@/contexts/ErrorAlertContext'
-import { BCDispatchAction, BCState } from '@/store'
-import { useStore } from '@bifold/core'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Keyboard, Platform } from 'react-native'
@@ -12,13 +11,13 @@ import { isThirdPartyKeyboardActive, openAndroidKeyboardSelector } from 'react-n
  * @param hasShownWarning - boolean to determine if this alert has been seen already
  * @param t - Translation text
  * @param emitAlert - Function that displays alert to user
- * @param dispatch - Dispatch funtion to update when the user has seen the alert so it doesn't show again
+ * @param recordWarningShown - Records that the user has seen the alert so it doesn't show again
  */
 export const showThirdPartyKeyboardWarning = async (
   hasShownWarning: boolean,
   t: (key: string) => string,
   emitAlert: (title: string, description: string, options: any) => void,
-  dispatch: (action: any) => void
+  recordWarningShown: () => void
 ) => {
   // The user should only see this warning once
   if (hasShownWarning) {
@@ -41,7 +40,7 @@ export const showThirdPartyKeyboardWarning = async (
           },
         ],
       })
-      dispatch({ type: BCDispatchAction.DISMISSED_THIRD_PARTY_KEYBOARD_ALERT, payload: [true] })
+      recordWarningShown()
     }
   }
 }
@@ -53,18 +52,16 @@ export const showThirdPartyKeyboardWarning = async (
 const useThirdPartyKeyboardWarning = () => {
   const { t } = useTranslation()
   const { emitAlert } = useErrorAlert()
-  const [store, dispatch] = useStore<BCState>()
-
-  const hasShownWarning = Boolean(store.bcsc.hasDismissedThirdPartyKeyboardAlert)
+  const { thirdPartyKeyboardWarningShown, recordThirdPartyKeyboardWarningShown } = useDismissals()
 
   useEffect(() => {
     const didShowListener = Keyboard.addListener('keyboardDidShow', () =>
-      showThirdPartyKeyboardWarning(hasShownWarning, t, emitAlert, dispatch)
+      showThirdPartyKeyboardWarning(thirdPartyKeyboardWarningShown, t, emitAlert, recordThirdPartyKeyboardWarningShown)
     )
     return () => {
       didShowListener.remove()
     }
-  }, [hasShownWarning, t, emitAlert, dispatch])
+  }, [thirdPartyKeyboardWarningShown, t, emitAlert, recordThirdPartyKeyboardWarningShown])
 }
 
 export default useThirdPartyKeyboardWarning

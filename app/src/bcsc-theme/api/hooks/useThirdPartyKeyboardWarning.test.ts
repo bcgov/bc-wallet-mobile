@@ -1,4 +1,3 @@
-import { BCDispatchAction } from '@/store'
 import { Platform } from 'react-native'
 import { isThirdPartyKeyboardActive, openAndroidKeyboardSelector } from 'react-native-bcsc-core'
 import { showThirdPartyKeyboardWarning } from './useThirdPartyKeyboardWarning'
@@ -13,7 +12,7 @@ jest.mock('react-native-bcsc-core', () => ({
 describe('showThirdPartyKeyboardWarning', () => {
   const mockT = (key: string) => key
   const mockEmitAlert = jest.fn()
-  const mockDispatch = jest.fn()
+  const mockRecordWarningShown = jest.fn()
 
   beforeEach(() => {
     Platform.OS = 'ios'
@@ -21,11 +20,11 @@ describe('showThirdPartyKeyboardWarning', () => {
   })
 
   describe('when warning has already been dismissed', () => {
-    it('should not show alert or dispatch', async () => {
-      await showThirdPartyKeyboardWarning(true, mockT, mockEmitAlert, mockDispatch)
+    it('should not show alert or record it', async () => {
+      await showThirdPartyKeyboardWarning(true, mockT, mockEmitAlert, mockRecordWarningShown)
 
       expect(mockEmitAlert).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalled()
+      expect(mockRecordWarningShown).not.toHaveBeenCalled()
     })
   })
 
@@ -34,13 +33,13 @@ describe('showThirdPartyKeyboardWarning', () => {
       ;(Platform.OS as any) = 'ios'
     })
 
-    it('should not show alert or dispatch', async () => {
+    it('should not show alert or record it', async () => {
       ;(isThirdPartyKeyboardActive as jest.Mock).mockResolvedValue(true)
 
-      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockDispatch)
+      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockRecordWarningShown)
 
       expect(mockEmitAlert).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalled()
+      expect(mockRecordWarningShown).not.toHaveBeenCalled()
       expect(isThirdPartyKeyboardActive).not.toHaveBeenCalled()
     })
   })
@@ -52,7 +51,7 @@ describe('showThirdPartyKeyboardWarning', () => {
     })
 
     it('should show alert with correct title and description', async () => {
-      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockDispatch)
+      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockRecordWarningShown)
 
       expect(mockEmitAlert).toHaveBeenCalledWith(
         'Alerts.ThirdPartyKeyboard.Title',
@@ -62,7 +61,7 @@ describe('showThirdPartyKeyboardWarning', () => {
     })
 
     it('should show alert with cancel and destructive actions', async () => {
-      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockDispatch)
+      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockRecordWarningShown)
 
       const callArgs = mockEmitAlert.mock.calls[0][2]
       expect(callArgs.actions).toHaveLength(2)
@@ -77,17 +76,14 @@ describe('showThirdPartyKeyboardWarning', () => {
       })
     })
 
-    it('should dispatch DISMISSED_THIRD_PARTY_KEYBOARD_ALERT action', async () => {
-      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockDispatch)
+    it('should record the warning as shown once', async () => {
+      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockRecordWarningShown)
 
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: BCDispatchAction.DISMISSED_THIRD_PARTY_KEYBOARD_ALERT,
-        payload: [true],
-      })
+      expect(mockRecordWarningShown).toHaveBeenCalledTimes(1)
     })
 
     it('should call openAndroidKeyboardSelector when Action2 is pressed', async () => {
-      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockDispatch)
+      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockRecordWarningShown)
 
       const callArgs = mockEmitAlert.mock.calls[0][2]
       const action2 = callArgs.actions[1]
@@ -104,11 +100,11 @@ describe('showThirdPartyKeyboardWarning', () => {
       ;(isThirdPartyKeyboardActive as jest.Mock).mockResolvedValue(false)
     })
 
-    it('should not show alert or dispatch', async () => {
-      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockDispatch)
+    it('should not show alert or record it', async () => {
+      await showThirdPartyKeyboardWarning(false, mockT, mockEmitAlert, mockRecordWarningShown)
 
       expect(mockEmitAlert).not.toHaveBeenCalled()
-      expect(mockDispatch).not.toHaveBeenCalled()
+      expect(mockRecordWarningShown).not.toHaveBeenCalled()
     })
   })
 
@@ -118,7 +114,7 @@ describe('showThirdPartyKeyboardWarning', () => {
       ;(Platform.OS as any) = 'android'
       ;(isThirdPartyKeyboardActive as jest.Mock).mockResolvedValue(true)
 
-      await showThirdPartyKeyboardWarning(false, customT, mockEmitAlert, mockDispatch)
+      await showThirdPartyKeyboardWarning(false, customT, mockEmitAlert, mockRecordWarningShown)
 
       expect(customT).toHaveBeenCalledWith('Alerts.ThirdPartyKeyboard.Title')
       expect(customT).toHaveBeenCalledWith('Alerts.ThirdPartyKeyboard.Description')
