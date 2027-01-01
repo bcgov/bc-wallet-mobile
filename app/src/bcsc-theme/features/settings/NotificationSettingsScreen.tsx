@@ -48,7 +48,7 @@ const INSTRUCTION_STEPS = [
 export const NotificationSettingsScreen = (): React.ReactElement => {
   const { t } = useTranslation()
   const { Spacing, ColorPalette } = useTheme()
-  const { updatePushNotifications } = usePushNotifications()
+  const { updatePushNotifications, readNotificationPrompted, requestNotificationPermission } = usePushNotifications()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const agent = useBCSCAgentSafe()?.agent ?? null
   const { status, refresh } = useNotificationPermissionStatus()
@@ -97,12 +97,12 @@ export const NotificationSettingsScreen = (): React.ReactElement => {
   })
 
   useEffect(() => {
-    PushNotifications.hasPromptedForNotifications()
+    readNotificationPrompted()
       .then(setHasPrompted)
       .catch(() => {
         // Storage read failed; keep the default (false) so the enable flow stays available.
       })
-  }, [])
+  }, [readNotificationPrompted])
 
   // Keep the app preference in sync with the OS permission in both directions
   useEffect(() => {
@@ -128,7 +128,7 @@ export const NotificationSettingsScreen = (): React.ReactElement => {
     logger.debug('[NotificationSettingsScreen] Requesting push notification permission')
 
     try {
-      const result = await PushNotifications.setup()
+      const result = await requestNotificationPermission()
       logger.info(`[NotificationSettingsScreen] Push notification permission status: ${result}`)
       setHasPrompted(true)
       const granted = result === PushNotifications.NotificationPermissionStatus.GRANTED
@@ -144,7 +144,7 @@ export const NotificationSettingsScreen = (): React.ReactElement => {
     } finally {
       await refresh()
     }
-  }, [agent, updatePushNotifications, logger, refresh])
+  }, [agent, updatePushNotifications, logger, refresh, requestNotificationPermission])
 
   const openDeviceSettings = useCallback(async () => {
     try {

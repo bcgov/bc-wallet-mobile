@@ -27,7 +27,7 @@ interface NotificationsScreenProps {
 
 export const NotificationsScreen = ({ navigation }: NotificationsScreenProps): React.ReactElement => {
   const { t } = useTranslation()
-  const { updatePushNotifications } = usePushNotifications()
+  const { updatePushNotifications, readNotificationPrompted, requestNotificationPermission } = usePushNotifications()
   const { Spacing } = useTheme()
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { status, refresh } = useNotificationPermissionStatus()
@@ -46,7 +46,7 @@ export const NotificationsScreen = ({ navigation }: NotificationsScreenProps): R
   useEffect(() => {
     const readPromptMarker = async () => {
       try {
-        const prompted = await PushNotifications.hasPromptedForNotifications()
+        const prompted = await readNotificationPrompted()
         // Sticky: a late read must not clear a prompt recorded during this mount
         setHasPrompted((previous) => previous || prompted)
       } catch {
@@ -55,8 +55,8 @@ export const NotificationsScreen = ({ navigation }: NotificationsScreenProps): R
     }
 
     void readPromptMarker()
-    // setup() persists the marker; re-reading on status change catches grants, which aren't recorded locally
-  }, [status])
+    // The request persists the marker; re-reading on status change catches grants, which aren't recorded locally
+  }, [status, readNotificationPrompted])
 
   const isGranted = status === PushNotifications.NotificationPermissionStatus.GRANTED
   // Android reports DENIED before the first prompt, so only trust denied/blocked once we have prompted
@@ -76,7 +76,7 @@ export const NotificationsScreen = ({ navigation }: NotificationsScreenProps): R
     logger.debug(`[NotificationsScreen] Requesting push notification permission`)
 
     try {
-      const result = await PushNotifications.setup()
+      const result = await requestNotificationPermission()
       logger.info(`[NotificationsScreen] Push notification permission status: ${result}`)
       // Only a refusal is recorded here: Android's status doesn't change on one. After a grant the status can
       // still read DENIED until the refresh lands, so recording it would flash PermissionDisabled.
