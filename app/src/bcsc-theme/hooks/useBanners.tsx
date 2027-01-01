@@ -1,6 +1,4 @@
-import { BCState } from '@/store'
 import { getBCSCAppStoreUrl, openLink } from '@/utils/links'
-import { useStore } from '@bifold/core'
 import { useNavigation } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useMemo } from 'react'
@@ -9,8 +7,6 @@ import { BCSCBanner, BCSCBannerMessage } from '../components/AppBanner'
 import { useServerStatus } from '../contexts/ServerStatusContext'
 import { DeviceLimit } from '../state/devices/device-limit'
 import { useDeviceLimit } from '../state/devices/useDeviceLimit'
-import { BannerDismissal } from '../state/dismissals/banner-dismissal'
-import { selectBannerDismissal, selectDismissedBanners } from '../state/dismissals/selectors'
 import { useDismissals } from '../state/dismissals/useDismissals'
 import { AppUpdate } from '../state/update/app-update'
 import { useAppUpdate } from '../state/update/useAppUpdate'
@@ -57,13 +53,12 @@ type BannersOptions =
 export const useBanners = (options: BannersOptions) => {
   const { t } = useTranslation()
   const navigation = useNavigation<StackNavigationProp<ServiceNoticeParamList>>()
-  const [store] = useStore<BCState>()
   const appUpdate = useAppUpdate()
   const deviceLimit = useDeviceLimit()
   const server = useServerStatus()
-  const { recordBannerDismissal } = useDismissals()
+  const { isBannerDismissed, recordBannerDismissal } = useDismissals()
 
-  const appBanners = useMemo(() => {
+  const scopedBanners = useMemo(() => {
     const banners: BCSCBannerMessage[] = []
 
     if (server.isAvailable === false) {
@@ -120,17 +115,8 @@ export const useBanners = (options: BannersOptions) => {
     }
 
     const allowedBanners = BANNERS_BY_SCOPE[options.scope]
-    const now = Date.now() // stable timestamp for the current render
 
-    return (
-      banners
-        // 1. Filter out banners that have been dismissed
-        .filter(
-          (banner) => selectBannerDismissal(selectDismissedBanners(store), banner.id, now) !== BannerDismissal.Dismissed
-        )
-        // 2. Filter out banners that are not allowed in the current scope
-        .filter((banner) => allowedBanners.has(banner.id))
-    )
+    return banners.filter((banner) => allowedBanners.has(banner.id))
   }, [
     server,
     appUpdate,
@@ -140,16 +126,15 @@ export const useBanners = (options: BannersOptions) => {
     t,
     navigation,
     recordBannerDismissal,
-    store,
   ])
 
-  return useMemo(
-    () => ({
-      banners: appBanners,
-      metadata: {
-        deviceLimit,
-      },
-    }),
-    [appBanners, deviceLimit]
-  )
+  // Not memoized: a dismissal ends with time alone, so every render has to check again
+  const now = Date.now()
+
+  return {
+    banners: scopedBanners.filter((banner) => !isBannerDismissed(banner.id, now)),
+    metadata: {
+      deviceLimit,
+    },
+  }
 }

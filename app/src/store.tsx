@@ -133,8 +133,8 @@ export interface BCSCState {
   /** @deprecated Read and write through `useOnboarding` (`selectOnboarding` outside React). */
   analyticsOptIn: boolean
   accountSetupType?: AccountSetupType
+  /** @deprecated Read and write through `useDismissals`. */
   hasDismissedThirdPartyKeyboardAlert?: boolean
-  hasDismissedDeviceAuthInfo?: boolean
   credentialMetadata?: CredentialMetadata
   /** @deprecated Read and write through `useOnboarding` (`selectOnboarding` outside React). */
   hasSeenOnboardingIntro?: boolean
@@ -178,6 +178,8 @@ export interface BCSCState {
   /**
    * Dismissed banners, keyed by BCSCBanner id.
    * The value is the timestamp of when the user dismissed it.
+   *
+   * @deprecated Read and write through `useDismissals`.
    */
   dismissedBanners?: DismissedBanners
 }

@@ -31,12 +31,18 @@ const accountOwnerImports = {
   message: 'Read the account through readAccount in services/account, and write it through the useAccount hook.',
 }
 
-// App security: reading or saving the security method on its own goes through `useAppSecurity` only, so a storage
-// change touches that hook. Unlock loads it with the rest of the account record, which `services/account` owns.
+// App security: reading or saving the security method or the device authentication info choice on its own goes
+// through `useAppSecurity` only, so a storage change touches that hook. Unlock loads the method with the rest of the
+// account record, which `services/account` owns.
 const appSecurityOwnerImports = {
   group: ['react-native-bcsc-core'],
-  importNames: ['getAccountSecurityMethod', 'setAccountSecurityMethod'],
-  message: 'Read and save the security method through the useAppSecurity hook.',
+  importNames: [
+    'getAccountSecurityMethod',
+    'setAccountSecurityMethod',
+    'getHideDeviceAuthPrepFlag',
+    'setHideDeviceAuthPrepFlag',
+  ],
+  message: 'Read and save the security method and device authentication info choice through the useAppSecurity hook.',
 }
 
 const sonarPlugins = {
