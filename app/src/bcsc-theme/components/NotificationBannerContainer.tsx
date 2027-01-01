@@ -3,8 +3,8 @@ import { useCallback, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { ReviewDevices } from '../features/settings/components/ReviewDevices'
 import { BannersScope, useBanners } from '../hooks/useBanners'
-import { useBannersWriter } from '../state/banners/useBannersWriter'
 import { DeviceLimit } from '../state/devices/device-limit'
+import { useDismissals } from '../state/dismissals/useDismissals'
 import { AppBanner, BCSCBanner } from './AppBanner'
 
 const DEFAULT_MAX_DEVICES = 5
@@ -29,7 +29,7 @@ export const NotificationBannerContainer = ({ scope, onManageDevices }: Notifica
   const [devicesModalVisible, setDevicesModalVisible] = useState(false)
   const devicesModalShouldAnimate = useRef(true)
   const setDeviceLimitPress = useCallback(() => setDevicesModalVisible(true), [])
-  const { recordBannerDismissal } = useBannersWriter()
+  const { recordBannerDismissal } = useDismissals()
   const { banners, metadata } = useBanners(
     scope === BannersScope.Home ? { scope, onDeviceLimitPress: setDeviceLimitPress } : { scope }
   )
