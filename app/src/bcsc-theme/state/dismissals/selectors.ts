@@ -12,9 +12,8 @@ export const selectDismissedBanners = (state: BCState): DismissedBanners | undef
  * A banner with no recorded dismissal gives `BannerDismissal.NotDismissed`.
  *
  * @param dismissals - The recorded dismissals, see `selectDismissedBanners`. Undefined when none were recorded.
- * @param bannerId - The ID of the banner to check.
  * @param now - The current time in milliseconds since the epoch, used to determine whether the dismissal has ended.
- * @returns - Whether the dismissal applies, see `getBannerDismissal`. Only `Dismissed` hides the banner.
+ * @returns Whether the dismissal applies, see `getBannerDismissal`. Only `Dismissed` hides the banner.
  */
 export const selectBannerDismissal = (
   dismissals: DismissedBanners | undefined,
