@@ -11,6 +11,13 @@ jest.mock('react-native-bcsc-core', () => ({
   isThirdPartyKeyboardActive: jest.fn(),
 }))
 
+// One `t` for every render, as the library gives: the shared mock's new one each time would re-subscribe the
+// listener and hide a stale "already shown" value
+jest.mock('react-i18next', () => {
+  const t = (key: string) => key
+  return { ...jest.requireActual('react-i18next'), useTranslation: () => ({ t }) }
+})
+
 const WARNING_TITLE = 'Alerts.ThirdPartyKeyboard.Title'
 
 const Host = () => {
