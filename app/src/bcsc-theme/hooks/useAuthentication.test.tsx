@@ -218,7 +218,9 @@ describe('useAuthentication', () => {
         expect(canPerformDeviceAuthentication).not.toHaveBeenCalled()
       })
 
-      it('navigates to DeviceAuthInfo when the dismissal cannot be read', async () => {
+      it('logs a failed dismissal read and still navigates to DeviceAuthInfo', async () => {
+        const errorSpy = jest.fn()
+        jest.mocked(Bifold.useServices).mockReturnValue([{ info: jest.fn(), warn: jest.fn(), error: errorSpy }] as any)
         jest.mocked(getHideDeviceAuthPrepFlag).mockRejectedValue(new Error('read failed'))
         jest.mocked(getAccountSecurityMethod).mockResolvedValue(AccountSecurityMethod.DeviceAuth)
 
@@ -230,6 +232,7 @@ describe('useAuthentication', () => {
         })
 
         expect(navigation.navigate).toHaveBeenCalledWith(BCSCScreens.DeviceAuthInfo)
+        expect(errorSpy).toHaveBeenCalledWith('Failed to get hide device auth prep flag: read failed')
       })
 
       it('navigates to DeviceAuthInfo when flag is undefined', async () => {
