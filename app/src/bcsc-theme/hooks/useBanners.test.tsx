@@ -2,8 +2,9 @@ import * as ServerStatusContext from '@/bcsc-theme/contexts/ServerStatusContext'
 import { BANNER_DISMISS_DURATION_MS } from '@/bcsc-theme/state/dismissals/banner-dismissal'
 import { BCSCBanner } from '@/bcsc-theme/types/banners'
 import { IdToken } from '@/bcsc-theme/utils/id-token'
-import { DismissedBanners, initialState } from '@/store'
+import { BCDispatchAction, BCState, DismissedBanners, initialState } from '@/store'
 import * as links from '@/utils/links'
+import { useStore } from '@bifold/core'
 import { BasicAppContext } from '@mocks/helpers/app'
 import { act, renderHook } from '@testing-library/react-native'
 import React from 'react'
@@ -37,16 +38,22 @@ interface RenderOptions {
 }
 
 const renderBanners = (options: Parameters<typeof useBanners>[0], { idToken, dismissedBanners }: RenderOptions = {}) =>
-  renderHook(() => useBanners(options), {
-    wrapper: ({ children }: React.PropsWithChildren) => (
-      <BasicAppContext
-        idTokenOverride={idToken}
-        initialStateOverride={{ bcsc: { ...initialState.bcsc, dismissedBanners } }}
-      >
-        {children}
-      </BasicAppContext>
-    ),
-  })
+  renderHook(
+    () => {
+      const [, dispatch] = useStore<BCState>()
+      return { ...useBanners(options), dispatch }
+    },
+    {
+      wrapper: ({ children }: React.PropsWithChildren) => (
+        <BasicAppContext
+          idTokenOverride={idToken}
+          initialStateOverride={{ bcsc: { ...initialState.bcsc, dismissedBanners } }}
+        >
+          {children}
+        </BasicAppContext>
+      ),
+    }
+  )
 
 const titles = (banners: { title: string | undefined }[]) => banners.map((banner) => banner.title)
 
@@ -115,6 +122,25 @@ describe('useBanners', () => {
         { scope: BannersScope.Auth },
         { dismissedBanners: { [BCSCBanner.APP_UPDATE_AVAILABLE]: { dismissedAt: 1000 } } }
       )
+
+      expect(titles(result.current.banners)).toEqual([UPDATE_TITLE])
+    })
+
+    it('shows again on a later store change once the dismissal has ended, without remounting', () => {
+      mockServerStatus(optionalUpdate)
+      // The shared mock returns a new `t` each render, which would hide a list that is not rechecked
+      const t = (key: string) => key
+      // Spied on the required module: `import * as` gives a copy the hook does not read
+      jest.spyOn(require('react-i18next'), 'useTranslation').mockReturnValue({ t } as any)
+      const now = jest.spyOn(Date, 'now').mockReturnValue(1000 + UPDATE_DISMISS_MS - 1)
+      const { result } = renderBanners(
+        { scope: BannersScope.Auth },
+        { dismissedBanners: { [BCSCBanner.APP_UPDATE_AVAILABLE]: { dismissedAt: 1000 } } }
+      )
+      expect(result.current.banners).toEqual([])
+
+      now.mockReturnValue(1000 + UPDATE_DISMISS_MS)
+      act(() => result.current.dispatch({ type: BCDispatchAction.SET_VERIFICATION_SKIPPED, payload: [true] }))
 
       expect(titles(result.current.banners)).toEqual([UPDATE_TITLE])
     })
