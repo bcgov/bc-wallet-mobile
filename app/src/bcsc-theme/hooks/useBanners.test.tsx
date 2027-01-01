@@ -10,6 +10,13 @@ import { act, renderHook } from '@testing-library/react-native'
 import React from 'react'
 import { BannersScope, useBanners } from './useBanners'
 
+// One `t` for every render, as the library gives: the shared mock's new one each time would recompute the banner
+// list on any render and hide a dismissal that is not rechecked
+jest.mock('react-i18next', () => {
+  const t = (key: string) => key
+  return { ...jest.requireActual('react-i18next'), useTranslation: () => ({ t }) }
+})
+
 // Read from the rule's table so these tests follow it when a duration changes
 const UPDATE_DISMISS_MS = BANNER_DISMISS_DURATION_MS[BCSCBanner.APP_UPDATE_AVAILABLE]
 const DEVICE_LIMIT_DISMISS_MS = BANNER_DISMISS_DURATION_MS[BCSCBanner.DEVICE_LIMIT_EXCEEDED]
@@ -128,10 +135,6 @@ describe('useBanners', () => {
 
     it('shows again on a later store change once the dismissal has ended, without remounting', () => {
       mockServerStatus(optionalUpdate)
-      // The shared mock returns a new `t` each render, which would hide a list that is not rechecked
-      const t = (key: string) => key
-      // Spied on the required module: `import * as` gives a copy the hook does not read
-      jest.spyOn(require('react-i18next'), 'useTranslation').mockReturnValue({ t } as any)
       const now = jest.spyOn(Date, 'now').mockReturnValue(1000 + UPDATE_DISMISS_MS - 1)
       const { result } = renderBanners(
         { scope: BannersScope.Auth },
