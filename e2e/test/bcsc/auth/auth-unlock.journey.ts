@@ -13,9 +13,22 @@ import {
   unlockWithPin,
 } from '../../../src/flows/auth.js'
 import { skipToHome } from '../../../src/flows/onboarding.js'
+import { probeAnyScreen } from '../../../src/helpers/screens.js'
 import { expectWebViewOpen } from '../../../src/helpers/webview.js'
 import { AccountLandingScreen, AuthWebViewScreen, EnterPINScreen, LockoutScreen } from '../../../src/screens/auth.js'
 import { AutoLockScreen, HomeScreen, RemoveAccountConfirmScreen, SettingsScreen } from '../../../src/screens/main.js'
+
+/** How EnterPIN's inline rejections start (`BCSC.EnterPIN.*`, en), the last-attempt warning included. No testID. */
+const PIN_REJECTION = 'Incorrect PIN'
+
+async function isPinRejected(): Promise<boolean> {
+  const selector = driver.isIOS
+    ? `-ios predicate string:label BEGINSWITH "${PIN_REJECTION}"`
+    : `android=new UiSelector().textStartsWith("${PIN_REJECTION}")`
+  return $(selector)
+    .isDisplayed()
+    .catch(() => false)
+}
 
 /**
  * Auth/unlock journey.
@@ -84,10 +97,17 @@ describe('Auth journey: unlock', () => {
 
     // Lockout schedule: 5 consecutive misses → 1-minute lockout. The count reset on the previous
     // checkpoint's successful unlock, so five attempts should suffice; the loop carries headroom
-    // for a swallowed entry, and the per-attempt Lockout check doubles as error-settle time.
+    // for a swallowed entry.
     for (let attempt = 1; attempt <= 6; attempt++) {
       await EnterPINScreen.fill('pin', WRONG_TEST_PIN)
-      if (await LockoutScreen.isPresent(2_000)) {
+      // Let the app answer before typing again. It locks the field while it checks a PIN (about 2s on
+      // Sauce's Android devices), and a PIN typed into the locked field is never counted. Typing clears
+      // the last rejection, so one found here belongs to this attempt.
+      const answer = await probeAnyScreen(
+        { locked: LockoutScreen, rejected: isPinRejected },
+        Timeouts.SCREEN_TRANSITION
+      )
+      if (answer === 'locked') {
         break
       }
     }
