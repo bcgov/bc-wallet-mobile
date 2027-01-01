@@ -144,6 +144,7 @@ const viewModel = (overrides: Partial<RootStackViewModel> = {}): RootStackViewMo
   verifyStackKey: 'verify',
   showVerifyPrompt: false,
   onVerifyPromptAnswered: jest.fn(),
+  registrationLost: false,
   ...overrides,
 })
 
@@ -248,11 +249,14 @@ describe('BCSCRootStack', () => {
       expect(mockVerifyStackProps).toHaveBeenLastCalledWith({ showVerifyPrompt: true, onVerifyPromptAnswered })
     })
 
-    it('opens the verify stack without the prompt in the recovery phase', () => {
-      renderWith({ phase: RootPhase.Recovery, showVerifyPrompt: true })
+    it.each([true, false])(
+      'opens the verify stack without the prompt in the recovery phase, saying if the registration is lost (%s)',
+      (registrationLost) => {
+        renderWith({ phase: RootPhase.Recovery, showVerifyPrompt: true, registrationLost })
 
-      expect(mockVerifyStackProps).toHaveBeenLastCalledWith({})
-    })
+        expect(mockVerifyStackProps).toHaveBeenLastCalledWith({ registrationLost })
+      }
+    )
 
     it('registers the verify stack under its navigation key, and afresh when the key changes', () => {
       const { rerender } = renderWith({ phase: RootPhase.Verify, verifyStackKey: 'verify-outage-fallback' })

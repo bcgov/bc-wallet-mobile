@@ -145,14 +145,15 @@ export const useFactoryReset = () => {
           deleteAttempted = await agentCtx.teardownAgent()
         }
 
-        if (!deleteAttempted && walletKey) {
+        if (!deleteAttempted) {
           // No agent deleted the store, but it is keyed with the key about to be cleared: purge it
           // by file URI, or it orphans a store no future key can open and every later init fails.
+          // The purge needs no key, and a reset from a locked app has none.
           try {
             logger.info('FactoryReset: No active agent; purging any orphaned wallet store...')
             await purgeWalletStore({
               ledgers: ledgerResolver.ledgers,
-              walletSecret: { id: WALLET_ID, key: walletKey },
+              walletSecret: { id: WALLET_ID, key: walletKey ?? '' },
               mediatorUrl: selectedMediator,
               walletLabel,
               enableProxy: proxyEnabled,
@@ -162,8 +163,6 @@ export const useFactoryReset = () => {
           } catch (err) {
             logger.warn('FactoryReset: orphaned wallet store purge failed; wallet file may persist', { error: err })
           }
-        } else if (!deleteAttempted) {
-          logger.info('FactoryReset: No active agent or wallet key; skipping wallet store delete')
         }
 
         await removeAccountArtifacts()

@@ -15,7 +15,7 @@ export enum RootPhase {
   Onboarding = 'onboarding',
   /** Locked */
   Auth = 'auth',
-  /** Unlocked, but the session's tokens could not be read */
+  /** The app has to be reset: the session's tokens could not be read, or the phone lost its registration */
   Recovery = 'recovery',
   /** The verify journey: the prompt, a pending resume or verification in progress */
   Verify = 'verify',
@@ -32,6 +32,8 @@ export interface RootPhaseFacts {
   updateRequired: boolean
   /** An account exists on this device */
   hasAccount: boolean
+  /** The phone no longer holds the signing key and token of the account's registration. False while unknown */
+  registrationLost: boolean
   /** The app is unlocked */
   didAuthenticate: boolean
   /** The account record is there but its tokens could not be read. Missing means no recovery is needed */
@@ -53,6 +55,7 @@ export const getRootPhase = (facts: RootPhaseFacts): RootPhase => {
     awaitingStatus,
     updateRequired,
     hasAccount,
+    registrationLost,
     didAuthenticate,
     sessionRecoveryRequired,
     showVerifyStack,
@@ -70,6 +73,11 @@ export const getRootPhase = (facts: RootPhaseFacts): RootPhase => {
 
   if (hasAccount === false) {
     return RootPhase.Onboarding
+  }
+
+  // Ahead of the lock: the PIN is lost with it, so a PIN user could never unlock to reach the reset
+  if (registrationLost) {
+    return RootPhase.Recovery
   }
 
   if (didAuthenticate === false) {

@@ -12,6 +12,7 @@ import { useLoadingScreen } from '../contexts/BCSCLoadingContext'
 import { useServerStatus } from '../contexts/ServerStatusContext'
 import { useProcessPendingChallenges } from '../features/fcm'
 import { useBCSCApiClientState } from '../hooks/useBCSCApiClient'
+import { useRegistrationLost } from '../hooks/useRegistrationLost'
 import { SystemCheckScope, useSystemChecks } from '../hooks/useSystemChecks'
 import { useSystemModalsOnPhaseStack } from '../hooks/useSystemModalsOnPhaseStack'
 import { useAccount } from '../state/account/useAccount'
@@ -37,9 +38,9 @@ import {
  * Decides whether the root shows the verify journey: the once-per-session auto-resume for a user who
  * has started verification, the verify prompt, and the outage fallback that stands in for the resume
  * while IAS is down. A session runs from startup or unlock to the next lock. `appReady`: state, API
- * client and account are all ready.
+ * client and account are all ready. `registrationLost`: there is no verification left to resume.
  */
-const useVerificationRouting = (appReady: boolean) => {
+const useVerificationRouting = (appReady: boolean, registrationLost: boolean) => {
   const [store, dispatch] = useStore<BCState>()
   const { hasAccount } = useAccount()
   const { didAuthenticate } = useAppSecurity()
@@ -62,8 +63,9 @@ const useVerificationRouting = (appReady: boolean) => {
     }
   }, [hasAccount, didAuthenticate])
 
-  // Has an account, is unlocked and needs no session recovery: Home or Verify is the next screen
-  const signedIn = hasAccount && didAuthenticate !== false && store.bcscSecure.sessionRecoveryRequired !== true
+  // Has an account, is unlocked and needs no recovery: Home or Verify is the next screen
+  const signedIn =
+    hasAccount && !registrationLost && didAuthenticate !== false && store.bcscSecure.sessionRecoveryRequired !== true
 
   // Started verification (prompt, Home card, renewal or v3 upgrade), whether or not they skipped the
   // prompt, and has neither finished nor re-entered the flow yet. A deactivated card is renewed from
@@ -210,6 +212,8 @@ export interface RootStackViewModel {
   showVerifyPrompt: boolean
   /** Settles the prompt, and the startup resume with it, when the user answers it. */
   onVerifyPromptAnswered: () => void
+  /** Whether recovery is due to a lost registration, which can show while the app is still locked. */
+  registrationLost: boolean
 }
 
 /**
@@ -233,6 +237,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const { isLoading: globalLoading } = useLoadingScreen()
   const { didAuthenticate } = useAppSecurity()
   const appUpdate = useAppUpdate()
+  const registrationLost = useRegistrationLost()
   useSystemChecks(SystemCheckScope.STARTUP)
   useSystemModalsOnPhaseStack()
   useThirdPartyKeyboardWarning()
@@ -240,7 +245,7 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   // State, API client and account are all ready
   const appReady = store.stateLoaded && isClientReady && !initializingAccount
   const { awaitingStatusForResume, showVerifyStack, showVerifyPrompt, verifyStackKey, onVerifyPromptAnswered } =
-    useVerificationRouting(appReady)
+    useVerificationRouting(appReady, registrationLost)
 
   useProcessPendingChallenges(isClientReady)
 
@@ -265,11 +270,12 @@ export const useRootStackViewModel = (): RootStackViewModel => {
   const checksForUpdate = isBCServicesCardBundle()
   const updateRequired = checksForUpdate && appUpdate === AppUpdate.Mandatory
 
-  // Startup does not wait for the update check. If a later status requires an update, the root cuts to Update.
+  // Startup waits for neither the update check nor the registration check: a late answer changes the phase then
   const phase = useRootPhase({
     appReady,
     awaitingStatus: awaitingStatusForResume,
     updateRequired,
+    registrationLost,
     showVerifyStack,
   })
   const transition = useRootTransition(
@@ -302,5 +308,6 @@ export const useRootStackViewModel = (): RootStackViewModel => {
     verifyStackKey,
     showVerifyPrompt,
     onVerifyPromptAnswered,
+    registrationLost,
   }
 }

@@ -72,6 +72,7 @@ const BCSCRootStack: React.FC = () => {
     verifyStackKey,
     showVerifyPrompt,
     onVerifyPromptAnswered,
+    registrationLost,
   } = useRootStackViewModel()
   const { t } = useTranslation()
   const defaultStackOptions = useDefaultStackOptions(useTheme())
@@ -124,7 +125,7 @@ const BCSCRootStack: React.FC = () => {
           <Root.Screen name={BCSCStacks.Verify}>
             {() => (
               <BCSCActivityProvider>
-                <VerifyStack />
+                <VerifyStack registrationLost={registrationLost} />
               </BCSCActivityProvider>
             )}
           </Root.Screen>
