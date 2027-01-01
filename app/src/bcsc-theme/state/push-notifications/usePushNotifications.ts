@@ -13,6 +13,9 @@ const requestNotificationPermission = () => setup()
  * this hook returns at once; Bifold's reducer persists it in the background. The OS permission is a separate fact
  * (`useNotificationPermissionStatus`).
  *
+ * BCSC code also asks for that permission and reads whether it has asked before through this hook, not through
+ * `PushNotificationsHelper`; BC Wallet still calls the helper.
+ *
  * The field lives in Bifold's `preferences` slice, and BC Wallet's Bifold screens use it directly:
  * - Bifold's `PushNotifications` onboarding screen writes it; its `TogglePushNotifications` settings screen reads and
  *   writes it.
