@@ -3,7 +3,7 @@ import { initialState } from '@/store'
 import * as Bifold from '@bifold/core'
 import { useNavigation } from '@mocks/custom/@react-navigation/core'
 import { BasicAppContext } from '@mocks/helpers/app'
-import { fireEvent, render } from '@testing-library/react-native'
+import { fireEvent, render, waitFor } from '@testing-library/react-native'
 import React from 'react'
 import { setHideDeviceAuthPrepFlag } from 'react-native-bcsc-core'
 
@@ -107,6 +107,20 @@ describe('ConfirmDeviceAuthInfoScreen', () => {
     fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
 
     expect(setHideDeviceAuthPrepFlag).toHaveBeenCalledWith(true)
+  })
+
+  it('continues to device authentication when the choice cannot be saved', async () => {
+    jest.mocked(setHideDeviceAuthPrepFlag).mockRejectedValueOnce(new Error('save failed'))
+    const tree = render(
+      <BasicAppContext>
+        <ConfirmDeviceAuthInfoScreen navigation={mockNavigation as never} />
+      </BasicAppContext>
+    )
+
+    fireEvent.press(tree.getByTestId('com.ariesbifold:id/HideConfirmationCheckbox'))
+    fireEvent.press(tree.getByTestId('com.ariesbifold:id/Continue'))
+
+    await waitFor(() => expect(mockPerformDeviceAuth).toHaveBeenCalled())
   })
 
   it('does not call setHideDeviceAuthPrepFlag when checkbox is unchecked and Continue is pressed', () => {

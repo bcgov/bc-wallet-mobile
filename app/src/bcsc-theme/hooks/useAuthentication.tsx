@@ -9,11 +9,7 @@ import { CommonActions } from '@react-navigation/native'
 import { StackNavigationProp } from '@react-navigation/stack'
 import { useCallback, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  canPerformDeviceAuthentication,
-  getHideDeviceAuthPrepFlag,
-  unlockWithDeviceSecurity,
-} from 'react-native-bcsc-core'
+import { canPerformDeviceAuthentication, unlockWithDeviceSecurity } from 'react-native-bcsc-core'
 import { useLoadingScreen } from '../contexts/BCSCLoadingContext'
 import { BCSCAuthStackParams, BCSCScreens } from '../types/navigators'
 import useSecureActions from './useSecureActions'
@@ -31,7 +27,7 @@ export const useAuthentication = (navigation: StackNavigationProp<BCSCAuthStackP
   const [logger] = useServices([TOKENS.UTIL_LOGGER])
   const { startLoading } = useLoadingScreen()
   const { handleSuccessfulAuth } = useSecureActions()
-  const { readSecurityMethod } = useAppSecurity()
+  const { readSecurityMethod, readDeviceAuthInfoDismissed } = useAppSecurity()
   const { deviceAuthenticationErrorAlert, problemWithAppAlert } = useAlerts(navigation)
   const isAuthInProgressRef = useRef(false)
 
@@ -167,7 +163,7 @@ export const useAuthentication = (navigation: StackNavigationProp<BCSCAuthStackP
       // Show auth disclaimer screen until the user has dismissed it
       let hideDeviceAuthPrep = false
       try {
-        hideDeviceAuthPrep = (await getHideDeviceAuthPrepFlag()) === true
+        hideDeviceAuthPrep = await readDeviceAuthInfoDismissed()
       } catch (error) {
         // non-fatal error, just log it - the app can still function without this flag being set,
         // it just won't hide the prep screen on next auth
@@ -187,7 +183,7 @@ export const useAuthentication = (navigation: StackNavigationProp<BCSCAuthStackP
       logger.error(`[Authentication:UnlockApp] Unlock error [${appError.appEvent}]`, appError)
       problemWithAppAlert(appError)
     }
-  }, [logger, navigation, runDeviceAuth, problemWithAppAlert, readSecurityMethod])
+  }, [logger, navigation, runDeviceAuth, problemWithAppAlert, readSecurityMethod, readDeviceAuthInfoDismissed])
 
   /**
    * Handles unlocking the app using the user selected authentication method.
